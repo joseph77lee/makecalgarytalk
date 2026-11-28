@@ -16,7 +16,9 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
 
   const energy = energyShown(queue);
   const viewOnly = !server.me?.member;
-  const pending = server.me?.pending === true;
+  const visitor = server.me?.visitor === true;
+  // All Visitors of a community share a daily limit (v1.54 §6.3).
+  const visitorFull = visitor && server.me?.visitor_help_left === 0;
   const resetIn = formatCountdown(msUntil(new Date(server.next_day_start), now));
 
   return (
@@ -36,7 +38,7 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
             ))}
           </div>
           <span className="text-[11px] text-slate-500">
-            {viewOnly ? 'Looking around (view only)' : energy > 0 ? 'Tap a project to help' : `New energy in ${resetIn}`}
+            {viewOnly ? 'Looking around (view only)' : visitorFull ? "Today's visitor help is full" : energy > 0 ? 'Tap a project to help' : `New energy in ${resetIn}`}
           </span>
         </div>
         <div className="grid grid-cols-3 gap-1.5">
@@ -49,10 +51,10 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
                 key={p.id}
                 type="button"
                 onClick={() => act(i)}
-                aria-disabled={energy === 0 || viewOnly}
+                aria-disabled={energy === 0 || viewOnly || visitorFull}
                 data-highlight={highlightKey === p.building_key || undefined}
                 className={`group flex min-w-0 flex-col gap-1 rounded-2xl bg-slate-50 p-2 text-left transition active:scale-95 ${
-                  energy === 0 || viewOnly ? 'opacity-60' : ''
+                  energy === 0 || viewOnly || visitorFull ? 'opacity-60' : ''
                 } ${highlightKey === p.building_key ? 'animate-pulse ring-2 ring-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.8)]' : ''}`}
               >
                 <span className="flex min-w-0 items-center gap-1 text-xs font-semibold text-slate-700">
@@ -68,11 +70,8 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
                     {p.progress}/{p.required}
                   </span>
                   {mine + waiting > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 font-semibold ${pending ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}
-                      title={pending ? 'Saved: counts once you are a Verified Resident' : 'Shows on the bar tomorrow'}
-                    >
-                      +{mine + waiting} {pending ? 'saved' : 'today'}
+                    <span className="rounded-full bg-emerald-100 px-1.5 font-semibold text-emerald-700" title="Shows on the bar tomorrow">
+                      +{mine + waiting} today
                     </span>
                   )}
                 </span>
@@ -80,8 +79,12 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
             );
           })}
         </div>
-        {pending ? (
-          <p className="mt-1.5 px-1 text-center text-[10px] text-amber-700">Your help is saved and counts once you are a Verified Resident here.</p>
+        {visitorFull ? (
+          <p className="mt-1.5 px-1 text-center text-[10px] text-amber-700">
+            Today's visitor help in {server.community.name} is full. Thanks! 🏠 Verified Residents can always help.
+          </p>
+        ) : visitor ? (
+          <p className="mt-1.5 px-1 text-center text-[10px] text-slate-500">Your help shows in the community tomorrow, like everyone's.</p>
         ) : (
           <p className="mt-1.5 px-1 text-center text-[10px] text-slate-400">Today's help shows in the community tomorrow.</p>
         )}

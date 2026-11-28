@@ -1,7 +1,7 @@
--- Module: news — newspaper lines from yesterday's real records, stored edition, locks,
--- announcements, roadmap, permissions (requirement.md v1.27 §11). Day N = 2026-12-01 + N.
+-- Module: news — newspaper lines from yesterday's real records, stored edition, open from the first
+-- day, announcements, roadmap, permissions (requirement.md v1.54 §11). Day N = 2026-12-01 + N.
 begin;
-select plan(27);
+select plan(30);
 
 delete from news.editions;
 delete from news.announcements;
@@ -52,19 +52,19 @@ insert into news.announcements (title, body, starts_on, ends_on) values
   ('Maintenance Sunday', 'Short break at night.', date '2026-12-01', date '2026-12-03'),
   ('Old news', '', date '2026-11-01', date '2026-11-05');
 
--- Locked until the Welcome sign is built ---------------------------------------------------------
+-- Open from the first day (v1.54): no Welcome sign gate -----------------------------------------
 select pg_temp.verify(1, 'MAH', 0);
 select pg_temp.verify(2, 'MAH', 0);
-select is(pg_temp.paper(0) ->> 'locked', 'welcome_sign', 'locked until the Welcome sign is built');
-select is(pg_temp.paper(0) -> 'lines', '[]'::jsonb, 'no news lines while locked');
+select is(pg_temp.paper(0) ->> 'locked', null, 'open before the Welcome sign is built');
+select is(pg_temp.paper(0) -> 'lines', '[]'::jsonb, 'no news lines yet on the first day');
 select is(jsonb_path_query_array(pg_temp.paper(0), '$.announcements[*].title'), '["Maintenance Sunday"]'::jsonb,
   'announcements always show, only those running today');
-select is((select count(*)::int from news.editions), 0, 'no edition is written while locked');
+select is((select count(*)::int from news.editions), 1, 'the first day''s edition is written when first read');
 
 -- Day 1: three neighbours build the Welcome sign (3 actions)
 select pg_temp.act(1, 1); select pg_temp.act(2, 1); select pg_temp.act(1, 1);
-select is(pg_temp.paper(1) ->> 'locked', 'welcome_sign', 'help shows the next day: still locked on day 1');
-select is(pg_temp.paper(2) ->> 'locked', null, 'day 2: the Welcome sign is built, the newspaper opens');
+select is(pg_temp.paper(1) ->> 'locked', null, 'still open on day 1 (nothing waits for the Welcome sign)');
+select is(pg_temp.paper(2) ->> 'locked', null, 'and on day 2 when the Welcome sign is built');
 select is(pg_temp.text(2), null, 'no people news on day 2 (game events are not in the newspaper)');
 select ok(pg_temp.paper(2) -> 'lines' = '[]'::jsonb, 'buildings and helpers stay in the Since yesterday panel');
 
@@ -96,8 +96,8 @@ select pg_temp.verify(9, 'AUB', 4);
 select ok(pg_temp.text(5) ~ 'Neighbour 9 moved to Auburn Bay — thanks for everything, neighbour!', 'farewell line with the new community');
 select is(jsonb_array_length(pg_temp.paper(5) -> 'lines'), 1, 'only the farewell that day');
 
--- Board: part of the newspaper from the Welcome sign on (v1.49: no Warming hut lock)
-select is(pg_temp.paper(0) -> 'board', '{"open": false, "roadmap": []}'::jsonb, 'no board before the Welcome sign');
+-- Board: always part of the newspaper (v1.54)
+select is(pg_temp.paper(0) -> 'board' ->> 'open', 'true', 'the board is there before the Welcome sign');
 select is(pg_temp.paper(5) -> 'board' -> 'roadmap', coalesce((select jsonb_agg(jsonb_build_object('title', r.title, 'detail', r.detail) order by r.position) from news.roadmap r where not r.done), '[]'::jsonb),
   'the board (roadmap) opens with the newspaper, without a Warming hut');
 
@@ -110,11 +110,16 @@ select questions.answer_at(pg_temp.u(2), 1, pg_temp.noon(4)) ->> 'ok';
 select is(pg_temp.paper(5) -> 'question' -> 'counts' -> 'total', '2'::jsonb, 'yesterday''s result for the community');
 select is(pg_temp.paper(5) -> 'question' -> 'question' ->> 'id', (select question_id from questions.days where calgary_day = pg_temp.d(4)), 'with yesterday''s question');
 
+-- Resident flag (v1.54): Thanks, today's question and posting are for Verified Residents here
+select is(news.newspaper_at(pg_temp.c('MAH'), pg_temp.noon(5), pg_temp.u(1)) ->> 'resident', 'true', 'a Verified Resident of Mahogany is a resident of its newspaper');
+select is(news.newspaper_at(pg_temp.c('AUB'), pg_temp.noon(5), pg_temp.u(1)) ->> 'resident', 'false', 'not of another community''s newspaper');
+select is(news.newspaper_at(pg_temp.c('MAH'), pg_temp.noon(5), null) ->> 'resident', 'false', 'nor is a reader who is not signed in');
+
 -- Permissions ---------------------------------------------------------------------------------
 create temp table aub as select pg_temp.c('AUB') as id;
 grant select on aub to anon;
 set local role anon;
-select is(public.news_get_newspaper((select id from aub)) ->> 'locked', 'welcome_sign', 'visitors can read a newspaper');
+select is(public.news_get_newspaper((select id from aub)) ->> 'locked', null, 'visitors (anon) can read a newspaper, also of an unsettled community');
 select throws_ok($$ select * from news.editions $$, '42501', null, 'but not the tables');
 reset role;
 select throws_ok($$ select news.lines_at(gen_random_uuid(), now()) $$, 'P0002', null, 'unknown community');

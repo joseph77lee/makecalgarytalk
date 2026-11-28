@@ -236,7 +236,12 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
         const project = server?.projects[projectIndex];
         if (!server || !queue || !project) return;
         if (!server.me?.member) {
-          get().showToast('You are looking around. Find your community to help build it.');
+          get().showToast('You are looking around. You can help build your own community.');
+          deps.feedback?.('refused');
+          return;
+        }
+        if (server.me.visitor && server.me.visitor_help_left === 0) {
+          get().showToast(REJECT_MESSAGES.visitor_limit);
           deps.feedback?.('refused');
           return;
         }
@@ -276,6 +281,10 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
               setQueue(next);
               retryIndex = 0;
               for (const r of feedback.rejected) get().showToast(REJECT_MESSAGES[r.reason]);
+              // Visitor help left today (the limit is shared by all Visitors of the community).
+              const left = result.visitor_help_left;
+              const shown = get().server;
+              if (shown?.me?.visitor && typeof left === 'number') set({ server: { ...shown, me: { ...shown.me, visitor_help_left: left } } });
               const helped = result.results.some((r) => r.status === 'accepted');
               if (feedback.rejected.some((r) => r.reason === 'project_not_active')) {
                 void get().refresh();

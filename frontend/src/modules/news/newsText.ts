@@ -20,8 +20,3 @@ export function opensNews(key: string): boolean {
   return key === 'welcome-sign' || key === 'community-hall';
 }
 
-/** Whether the newspaper is open at all (the Welcome sign is built), for the chip. */
-export function newsReady(builtKeys: Iterable<string>): boolean {
-  for (const k of builtKeys) if (k === 'welcome-sign') return true;
-  return false;
-}

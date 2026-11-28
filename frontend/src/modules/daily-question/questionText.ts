@@ -36,7 +36,7 @@ export function cannotAnswerText(reason: CannotAnswer | null): string | null {
   switch (reason) {
     case 'not_signed_in':
     case 'not_resident':
-      return 'Residents answer today\'s question. Check in to your community to join in!';
+      return '🏠 Verified Residents answer here. Verify you live here to join in!';
     case 'other_community':
       return 'You can answer in your own community.';
     default:
@@ -45,7 +45,7 @@ export function cannotAnswerText(reason: CannotAnswer | null): string | null {
 }
 
 export const ANSWER_PROBLEM_TEXT: Record<AnswerProblem, string> = {
-  not_resident: 'Check in to your community to answer today\'s question.',
+  not_resident: 'Verified Residents answer today\'s question. 🏠 Verify you live here to join in.',
   choice: 'That answer could not be saved. Please try again.',
   answered: 'You already answered today. See you tomorrow!',
 };

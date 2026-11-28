@@ -3,17 +3,18 @@ import { Avatar, moveTo } from '../modules/avatar';
 import { BuildMap, ChangesPanel, StreakBar, changesPanelOpen, isLandmarkKey, type ChangeCard, type ChangeItem } from '../modules/community-state';
 import { ActionBar, SessionScreen, Toast, useDailyActions, type ServerCommunityState } from '../modules/daily-actions';
 import { mockResidents, mockServerBuildings, simulatedState } from './mockBuildMap';
-import { FirstVisit, IdentityScreen, ProfileButton, shirtColor, useIdentity } from '../modules/identity';
+import { IdentityScreen, ProfileButton, shirtColor, useIdentity } from '../modules/identity';
 import { AdminDashboard } from '../modules/admin';
 import { track } from '../modules/analytics';
-import { InviteFab, InviteLandingBanner, InviteSection, WelcomeCard, arrivedByInvite, inviteNudge, shareOutcomeText, useInvites } from '../modules/invites';
+import { InviteFab, InviteSection, WelcomeCard, arrivedByInvite, inviteNudge, shareOutcomeText, useInvites } from '../modules/invites';
 import { installSound, playSound } from '../modules/sound';
 import { QuestionPopUp, useQuestion } from '../modules/daily-question';
-import { NewspaperPanel, newsBuildingKeys, newsReady, opensNews, useNews, useTodayPostBubbles } from '../modules/news';
-import { FindCommunity, MoveSection, ResidencyChip, useResidency } from '../modules/residency';
+import { NewspaperPanel, newsBuildingKeys, opensNews, useNews, useTodayPostBubbles } from '../modules/news';
+import { MoveSection, ResidencyChip, useResidency } from '../modules/residency';
 import { useRanking, weeklyAnnouncement, weeklyCardTitle } from '../modules/ranking';
 import { ShareCardDialog, type ShareCard } from '../modules/share-cards';
 import { WorldMap } from '../modules/world-map';
+import { StartScreen } from './StartScreen';
 import {
   AssetGallery,
   PicturePrinter,
@@ -47,7 +48,10 @@ export function App() {
   return mockMode ? <MockApp /> : <IdentityGate />;
 }
 
-/** Signs the player in (anonymous + Turnstile) and runs the first visit before the game starts. */
+/**
+ * The first visit (requirement.md v1.54 §5.1): the World Map behind one card; starting with a
+ * community makes the anonymous account (Turnstile), a random villager and picks the community.
+ */
 function IdentityGate() {
   const status = useIdentity((s) => s.status);
   const init = useIdentity((s) => s.init);
@@ -57,7 +61,9 @@ function IdentityGate() {
   if (status === 'ready') return adminMode ? <AdminDashboard /> : <LiveApp />;
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-gradient-to-b from-sky-100 to-indigo-50">
-      <FirstVisit banner={<InviteLandingBanner />} />
+      {(status === 'welcome' || status === 'starting') && (
+        <StartScreen onPick={(id) => useIdentity.getState().start(() => useResidency.getState().choose(id))} />
+      )}
       <IdentityScreen />
     </main>
   );
@@ -77,6 +83,9 @@ function LiveApp() {
     return () => clearTimeout(t);
   }, [helpKey]);
   const [worldOpen, setWorldOpen] = useState(false);
+  // "Change my community" (§6.4) opens the World Map to pick one.
+  const [changeOpen, setChangeOpen] = useState(false);
+  const [changeBusy, setChangeBusy] = useState(false);
   const myCommunityId = useResidency((s) => s.status?.play_community?.id ?? null);
   const changesSeen = useIdentity((s) => s.changesSeenToday);
   const markChangesSeen = useIdentity((s) => s.markChangesSeen);
@@ -107,7 +116,7 @@ function LiveApp() {
     // Where the player plays comes from Residency: reload the game when it changes
     // (first check-in, verification, move started/completed/cancelled).
     return useResidency.subscribe((s, prev) => {
-      const key = (r: typeof s.status) => (r ? `${r.play_community?.id ?? ''}:${r.pending}` : null);
+      const key = (r: typeof s.status) => (r ? `${r.play_community?.id ?? ''}:${r.visitor}` : null);
       if (prev.status && key(s.status) !== key(prev.status)) {
         void useDailyActions.getState().reload();
         void useInvites.getState().reload(); // badges change with verifications
@@ -150,11 +159,11 @@ function LiveApp() {
   const weekly = member && ranking?.home?.code === server?.community.code ? weeklyAnnouncement(ranking) : null;
   const extraChanges: ChangeItem[] = weekly ? [{ icon: '🏆', text: weekly.text, card: { kind: 'weekly', title: weeklyCardTitle(weekly.rank) } }] : [];
   const panelOpen = !!server?.me?.member && changesPanelOpen(server.changes, changesSeen, extraChanges);
-  // Welcome card right after the first counted check-in (§5.1), once per community.
+  // Welcome card when a player arrives in their community as a Visitor (§5.1), once per community.
   const showWelcome =
     status === 'ready' &&
     !!server?.me?.member &&
-    server.me.pending &&
+    server.me.visitor &&
     (residencyStatus === 'verifying' || residencyStatus === 'moving') &&
     !welcomedIds.includes(server.community.id);
   // Today's question pops up once the changes panel (and the welcome card) are out of the way,
@@ -173,13 +182,10 @@ function LiveApp() {
               state={view}
               communityId={server.community.id}
               showAvatar={server.me?.member === true}
-              newsBuildings={(() => {
-                const built = view.buildings.filter((b) => b.status === 'built' || b.level > 1).map((b) => b.key);
-                return newsReady(built) ? newsBuildingKeys(built) : [];
-              })()}
+              newsBuildings={newsBuildingKeys(view.buildings.filter((b) => b.status === 'built' || b.level > 1).map((b) => b.key))}
               onBuildingTap={(key) => {
-                // The newspaper lives on the Welcome sign's lot, later the Community hall (§7.6, §11);
-                // tapping the sign's construction site says it opens once the sign is built.
+                // The newspaper lives on the Welcome sign's lot, later the Community hall (§7.6, §11),
+                // and is open from the first day (v1.54), even before the sign is built.
                 if (opensNews(key)) void useNews.getState().show(server.community.id);
               }}
             />
@@ -189,7 +195,7 @@ function LiveApp() {
               state={view}
               left={
                 <ProfileButton>
-                  <MoveSection />
+                  <MoveSection onChange={() => setChangeOpen(true)} />
                   <InviteSection onInvite={invite} />
                 </ProfileButton>
               }
@@ -292,7 +298,41 @@ function LiveApp() {
             />
           )}
       </>
-      {status === 'no-community' && residencyStatus === 'new' && !worldOpen && <FindCommunity onLookAround={() => setWorldOpen(true)} />}
+      {status === 'no-community' && residencyStatus === 'new' && (
+        // Signed in before but no community yet: the same first-visit card.
+        <StartScreen
+          onPick={async (id) => {
+            const problem = await useResidency.getState().choose(id);
+            if (!problem) await useDailyActions.getState().reload();
+            return problem;
+          }}
+        />
+      )}
+      {changeOpen && (
+        // Above the profile sheet it is opened from (that sheet is z-50).
+        <div className="fixed inset-0 z-[60]">
+          <WorldMap
+            myCommunityId={myCommunityId}
+            onClose={() => setChangeOpen(false)}
+            pick={{
+              actionLabel: 'Make this my community',
+              closable: true,
+              busy: changeBusy,
+              onPick: (id) => {
+                setChangeBusy(true);
+                void useResidency
+                  .getState()
+                  .choose(id)
+                  .then((problem) => {
+                    setChangeBusy(false);
+                    if (problem) useDailyActions.getState().showToast(problem);
+                    else setChangeOpen(false);
+                  });
+              },
+            }}
+          />
+        </div>
+      )}
       {worldOpen && (
         <WorldMap
           myCommunityId={myCommunityId}

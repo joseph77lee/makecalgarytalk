@@ -6,12 +6,14 @@ import { KIND_LABEL, MAX_CHARS, PROBLEM_TEXT, REPORT_PROBLEM, SAFETY_NOTE, ageTe
 interface Props {
   posts: Post[];
   canPost: CanPost;
+  /** Verified Residents of this community thank posts (v1.54 §14); others see the count only. */
+  canThank: boolean;
   /** Reload the newspaper after a change (new post, delete, report). */
   onChanged: () => void;
 }
 
-/** Community News → Local news written by Verified Residents (requirement.md v1.28 §14). */
-export function LocalNews({ posts, canPost: raw, onChanged }: Props) {
+/** Community News → Local news written by Verified Residents (requirement.md v1.54 §14). */
+export function LocalNews({ posts, canPost: raw, canThank, onChanged }: Props) {
   const [writing, setWriting] = useState(false);
   const canPost = normalizeCanPost(raw);
   const why = cannotPostText(canPost);
@@ -46,7 +48,7 @@ export function LocalNews({ posts, canPost: raw, onChanged }: Props) {
       ) : (
         <ul className="space-y-2">
           {posts.map((p) => (
-            <PostItem key={p.id} post={p} onChanged={onChanged} />
+            <PostItem key={p.id} post={p} canThank={canThank} onChanged={onChanged} />
           ))}
         </ul>
       )}
@@ -122,7 +124,7 @@ function Composer({ kinds, next, onDone }: { kinds: PostKind[]; next: string | n
   );
 }
 
-function PostItem({ post, onChanged }: { post: Post; onChanged: () => void }) {
+function PostItem({ post, canThank, onChanged }: { post: Post; canThank: boolean; onChanged: () => void }) {
   const [thanked, setThanked] = useState(post.thanked);
   const [thanks, setThanks] = useState(post.thanks);
   const [reported, setReported] = useState(post.reported);
@@ -186,6 +188,9 @@ function PostItem({ post, onChanged }: { post: Post; onChanged: () => void }) {
       <p className="whitespace-pre-wrap break-words text-sm text-slate-800">{post.body}</p>
       {post.kind === 'safety' && <p className="mt-1 text-[11px] text-rose-700">In an emergency, call 911.</p>}
       <div className="mt-2 flex items-center gap-2">
+        {!canThank && !post.mine ? (
+          thanks > 0 && <span className="px-1 text-xs text-slate-500">👍 {thanks}</span>
+        ) : (
         <button
           type="button"
           onClick={() => void thank()}
@@ -196,6 +201,7 @@ function PostItem({ post, onChanged }: { post: Post; onChanged: () => void }) {
         >
           👍 {post.mine ? thanks : `${thanks > 0 ? `${thanks} ` : ''}${thanked ? 'Thanked' : 'Thanks'}`}
         </button>
+        )}
         {post.mine ? (
           confirmDelete ? (
             <span className="ml-auto flex items-center gap-1.5">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MOOD_PALETTES } from '../island-view';
 import { playSound } from '../sound';
 import { getSupabaseClient, readSupabaseConfig } from '../common';
@@ -8,12 +8,34 @@ import { drawIcon, type MoodColours } from './draw';
 import { bbox, codeSeed, communityAt, fitView, frameBox, iconPlan, iconSpots, mapCtrain, type MapCommunity, type MapShapes, type View } from './geometry';
 import { levelText, searchCommunities } from './mapText';
 
+/**
+ * Picking a community (requirement.md v1.54 §5.1, §6.4): the first visit and "Change my community".
+ * No visiting or ranking; the selected community's card has the pick button instead.
+ */
+export interface MapPick {
+  /** e.g. "Start with this community". */
+  actionLabel: string;
+  onPick: (communityId: string, communityName: string) => void;
+  /** The card shown while nothing is selected (the first-visit card). */
+  intro?: ReactNode;
+  /** Under the pick button (the 13+ and Terms line). */
+  footer?: ReactNode;
+  busy?: boolean;
+  /** Selects this community (from "near me"). */
+  selectId?: string | null;
+  /** Selects the community with this name (an invite link names the inviter's community). */
+  selectName?: string | null;
+  /** Whether the map can be closed (not on the first visit). */
+  closable?: boolean;
+}
+
 interface Props {
   /** The community I play in (highlighted), if any. */
   myCommunityId: string | null;
-  onEnter: (communityId: string) => void;
-  onInvite: (communityName: string) => void;
-  onClose: () => void;
+  onEnter?: (communityId: string) => void;
+  onInvite?: (communityName: string) => void;
+  onClose?: () => void;
+  pick?: MapPick;
   /** Share my community's result of last week (from the ranking sheet). */
   onShareLastWeek?: (entry: RankEntry) => void;
 }
@@ -55,14 +77,17 @@ function levelColours(level: number): { fill: string; edge: string; c: MoodColou
 }
 
 /** Calgary World Map (requirement.md v1.29 §9): every residential community with its development. */
-export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLastWeek }: Props) {
+export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLastWeek, pick }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [shapes, setShapes] = useState<MapShapes | null>(null);
   const [statuses, setStatuses] = useState<Map<string, CommunityStatus>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  // the map opens with a soft whoosh (§10.5)
-  useEffect(() => playSound('map-whoosh'), []);
+  // the map opens with a soft whoosh (§10.5); not as the first screen (sound waits for a tap)
+  const pickMode = !!pick;
+  useEffect(() => {
+    if (!pickMode) playSound('map-whoosh');
+  }, [pickMode]);
   const [query, setQuery] = useState('');
   const [rankingOpen, setRankingOpen] = useState(false);
   // Last week's #1 wears the crown for the whole week (requirement.md v1.31 §12.1).
@@ -85,11 +110,11 @@ export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLas
         (list) => alive && setStatuses(new Map(list.map((s) => [s.code, s]))),
         () => {}, // the map still works; every community looks unsettled
       );
-    void useRanking.getState().load();
+    if (!pickMode) void useRanking.getState().load();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [pickMode]);
 
   const ctrain = useMemo(() => mapCtrain(shapes), [shapes]);
   const prepared = useMemo<Prepared[]>(() => {
@@ -367,6 +392,21 @@ export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLas
     const r = canvasRef.current?.getBoundingClientRect();
     if (r) animTo.current(frameBox(bbox(c), r.width, r.height, MAX_SCALE * 0.5));
   };
+  const chooseRef = useRef(choose);
+  chooseRef.current = choose;
+  // Pre-selection (invite link, "near me") once the shapes and the ids are known.
+  const selectId = pick?.selectId ?? null;
+  const selectName = pick?.selectName ?? null;
+  const selectCode = useMemo(() => {
+    if (selectId) return [...statuses.values()].find((s) => s.id === selectId)?.code ?? null;
+    if (selectName) return shapes?.communities.find((c) => c.name === selectName)?.code ?? null;
+    return null;
+  }, [selectId, selectName, statuses, shapes]);
+  useEffect(() => {
+    if (!selectCode || !prepared.length) return;
+    const c = shapes?.communities.find((x) => x.code === selectCode);
+    if (c) chooseRef.current(c);
+  }, [selectCode, prepared.length, shapes]);
 
   return (
     <div className="absolute inset-0 z-40 flex flex-col bg-gradient-to-b from-sky-100 to-indigo-50">
@@ -376,7 +416,7 @@ export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLas
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="🔎 Find a community"
+            placeholder={pick ? '🔎 Which community do you live in?' : '🔎 Find a community'}
             className="w-full rounded-full bg-white/95 px-4 py-2 text-sm shadow-sm outline-none focus:ring-2 focus:ring-indigo-300"
           />
           {results.length > 0 && (
@@ -391,20 +431,24 @@ export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLas
             </ul>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            playSound('ui-click');
-            setRankingOpen(true);
-          }}
-          aria-label="Weekly ranking"
-          className="rounded-full bg-white/95 px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm"
-        >
-          🏆
-        </button>
-        <button type="button" onClick={() => { playSound('ui-close'); onClose(); }} aria-label="Close the map" className="rounded-full bg-white/95 px-3 py-2 text-sm text-slate-700 shadow-sm">
-          ✕
-        </button>
+        {!pick && (
+          <button
+            type="button"
+            onClick={() => {
+              playSound('ui-click');
+              setRankingOpen(true);
+            }}
+            aria-label="Weekly ranking"
+            className="rounded-full bg-white/95 px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm"
+          >
+            🏆
+          </button>
+        )}
+        {(!pick || pick.closable) && onClose && (
+          <button type="button" onClick={() => { playSound('ui-close'); onClose(); }} aria-label="Close the map" className="rounded-full bg-white/95 px-3 py-2 text-sm text-slate-700 shadow-sm">
+            ✕
+          </button>
+        )}
       </header>
       <div className="relative min-h-0 flex-1">
         <canvas ref={canvasRef} className="h-full w-full touch-none" aria-label="Calgary World Map" />
@@ -429,7 +473,21 @@ export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLas
                 ✕
               </button>
             </div>
-            {selStatus && (
+            {pick && selStatus && (
+              <>
+                {selStatus.residents === 0 && <p className="mt-2 text-sm text-slate-600">Nobody lives here yet: you could be the first!</p>}
+                <button
+                  type="button"
+                  disabled={pick.busy}
+                  onClick={() => pick.onPick(selStatus.id, sel.c.name)}
+                  className="mt-3 w-full rounded-2xl bg-emerald-500 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+                >
+                  {pick.busy ? 'Getting your island ready…' : pick.actionLabel}
+                </button>
+                {pick.footer}
+              </>
+            )}
+            {!pick && selStatus && onEnter && (
               <button
                 type="button"
                 onClick={() => {
@@ -441,7 +499,7 @@ export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLas
                 {sel.c.code === myCode ? 'Back to my community' : 'Visit this community'}
               </button>
             )}
-            {(!selStatus || selStatus.level === 0) && sel.c.code !== myCode && (
+            {!pick && onInvite && (!selStatus || selStatus.level === 0) && sel.c.code !== myCode && (
               <>
                 <p className="mt-2 text-sm text-slate-600">{sel.c.name} is not settled yet. Know someone who lives here?</p>
                 <button
@@ -454,6 +512,11 @@ export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLas
               </>
             )}
           </div>
+        </div>
+      )}
+      {pick?.intro && !sel && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto w-full max-w-sm">{pick.intro}</div>
         </div>
       )}
       {rankingOpen && (

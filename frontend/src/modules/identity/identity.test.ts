@@ -55,13 +55,13 @@ function setup(opts: { session?: { user: { email?: string } } | null; identity?:
 
 const LOOK: AvatarLook = { age: 2, skin: 4, hair: 6, hair_colour: 8, skirt: true, beard: false, glasses: true };
 
-describe('sign-in (requirement.md §6.1)', () => {
-  it('a first visit creates an anonymous account after the bot check, without any form', async () => {
+describe('sign-in (requirement.md v1.54 §5.1, §6.1)', () => {
+  it('a first visit makes no account before the player starts: the first-visit card, no bot check', async () => {
     const t = setup();
     await t.useStore.getState().init();
-    expect(t.captcha).toHaveBeenCalledTimes(1);
-    expect(t.auth.signInAnonymously).toHaveBeenCalledWith({ options: { captchaToken: 'token-1' } });
-    expect(t.useStore.getState().status).toBe('example'); // no profile yet → first-visit example
+    expect(t.useStore.getState().status).toBe('welcome');
+    expect(t.auth.signInAnonymously).not.toHaveBeenCalled();
+    expect(t.captcha).not.toHaveBeenCalled();
   });
 
   it('a returning visitor keeps their session: no new account, no bot check', async () => {
@@ -72,13 +72,10 @@ describe('sign-in (requirement.md §6.1)', () => {
     expect(t.useStore.getState()).toMatchObject({ status: 'ready', profile: { nickname: 'Snowy Moose', shirt: 3 } });
   });
 
-  it('a failed bot check shows an error with retry', async () => {
-    const t = setup();
-    t.captcha.mockRejectedValueOnce(new Error('The bot check failed. Please try again.'));
+  it('a session without a profile (left after "near me") shows the first-visit card again', async () => {
+    const t = setup({ session: { user: {} } });
     await t.useStore.getState().init();
-    expect(t.useStore.getState()).toMatchObject({ status: 'error', error: 'The bot check failed. Please try again.' });
-    await t.useStore.getState().init();
-    expect(t.useStore.getState().status).toBe('example');
+    expect(t.useStore.getState().status).toBe('welcome');
   });
 
   it('dev builds sign in as a seeded dev user only when asked (?devuser=1|2)', async () => {
@@ -92,23 +89,74 @@ describe('sign-in (requirement.md §6.1)', () => {
   });
 });
 
-describe('first visit and profile', () => {
-  it('example → setup → saved profile → ready', async () => {
+describe('first visit: start with a community (v1.54 §5.1)', () => {
+  it('starting makes the account after the bot check, a random villager with a suggested nickname, picks the community, then ready', async () => {
     const t = setup();
     await t.useStore.getState().init();
-    t.useStore.getState().continueToSetup();
-    expect(t.useStore.getState().status).toBe('setup');
+    const pick = vi.fn(async () => null);
+    expect(await t.useStore.getState().start(pick)).toBeNull();
+    expect(t.captcha).toHaveBeenCalledTimes(1);
+    expect(t.auth.signInAnonymously).toHaveBeenCalledWith({ options: { captchaToken: 'token-1' } });
+    const save = t.rpc.mock.calls.find((c) => c[0] === 'identity_save_profile')?.[1] as { p_nickname: string; p_shirt: number; p_look: AvatarLook };
+    expect(nicknameHint(save.p_nickname)).toBeNull();
+    expect(save.p_shirt).toBeGreaterThanOrEqual(0);
+    expect(save.p_shirt).toBeLessThan(SHIRT_COLORS.length);
+    expect(save.p_look).toEqual(expect.objectContaining({ age: expect.any(Number), skin: expect.any(Number) }));
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(t.useStore.getState().status).toBe('ready');
+  });
+
+  it('a session made by "near me" is reused: one bot check in total', async () => {
+    const t = setup();
+    await t.useStore.getState().init();
+    expect(await t.useStore.getState().ensureSession()).toBeNull();
+    await t.useStore.getState().start(async () => null);
+    expect(t.captcha).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed bot check or community pick returns to the card with the reason', async () => {
+    const t = setup();
+    await t.useStore.getState().init();
+    t.captcha.mockRejectedValueOnce(new Error('The bot check failed. Please try again.'));
+    expect(await t.useStore.getState().start(async () => null)).toBe('The bot check failed. Please try again.');
+    expect(t.useStore.getState().status).toBe('welcome');
+    expect(await t.useStore.getState().start(async () => 'You can move again on Jan 3.')).toBe('You can move again on Jan 3.');
+    expect(t.useStore.getState()).toMatchObject({ status: 'welcome', error: 'You can move again on Jan 3.' });
+  });
+
+  it('a refused nickname is replaced by another suggestion', async () => {
+    const t = setup();
+    let first = true;
+    t.rpc.mockImplementation(async (fn: string, args: Record<string, unknown>) => {
+      if (fn === 'identity_get_profile') return { data: me(), error: null };
+      if (fn === 'identity_save_profile') {
+        if (first) {
+          first = false;
+          return { data: { ok: false, problem: 'blocked' }, error: null };
+        }
+        return { data: { ok: true, ...me({ profile: { nickname: args.p_nickname as string, shirt: 0, look: null } }) }, error: null };
+      }
+      throw new Error(fn);
+    });
+    await t.useStore.getState().init();
+    expect(await t.useStore.getState().start(async () => null)).toBeNull();
+    expect(t.rpc.mock.calls.filter((c) => c[0] === 'identity_save_profile')).toHaveLength(2);
+  });
+});
+
+describe('profile', () => {
+  it('saving from the profile sheet changes the villager and nickname', async () => {
+    const t = setup({ session: { user: {} }, identity: me({ profile: { nickname: 'Jo', shirt: 0, look: null } }) });
+    await t.useStore.getState().init();
     expect(await t.useStore.getState().saveProfile('Snowy Moose 42', 4, LOOK)).toBeNull();
     expect(t.rpc).toHaveBeenCalledWith('identity_save_profile', { p_nickname: 'Snowy Moose 42', p_shirt: 4, p_look: LOOK });
     expect(t.useStore.getState()).toMatchObject({ status: 'ready', profile: { nickname: 'Snowy Moose 42', shirt: 4, look: LOOK } });
   });
 
   it('shows the server\'s reason when a nickname is not allowed', async () => {
-    const t = setup({ save: { ok: false, problem: 'blocked' } });
+    const t = setup({ session: { user: {} }, identity: me({ profile: { nickname: 'Jo', shirt: 0, look: null } }), save: { ok: false, problem: 'blocked' } });
     await t.useStore.getState().init();
-    t.useStore.getState().continueToSetup();
     expect(await t.useStore.getState().saveProfile('Admin', 1, LOOK)).toBe('Please choose a different nickname.');
-    expect(t.useStore.getState().status).toBe('setup');
   });
 
   it('"What changed since yesterday" is marked seen once per account per day', async () => {

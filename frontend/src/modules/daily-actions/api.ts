@@ -98,16 +98,27 @@ export interface ServerCommunityState {
   changes: ServerChanges;
   /** Today's real actions, newest first (at most 20), for the villagers' replay. */
   today_actions: { nickname: string; building_key: string; title: string }[];
-  /** `member`: I play in this community; `pending`: my help here counts once I am verified (§6.3); `house_slot`: my house here. */
-  me: { member: boolean; pending: boolean; energy_max: number; energy_left: number; house_slot: number | null } | null;
+  /**
+   * `member`: this is my community; `visitor`: I am a Visitor here (v1.54 §6.3: my help counts like
+   * everyone's, within the daily visitor help limit, `visitor_help_left`); `house_slot`: my house here.
+   */
+  me: {
+    member: boolean;
+    visitor: boolean;
+    visitor_help_left: number | null;
+    energy_max: number;
+    energy_left: number;
+    house_slot: number | null;
+  } | null;
 }
 
 export interface ServerMe {
   calgary_day: string;
   next_day_start: string;
-  /** Where I play: my verified community, or my candidate while verifying (then `pending`). */
+  /** My community (where I play), and whether I am a Visitor there (v1.54 §6.3). */
   community_id: string | null;
-  pending: boolean;
+  visitor: boolean;
+  visitor_help_left: number | null;
   energy_max: number;
   energy_left: number;
 }
@@ -118,6 +129,7 @@ export type ActionStatus =
       status: 'rejected';
       reason:
         | 'no_energy'
+        | 'visitor_limit'
         | 'not_member'
         | 'other_community'
         | 'project_not_active'
@@ -129,6 +141,8 @@ export type ActionStatus =
 export interface ServerSubmitResult {
   calgary_day: string;
   next_day_start: string;
+  visitor?: boolean;
+  visitor_help_left?: number | null;
   energy_max: number;
   energy_left: number;
   results: (ActionStatus & { id: string })[];

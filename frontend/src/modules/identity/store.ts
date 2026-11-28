@@ -1,21 +1,26 @@
 /**
- * Identity session (requirement.md §6.1): an anonymous account on the first visit (after a
- * Turnstile check), the first-visit example and profile setup, optional Google linking.
+ * Identity session (requirement.md v1.54 §5.1, §6.1): no account until the player starts with a
+ * community (or asks for "near me"); then an anonymous account after a Turnstile check and a
+ * random villager look with the suggested nickname (no form). Optional Google linking.
  * Dependencies are injected so the flow can be tested with fakes.
  */
-import type { AvatarLook } from '../common';
+import { randomLook, type AvatarLook } from '../common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { create } from 'zustand';
 import { identityApi, type Profile, type ServerIdentity } from './api';
 import { isDevSession, signInDevUser, type DevUser } from './devSession';
-import { NICKNAME_MESSAGES } from './nickname';
+import { NICKNAME_MESSAGES, suggestNickname } from './nickname';
+import { SHIRT_COLORS } from './shirts';
 
-export type IdentityStatus = 'loading' | 'no-config' | 'example' | 'setup' | 'ready' | 'error';
+/** welcome = the first-visit card (no profile yet); starting = creating the account and villager. */
+export type IdentityStatus = 'loading' | 'no-config' | 'welcome' | 'starting' | 'ready' | 'error';
 
 export interface IdentityDeps {
   getClient: () => SupabaseClient | null;
   /** One Turnstile token (single use). */
   captcha: () => Promise<string>;
+  /** Random numbers for the first villager and nickname (tests pass a fixed one). */
+  random?: () => number;
   /** Dev builds only: sign in as a seeded dev user instead of anonymously. */
   devUser: DevUser | null;
   /** Where Google sends the player back (the app's URL). */
@@ -29,8 +34,13 @@ export interface IdentityState {
   profile: Profile | null;
   changesSeenToday: boolean;
   init: () => Promise<void>;
-  /** First visit: example seen → profile setup. */
-  continueToSetup: () => void;
+  /** Makes sure there is a (anonymous) session; returns an error message or null. */
+  ensureSession: () => Promise<string | null>;
+  /**
+   * First visit: account (if needed), a random villager and nickname, then `then` (the app picks
+   * the community there) before the game starts. Returns an error message or null.
+   */
+  start: (then?: () => Promise<string | null>) => Promise<string | null>;
   /** Returns an error message to show, or null when saved. */
   saveProfile: (nickname: string, shirt: number, look: AvatarLook) => Promise<string | null>;
   markChangesSeen: () => void;
@@ -67,22 +77,59 @@ export function createIdentityStore(deps: IdentityDeps) {
             if (!(await isDevSession(c, deps.devUser))) await signInDevUser(c, deps.devUser, await deps.captcha());
           } else {
             const { data } = await c.auth.getSession();
-            if (!data.session) {
-              const { error } = await c.auth.signInAnonymously({ options: { captchaToken: await deps.captcha() } });
-              if (error) throw new Error(error.message);
-            }
+            // No account yet: the first-visit card; the account is made when the player starts.
+            if (!data.session) return set({ status: 'welcome' });
           }
           const me = await identityApi.getProfile(c);
           apply(me);
-          // No profile yet = first visit: the finished example, then setup (§5.1).
-          set({ status: me.profile ? 'ready' : 'example' });
+          set({ status: me.profile ? 'ready' : 'welcome' });
         } catch (e) {
           set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
         }
       },
 
-      continueToSetup() {
-        if (get().status === 'example') set({ status: 'setup' });
+      async ensureSession() {
+        try {
+          const c = client();
+          const { data } = await c.auth.getSession();
+          if (data.session) return null;
+          const { error } = await c.auth.signInAnonymously({ options: { captchaToken: await deps.captcha() } });
+          return error ? error.message : null;
+        } catch (e) {
+          return e instanceof Error ? e.message : String(e);
+        }
+      },
+
+      async start(then) {
+        if (get().status === 'starting') return null;
+        set({ status: 'starting', error: null });
+        const fail = (message: string) => {
+          set({ status: 'welcome', error: message });
+          return message;
+        };
+        try {
+          const signIn = await get().ensureSession();
+          if (signIn) return fail(signIn);
+          const c = client();
+          if (!get().profile) {
+            const me = await identityApi.getProfile(c);
+            apply(me);
+          }
+          // A random villager and the suggested nickname (§5.1); a rare refused nickname tries again.
+          const random = deps.random ?? Math.random;
+          for (let tries = 0; !get().profile && tries < 5; tries++) {
+            const r = await identityApi.saveProfile(c, suggestNickname(random), Math.floor(random() * SHIRT_COLORS.length), randomLook(random));
+            if (r.ok) apply(r);
+            else if (r.problem !== 'blocked' && r.problem !== 'characters') return fail(SAVE_MESSAGES[r.problem]);
+          }
+          if (!get().profile) return fail('Could not make your villager. Please try again.');
+          const after = then ? await then() : null;
+          if (after) return fail(after);
+          set({ status: 'ready' });
+          return null;
+        } catch (e) {
+          return fail(e instanceof Error ? e.message : String(e));
+        }
       },
 
       async saveProfile(nickname, shirt, look) {

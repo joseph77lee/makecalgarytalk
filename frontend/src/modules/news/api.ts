@@ -6,8 +6,10 @@ import { isCanPost, isPost, type CanPost, type Post } from '../posts';
 export interface Newspaper {
   calgary_day: string;
   community: string;
-  /** `welcome_sign`: the community has no Welcome sign yet (newspaper locked). */
+  /** Always null since v1.54 (the newspaper is open from the first day); kept for older servers. */
   locked: 'welcome_sign' | null;
+  /** Whether I am a Verified Resident of this community (Thanks, today's question and posting, §14). */
+  resident: boolean;
   announcements: { title: string; body: string }[];
   lines: { icon: string; text: string }[];
   /** Local news written by residents (newest first). */
@@ -29,6 +31,7 @@ export function assertNewspaper(v: unknown): asserts v is Newspaper {
     isText(o.calgary_day) &&
     isText(o.community) &&
     (o.locked === null || o.locked === 'welcome_sign') &&
+    typeof o.resident === 'boolean' &&
     Array.isArray(o.announcements) &&
     o.announcements.every((a) => isText(a?.title) && isText(a?.body)) &&
     Array.isArray(o.lines) &&

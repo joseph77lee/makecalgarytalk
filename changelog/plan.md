@@ -12,6 +12,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-11-27 — v2.12
+**Changed:** M28 🟦 → 🟨 Ready for playtest (header, table row, heading); in-scope items and DoD test/screen items ticked with what was checked; M28 Handoff note.
+
+**Why:** M28 implemented (six migrations, frontend first visit, verify chip, change my community, visitor limit, open newspaper, admin dashboard), DB tests (644) and frontend tests (1288) pass, screen-checked at phone size.
+
+**Previous (verbatim):**
+- `| Plan version | v2.11 |`
+- `| Current module | M28 First Visit & Open Residency 🟦, then M16 Deploy & Playtest |`
+- `| M28 | First Visit & Open Residency | BE + FE | | M27 | 🟦 |`
+- `### M28 — First Visit & Open Residency 🟦`
+- every M28 checkbox was `- [ ]`; no Handoff note
+
 ### 2026-11-27 — v2.11
 **Changed:** New module **M28 First Visit & Open Residency** 🟦 before M16 (table row, section with scope and Definition of Done); M16 now depends on M28. Header: version, based on `requirement.md` v1.54, current module M28. The "Open before M16" note is replaced by a shorter one: the review is done; the starter checklist and the M16 account questions stay open.
 

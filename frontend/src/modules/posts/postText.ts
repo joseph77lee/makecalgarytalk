@@ -42,7 +42,7 @@ export function cannotPostText(c: CanPost): string | null {
     case 'not_signed_in':
       return 'Become a Verified Resident to post local news here.';
     case 'not_verified':
-      return 'Posts open once you are a Verified Resident. Until then, answer today\'s question!';
+      return 'Posts, Thanks and today\'s question open once you are a Verified Resident (🏠 Verify I live here).';
     case 'locked':
       return 'Posts open once the Welcome sign is built.';
     case 'daily_limit':
