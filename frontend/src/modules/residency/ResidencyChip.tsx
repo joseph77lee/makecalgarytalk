@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useResidency } from './liveStore';
 import { MessageLine } from './MessageLine';
@@ -13,9 +13,21 @@ export function ResidencyChip() {
   const status = useResidency((s) => s.status);
   const switchOffer = useResidency((s) => s.switchOffer);
   const [open, setOpen] = useState(false);
+  // A successful check closes the sheet; its result shows under the chip for a few seconds.
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 4000);
+    return () => clearTimeout(t);
+  }, [note]);
   const label = status && chipLabel(status);
   return (
-    <>
+    <span className="relative">
+      {note && !open && (
+        <p role="status" className="pointer-events-none absolute left-1/2 top-full z-10 mt-1 w-max max-w-[18rem] -translate-x-1/2 rounded-2xl bg-emerald-50/95 px-3 py-1.5 text-center text-xs text-emerald-800 shadow-sm">
+          {note}
+        </p>
+      )}
       {label && (
         <button
           type="button"
@@ -26,13 +38,22 @@ export function ResidencyChip() {
           {label}
         </button>
       )}
-      {open && label && createPortal(<VerifySheet onClose={() => setOpen(false)} />, document.body)}
+      {open && label && createPortal(
+        <VerifySheet
+          onClose={() => setOpen(false)}
+          onDone={() => {
+            setNote(useResidency.getState().message?.text ?? null);
+            setOpen(false);
+          }}
+        />,
+        document.body,
+      )}
       {switchOffer && createPortal(<SwitchQuestion />, document.body)}
-    </>
+    </span>
   );
 }
 
-function VerifySheet({ onClose }: { onClose: () => void }) {
+function VerifySheet({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const status = useResidency((s) => s.status);
   const checking = useResidency((s) => s.checking);
   const message = useResidency((s) => s.message);
@@ -77,11 +98,17 @@ function VerifySheet({ onClose }: { onClose: () => void }) {
         {c?.checked_today && <p className="mb-2 text-xs text-slate-500">Today is counted. Come back on another day.</p>}
         <button
           type="button"
-          onClick={() => void checkIn()}
-          disabled={checking}
-          className="w-full rounded-2xl bg-emerald-500 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+          onClick={() =>
+            void checkIn().then(() => {
+              // Counted or verified: close; problems and the switch question stay readable.
+              const s = useResidency.getState();
+              if (s.message?.tone === 'ok' && !s.switchOffer) onDone();
+            })
+          }
+          disabled={checking || !!c?.checked_today}
+          className="w-full rounded-2xl bg-emerald-500 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-500"
         >
-          {checking ? 'Checking your location…' : `🏠 I'm at home in ${c?.name ?? 'my community'}`}
+          {checking ? 'Checking your location…' : c?.checked_today ? '✓ Today is counted' : `🏠 I'm at home in ${c?.name ?? 'my community'}`}
         </button>
         <MessageLine message={message} />
         {moving && (
