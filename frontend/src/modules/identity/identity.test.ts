@@ -15,21 +15,27 @@ const me = (patch: Partial<ServerIdentity> = {}): ServerIdentity => ({
   ...patch,
 });
 
-function setup(opts: { session?: { user: { email?: string } } | null; identity?: ServerIdentity; save?: unknown; devUser?: IdentityDeps['devUser']; linkError?: string } = {}) {
+function setup(opts: { session?: { user: { email?: string } } | null; identity?: ServerIdentity; save?: unknown; devUser?: IdentityDeps['devUser']; linkError?: string; userError?: { status: number; message: string } } = {}) {
+  let userError = opts.userError ?? null;
   let session = opts.session ?? null;
   let identity = opts.identity ?? me();
   const auth = {
     getSession: vi.fn(async () => ({ data: { session } })),
+    getUser: vi.fn(async () => (userError ? { data: { user: null }, error: userError } : { data: { user: session?.user ?? null }, error: null })),
     signInAnonymously: vi.fn(async (...args: unknown[]) => {
       void args;
       session = { user: {} };
+      userError = null;
       return { error: null };
     }),
     signInWithPassword: vi.fn(async (a: { email: string }) => {
       session = { user: { email: a.email } };
       return { error: null };
     }),
-    signOut: vi.fn(async () => ({ error: null })),
+    signOut: vi.fn(async () => {
+      session = null;
+      return { error: null };
+    }),
     linkIdentity: vi.fn(async () => ({ error: opts.linkError ? { message: opts.linkError } : null })),
     signInWithOAuth: vi.fn(async () => ({ error: null })),
   };
@@ -104,6 +110,24 @@ describe('first visit: start with a community (v1.54 §5.1)', () => {
     expect(save.p_look).toEqual(expect.objectContaining({ age: expect.any(Number), skin: expect.any(Number) }));
     expect(pick).toHaveBeenCalledTimes(1);
     expect(t.useStore.getState().status).toBe('ready');
+  });
+
+  it('a saved session of a deleted account is dropped on this device and a new account is made', async () => {
+    const t = setup({ session: { user: {} }, userError: { status: 403, message: 'User from sub claim in JWT does not exist' } });
+    await t.useStore.getState().init();
+    expect(t.useStore.getState().status).toBe('welcome');
+    expect(await t.useStore.getState().start(async () => null)).toBeNull();
+    expect(t.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(t.auth.signInAnonymously).toHaveBeenCalledTimes(1);
+    expect(t.useStore.getState().status).toBe('ready');
+  });
+
+  it('a network problem while checking the saved session keeps it (no new account)', async () => {
+    const t = setup({ session: { user: {} }, userError: { status: 0, message: 'Failed to fetch' } });
+    await t.useStore.getState().init();
+    expect(await t.useStore.getState().start(async () => null)).toBeNull();
+    expect(t.auth.signOut).not.toHaveBeenCalled();
+    expect(t.auth.signInAnonymously).not.toHaveBeenCalled();
   });
 
   it('a session made by "near me" is reused: one bot check in total', async () => {

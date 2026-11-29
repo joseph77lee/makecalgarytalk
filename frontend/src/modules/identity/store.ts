@@ -12,6 +12,22 @@ import { isDevSession, signInDevUser, type DevUser } from './devSession';
 import { NICKNAME_MESSAGES, suggestNickname } from './nickname';
 import { SHIRT_COLORS } from './shirts';
 
+/**
+ * True when the saved session belongs to an account that still exists. A session left from a
+ * deleted account (or a reset database) is dropped on this device so a new account can be made;
+ * a network problem keeps it. Checked only before making an account, not on every load.
+ */
+async function liveSession(c: SupabaseClient): Promise<boolean> {
+  const { data } = await c.auth.getSession();
+  if (!data.session) return false;
+  const { error } = await c.auth.getUser();
+  if (error && [401, 403, 404].includes(error.status ?? 0)) {
+    await c.auth.signOut({ scope: 'local' });
+    return false;
+  }
+  return true;
+}
+
 /** welcome = the first-visit card (no profile yet); starting = creating the account and villager. */
 export type IdentityStatus = 'loading' | 'no-config' | 'welcome' | 'starting' | 'ready' | 'error';
 
@@ -91,8 +107,7 @@ export function createIdentityStore(deps: IdentityDeps) {
       async ensureSession() {
         try {
           const c = client();
-          const { data } = await c.auth.getSession();
-          if (data.session) return null;
+          if (await liveSession(c)) return null;
           const { error } = await c.auth.signInAnonymously({ options: { captchaToken: await deps.captcha() } });
           return error ? error.message : null;
         } catch (e) {
