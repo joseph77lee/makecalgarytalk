@@ -238,6 +238,20 @@ describe('residency store', () => {
     expect(t.rpc).toHaveBeenCalledWith('residency_check_location', { p_lat: 50.8952, p_lon: -113.929, p_accuracy: 20 });
     expect(t.useStore.getState().status?.my_community?.days).toBe(2);
     expect(t.useStore.getState().message?.tone).toBe('ok');
+    expect(t.useStore.getState().notice).toMatch(/day 2 of 3/);
+  });
+  it('an automatic check on the third day announces the verification (the chip shows the notice)', async () => {
+    const t = setup({ status: verifying(2), granted: true, check: check('verified', verified()) });
+    await t.useStore.getState().init();
+    expect(t.useStore.getState().notice).toMatch(/Welcome home/);
+    t.useStore.getState().clearNotice();
+    expect(t.useStore.getState().notice).toBeNull();
+  });
+  it('a check from the chip leaves no notice (its sheet shows the result)', async () => {
+    const t = setup({ status: verifying(1), check: check('counted', verifying(2)) });
+    await t.useStore.getState().init();
+    await t.useStore.getState().checkIn();
+    expect(t.useStore.getState().notice).toBeNull();
   });
   it('an automatic check that fails says nothing (the chip never pops up by itself)', async () => {
     const t = setup({ status: verifying(1), granted: true, position: { ok: false, problem: 'timeout' } });

@@ -13,11 +13,12 @@ export function ResidencyChip() {
   const status = useResidency((s) => s.status);
   const switchOffer = useResidency((s) => s.switchOffer);
   const [open, setOpen] = useState(false);
-  // A successful check closes the sheet; its result shows under the chip for a few seconds.
-  const [note, setNote] = useState<string | null>(null);
+  // A check that counted a day or verified shows under the chip for a few seconds: an automatic
+  // check on open (§6.3) or a successful check from the sheet (which then closes).
+  const note = useResidency((s) => s.notice);
   useEffect(() => {
     if (!note) return;
-    const t = setTimeout(() => setNote(null), 4000);
+    const t = setTimeout(() => useResidency.getState().clearNotice(), 4000);
     return () => clearTimeout(t);
   }, [note]);
   const label = status && chipLabel(status);
@@ -42,7 +43,7 @@ export function ResidencyChip() {
         <VerifySheet
           onClose={() => setOpen(false)}
           onDone={() => {
-            setNote(useResidency.getState().message?.text ?? null);
+            useResidency.setState({ notice: useResidency.getState().message?.text ?? null });
             setOpen(false);
           }}
         />,

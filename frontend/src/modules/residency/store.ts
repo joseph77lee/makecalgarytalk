@@ -32,6 +32,8 @@ export interface ResidencyState {
   message: Message | null;
   /** "You are in <community>. Make it your community?" after a check from another community. */
   switchOffer: CommunityRef | null;
+  /** Result of an automatic check that counted a day or verified; the chip shows it briefly. */
+  notice: string | null;
   init: () => Promise<void>;
   /** Verification check in my community (the chip, or automatically on open). */
   checkIn: (opts?: { auto?: boolean }) => Promise<void>;
@@ -43,6 +45,7 @@ export interface ResidencyState {
   declineSwitch: () => void;
   cancelMove: () => Promise<void>;
   clearMessage: () => void;
+  clearNotice: () => void;
 }
 
 /** Statuses that still check location (a Visitor in my community, or moving). */
@@ -65,6 +68,7 @@ export function createResidencyStore(deps: ResidencyDeps) {
     checking: false,
     message: null,
     switchOffer: null,
+    notice: null,
 
     async init() {
       try {
@@ -95,7 +99,8 @@ export function createResidencyStore(deps: ResidencyDeps) {
         }
         // Automatic checks only speak when something happened (a day counted, verified).
         const speak = !opts?.auto || res.result === 'counted' || res.result === 'verified';
-        set({ status: res, message: speak ? checkResultMessage(res) : null });
+        const message = speak ? checkResultMessage(res) : null;
+        set({ status: res, message, notice: opts?.auto && message ? message.text : null });
       } catch (e) {
         set({ message: opts?.auto ? null : { tone: 'warn', text: `Could not check your location: ${errorText(e)}` } });
       } finally {
@@ -167,6 +172,10 @@ export function createResidencyStore(deps: ResidencyDeps) {
 
     clearMessage() {
       set({ message: null });
+    },
+
+    clearNotice() {
+      set({ notice: null });
     },
   }));
 }
