@@ -5,7 +5,7 @@ import { playSound } from '../sound';
 import { useNews } from './liveStore';
 import { yesterdayLabel } from './newsText';
 
-/** The community newspaper (requirement.md v1.49 §11): announcements, yesterday's news, local news, board — all from the Welcome sign. */
+/** The community newspaper (requirement.md v1.54 §11): announcements, yesterday's news, local news, board; open to everyone from the first day. */
 export function NewspaperPanel() {
   const open = useNews((s) => s.open);
   const loading = useNews((s) => s.loading);
@@ -53,14 +53,16 @@ export function NewspaperPanel() {
                 </div>
               )}
 
-              {paper.locked ? (
-                <div className="rounded-2xl bg-white p-4 text-center ring-1 ring-slate-200">
+              {paper.lines.length === 0 && paper.posts.length === 0 && (
+                <div className="mb-4 rounded-2xl bg-white p-4 text-center ring-1 ring-slate-200" data-testid="first-edition">
                   <p className="text-2xl" aria-hidden>
-                    🔒
+                    📰
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-slate-700">Build the Welcome sign to open the community newspaper.</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-700">{paper.community}'s newspaper is waiting for its first neighbours.</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Verified Residents can write local news here.</p>
                 </div>
-              ) : (
+              )}
+              {(
                 <>
                   <h3 className="mb-2 font-serif text-lg font-bold text-slate-900">Neighbours ({yesterdayLabel(paper.calgary_day)})</h3>
                   {paper.lines.length > 0 ? (
@@ -84,7 +86,12 @@ export function NewspaperPanel() {
                   )}
 
                   <h3 className="mb-2 mt-5 font-serif text-lg font-bold text-slate-900">Local news</h3>
-                  <LocalNews posts={paper.posts} canPost={paper.can_post} onChanged={() => communityId && void show(communityId, { quiet: true })} />
+                  <LocalNews
+                    posts={paper.posts}
+                    canPost={paper.can_post}
+                    canThank={paper.resident}
+                    onChanged={() => communityId && void show(communityId, { quiet: true })}
+                  />
                 </>
               )}
 

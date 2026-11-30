@@ -1,13 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 import { assertNewspaper, type Newspaper } from './api';
-import { newsBuildingKeys, newsReady, opensNews, yesterdayLabel } from './newsText';
+import { newsBuildingKeys, opensNews, yesterdayLabel } from './newsText';
 import { createNewsStore } from './store';
 
 const paper = (patch: Partial<Newspaper> = {}): Newspaper => ({
   calgary_day: '2026-12-02',
   community: 'Mahogany',
   locked: null,
+  resident: false,
   announcements: [{ title: 'Maintenance Sunday', body: '' }],
   lines: [{ icon: '👋', text: '2 new neighbours joined yesterday: A and B. Welcome!' }],
   posts: [{ id: 'p1', kind: 'event', body: 'Skating Saturday', nickname: 'Maple Fox', days_ago: 1, thanks: 2, mine: false, thanked: false, reported: false }],
@@ -30,8 +31,6 @@ describe('newspaper texts', () => {
     expect(opensNews('gateway-arch')).toBe(false);
     expect(opensNews('warming-hut')).toBe(false);
     expect(newsBuildingKeys(['welcome-sign', 'community-hall'])).toEqual(['community-hall']);
-    expect(newsReady(['fire-pit'])).toBe(false);
-    expect(newsReady(['welcome-sign'])).toBe(true);
   });
 });
 

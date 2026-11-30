@@ -2,7 +2,7 @@
 -- short pools), who answers, one final answer per Calgary day, counts without names, newspaper
 -- result, active days, permissions (requirement.md v1.49 §14, §14.1).
 begin;
-select plan(48);
+select plan(49);
 
 delete from questions.answers;
 delete from questions.days;
@@ -100,17 +100,19 @@ delete from questions.questions;
 insert into questions.questions select * from kept;
 
 -- Who answers ------------------------------------------------------------------------------------
--- 1, 2: Mahogany residents; 3: Auburn Bay resident; 4: verifying in Mahogany; 5: no community.
+-- 1, 2: Mahogany residents; 3: Auburn Bay resident; 4: picked Mahogany, not verified (a Visitor, v1.54); 5: no community.
 select pg_temp.verify(1, 'MAH', '2026-11-20');
 select pg_temp.verify(2, 'MAH', '2026-11-20');
 select pg_temp.verify(3, 'AUB', '2026-11-20');
+select residency.choose_community_at(pg_temp.u(4), pg_temp.c('MAH'), pg_temp.noon('2026-12-02')) ->> 'ok';
 insert into residency.check_ins (user_id, community_id, calgary_day) values (pg_temp.u(4), pg_temp.c('MAH'), '2026-12-02');
 select is(pg_temp.today('MAH', pg_temp.noon('2026-12-02')) -> 'question' ->> 'id', pg_temp.today('AUB', pg_temp.noon('2026-12-02')) -> 'question' ->> 'id',
   'the same question in every community');
 select is(pg_temp.today('MAH', pg_temp.noon('2026-12-02'), 1) - 'question' - 'calgary_day',
   '{"can_answer": true, "reason": null, "answered": null, "counts": null}'::jsonb, 'a resident can answer; no counts before answering');
 select is(pg_temp.answer(1, 2, pg_temp.noon('2026-12-02')), 'ok', 'a Verified Resident answers');
-select is(pg_temp.answer(4, 2, pg_temp.noon('2026-12-02')), 'ok', 'a player still verifying answers too');
+select is(pg_temp.answer(4, 2, pg_temp.noon('2026-12-02')), 'not_resident', 'a player still verifying (a Visitor) cannot answer (v1.54)');
+select is(pg_temp.today('MAH', pg_temp.noon('2026-12-02'), 4) ->> 'reason', 'not_resident', 'and reads the question and counts only');
 select is(pg_temp.answer(5, 1, pg_temp.noon('2026-12-02')), 'not_resident', 'a player with no community cannot answer');
 select is(pg_temp.answer(2, 9, pg_temp.noon('2026-12-02')), 'choice', 'only one of the choices');
 select is(pg_temp.answer(1, 2, pg_temp.noon('2026-12-02')), 'ok', 'the same answer again is fine (idempotent)');
@@ -119,7 +121,7 @@ select is((select count(*)::int from questions.answers where user_id = pg_temp.u
 select is(pg_temp.today('MAH', pg_temp.noon('2026-12-02'), 3) - 'question' - 'calgary_day' - 'counts',
   '{"can_answer": false, "reason": "other_community", "answered": null}'::jsonb, 'residents of another community cannot answer here');
 select is(questions.answer_at(pg_temp.u(3), 1, pg_temp.noon('2026-12-02')) ->> 'ok', 'true', 'their answer goes to their own community');
-select is(pg_temp.today('MAH', pg_temp.noon('2026-12-02'), 1) -> 'counts' -> 'total', '2'::jsonb,
+select is(pg_temp.today('MAH', pg_temp.noon('2026-12-02'), 1) -> 'counts' -> 'total', '1'::jsonb,
   'counts are per community (the Auburn Bay answer is not in Mahogany''s)');
 select is(pg_temp.today('MAH', pg_temp.noon('2026-12-02'), 3) ->> 'reason', 'answered', 'an Auburn Bay resident who answered sees Mahogany''s counts read-only');
 select is(pg_temp.today('MAH', pg_temp.noon('2026-12-02'), 5) ->> 'reason', 'not_resident', 'players without a community read only');
@@ -135,8 +137,8 @@ select isnt(pg_temp.today('MAH', common.calgary_day_start('2026-12-03')) -> 'que
   pg_temp.today('MAH', common.calgary_day_start('2026-12-03') - interval '1 minute') -> 'question' ->> 'id', 'and a new question');
 
 -- Yesterday's result for the newspaper; answering is not an active day
-select is(questions.yesterday_at(pg_temp.c('MAH'), pg_temp.noon('2026-12-03')) -> 'counts' -> 'total', '3'::jsonb, 'yesterday''s result: how many neighbours answered');
-select is(jsonb_path_query_array(questions.yesterday_at(pg_temp.c('MAH'), pg_temp.noon('2026-12-03')), '$.counts.choices[0 to 1]'), '[1, 2]'::jsonb, 'and how many chose each');
+select is(questions.yesterday_at(pg_temp.c('MAH'), pg_temp.noon('2026-12-03')) -> 'counts' -> 'total', '2'::jsonb, 'yesterday''s result: how many neighbours answered');
+select is(jsonb_path_query_array(questions.yesterday_at(pg_temp.c('MAH'), pg_temp.noon('2026-12-03')), '$.counts.choices[0 to 1]'), '[1, 1]'::jsonb, 'and how many chose each');
 select is(questions.yesterday_at(pg_temp.c('ACA'), pg_temp.noon('2026-12-03')), null, 'no result where nobody answered');
 select is(gamecore.active_days(pg_temp.u(1), '2026-12-03'), 0, 'a question-only day is not an active day');
 

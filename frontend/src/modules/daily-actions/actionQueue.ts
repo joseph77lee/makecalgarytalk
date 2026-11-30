@@ -101,6 +101,7 @@ export function syncEnergy(q: QueueState, energyLeft: number, energyMax: number,
 
 export const REJECT_MESSAGES: Record<RejectReason, string> = {
   no_energy: "You're out of energy for today.",
+  visitor_limit: "Today's visitor help here is full. Thanks! 🏠 Verified Residents can always help.",
   project_not_active: 'That project was just finished!',
   not_member: 'Find your community first.',
   other_community: 'You can only help your own community.',

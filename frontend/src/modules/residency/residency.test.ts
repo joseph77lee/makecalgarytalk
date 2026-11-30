@@ -4,7 +4,7 @@ import { assertResidency, type CheckResponse, type ServerResidency } from './api
 import { devLocationFromSearch, pointInside } from './devLocation';
 import { getPosition, roundPosition, type LocationResult } from './geolocation';
 import { createResidencyStore, needsCheckIn } from './store';
-import { checkResultMessage, chipLabel, formatDay, moveAvailability, progressText } from './text';
+import { checkResultMessage, chipLabel, chooseProblemMessage, formatDay, moveAvailability, progressText, switchQuiet } from './text';
 
 const MAH = { id: 'c-mah', name: 'Mahogany' };
 const DNC = { id: 'c-dnc', name: 'Downtown Commercial Core' };
@@ -13,16 +13,31 @@ const status = (patch: Partial<ServerResidency> = {}): ServerResidency => ({
   calgary_day: '2026-12-01',
   status: 'new',
   community: null,
-  candidate: null,
+  my_community: null,
   play_community: null,
-  pending: false,
+  visitor: false,
   move: null,
   can_move: { allowed: false, reason: 'not_verified' },
   checks_left: 20,
   ...patch,
 });
+/** A Visitor of Mahogany with `days` verification days. */
 const verifying = (days: number, patch: Partial<ServerResidency> = {}) =>
-  status({ status: 'verifying', candidate: { ...MAH, days, needed: 3, checked_today: true }, play_community: MAH, pending: true, ...patch });
+  status({
+    status: 'verifying',
+    my_community: { ...MAH, since: '2026-12-01', visitor: true, days, needed: 3, checked_today: true },
+    play_community: MAH,
+    visitor: true,
+    ...patch,
+  });
+const verified = () =>
+  status({
+    status: 'verified',
+    community: { ...MAH, verified_on: '2026-11-01' },
+    my_community: { ...MAH, since: '2026-11-01', visitor: false, days: null, needed: 3, checked_today: null },
+    play_community: MAH,
+    can_move: { allowed: true, free_correction: false },
+  });
 const check = (result: CheckResponse['result'], s: ServerResidency, checked: CheckResponse['checked_community'] = MAH): CheckResponse => ({
   ...s,
   result,
@@ -33,12 +48,14 @@ describe('residency API checks', () => {
   it('accepts every status shape the server sends', () => {
     expect(() => assertResidency(status())).not.toThrow();
     expect(() => assertResidency(verifying(2))).not.toThrow();
+    expect(() => assertResidency(verified())).not.toThrow();
     expect(() =>
       assertResidency(
         status({
           status: 'moving',
           community: { ...MAH, verified_on: '2026-11-01' },
-          candidate: { ...DNC, days: 1, needed: 3, checked_today: false },
+          my_community: { ...DNC, since: '2026-12-01', visitor: true, days: 1, needed: 3, checked_today: false },
+          visitor: true,
           move: { started_on: '2026-12-01', last_day: '2026-12-07', free_correction: false },
           can_move: { allowed: false, reason: 'moving' },
         }),
@@ -48,7 +65,8 @@ describe('residency API checks', () => {
   it('rejects broken responses', () => {
     expect(() => assertResidency(null)).toThrow(/residency/);
     expect(() => assertResidency({ ...status(), status: 'resident' })).toThrow();
-    expect(() => assertResidency({ ...status(), candidate: { ...MAH, days: '1', needed: 3, checked_today: true } })).toThrow();
+    expect(() => assertResidency({ ...status(), my_community: { ...MAH, since: '2026-12-01', visitor: 'yes', days: 1, needed: 3 } })).toThrow();
+    expect(() => assertResidency({ ...status(), visitor: undefined })).toThrow();
     expect(() => assertResidency({ ...status(), can_move: {} })).toThrow();
     expect(() => assertResidency({ ...status(), checks_left: 1.5 })).toThrow();
   });
@@ -103,69 +121,87 @@ describe('residency texts', () => {
     expect(formatDay('2027-01-31')).toBe('Jan 31');
   });
   it('describes verification and move progress', () => {
-    expect(progressText(verifying(1))).toBe('Mahogany: day 1 of 3. Open the app there on 2 more days within a week.');
+    expect(progressText(verifying(1))).toBe('Mahogany: day 1 of 3. Open the game at home on 2 more days within a week.');
     expect(progressText(verifying(2))).toMatch(/on 1 more day within a week/);
     expect(
       progressText(
         status({
           status: 'moving',
-          candidate: { ...DNC, days: 2, needed: 3, checked_today: true },
+          my_community: { ...DNC, since: '2026-12-01', visitor: true, days: 2, needed: 3, checked_today: true },
           move: { started_on: '2026-12-01', last_day: '2026-12-07', free_correction: false },
         }),
       ),
-    ).toBe('Downtown Commercial Core: day 2 of 3. Check in on 1 more day by Dec 7.');
+    ).toBe('Downtown Commercial Core: day 2 of 3. Open the game there on 1 more day by Dec 7.');
     expect(progressText(status())).toBeNull();
+    expect(progressText(verified())).toBeNull();
   });
   it('explains every check result', () => {
-    expect(checkResultMessage(check('counted', verifying(1))).text).toBe(
-      'Checked in from Mahogany: day 1 of 3. 2 more days to become a Verified Resident.',
-    );
-    expect(checkResultMessage(check('counted', verifying(2), DNC)).text).toBe(
-      'Checked in from Downtown Commercial Core. Mahogany has more days, so you keep playing there.',
-    );
-    expect(checkResultMessage(check('verified', status({ status: 'verified', community: { ...MAH, verified_on: '2026-12-01' } }))).text).toMatch(
-      /Verified Resident of Mahogany/,
-    );
-    for (const r of ['not_needed', 'limit', 'inaccurate', 'no_community', 'current_community'] as const) {
-      const m = checkResultMessage(check(r, status(), null));
+    expect(checkResultMessage(check('counted', verifying(1))).text).toBe('Verified from Mahogany: day 1 of 3. 2 more days to become a Verified Resident.');
+    expect(checkResultMessage(check('verified', verified())).text).toBe('Welcome home, Mahogany resident! Your house is on the island now.');
+    expect(checkResultMessage(check('found', status())).text).toBe('You are in Mahogany.');
+    for (const r of ['not_needed', 'limit', 'inaccurate', 'no_community', 'current_community', 'other_community'] as const) {
+      const m = checkResultMessage(check(r, status(), r === 'other_community' ? DNC : null));
       expect(m.text.length).toBeGreaterThan(10);
       expect(m.tone).toBe(r === 'not_needed' ? 'ok' : 'warn');
     }
-    expect(checkResultMessage(check('inaccurate', status(), null)).text).toMatch(/phone/);
+    // the phone hint only comes with an inaccurate check (§6.2)
+    expect(checkResultMessage(check('inaccurate', status(), null)).text).toMatch(/try on your phone/);
+    expect(checkResultMessage(check('no_community', status(), null)).text).not.toMatch(/phone/);
   });
-  it('says when a move is possible', () => {
+  it('says when a move is possible, and why picking failed', () => {
     expect(moveAvailability({ allowed: true, free_correction: false })).toBe('You can move to another community.');
     expect(moveAvailability({ allowed: true, free_correction: true, correction_until: '2026-12-14' })).toMatch(/Free correction.*Dec 14/);
     expect(moveAvailability({ allowed: false, reason: 'cooldown', available_on: '2027-03-01' })).toBe('You can move again on Mar 1.');
     expect(moveAvailability({ allowed: false, reason: 'moving' })).toMatch(/already moving/);
+    expect(chooseProblemMessage('cooldown', { allowed: false, reason: 'cooldown', available_on: '2027-03-01' })).toBe('You can move again on Mar 1.');
+    expect(chooseProblemMessage('not_residential', { allowed: false, reason: 'not_verified' })).toMatch(/not a residential community/);
   });
-  it('chip labels', () => {
-    expect(chipLabel(verifying(2))).toBe('Verifying 2/3');
-    expect(chipLabel(status())).toBe('Find my community');
+  it('chip labels: only for Visitors of my community and moves (never a pop-up)', () => {
+    expect(chipLabel(verifying(2))).toBe('Verify I live here (2/3)');
+    expect(chipLabel(status())).toBeNull();
     expect(chipLabel(status({ status: 'moving' }))).toBe('Moving');
-    expect(chipLabel(status({ status: 'verified', community: { ...MAH, verified_on: '2026-12-01' } }))).toBeNull();
-    expect(needsCheckIn(status({ status: 'verified' }))).toBe(false);
+    expect(chipLabel(verified())).toBeNull();
+    expect(needsCheckIn(verified())).toBe(false);
+    expect(needsCheckIn(status())).toBe(false);
     expect(needsCheckIn(verifying(1))).toBe(true);
+  });
+  it('automatic checks stay quiet about a community for 7 days after "no"', () => {
+    const declined = { communityId: DNC.id, day: '2026-12-01' };
+    expect(switchQuiet(null, DNC.id, '2026-12-01')).toBe(false);
+    expect(switchQuiet(declined, DNC.id, '2026-12-01')).toBe(true);
+    expect(switchQuiet(declined, DNC.id, '2026-12-07')).toBe(true);
+    expect(switchQuiet(declined, DNC.id, '2026-12-08')).toBe(false);
+    expect(switchQuiet(declined, MAH.id, '2026-12-02')).toBe(false);
+    // across a month and a year end (calendar days, no time zones)
+    expect(switchQuiet({ communityId: DNC.id, day: '2026-12-28' }, DNC.id, '2027-01-03')).toBe(true);
+    expect(switchQuiet({ communityId: DNC.id, day: '2026-12-28' }, DNC.id, '2027-01-04')).toBe(false);
   });
 });
 
 // --- Store flow with fakes ----------------------------------------------------------
 
-function setup(opts: { status?: ServerResidency; granted?: boolean; position?: LocationResult; check?: CheckResponse } = {}) {
+function setup(opts: { status?: ServerResidency; granted?: boolean; position?: LocationResult; check?: CheckResponse; declined?: { communityId: string; day: string } } = {}) {
   let current = opts.status ?? status();
+  let declined = opts.declined ?? null;
   const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
-    void args;
     switch (fn) {
       case 'residency_get_status':
         return { data: current, error: null };
       case 'residency_check_location':
         current = opts.check ?? check('counted', verifying(1));
         return { data: current, error: null };
-      case 'residency_start_move':
-        current = { ...status({ status: 'moving', community: { ...MAH, verified_on: '2026-11-01' } }), ok: true } as ServerResidency;
-        return { data: current, error: null };
+      case 'residency_choose_community': {
+        const id = args.p_community_id;
+        if (id === 'cooldown') return { data: { ...current, can_move: { allowed: false, reason: 'cooldown', available_on: '2027-03-01' }, ok: false, problem: 'cooldown' }, error: null };
+        const ref = id === DNC.id ? DNC : MAH;
+        current =
+          current.status === 'verified'
+            ? status({ status: 'moving', community: current.community, my_community: { ...ref, since: '2026-12-01', visitor: true, days: 0, needed: 3, checked_today: false }, visitor: true })
+            : status({ status: 'verifying', my_community: { ...ref, since: '2026-12-01', visitor: true, days: 1, needed: 3, checked_today: true }, play_community: ref, visitor: true });
+        return { data: { ...current, ok: true }, error: null };
+      }
       case 'residency_cancel_move':
-        current = { ...status({ status: 'verified', community: { ...MAH, verified_on: '2026-11-01' } }), ok: true } as ServerResidency;
+        current = { ...verified(), ok: true } as ServerResidency;
         return { data: current, error: null };
       default:
         throw new Error(`unexpected rpc ${fn}`);
@@ -176,33 +212,103 @@ function setup(opts: { status?: ServerResidency; granted?: boolean; position?: L
     getClient: () => ({ rpc }) as unknown as SupabaseClient,
     getPosition,
     locationGranted: async () => opts.granted ?? false,
+    readDeclined: () => declined,
+    writeDeclined: (v) => {
+      declined = v;
+    },
   });
-  return { useStore, rpc, getPosition };
+  return { useStore, rpc, getPosition, declined: () => declined };
 }
 
 describe('residency store', () => {
   it('loads the status without asking for location when permission is not granted yet', async () => {
-    const t = setup();
+    const t = setup({ status: verifying(1) });
     await t.useStore.getState().init();
     expect(t.useStore.getState().phase).toBe('ready');
-    expect(t.useStore.getState().status?.status).toBe('new');
     expect(t.getPosition).not.toHaveBeenCalled();
   });
-  it('checks in on open when location is already allowed and checks are still needed', async () => {
+  it('never checks location for a player without a community (the first-visit card has "near me")', async () => {
+    const t = setup({ granted: true });
+    await t.useStore.getState().init();
+    expect(t.getPosition).not.toHaveBeenCalled();
+  });
+  it('a Visitor who allowed location is checked on open; a counted day is announced', async () => {
     const t = setup({ status: verifying(1), granted: true, check: check('counted', verifying(2)) });
     await t.useStore.getState().init();
-    expect(t.getPosition).toHaveBeenCalledTimes(1);
     expect(t.rpc).toHaveBeenCalledWith('residency_check_location', { p_lat: 50.8952, p_lon: -113.929, p_accuracy: 20 });
-    expect(t.useStore.getState().status?.candidate?.days).toBe(2);
+    expect(t.useStore.getState().status?.my_community?.days).toBe(2);
     expect(t.useStore.getState().message?.tone).toBe('ok');
+    expect(t.useStore.getState().notice).toMatch(/day 2 of 3/);
+  });
+  it('an automatic check on the third day announces the verification (the chip shows the notice)', async () => {
+    const t = setup({ status: verifying(2), granted: true, check: check('verified', verified()) });
+    await t.useStore.getState().init();
+    expect(t.useStore.getState().notice).toMatch(/Welcome home/);
+    t.useStore.getState().clearNotice();
+    expect(t.useStore.getState().notice).toBeNull();
+  });
+  it('a check from the chip leaves no notice (its sheet shows the result)', async () => {
+    const t = setup({ status: verifying(1), check: check('counted', verifying(2)) });
+    await t.useStore.getState().init();
+    await t.useStore.getState().checkIn();
+    expect(t.useStore.getState().notice).toBeNull();
+  });
+  it('an automatic check that fails says nothing (the chip never pops up by itself)', async () => {
+    const t = setup({ status: verifying(1), granted: true, position: { ok: false, problem: 'timeout' } });
+    await t.useStore.getState().init();
+    expect(t.useStore.getState().message).toBeNull();
   });
   it('never asks a Verified Resident for location', async () => {
-    const t = setup({ status: status({ status: 'verified', community: { ...MAH, verified_on: '2026-11-01' } }), granted: true });
+    const t = setup({ status: verified(), granted: true });
     await t.useStore.getState().init();
     expect(t.getPosition).not.toHaveBeenCalled();
   });
+  it('a check from another community asks whether to switch; yes picks it, no remembers the day', async () => {
+    const t = setup({ status: verifying(1), check: check('other_community', verifying(1), DNC) });
+    await t.useStore.getState().init();
+    await t.useStore.getState().checkIn();
+    expect(t.useStore.getState().switchOffer).toEqual(DNC);
+    t.useStore.getState().declineSwitch();
+    expect(t.useStore.getState().switchOffer).toBeNull();
+    expect(t.declined()).toEqual({ communityId: DNC.id, day: '2026-12-01' });
+    await t.useStore.getState().checkIn();
+    await t.useStore.getState().acceptSwitch();
+    expect(t.rpc).toHaveBeenCalledWith('residency_choose_community', { p_community_id: DNC.id });
+    expect(t.useStore.getState().status?.my_community?.name).toBe('Downtown Commercial Core');
+    expect(t.useStore.getState().message?.text).toMatch(/Today counts as day 1/);
+  });
+  it('automatic checks do not ask again within 7 days of "no"; the chip still asks', async () => {
+    const t = setup({ status: verifying(1), granted: true, check: check('other_community', verifying(1), DNC), declined: { communityId: DNC.id, day: '2026-11-28' } });
+    await t.useStore.getState().init();
+    expect(t.useStore.getState().switchOffer).toBeNull();
+    await t.useStore.getState().checkIn();
+    expect(t.useStore.getState().switchOffer).toEqual(DNC);
+  });
+  it('"near me" suggests the community the player is in', async () => {
+    const t = setup({ check: check('found', status(), MAH) });
+    expect(await t.useStore.getState().locate()).toEqual({ ok: true, community: MAH });
+    const far = setup({ check: check('no_community', status(), null) });
+    const r = await far.useStore.getState().locate();
+    expect(r.ok).toBe(false);
+    const denied = setup({ position: { ok: false, problem: 'denied' } });
+    expect(await denied.useStore.getState().locate()).toEqual({ ok: false, message: expect.objectContaining({ text: expect.stringMatching(/blocked/) }) });
+    expect(denied.rpc).not.toHaveBeenCalled();
+  });
+  it('picking my community, changing it (a move for a Verified Resident) and refusals', async () => {
+    const t = setup();
+    expect(await t.useStore.getState().choose(MAH.id)).toBeNull();
+    expect(t.useStore.getState().status?.status).toBe('verifying');
+    const v = setup({ status: verified() });
+    await v.useStore.getState().init();
+    expect(await v.useStore.getState().choose(DNC.id)).toBeNull();
+    expect(v.useStore.getState().status?.status).toBe('moving');
+    expect(v.useStore.getState().message?.text).toMatch(/Moving to Downtown Commercial Core/);
+    await v.useStore.getState().cancelMove();
+    expect(v.useStore.getState().status?.status).toBe('verified');
+    expect(await v.useStore.getState().choose('cooldown')).toBe('You can move again on Mar 1.');
+  });
   it('a blocked location shows how to fix it and sends nothing', async () => {
-    const t = setup({ position: { ok: false, problem: 'denied' } });
+    const t = setup({ status: verifying(1), position: { ok: false, problem: 'denied' } });
     await t.useStore.getState().init();
     await t.useStore.getState().checkIn();
     expect(t.useStore.getState().message?.text).toMatch(/blocked/);
@@ -210,21 +316,10 @@ describe('residency store', () => {
     expect(t.useStore.getState().checking).toBe(false);
   });
   it('a server error is shown, not thrown', async () => {
-    const t = setup();
-    t.rpc.mockImplementationOnce(async () => ({ data: status(), error: null }));
+    const t = setup({ status: verifying(1) });
     await t.useStore.getState().init();
     t.rpc.mockImplementationOnce(async () => ({ data: null, error: { message: 'boom' } }) as never);
     await t.useStore.getState().checkIn();
     expect(t.useStore.getState().message?.text).toMatch(/boom/);
-  });
-  it('starts and cancels a move', async () => {
-    const t = setup({ status: status({ status: 'verified', community: { ...MAH, verified_on: '2026-11-01' } }) });
-    await t.useStore.getState().init();
-    await t.useStore.getState().startMove();
-    expect(t.useStore.getState().status?.status).toBe('moving');
-    expect(t.useStore.getState().message?.text).toMatch(/Move started/);
-    await t.useStore.getState().cancelMove();
-    expect(t.useStore.getState().status?.status).toBe('verified');
-    expect(t.useStore.getState().message?.text).toMatch(/cancelled/);
   });
 });

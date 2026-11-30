@@ -62,7 +62,7 @@ describe('today\'s question texts (requirement.md v1.49 §11, §14.1)', () => {
   });
   it('explains why the choices are read-only', () => {
     expect(cannotAnswerText('not_signed_in')).toMatch(/Residents answer/);
-    expect(cannotAnswerText('not_resident')).toMatch(/Check in/);
+    expect(cannotAnswerText('not_resident')).toMatch(/Verify you live here/);
     expect(cannotAnswerText('other_community')).toMatch(/your own community/);
     expect(cannotAnswerText('answered')).toBeNull();
     expect(cannotAnswerText(null)).toBeNull();

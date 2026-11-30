@@ -84,7 +84,7 @@ select pg_temp.assign('MAH', 2);
 select is(pg_temp.slot(15, 'MAH'), 2, 'with 3 residents the land grew: a free lot on the new land, not a shared one');
 
 -- Movers -------------------------------------------------------------------------------------------
-select residency.start_move_at(pg_temp.u(2), pg_temp.noon(41));
+select residency.choose_community_at(pg_temp.u(2), pg_temp.c('AUB'), pg_temp.noon(41)) ->> 'ok';
 select pg_temp.assign('MAH', 41);
 select is(pg_temp.slot(2, 'MAH'), 1, 'moving: the house stays in the old community until the move completes');
 select pg_temp.verify(2, 'AUB', 42);
@@ -101,7 +101,7 @@ select pg_temp.act(4, 'MAH', 50);
 select pg_temp.act(1, 'MAH', 50);
 select pg_temp.act(3, 'MAH', 50, true);
 select is(jsonb_path_query_array(gamecore.today_actions(pg_temp.c('MAH'), pg_temp.d(50)), '$[*].nickname'), '["Resident 1", "Resident 4"]'::jsonb,
-  'real actions of today, newest first, pending help left out');
+  'real actions of today, newest first, old pending help (before v1.54) left out');
 select is((select array_agg(k order by k) from jsonb_object_keys(gamecore.today_actions(pg_temp.c('MAH'), pg_temp.d(50)) -> 0) k),
   array['building_key', 'nickname', 'title'], 'nickname and building only (no times, no ids)');
 
