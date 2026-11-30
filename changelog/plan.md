@@ -12,6 +12,20 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-11-30 — v2.13
+**Changed:** M28 🟨 → ✅ Done (header, table row, heading, DoD "user has played it" ticked). Header current module: M16 Deploy & Playtest (starter checklist and account questions still open, see the note above M16). The M28 Handoff (in commit 921b491, 2026-11-29) gained a "Playtest fixes" line and no longer lists the 3rd verification day as not tested.
+
+**Why:** The operator played M28 on the PC and phone (2026-11-28 to 2026-11-30), the three playtest fixes were checked together, and the operator confirmed ("M28 완료하고 main에 머지해줘").
+
+**Previous (verbatim):**
+- `| Plan version | v2.12 |`
+- `| Last updated | 2026-11-27 |`
+- `| Current module | M28 First Visit & Open Residency 🟨 (waiting for the operator), then M16 Deploy & Playtest |`
+- `| M28 | First Visit & Open Residency | BE + FE | | M27 | 🟨 |`
+- `### M28 — First Visit & Open Residency 🟨`
+- `  - [ ] user has played it` (M28)
+- `  - **Not tested:** a Verified Resident's move and the 3rd verification day on screen (DB tests cover both); …` (before 921b491; no "Playtest fixes" line)
+
 ### 2026-11-27 — v2.12
 **Changed:** M28 🟦 → 🟨 Ready for playtest (header, table row, heading); in-scope items and DoD test/screen items ticked with what was checked; M28 Handoff note.
 

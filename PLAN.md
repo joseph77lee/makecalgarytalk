@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.12 |
+| Plan version | v2.13 |
 | First written | 2026-11-16 |
-| Last updated | 2026-11-27 |
+| Last updated | 2026-11-30 |
 | Based on | `requirement.md` v1.54 |
-| Current module | M28 First Visit & Open Residency 🟨 (waiting for the operator), then M16 Deploy & Playtest |
+| Current module | M16 Deploy & Playtest (starter checklist and account questions open, see the note above M16) |
 
 ---
 
@@ -63,7 +63,7 @@
 | M25 | Terrain (decide after M24) | FE (R3F) + data | | M24 | ⬜ |
 | M26 | Community News Steps | BE + FE + data | | M24 | ✅ |
 | M27 | Avatar Look | BE + FE (R3F) | | M26 | ✅ |
-| M28 | First Visit & Open Residency | BE + FE | | M27 | 🟨 |
+| M28 | First Visit & Open Residency | BE + FE | | M27 | ✅ |
 | M16 | Deploy & Playtest | All + operator accounts | | M28 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
@@ -712,7 +712,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Not tested:** real phone touch, very short phones below 700 px (the cards scroll), the avatar's close-up look on the island (only a small crop seen).
   - **Done:** the operator played M27 and confirmed on 2026-11-27; next is M16.
 
-### M28 — First Visit & Open Residency 🟨
+### M28 — First Visit & Open Residency ✅
 **Goal:** A first-time player reaches their community's island in two taps, and residency works with two roles (`requirement.md` v1.54 §5.1, 6.2–6.4, 11, 14, 14.1): the World Map behind one card, the community picked by search or map, a random villager; Visitor / Verified Resident, Visitor help counted with a daily visitor help limit, verification only in my community, the newspaper readable from the first day. Built after M27, **before M16**.
 - **In scope**
   - [x] server, `residency`: my community set by the player (set/change, instant before verification); verification days only in my community; a check elsewhere answers "switch?" instead of counting; starting from "near me" counts that check as day 1; the candidate-community rule is gone; moves follow 6.4 (help goes to the new community, Thanks/question/posting stay with the old one, automatic checks during a move)
@@ -728,7 +728,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - [x] DB tests: the role table (visitors cannot Thank, answer or post; they report for 1 point; visitor-only reports never hide), Visitor help counts the next day, the visitor limit (the 9th action counts, the 10th is refused and keeps the energy, per community, resets at Calgary midnight), verification only in my community (3 of 7 days including the day-7 edge, a check elsewhere does not count, switching drops the old days), "near me" start = day 1, moves (help to the new community, old powers kept, auto-cancel after 7 days)
   - [x] frontend tests: first-visit states, chip states, the switch question's quiet days; no Calgary time math on the client
   - [x] screen check on a phone-sized viewport from a fresh browser: two taps to the island, the scenarios (pick then verify at home, stay a visitor, verify from the start, picked the wrong community) and a move; console clean; the World Map's first-load size measured — 390×844, local server, `?devloc=` for location: search → Start → island (no account before the tap, random villager); welcome card; "+1 today" with the visitor footnote; newspaper open on day 1 with the first-edition line, read-only question; verify sheet (1/3); check from Downtown → switch question, "No" stays quiet on the next open, the chip asks again, "Yes" moves the game to Downtown (day 1); visitor limit set to 1 → "Today's visitor help is full", button greyed, energy kept; "Change my community" from the profile (picker above the sheet) → Mahogany; "📍 near me" start (Auburn Bay, day 1). Console: no errors (one 400 from a session left over from before the DB reset). Shapes file 66 KB (25 KB gzip) + one status request. The move of a Verified Resident and the 3rd-day celebration were checked in DB tests only (see Handoff)
-  - [ ] user has played it
+  - [x] user has played it (2026-11-28 to 2026-11-30, PC and phone, after the playtest fixes)
 - **Handoff (2026-11-27)**
   - **Decisions:** "my community" is `residency.home_choices` (append-only); `residency.play_on` now returns `(community_id, visitor)`; `gamecore.actions.visitor` marks Visitor help and `pending` stays only for old local rows (always false now). The daily visitor help limit is `gamecore.settings` (`visitor_help_limit`, 9), changed with SQL; the dashboard shows it. Every location check counts toward the 20/day limit (suggestions too, so the map cannot be probed). A Verified Resident's "near me" returns `not_needed` with the community (suggestion only). Report points: 2 only from a Verified Resident of the post's community. The first-visit card is the World Map in pick mode (`WorldMap pick`), used again for "Change my community"; the account is made on "Start" (or on "near me", which needs a session). The villager form moved to the profile only.
   - **Deviations:** the start sheet shows "Not settled yet · N residents / Nobody lives here yet" but not the next place by name (the World Map request has no build map data); the welcome card on the island names the next goal. The "Verified Resident" celebration is the check message ("Welcome home, … resident! Your house is on the island now"), no new animation.
