@@ -106,7 +106,7 @@ Goal: the player reaches their community's island in **two taps**, with no form,
 
 ### 5.3 Screen text and guide
 - Player-facing text stays as short as possible (operator decision 2026-12-01): icons, numbers and pictures first (e.g. "🏠 1/3", progress rings, a "☀️" for "ready tomorrow"); a sentence only where an icon would be unclear, one line, plain words anyone understands
-- A **"?" button** on the island opens the **guide**: a few picture cards in the simplest words (pick your neighbourhood → help 3 times a day → check in from home on 3 days → build the Community Hall together → post neighbourhood news). It never opens by itself
+- A **"?" button** on the island opens the **guide**: a few picture cards in the simplest words (pick your neighbourhood → help 3 times a day → check in from your community on 3 days → build the Community Hall together → post neighbourhood news). It never opens by itself
 - Next steps are told by hint bubbles (7.3), not pop-ups; the "?" guide and the Welcome sign tutorial (7.6d) replace written instructions
 
 ---
@@ -199,7 +199,7 @@ Goal: moving never punishes the person who moves or the residents who stay.
   - e.g. a mini villager shovels snow with "Sarah cleared the snow"
   - Always based on real records (nothing fake)
 - **Local posts**: walking mini villagers carry residents' posts that are still visible (14, 7 days), picked at random, as speech bubbles: "💬 <nickname>: <first ~40 characters>…" with the kind icon, credited to the writer so the villager never looks like the author. **Never Safety posts**; hidden, reported (for me) and deleted posts drop out (same server function as the newspaper). At most 2 post bubbles at a time, taking turns; tapping one opens the post in Community News
-- **Hint bubbles** (operator decision 2026-12-01): a mini villager sometimes says a short hint about the player's next step, mostly before the Community Hall is built and on days without posts. One plain sentence of about ten words, **no emoji**, saying what to do and what it brings, e.g. "Check in from home on 3 days to become a resident!", "Residents can build our Community Hall.", "Once the Hall is built, we can post neighbourhood news!", "Link your account to help build the Hall!", "Our basketball court will be ready tomorrow!"
+- **Hint bubbles** (operator decision 2026-12-01): a mini villager sometimes says a short hint about the player's next step, mostly before the Community Hall is built and on days without posts. One plain sentence of about ten words, **no emoji**, saying what to do and what it brings, e.g. "Check in from <my community> on 3 days to become a resident!" (the community's name, e.g. "Check in from Mahogany…"), "Residents can build our Community Hall.", "Once the Hall is built, we can post neighbourhood news!", "Link your account to help build the Hall!", "Our basketball court will be ready tomorrow!"
   - Picked for the player's state: not verified → verification; verified without a linked account → linking (6.1); both → building the Hall together; never a hint for something already done
   - One hint bubble at a time, taking turns with post bubbles; drawn in a hint style without a nickname, so it never looks like a player said it
   - The hint texts are data (English, editable by the operator)
