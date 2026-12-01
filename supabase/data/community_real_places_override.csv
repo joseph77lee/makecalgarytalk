@@ -1,0 +1,6 @@
+# Operator corrections to the real places found in OpenStreetMap (requirement.md 7.6c).
+# action: add | remove. place: real.basketball-court, real.pickleball-courts, real.volleyball-court,
+# real.splash-park, real.tennis-courts, real.outdoor-rink, real.skate-park, real.curling-club,
+# real.library, real.soccer-field, real.ball-diamond.
+# name: optional public name for "add" (e.g. the club's name). Rerun build_real_places.py after editing.
+code,action,place,name
