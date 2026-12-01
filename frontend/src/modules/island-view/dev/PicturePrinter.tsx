@@ -25,7 +25,7 @@ function stepParts(key: string, tiles: [number, number], persona: string | null 
   return [
     { layer: 'solid', p: [0, -0.15, 0], s: [w + 0.4, 0.3, d + 0.4], c: '#9fd47a' },
     { layer: 'solid', p: [0, -0.45, 0], s: [w + 0.4, 0.3, d + 0.4], c: '#c49a6c' },
-    ...parts.map((b) => (b.layer === 'sway' ? { ...b, layer: 'solid' as const } : b.layer === 'mist' ? null : b)).filter((b): b is BoxPart => b !== null),
+    ...parts.map((b) => (b.layer === 'sway' || b.layer === 'bob' ? { ...b, layer: 'solid' as const } : b.layer === 'jet' ? { ...b, layer: 'ghost' as const } : b.layer === 'flicker' ? { ...b, layer: 'glow' as const } : b.layer === 'mist' ? null : b)).filter((b): b is BoxPart => b !== null),
   ];
 }
 

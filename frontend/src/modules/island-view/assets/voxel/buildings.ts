@@ -468,7 +468,7 @@ function plazaPark(variant: number): BoxPart[] {
   const p: BoxPart[] = [pad(17.5, 17.5, pave, 0.5)];
   for (let x = -16; x < 16; x += 4) for (let z = -16; z < 16; z += 4) if ((x + z) % 8 === 0) p.push(vb(x, 0.5, z, x + 4, 0.55, z + 4, shade(pave, -0.06)));
   // fountain
-  p.push(vb(-6, 0.5, -6, 6, 2, 6, STONE), vb(-5, 0.5, -5, 5, 2.1, 5, '#8ec5ea'), vb(-1.2, 2, -1.2, 1.2, 5, 1.2, STONE), vb(-2.5, 5, -2.5, 2.5, 5.6, 2.5, STONE), vb(-0.6, 5.6, -0.6, 0.6, 8, 0.6, '#c8e6f4', 'glow'));
+  p.push(vb(-6, 0.5, -6, 6, 2, 6, STONE), vb(-5, 0.5, -5, 5, 2.1, 5, '#8ec5ea'), vb(-1.2, 2, -1.2, 1.2, 5, 1.2, STONE), vb(-2.5, 5, -2.5, 2.5, 5.6, 2.5, STONE), vb(-0.6, 5.6, -0.6, 0.6, 8, 0.6, '#c8e6f4', 'jet'));
   // tree planters in the corners
   ([[-12, -12], [12, -12], [-12, 12], [12, 12]] as const).forEach(([x, z], i) => {
     p.push(vb(x - 3, 0.5, z - 3, x + 3, 2.2, z + 3, shade(STONE, -0.08)), vb(x - 2.6, 2.2, z - 2.6, x + 2.6, 2.4, z + 2.6, '#8a6a4c'));
@@ -542,7 +542,7 @@ const neighbourhoodPark: Model = ({ variant: seed, persona }, { palette }) => {
     parts.push(...hipRoof(-5.5, 5.5, -5.5, 5.5, 9, pick(['#ef9b7f', '#9fd0bd', '#b9a6e2'], rnd(variant, 12)), 1, 5), vb(-0.4, 14, -0.4, 0.4, 15.5, 0.4, '#e3b85a'));
   } else {
     // fountain
-    parts.push(vb(-6, 0.5, -6, 6, 2, 6, STONE), vb(-5, 0.5, -5, 5, 2.1, 5, '#8ec5ea'), vb(-1.2, 2, -1.2, 1.2, 5, 1.2, STONE), vb(-2.5, 5, -2.5, 2.5, 5.6, 2.5, STONE), vb(-0.6, 5.6, -0.6, 0.6, 8, 0.6, '#c8e6f4', 'glow'));
+    parts.push(vb(-6, 0.5, -6, 6, 2, 6, STONE), vb(-5, 0.5, -5, 5, 2.1, 5, '#8ec5ea'), vb(-1.2, 2, -1.2, 1.2, 5, 1.2, STONE), vb(-2.5, 5, -2.5, 2.5, 5.6, 2.5, STONE), vb(-0.6, 5.6, -0.6, 0.6, 8, 0.6, '#c8e6f4', 'jet'));
   }
   const tree = (x: number, z: number, c: string): BoxPart[] => [vb(x - 0.6, 0.3, z - 0.6, x + 0.6, 5, z + 0.6, palette.trunk), vb(x - 3.5, 5, z - 3.5, x + 3.5, 10, z + 3.5, c), vb(x - 2.4, 10, z - 2.4, x + 2.4, 12, z + 2.4, shade(c, 0.08))];
   if (fresh) {

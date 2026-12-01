@@ -7,8 +7,11 @@
 /**
  * solid = lit and shadowed, glow = unlit bright (lit windows, lamps), ghost = translucent silhouette,
  * mist = faint future land, sway = solid that moves with the wind (leaves, flags; §10.4).
+ * A few things move on their own, kept rare so islands stay calm (M29): bob = solid that rises and
+ * falls gently (boats, ducks, birds), jet = translucent water that springs up and down (fountains,
+ * splash parks), flicker = glowing flame that flickers (fire pits).
  */
-export type Layer = 'solid' | 'glow' | 'ghost' | 'mist' | 'sway';
+export type Layer = 'solid' | 'glow' | 'ghost' | 'mist' | 'sway' | 'bob' | 'jet' | 'flicker';
 
 export interface BoxPart {
   layer: Layer;
@@ -48,6 +51,9 @@ export const translate = (parts: BoxPart[], x: number, z: number): BoxPart[] =>
 
 /** Parts that move with the wind (solid ones only). */
 export const asSway = (parts: BoxPart[]): BoxPart[] => parts.map((b) => (b.layer === 'solid' ? { ...b, layer: 'sway' } : b));
+
+/** Parts that rise and fall gently on their own (solid ones only). */
+export const asBob = (parts: BoxPart[]): BoxPart[] => parts.map((b) => (b.layer === 'solid' ? { ...b, layer: 'bob' } : b));
 
 export const asGhost = (parts: BoxPart[], c: string): BoxPart[] =>
   parts.map((b) => ({ ...b, layer: 'ghost', c }));

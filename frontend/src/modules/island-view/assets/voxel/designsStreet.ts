@@ -112,7 +112,7 @@ export function firePitRing(variant: number): BoxPart[] {
     parts.push(vb(Math.cos(a) * r - s / 2, 0, Math.sin(a) * r - s / 2, Math.cos(a) * r + s / 2, v === 0 ? 1.6 : 1, Math.sin(a) * r + s / 2, i % 2 ? stone : shade(stone, -0.12)));
   }
   parts.push(vb(-1.6, 0.2, -0.3, 1.6, 0.8, 0.3, '#7a5538'), vb(-0.3, 0.2, -1.6, 0.3, 0.8, 1.6, '#8a6343'));
-  parts.push(vb(-1, 0.8, -1, 1, 2.2, 1, '#ff9a3d', 'glow'), vb(-0.5, 2.2, -0.5, 0.5, 3.4, 0.5, '#ffd23f', 'glow'));
+  parts.push(vb(-1, 0.8, -1, 1, 2.2, 1, '#ff9a3d', 'flicker'), vb(-0.5, 2.2, -0.5, 0.5, 3.4, 0.5, '#ffd23f', 'flicker'));
   return parts;
 }
 

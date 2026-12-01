@@ -3,7 +3,7 @@
  * (station platform, train car, track details). Feature blocks sit on 2×2 spare lots (voxels
  * x, z ∈ [-12, 12), front +z); `variant` picks a design per community.
  */
-import { asSway, type BoxPart } from '../boxes';
+import { asBob, asSway, type BoxPart } from '../boxes';
 import type { BuildCtx } from '../models';
 import type { FeatureKey } from '../../plan/features';
 import { ART, leafyTree, spruce } from './samples';
@@ -30,11 +30,12 @@ function blob(x0: number, x1: number, rz: number, wobble: number, seed: number):
   return out;
 }
 
-const duck = (x: number, z: number, y: number): BoxPart[] => [
-  vb(x, y, z, x + 1.6, y + 0.9, z + 1, '#ffffff'),
-  vb(x + 1.1, y + 0.9, z + 0.2, x + 1.8, y + 1.6, z + 0.8, '#3f7f5a'),
-  vb(x + 1.8, y + 1.1, z + 0.35, x + 2.3, y + 1.35, z + 0.65, '#f2a43a'),
-];
+const duck = (x: number, z: number, y: number): BoxPart[] =>
+  asBob([
+    vb(x, y, z, x + 1.6, y + 0.9, z + 1, '#ffffff'),
+    vb(x + 1.1, y + 0.9, z + 0.2, x + 1.8, y + 1.6, z + 0.8, '#3f7f5a'),
+    vb(x + 1.8, y + 1.1, z + 0.35, x + 2.3, y + 1.35, z + 0.65, '#f2a43a'),
+  ]);
 
 const pond: Model = (variant, { palette, snow }) => {
   const water = snow ? ICE : WATER;

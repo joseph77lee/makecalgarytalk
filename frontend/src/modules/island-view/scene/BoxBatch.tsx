@@ -1,9 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { Color, Euler, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import type { BoxPart, Layer } from '../assets/boxes';
-import { swayCompile } from './wind';
+import { bobCompile, flickerCompile, jetCompile, swayCompile } from './wind';
 
 const swayKey = () => 'island-sway';
+const bobKey = () => 'island-bob';
+const jetKey = () => 'island-jet';
+const flickerKey = () => 'island-flicker';
 
 interface Props {
   parts: BoxPart[];
@@ -20,7 +23,7 @@ interface Props {
  */
 export function BoxBatch({ parts, castShadow = true, receiveShadow = true, mistOpacity = 0.16 }: Props) {
   const byLayer = useMemo(() => {
-    const m: Record<Layer, BoxPart[]> = { solid: [], glow: [], ghost: [], mist: [], sway: [] };
+    const m: Record<Layer, BoxPart[]> = { solid: [], glow: [], ghost: [], mist: [], sway: [], bob: [], jet: [], flicker: [] };
     for (const p of parts) m[p.layer].push(p);
     return m;
   }, [parts]);
@@ -35,6 +38,21 @@ export function BoxBatch({ parts, castShadow = true, receiveShadow = true, mistO
       {byLayer.sway.length > 0 && (
         <LayerMesh parts={byLayer.sway} castShadow={castShadow} receiveShadow={receiveShadow}>
           <meshStandardMaterial roughness={0.95} metalness={0} onBeforeCompile={swayCompile} customProgramCacheKey={swayKey} />
+        </LayerMesh>
+      )}
+      {byLayer.bob.length > 0 && (
+        <LayerMesh parts={byLayer.bob} castShadow={castShadow} receiveShadow={receiveShadow}>
+          <meshStandardMaterial roughness={0.95} metalness={0} onBeforeCompile={bobCompile} customProgramCacheKey={bobKey} />
+        </LayerMesh>
+      )}
+      {byLayer.jet.length > 0 && (
+        <LayerMesh parts={byLayer.jet} castShadow={false} receiveShadow={false}>
+          <meshStandardMaterial transparent opacity={0.78} depthWrite={false} roughness={0.3} onBeforeCompile={jetCompile} customProgramCacheKey={jetKey} />
+        </LayerMesh>
+      )}
+      {byLayer.flicker.length > 0 && (
+        <LayerMesh parts={byLayer.flicker} castShadow={false} receiveShadow={false}>
+          <meshBasicMaterial toneMapped={false} onBeforeCompile={flickerCompile} customProgramCacheKey={flickerKey} />
         </LayerMesh>
       )}
       {byLayer.glow.length > 0 && (
