@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.13 |
+| Plan version | v2.14 |
 | First written | 2026-11-16 |
-| Last updated | 2026-11-30 |
-| Based on | `requirement.md` v1.54 |
-| Current module | M16 Deploy & Playtest (starter checklist and account questions open, see the note above M16) |
+| Last updated | 2026-12-01 |
+| Based on | `requirement.md` v1.55 |
+| Current module | M29 Neighbourhood Start 🟦, then M16 Deploy & Playtest |
 
 ---
 
@@ -64,7 +64,8 @@
 | M26 | Community News Steps | BE + FE + data | | M24 | ✅ |
 | M27 | Avatar Look | BE + FE (R3F) | | M26 | ✅ |
 | M28 | First Visit & Open Residency | BE + FE | | M27 | ✅ |
-| M16 | Deploy & Playtest | All + operator accounts | | M28 | ⬜ |
+| M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | 🟦 |
+| M16 | Deploy & Playtest | All + operator accounts | | M29 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
 
@@ -736,8 +737,27 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Playtest fixes (2026-11-29):** the verify sheet closes after a counted check and its button turns into "✓ Today is counted" (9bb589e); a saved session of a deleted account (or a reset DB) is dropped before making a new one, which had failed on `profiles_user_id_fkey` (357b671); an automatic check on open that counts a day or verifies now shows its result in the chip's place for 4 s (b31e6db). The 3rd verification day was seen on screen (automatic check with `?devloc=`).
   - **Follow-ups:** starter checklist (note above M16); local DB was reset without seed on 2026-11-27 for the fresh-browser check (`supabase db reset` brings the dev users back).
 
+### M29 — Neighbourhood Start 🟦
+**Goal:** A first-time player picks their home community and builds something on the first visit, and every community starts with its own places (`requirement.md` v1.55 §5.1, 5.3, 6.1, 6.3, 7.1, 7.3, 7.6, 7.6c, 7.8, 8, 11, 14, 14.1): no pop-ups to tap away, the Welcome sign at once, real places and small touches open to anyone in any community, then a Community Hall built by Verified Residents with a linked account (Google or email link) whose builders become Founding Residents; the newspaper opens with the Hall; hint bubbles tell the next step. Built after M28, **before M16**.
+- **In scope**
+  - [ ] data: real places per community from OpenStreetMap and City of Calgary Open Data (community → place keys and public names, outdoor pools left out, curling clubs included), an operator override CSV, fallback places (Fire pit, Warming hut, Skating rink, Playground), 2 small touches per community; build map data: community track = 5 starter steps (real, touch, real, touch, real; real places by size) → Community Hall → Neighbourhood park; mature-suburb persona places that moved to real places get replacements; island plans regenerated once more (7.8)
+  - [ ] models (little scenes, not bare fields): basketball, pickleball and volleyball courts, soccer field, skate park, splash park, library, arena; small touches (Little Free Library, community mailbox, snowman corner, backyard rink, bus stop, bench with flower pots, bird-feeder tree); reuse tennis courts, ball diamond, curling club, leisure centre and rinks
+  - [ ] server, `gamecore`: who helps where (Welcome sign and starter steps: anyone, any community; Community Hall: Verified Residents of it with a linked account; the rest: its Verified Residents); actions on any community's island; the Welcome sign completes at once; fixed required actions for starter steps, Hall base × 2 (at least 20); the daily visitor help limit removed (setting, reason, dashboard section); Founding Resident for everyone who helped build the Hall
+  - [ ] server, `news` / `posts` / `questions`: newspaper (read, thank, post) only once the community has its Community Hall; posts visible 7 Calgary days; today's question on/off operator setting, off
+  - [ ] identity: email-link account linking (Supabase magic link; local Inbucket for checks), disposable email domains refused; the linked state used by the Hall check; the profile shows both linking ways
+  - [ ] first visit (frontend): search-first World Map with one short line and "📍 I'm home now", a "Start" sheet, no welcome card; the Welcome sign appears at once
+  - [ ] island (frontend): hint bubbles (data, picked for the player's state, no emoji, no nickname, one at a time with post bubbles); post bubbles from posts still visible; "☀️" on places ready tomorrow; tapping the Welcome sign opens the build map; the action bar on other communities' islands for the projects open to me; "This isn't <my community>" switch question; the "?" guide; the build map shows the Hall's condition and the way to link an account
+  - [ ] privacy policy: the sign-in email
+- **Out of scope:** production Google OAuth and SMTP (M16); mini villagers using the places, night lights on courts (later); Apple sign-in; the starter checklist (revisit after M29)
+- **Definition of Done**
+  - [ ] DB tests: who helps where (a Visitor's action on a persona or nature step is refused, on a starter step of another community counts; the Hall refuses a Verified Resident without a linked account and a linked Visitor), the Welcome sign completes the same day, starter steps' fixed numbers, Founding Resident for every Hall helper once, newspaper closed before the Hall, posts visible on day 7 and gone on day 8 (Calgary midnight), question off shows nothing, no visitor limit left
+  - [ ] data checks: every residential community has 5 starter steps with known models, real places by size, no place twice on one build map; the five sample communities (Mahogany, Varsity, Bowness, Beltline, Auburn Bay) match what the operator expects
+  - [ ] frontend tests: hint choice by state, first-visit states, no pop-up on entering
+  - [ ] screen check on a phone-sized viewport from a fresh browser: two taps to the island with nothing to tap away, the Welcome sign at once, helping another community's starter step, hint bubbles, the "?" guide, real places on the sample islands; console clean
+  - [ ] user has played it
+
 ### M16 — Deploy & Playtest ⬜
-> **Before M16:** M28 First Visit & Open Residency (the first-visit review happened on 2026-11-27; its decisions are `requirement.md` v1.54). Still open: the **starter checklist** for the first days (draft items to redo for the new flow: customize my villager · verify I live here 1/3 · help build · read the newspaper · visit a neighbouring community · share the invite link; the newspaper is no longer a gate), and the M16 questions: are the Supabase, Cloudflare (domain) and Google Cloud accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
+> **Before M16:** M29 Neighbourhood Start (`requirement.md` v1.55, decided 2026-12-01 after the first-visit playtests). The **starter checklist** is revisited after M29 (hint bubbles and the starter steps may already cover the first days). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
 **Goal:** The game runs on makecalgarytalk.com and family/friends have played it.
 - **In scope** (`docs/launch.md` has every step; most need the operator's accounts)
   - [ ] production deploy: Supabase project (Canada Central, Free plan) linked and migrated; Cloudflare Pages with env vars; Turnstile; custom domain; email routing; operator added

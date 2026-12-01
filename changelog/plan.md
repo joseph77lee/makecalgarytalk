@@ -12,6 +12,19 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-01 — v2.14
+**Changed:** New module **M29 Neighbourhood Start** 🟦 before M16 (table row, section with scope and Definition of Done); M16 now depends on M29. Header: version, based on `requirement.md` v1.55, current module M29. The "Before M16" note now points to M29 and says the starter checklist is revisited after it.
+
+**Why:** `requirement.md` v1.55 (operator decisions 2026-12-01 after the first-visit playtests): home community first, no pop-ups, Welcome sign at once, real places and small touches before a Community Hall built by Verified Residents with a linked account, newspaper with the Hall, posts 7 days, hint bubbles, today's question off, no visitor limit. The operator asked to write the change ("변경안 작성 시작해줘").
+
+**Previous (verbatim):**
+- `| Plan version | v2.13 |`
+- `| Last updated | 2026-11-30 |`
+- `| Based on | \`requirement.md\` v1.54 |`
+- `| Current module | M16 Deploy & Playtest (starter checklist and account questions open, see the note above M16) |`
+- `| M16 | Deploy & Playtest | All + operator accounts | | M28 | ⬜ |`
+- `> **Before M16:** M28 First Visit & Open Residency (the first-visit review happened on 2026-11-27; its decisions are \`requirement.md\` v1.54). Still open: the **starter checklist** for the first days (draft items to redo for the new flow: customize my villager · verify I live here 1/3 · help build · read the newspaper · visit a neighbouring community · share the invite link; the newspaper is no longer a gate), and the M16 questions: are the Supabase, Cloudflare (domain) and Google Cloud accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; \`docs/launch.md\` refresh).`
+
 ### 2026-11-30 — v2.13
 **Changed:** M28 🟨 → ✅ Done (header, table row, heading, DoD "user has played it" ticked). Header current module: M16 Deploy & Playtest (starter checklist and account questions still open, see the note above M16). The M28 Handoff (in commit 921b491, 2026-11-29) gained a "Playtest fixes" line and no longer lists the 3rd verification day as not tested.
 
