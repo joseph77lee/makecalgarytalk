@@ -301,6 +301,7 @@ Operator decision 2026-12-01: a new player builds places their neighbourhood rea
 - A community with fewer than 3 real places fills the gap from the Fire pit, Warming hut, Skating rink and Playground (in that order, skipping one it already has)
 - Every real place is **a little scene, not a bare field**: a compact footprint with its props (benches, a ball basket, a small scoreboard, a hot-chocolate hut); labels show the public name when known (e.g. "Haultain Park tennis courts")
 - **Representative venues** (stadiums and major arenas, e.g. McMahon Stadium) stay landmarks or persona places (7.9), never starter steps
+- **Seasonal looks** (operator decision 2026-12-01): a place keeps its step, lot and name all year; only its look follows the season, like snow on roofs (10.4). Outdoor rinks are ice with skaters in winter and ball hockey or basketball inside the same boards the rest of the year; the snowman corner becomes a lemonade stand and the backyard rink a garden or paddling pool; splash parks are off and snowy in winter; fields and courts lie under snow when there is snow. Snow follows the real weather; ice and snowmen follow the date (rinks frozen about December to February, from the server's Calgary day), so a warm day never melts a rink. Winter looks come first (winter launch), the other looks before spring
 
 ### 7.6d Welcome sign: tutorial and attendance
 Operator decision 2026-12-01: the Welcome sign teaches every new player how energy builds a place, then becomes the community's daily attendance spot.
@@ -325,19 +326,21 @@ Operator decision 2026-12-01: the Welcome sign teaches every new player how ener
 
 | Cumulative Verified Residents | Land shown (tiles) |
 |---|---|
-| 1–2 | 64 |
-| 3–5 | 144 |
+| 0–2 | 120 |
+| 3–5 | 176 |
 | 6–10 | 256 |
 | 11–25 | 400 |
 | 26–50 | 676 |
 | 51+ | all (~1,024) |
+
+- The first stage is large enough for the Welcome sign, the community track's 5 starter steps, the Community Hall and the first places of the other tracks (operator decision 2026-12-01: at 64 tiles most islands had no room for the starter steps and the Hall before 3–6 neighbours, which would have made them wait for neighbours)
 
 - Growth effect: new land **rises at the island edge**, mini villagers cheer, share card generated.
 - **The island never shrinks.** Inactivity is shown by the streak (7.5), not by size or scenery.
 - **Positions never change.** Each community's lot plan (place lots, residential zones and house lots, spare lots, Main Street lots, paths) is generated **once** and stored; later algorithm changes apply only to new communities or newly added lots. **Exceptions before launch:** every plan is regenerated once for the build map (7.6) and the new house rule (7.2) (operator decision 2026-11-25), and once more for the real places of the community track (7.6c, 2026-12-01), since no player has a house yet.
 - **Places are laid out by meaning**, not by track: community places around the plaza (a cosy village centre), persona places beside their nature (lake shore, riverbank, hilltop, main street), nature and decoration along the paths between them, residential zones spread out. Each land stage opens a new **zone** with a mix of tracks, so every growth brings new spots in different directions. The plan reserves lots so that each step's resident condition (7.6) matches the land risen at that count.
 - **Terrain** (hills, escarpments, ravines as levels of the island floor) is a later step (22.6); MVP islands are flat apart from real water.
-- **Real water** (lakes, ponds, wetlands, creeks; City of Calgary Hydrology) is placed at its real position and shape inside the island when the plan is generated (e.g. Mahogany Lake). Water is not walkable and never holds buildings, **except bridge places** (site crossing, 7.6b), which span the water with both ends on dry land (when an island has no water a bridge can span, it stands on the riverbank instead); if water would cut the land apart, a small bridge path keeps every part reachable. Land amounts count dry land only; where water sits next to the plaza, the first two stages get a little more dry land (up to 112 / 176 tiles) so the first buildings and Main Street fit.
+- **Real water** (lakes, ponds, wetlands, creeks; City of Calgary Hydrology) is placed at its real position and shape inside the island when the plan is generated (e.g. Mahogany Lake). Water is not walkable and never holds buildings, **except bridge places** (site crossing, 7.6b), which span the water with both ends on dry land (when an island has no water a bridge can span, it stands on the riverbank instead); if water would cut the land apart, a small bridge path keeps every part reachable. Land amounts count dry land only; where water sits next to the plaza, the first two stages get a little more dry land (up to 144 / 196 tiles) so the first buildings and Main Street fit.
 - **Map orientation:** every island opens with the same diagonal camera angle, keeping the World Map's orientation (east to the lower right, north to the upper right), so a community looks like its outline on the map (9). Players can then turn it all the way round (10.1); a small compass shows where north is, turns with the view and brings the default angle back when tapped. Places face their site (the water, the street, the plaza), not the camera.
 - UI shows the next growth goal (e.g. "2 more neighbours until the island grows").
 
