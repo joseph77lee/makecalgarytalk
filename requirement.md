@@ -293,6 +293,15 @@ The Gateway arch and Lit hockey rink models stay in the library for later steps.
 - A client that does not know a place yet draws a **generic placeholder model**, never an error
 - Every island keeps **spare lots for future places** and separate **Main Street lots** (22.4)
 
+### 7.6c Real places (the community track's starter steps)
+Operator decision 2026-12-01: a new player builds places their neighbourhood really has, so every community starts differently.
+- The **5 starter steps** of the community track are **3 real places and 2 small touches, mixed** (real, touch, real, touch, real), **3 open at once**: the order decides which opens first; real places come in order of size, small courts first and big fields last (they need more land, 7.6b)
+- **Real places** are the community's own recreation places: basketball, tennis, pickleball and volleyball courts, soccer fields, ball diamonds, skate parks, outdoor rinks, splash parks, libraries, arenas, **curling clubs** and leisure centres. Source: OpenStreetMap (ODbL) and City of Calgary Open Data; outdoor pools are left out (private pools cannot be told apart). Only the derived mapping is stored (community → place keys and public names), as for features (7.9); an operator CSV adds or removes places per community
+- **Small touches** are little, cosy, typically Calgary scenes built in a day: a Little Free Library, a community mailbox, a snowman corner, a backyard rink, a bus stop, a bench with flower pots, a bird-feeder tree (a lemonade stand in summer); each community gets 2, chosen from the community so neighbours differ where possible
+- A community with fewer than 3 real places fills the gap from the Fire pit, Warming hut, Skating rink and Playground (in that order, skipping one it already has)
+- Every real place is **a little scene, not a bare field**: a compact footprint with its props (benches, a ball basket, a small scoreboard, a hot-chocolate hut); labels show the public name when known (e.g. "Haultain Park tennis courts")
+- **Representative venues** (stadiums and major arenas, e.g. McMahon Stadium) stay landmarks or persona places (7.9), never starter steps
+
 ### 7.6d Welcome sign: tutorial and attendance
 Operator decision 2026-12-01: the Welcome sign teaches every new player how energy builds a place, then becomes the community's daily attendance spot.
 - **Tutorial:** until a player has put their own 3 helps into it, the Welcome sign shows to them as a construction site and is the first project on their action bar, like any construction; the third help makes it rise **at once** with a sound and a short celebration. These 3 tutorial helps are the player's first energy; afterwards they get **3 new energy** for that day (so a first day has 6), and the action bar shows the 3 open starter places (7.6c)
@@ -303,15 +312,6 @@ Operator decision 2026-12-01: the Welcome sign teaches every new player how ener
   - Resets on the 1st of every month (Calgary time, computed on the server); during the first 7 days of a month it also shows **last month's top 3**
   - Ties share a rank and are listed by nickname, never by who checked in first: **day-level only, no times or order of the day** (18)
   - Open to everyone, Visitors included, to welcome newcomers; an **operator setting** limits it to Verified Residents (announced in the newspaper) if fake accounts become a problem (17)
-
-### 7.6c Real places (the community track's starter steps)
-Operator decision 2026-12-01: a new player builds places their neighbourhood really has, so every community starts differently.
-- The **5 starter steps** of the community track are **3 real places and 2 small touches, mixed** (real, touch, real, touch, real), **3 open at once**: the order decides which opens first; real places come in order of size, small courts first and big fields last (they need more land, 7.6b)
-- **Real places** are the community's own recreation places: basketball, tennis, pickleball and volleyball courts, soccer fields, ball diamonds, skate parks, outdoor rinks, splash parks, libraries, arenas, **curling clubs** and leisure centres. Source: OpenStreetMap (ODbL) and City of Calgary Open Data; outdoor pools are left out (private pools cannot be told apart). Only the derived mapping is stored (community → place keys and public names), as for features (7.9); an operator CSV adds or removes places per community
-- **Small touches** are little, cosy, typically Calgary scenes built in a day: a Little Free Library, a community mailbox, a snowman corner, a backyard rink, a bus stop, a bench with flower pots, a bird-feeder tree (a lemonade stand in summer); each community gets 2, chosen from the community so neighbours differ where possible
-- A community with fewer than 3 real places fills the gap from the Fire pit, Warming hut, Skating rink and Playground (in that order, skipping one it already has)
-- Every real place is **a little scene, not a bare field**: a compact footprint with its props (benches, a ball basket, a small scoreboard, a hot-chocolate hut); labels show the public name when known (e.g. "Haultain Park tennis courts")
-- **Representative venues** (stadiums and major arenas, e.g. McMahon Stadium) stay landmarks or persona places (7.9), never starter steps
 
 ### 7.7 Projects (construction)
 - A project is the construction of one step of the build map (7.6); residents **choose** which active project to help with each action
