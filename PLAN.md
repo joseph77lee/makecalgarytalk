@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-02 |
 | Based on | `requirement.md` v1.58 |
-| Current module | M19 🔁 Reopened (sky birds and speech bubbles), then M16 Deploy & Playtest |
+| Current module | M16 Deploy & Playtest (M19 fix ✅) |
 
 ---
 
@@ -54,7 +54,7 @@
 | M12 | Invites | FE + BE | | M6, M7 | ✅ |
 | M13 | Feature Library | FE + data | | M1 | ✅ |
 | M14 | Launch Prep | All | | All above | ✅ |
-| M19 | Art Pass | FE (R3F) | | M14 | 🔁 |
+| M19 | Art Pass | FE (R3F) | | M14 | ✅ |
 | M20 | Weather & Time of Day | BE + FE (R3F) | | M19 | ✅ |
 | M21 | Living Community | FE + BE | | M20 | ✅ |
 | M22 | Sound | FE | | M21 | ✅ |
@@ -526,12 +526,12 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Launch steps:** `docs/launch.md` lists every operator step (Supabase project in Canada Central, link + `db push`, auth settings, Cloudflare Pages env vars, Turnstile, Google OAuth, email routing, adding an operator, deletion requests, Pro before public launch).
   - **Legal text** is a template-based first version written from what the game actually stores; professional review once revenue starts (§18). If the Supabase region is not Canada, update the Privacy Policy.
 
-### M19 — Art Pass 🔁
+### M19 — Art Pass ✅
 **Goal:** Every community looks worth playing and feels **busy** before anyone sees it (`requirement.md` v1.39 §19.0, §22.2, §22.6). Built **before M16** (deploy and playtest).
 - **Reopened 2026-12-02** (operator playtest, requirement v1.58 §7.3; branch `fix/m19-sky-birds-and-bubbles`)
   - [x] birds over the island: at most one kind per visit, often none (magpies anywhere, gulls over big water, geese in a V only in the migration months); fewer geese on the ground
   - [x] one speech bubble at a time on the whole island (posts → today's helps, newest 3 → hints), about 5 s up and 12 s quiet
-  - [ ] tests and a screen check of each bird kind and the bubble timing; user has played it
+  - [x] tests and a screen check of each bird kind and the bubble timing; user has played it (2026-12-02, phone). Same day: birds also curve and circle on random paths; planes follow YYC's runway lines (often within 4 km past a runway end, every 90 s up to 12 km, every 5 min elsewhere; `scripts/flight_paths.py`), and the first plane no longer comes as the island opens
 - **In scope** (planned with the user 2026-11-24: own code-built voxel assets, warm pastel colours matching `docs/references/`)
   - [x] the details decided together: own voxel assets (12 voxels per tile) first, buy or redo only if the user does not like them; downtown = towers, other communities = a mix of house types; warm pastel palette
   - [x] houses: 7 types (bungalow, 2-storey with garage, semi-detached, townhouses, infill, apartment, loft) mixed per community type (downtown / inner city / suburb), 11 roof and 8 wall colours, facing the path, lit windows when active today
