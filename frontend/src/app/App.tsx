@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Avatar, moveTo } from '../modules/avatar';
 import { BuildMap, ChangesPanel, StreakBar, changesPanelOpen, isLandmarkKey, type ChangeCard, type ChangeItem } from '../modules/community-state';
 import { ActionBar, SessionScreen, Toast, useDailyActions, type ServerCommunityState } from '../modules/daily-actions';
@@ -15,6 +15,8 @@ import { useRanking, weeklyAnnouncement, weeklyCardTitle } from '../modules/rank
 import { ShareCardDialog, type ShareCard } from '../modules/share-cards';
 import { WorldMap } from '../modules/world-map';
 import { StartScreen } from './StartScreen';
+import { GuideButton } from './Guide';
+import { hintsFor } from './hints';
 import {
   AssetGallery,
   PicturePrinter,
@@ -188,6 +190,18 @@ function LiveApp() {
               state={view}
               communityId={server.community.id}
               showAvatar={!!server.me}
+              hints={(hasPosts) =>
+                hintsFor({
+                  mine: !!server.me?.member,
+                  inTutorial,
+                  communityName: server.community.name,
+                  verified: server.me?.visitor === false,
+                  linked: server.me?.linked === true,
+                  hallBuilt: server.buildings.some((b) => b.key === 'community-hall' && b.status === 'built'),
+                  hasPosts,
+                  readyTomorrow: server.projects.filter((p) => p.progress + (p.today ?? 0) >= p.required).map((p) => p.title),
+                })
+              }
               newsBuildings={newsBuildingKeys(view.buildings.filter((b) => b.status === 'built' || b.level > 1).map((b) => b.key))}
               onBuildingTap={(key) => {
                 // The newspaper lives on the Welcome sign's lot, later the Community hall (§7.6, §11),
@@ -206,17 +220,25 @@ function LiveApp() {
                 </ProfileButton>
               }
               right={
-                <button
-                  type="button"
-                  onClick={() => setWorldOpen(true)}
-                  aria-label="Calgary map"
-                  title="Calgary map"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-lg shadow-sm backdrop-blur"
-                >
-                  🗺️
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setWorldOpen(true)}
+                    aria-label="Calgary map"
+                    title="Calgary map"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-lg shadow-sm backdrop-blur"
+                  >
+                    🗺️
+                  </button>
+                </>
               }
             />
+          )}
+          {view && (
+            // above the weather chip and the compass in the island's lower-left column (v1.55 §5.3)
+            <div className="absolute bottom-[16.5rem] left-3 z-20">
+              <GuideButton />
+            </div>
           )}
           {status === 'ready' && server && (
             <>
@@ -442,9 +464,12 @@ function Island({
   newsBuildings = [],
   onBuildingTap,
   communityId = null,
+  hints,
 }: {
   plan: IslandPlan;
   state: CommunityViewState;
+  /** Hint bubbles for the player's state (v1.55 §7.3), given whether today's posts ride the villagers. */
+  hints?: (hasPosts: boolean) => string[];
   /** Community shown (today's local posts ride on the mini villagers, §7.3); null in previews. */
   communityId?: string | null;
   showAvatar?: boolean;
@@ -453,6 +478,10 @@ function Island({
 }) {
   const profile = useIdentity((s) => s.profile);
   const postBubbles = useTodayPostBubbles(communityId);
+  const hintList = hints ? hints(postBubbles.length > 0) : [];
+  // a stable list for the island (its hint rotation restarts only when the sentences change)
+  const hintKey = hintList.join('|');
+  const stableHints = useMemo(() => (hintKey ? hintKey.split('|') : []), [hintKey]);
   return (
     <IslandView
       plan={plan}
@@ -461,6 +490,7 @@ function Island({
       onBuildingTap={onBuildingTap}
       newsBuildingKeys={newsBuildings}
       postBubbles={postBubbles}
+      hints={stableHints}
       onPostTap={communityId ? () => void useNews.getState().show(communityId) : undefined}
     >
       {showAvatar && <Avatar nickname={profile?.nickname ?? 'You'} shirtColor={shirtColor(profile?.shirt)} look={profile?.look ?? null} />}
