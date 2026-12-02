@@ -49,7 +49,7 @@ function serverState(patch: Partial<ServerCommunityState> = {}): ServerCommunity
     streak: { days: 2, today: { acted: 1, active_residents: 4, needed: 2, attended: false } },
     changes: { actions: 0, progress: [], built: [], opened: [], new_residents: 0, land_grew: false, vitality_before: null },
     today_actions: [],
-    me: { member: true, visitor: false, visitor_help_left: null, energy_max: 3, energy_left: 3, house_slot: null },
+    me: { member: true, visitor: false, energy_max: 3, energy_left: 3, house_slot: null },
     ...patch,
   };
 }
@@ -87,7 +87,7 @@ describe('toViewState (the server owns the building tree)', () => {
     const v = toViewState(
       serverState({
         today_actions: [{ nickname: 'Maple Fox', building_key: 'fire-pit', title: 'Fire pit' }],
-        me: { member: true, visitor: false, visitor_help_left: null, energy_max: 3, energy_left: 3, house_slot: 4 },
+        me: { member: true, visitor: false, energy_max: 3, energy_left: 3, house_slot: 4 },
       }),
     );
     expect(v.houses).toEqual([{ id: 'my-house', slot: 4, nickname: '', activeToday: false, founding: false, mine: true }]);
@@ -238,7 +238,7 @@ function setup(opts: { me?: { community_id: string | null }; submit?: (actions: 
   const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
     switch (fn) {
       case 'gamecore_get_me':
-        return { data: { calgary_day: DAY, next_day_start: NEXT, community_id: meCommunity, visitor: false, visitor_help_left: null, energy_max: 3, energy_left: 3, house_slot: null }, error: null };
+        return { data: { calgary_day: DAY, next_day_start: NEXT, community_id: meCommunity, visitor: false, energy_max: 3, energy_left: 3, house_slot: null }, error: null };
       case 'gamecore_list_communities':
         return { data: [{ id: 'c1', code: 'MAH', name: 'Mahogany', sector: 'Southeast', population: 1 }], error: null };
       case 'gamecore_get_community_state':
@@ -295,7 +295,7 @@ describe('daily actions store', () => {
     expect(t.useStore.getState().status).toBe('no-community');
     await t.useStore.getState().openLookAround();
     expect(t.useStore.getState().pickerOpen).toBe(true);
-    t.setState({ ...serverState(), me: { member: false, visitor: false, visitor_help_left: null, energy_max: 3, energy_left: 3, house_slot: null } });
+    t.setState({ ...serverState(), me: { member: false, visitor: false, energy_max: 3, energy_left: 3, house_slot: null } });
     await t.useStore.getState().viewCommunity('c1');
     expect(t.useStore.getState().status).toBe('ready');
     expect(t.useStore.getState().pickerOpen).toBe(false);
@@ -400,7 +400,7 @@ describe('daily actions store', () => {
   });
 
   it('without energy a tap only explains when energy returns', async () => {
-    const t = setup({ state: serverState({ me: { member: true, visitor: false, visitor_help_left: null, energy_max: 3, energy_left: 0, house_slot: null } }) });
+    const t = setup({ state: serverState({ me: { member: true, visitor: false, energy_max: 3, energy_left: 0, house_slot: null } }) });
     await t.useStore.getState().init();
     t.useStore.getState().act(0);
     expect(t.deps.moveTo).not.toHaveBeenCalled();
@@ -408,12 +408,12 @@ describe('daily actions store', () => {
   });
 
   it('the midnight refresh shows yesterday\'s help as progress and restores energy', async () => {
-    const t = setup({ state: serverState({ me: { member: true, visitor: false, visitor_help_left: null, energy_max: 3, energy_left: 0, house_slot: null } }) });
+    const t = setup({ state: serverState({ me: { member: true, visitor: false, energy_max: 3, energy_left: 0, house_slot: null } }) });
     await t.useStore.getState().init();
     const next = serverState({
       calgary_day: '2026-12-02',
       next_day_start: '2026-12-03T06:00:00+00:00',
-      me: { member: true, visitor: false, visitor_help_left: null, energy_max: 3, energy_left: 3, house_slot: null },
+      me: { member: true, visitor: false, energy_max: 3, energy_left: 3, house_slot: null },
     });
     next.projects[0].progress = 15;
     next.buildings[1].progress = 0.75;
@@ -454,5 +454,44 @@ describe('daily actions store', () => {
 
   it('exposes the arrival timeout used when the avatar never arrives', () => {
     expect(ARRIVAL_TIMEOUT_MS).toBeGreaterThan(0);
+  });
+});
+
+describe('the Welcome sign tutorial (v1.55 §7.6d)', () => {
+  const tutorialState = (progress: number) =>
+    serverState({
+      buildings: [{ ...serverState().buildings[0], key: 'welcome-sign', name: 'Welcome sign', status: 'built', progress: 1 }],
+      me: { member: true, visitor: true, energy_max: 3, energy_left: 3, house_slot: null, tutorial_left: 3 - progress,
+            tutorial_project: { id: 'root', building_key: 'welcome-sign', title: 'Welcome sign', required: 3, progress } },
+    });
+
+  it('shows the sign as a construction site of my own helps, even when it stands for everyone', () => {
+    const v = toViewState(tutorialState(1));
+    expect(v.buildings.find((b) => b.key === 'welcome-sign')).toMatchObject({ status: 'building', progress: 1 / 3 });
+  });
+
+  it('a tutorial help is shown at once, sent alone and uses no daily energy', async () => {
+    const sent: unknown[] = [];
+    const t = setup({ state: tutorialState(0), submit: async (a) => (sent.push(a), { ...result(3, (a as { id: string }[]).map((x) => ({ id: x.id, status: 'accepted' as const }))), tutorial_left: 2 }) });
+    await t.useStore.getState().init();
+    t.useStore.getState().actTutorial();
+    expect(t.useStore.getState().server?.me?.tutorial_project?.progress).toBe(1);
+    expect(energyShown(t.useStore.getState().queue!)).toBe(3);
+    t.arrivals[0]();
+    await settle();
+    expect(sent).toEqual([[{ id: expect.any(String), project_id: 'root' }]]);
+    expect(t.useStore.getState().tutorialDone).toBeNull();
+  });
+
+  it('the third help finishes it: the app celebrates and the state reloads (the starter steps open)', async () => {
+    const t = setup({ state: tutorialState(2), submit: async (a) => ({ ...result(3, (a as { id: string }[]).map((x) => ({ id: x.id, status: 'accepted' as const }))), tutorial_left: 0 }) });
+    await t.useStore.getState().init();
+    const before = t.rpc.mock.calls.filter((c) => c[0] === 'gamecore_get_community_state').length;
+    t.useStore.getState().actTutorial();
+    t.arrivals[0]();
+    await settle();
+    await settle();
+    expect(t.useStore.getState().tutorialDone).toBe(1);
+    expect(t.rpc.mock.calls.filter((c) => c[0] === 'gamecore_get_community_state').length).toBe(before + 1);
   });
 });

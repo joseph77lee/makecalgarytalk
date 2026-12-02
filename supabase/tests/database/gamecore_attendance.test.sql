@@ -2,7 +2,7 @@
 --
 -- Calgary days (UTC-6 year-round): noon is 18:00Z. Day 0 = 2026-12-29, so the month turns soon.
 begin;
-select plan(23);
+select plan(25);
 
 delete from gamecore.attendance;
 delete from gamecore.actions;
@@ -43,7 +43,11 @@ select identity.save_profile_at(pg_temp.u(3), 'Birch Fox', 2, now());
 select is(pg_temp.check_in(1, 0) ->> 'result', 'no_community', 'no community picked yet');
 select residency.choose_community_at(pg_temp.u(n), pg_temp.c('GLA'), pg_temp.at(pg_temp.d(0))) from generate_series(1, 3) n;
 select is(pg_temp.check_in(1, 0) ->> 'result', 'not_yet', 'not before the Welcome sign tutorial');
+select gamecore.ensure_tree(pg_temp.c('GLA'), pg_temp.d(0));
+select is((gamecore.community_state_at(pg_temp.c('GLA'), pg_temp.at(pg_temp.d(0)), pg_temp.u(1)) -> 'me' -> 'tutorial_project') - 'id',
+  '{"building_key": "welcome-sign", "title": "Welcome sign", "required": 3, "progress": 0}'::jsonb, 'my community''s state carries the tutorial project');
 select pg_temp.tutorial(1, 0);
+select is(gamecore.community_state_at(pg_temp.c('GLA'), pg_temp.at(pg_temp.d(0)), pg_temp.u(1)) -> 'me' -> 'tutorial_project', 'null'::jsonb, 'gone once the tutorial is done');
 select is(pg_temp.check_in(1, 0) ->> 'result', 'not_yet', 'not on the tutorial day: from the next day');
 select is((pg_temp.board(1, 0) -> 'me' ->> 'can_attend')::boolean, false, 'the board knows it');
 select is(pg_temp.check_in(1, 1) ->> 'result', 'checked_in', 'the day after the tutorial: checked in');

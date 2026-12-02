@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { TogetherBanner } from '../modules/community-state';
 import { useIdentity } from '../modules/identity';
 import { InviteLandingBanner, useInvites } from '../modules/invites';
 import { useResidency } from '../modules/residency';
 import { WorldMap } from '../modules/world-map';
 
 /**
- * First visit (requirement.md v1.54 §5.1): the Calgary World Map behind one card. The player finds
- * their community by name (the map's search), by tapping it, or with "📍 near me", then starts.
+ * First visit (requirement.md v1.55 §5.1): the Calgary World Map with its search and one short
+ * line; the player picks the community they live in (search or map; a small "📍 I'm home now" uses
+ * location), then "Start". Nothing to tap away.
  * `onPick` makes the account and villager if needed and picks the community; it returns an error
  * message or null.
  */
@@ -57,7 +57,7 @@ export function StartScreen({ onPick }: { onPick: (communityId: string) => Promi
       <WorldMap
         myCommunityId={null}
         pick={{
-          actionLabel: 'Start with this community',
+          actionLabel: 'Start',
           onPick: (id) => void pick(id),
           busy,
           selectId: nearId,
@@ -69,20 +69,20 @@ export function StartScreen({ onPick }: { onPick: (communityId: string) => Promi
             </>
           ),
           intro: (
-            <div className="rounded-3xl bg-white/95 p-4 shadow-xl backdrop-blur">
+            <div className="rounded-3xl bg-white/90 px-4 py-3 shadow-lg backdrop-blur">
               <InviteLandingBanner />
-              <TogetherBanner title="Let's build Calgary together" tag="🏘️ MakeCalgaryTalk">
-                <p className="mt-2 text-sm text-sky-900">Every neighbourhood starts as a small island. Neighbours grow it, a few taps a day. You can't finish it alone.</p>
-              </TogetherBanner>
-              <p className="mt-3 text-sm font-semibold text-slate-700">Find your community: search above or tap it on the map.</p>
-              <button
-                type="button"
-                onClick={() => void nearMe()}
-                disabled={locating}
-                className="mt-2 w-full rounded-2xl bg-slate-100 py-2 text-sm text-slate-700 active:scale-[0.98] disabled:opacity-60"
-              >
-                {locating ? 'Finding communities near you…' : '📍 Find communities near me'}
-              </button>
+              <p className="text-sm font-bold text-slate-800">🏘️ Grow your neighbourhood together</p>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <p className="text-xs text-slate-600">Find where you live: search above or tap the map.</p>
+                <button
+                  type="button"
+                  onClick={() => void nearMe()}
+                  disabled={locating}
+                  className="shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-xs text-slate-700 active:scale-[0.98] disabled:opacity-60"
+                >
+                  {locating ? 'Finding…' : "📍 I'm home now"}
+                </button>
+              </div>
               {problem && <p className="mt-2 rounded-2xl bg-amber-50 px-3 py-2 text-xs text-amber-800">{problem}</p>}
             </div>
           ),

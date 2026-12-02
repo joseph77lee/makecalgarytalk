@@ -6,7 +6,7 @@ import { mockResidents, mockServerBuildings, simulatedState } from './mockBuildM
 import { IdentityScreen, ProfileButton, shirtColor, useIdentity } from '../modules/identity';
 import { AdminDashboard } from '../modules/admin';
 import { track } from '../modules/analytics';
-import { InviteFab, InviteSection, WelcomeCard, arrivedByInvite, inviteNudge, shareOutcomeText, useInvites } from '../modules/invites';
+import { InviteFab, InviteSection, arrivedByInvite, inviteNudge, shareOutcomeText, useInvites } from '../modules/invites';
 import { installSound, playSound } from '../modules/sound';
 import { QuestionPopUp, useQuestion } from '../modules/daily-question';
 import { NewspaperPanel, newsBuildingKeys, opensNews, useNews, useTodayPostBubbles } from '../modules/news';
@@ -92,7 +92,6 @@ function LiveApp() {
   const plan = useDailyActions((s) => s.plan);
   const init = useDailyActions((s) => s.init);
   const residencyStatus = useResidency((s) => s.status?.status);
-  const welcomedIds = useInvites((s) => s.welcomedIds);
   const ranking = useRanking((s) => s.data);
   const [shareCard, setShareCard] = useState<{ card: ShareCard; island: HTMLCanvasElement | null } | null>(null);
   const member = server?.me?.member === true;
@@ -158,17 +157,24 @@ function LiveApp() {
     setShareCard({ card: { ...c, communityName }, island: server?.community.name === communityName ? captureIsland() : null });
   const weekly = member && ranking?.home?.code === server?.community.code ? weeklyAnnouncement(ranking) : null;
   const extraChanges: ChangeItem[] = weekly ? [{ icon: '🏆', text: weekly.text, card: { kind: 'weekly', title: weeklyCardTitle(weekly.rank) } }] : [];
-  const panelOpen = !!server?.me?.member && changesPanelOpen(server.changes, changesSeen, extraChanges);
-  // Welcome card when a player arrives in their community as a Visitor (§5.1), once per community.
-  const showWelcome =
-    status === 'ready' &&
-    !!server?.me?.member &&
-    server.me.visitor &&
-    (residencyStatus === 'verifying' || residencyStatus === 'moving') &&
-    !welcomedIds.includes(server.community.id);
-  // Today's question pops up once the changes panel (and the welcome card) are out of the way,
-  // for players who can still answer it in their own community (§14.1).
-  const questionCommunity = status === 'ready' && server?.me?.member && !panelOpen && !showWelcome ? server.community.id : null;
+  // No "Since yesterday" panel on the tutorial day: what it lists just happened in front of the player (v1.55 §5.1).
+  const panelOpen = !!server?.me?.member && !server.me.tutorial_project && !server.me.tutorial_done_today && changesPanelOpen(server.changes, changesSeen, extraChanges);
+  // No welcome card and nothing to tap away on entering (v1.55 §5.1): a new player starts with the
+  // Welcome sign tutorial on the action bar; its end is celebrated below.
+  const inTutorial = !!server?.me?.member && !!server.me.tutorial_project;
+  const tutorialDone = useDailyActions((s) => s.tutorialDone);
+  const [bannerGone, setBannerGone] = useState<number | null>(null);
+  const builtBanner = tutorialDone !== null && bannerGone !== tutorialDone;
+  useEffect(() => {
+    if (tutorialDone === null) return;
+    playSound('celebrate-built');
+    celebrateNewBuilding();
+    const t = setTimeout(() => setBannerGone(tutorialDone), 4500);
+    return () => clearTimeout(t);
+  }, [tutorialDone]);
+  // Today's question pops up once the changes panel is out of the way, for players who can still
+  // answer it in their own community (§14.1; the server sends none while it is turned off).
+  const questionCommunity = status === 'ready' && server?.me?.member && !panelOpen && !inTutorial ? server.community.id : null;
   useEffect(() => {
     if (questionCommunity) void useQuestion.getState().load(questionCommunity, { popUp: true });
   }, [questionCommunity, server?.calgary_day]);
@@ -238,7 +244,7 @@ function LiveApp() {
                 )}
               </StreakBar>
               <ActionBar highlightKey={helpKey} />
-              {server.me?.member && !showWelcome && (
+              {server.me?.member && !inTutorial && (
                 // Remounts when the changes panel closes, so the nudge is not shown behind it.
                 <InviteFab
                   key={panelOpen ? 'behind-panel' : 'visible'}
@@ -247,15 +253,14 @@ function LiveApp() {
                   onInvite={invite}
                 />
               )}
-              {showWelcome ? (
-                <WelcomeCard
-                  communityId={server.community.id}
-                  communityName={server.community.name}
-                  residents={server.community.residents}
-                  nextLandResidents={server.community.next_land_residents}
-                  onInvite={invite}
-                />
-              ) : (
+              {builtBanner && (
+                <div role="status" className="pointer-events-none absolute inset-x-0 top-28 z-40 flex justify-center px-4">
+                  <p className="rounded-3xl bg-white/95 px-5 py-3 text-center text-sm font-semibold text-slate-800 shadow-lg">
+                    🎉 You built it! Now help build your neighbourhood.
+                  </p>
+                </div>
+              )}
+              {inTutorial || server.me?.tutorial_done_today ? null : (
                 // Only in my own community (visiting elsewhere must not use up today's panel).
                 server.me?.member && (
                   <ChangesPanel

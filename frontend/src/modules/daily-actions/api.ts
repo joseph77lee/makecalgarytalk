@@ -99,17 +99,33 @@ export interface ServerCommunityState {
   /** Today's real actions, newest first (at most 20), for the villagers' replay. */
   today_actions: { nickname: string; building_key: string; title: string }[];
   /**
-   * `member`: this is my community; `visitor`: I am a Visitor here (v1.54 §6.3: my help counts like
-   * everyone's, within the daily visitor help limit, `visitor_help_left`); `house_slot`: my house here.
+   * `member`: this is my community; `visitor`: I am not a Verified Resident here (v1.55 §6.3: my help
+   * reaches its Welcome sign and starter steps); `house_slot`: my house here. `tutorial_project`: the
+   * Welcome sign my first 3 helps go to (my community, while some are left, §7.6d); `linked`: my
+   * account is linked (the Community Hall); `founding`: I helped build this Hall.
    */
   me: {
     member: boolean;
     visitor: boolean;
-    visitor_help_left: number | null;
     energy_max: number;
     energy_left: number;
     house_slot: number | null;
+    tutorial_left?: number;
+    tutorial_project?: TutorialProject | null;
+    /** I finished the Welcome sign tutorial today (no "Since yesterday" panel today, §5.1). */
+    tutorial_done_today?: boolean;
+    linked?: boolean;
+    founding?: boolean;
   } | null;
+}
+
+/** The Welcome sign tutorial (v1.55 §7.6d): `progress` of the player's own 3 helps. */
+export interface TutorialProject {
+  id: string;
+  building_key: string;
+  title: string;
+  required: number;
+  progress: number;
 }
 
 export interface ServerMe {
@@ -118,9 +134,10 @@ export interface ServerMe {
   /** My community (where I play), and whether I am a Visitor there (v1.54 §6.3). */
   community_id: string | null;
   visitor: boolean;
-  visitor_help_left: number | null;
   energy_max: number;
   energy_left: number;
+  tutorial_left?: number;
+  linked?: boolean;
 }
 
 export type ActionStatus =
@@ -145,9 +162,9 @@ export interface ServerSubmitResult {
   calgary_day: string;
   next_day_start: string;
   visitor?: boolean;
-  visitor_help_left?: number | null;
   energy_max: number;
   energy_left: number;
+  tutorial_left?: number;
   results: (ActionStatus & { id: string })[];
 }
 

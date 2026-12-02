@@ -67,6 +67,10 @@ export interface DailyActionsState {
   viewCommunity: (communityId: string) => Promise<void>;
   refresh: () => Promise<void>;
   act: (projectIndex: number) => void;
+  /** One Welcome sign tutorial help (v1.55 §7.6d): free (no daily energy), the sign rises on the 3rd. */
+  actTutorial: () => void;
+  /** Set when the player's Welcome sign tutorial finished (the app celebrates once per value). */
+  tutorialDone: number | null;
   flush: () => Promise<void>;
   showToast: (text: string) => void;
 }
@@ -88,6 +92,8 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
   let toastId = 0;
   /** Calgary day on which the state was refreshed after the first accepted action. */
   let refreshedAfterHelpDay: string | null = null;
+  let tutorialBusy = false;
+  let tutorialSeq = 0;
 
   const client = (): SupabaseClient => {
     const c = deps.getClient();
@@ -173,6 +179,7 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
       plan: null,
       queue: null,
       toast: null,
+      tutorialDone: null,
 
       async init() {
         try {
@@ -240,11 +247,6 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
           deps.feedback?.('refused');
           return;
         }
-        if (server.me.visitor && server.me.visitor_help_left === 0) {
-          get().showToast(REJECT_MESSAGES.visitor_limit);
-          deps.feedback?.('refused');
-          return;
-        }
         if (!canAct(queue)) {
           const wait = formatCountdown(msUntil(new Date(server.next_day_start), deps.now()));
           get().showToast(`No energy left today. New energy in ${wait}.`);
@@ -260,6 +262,50 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
           () => {
             deps.onHelped(site, project.building_key);
             void get().flush();
+          },
+          ARRIVAL_TIMEOUT_MS,
+        );
+      },
+
+      actTutorial() {
+        const { server, plan, view } = get();
+        const t = server?.me?.tutorial_project;
+        if (!server?.me || !t || tutorialBusy || t.progress >= t.required) return;
+        tutorialBusy = true;
+        deps.feedback?.('tap');
+        // shown at once on the bar and the island; the server confirms
+        const step = (progress: number) => {
+          const s = get().server;
+          if (!s?.me?.tutorial_project) return;
+          const next = { ...s, me: { ...s.me, tutorial_project: { ...s.me.tutorial_project, progress } } };
+          set({ server: next, view: toViewState(next, true) });
+        };
+        step(t.progress + 1);
+        const site = (plan && view && deps.siteTile(plan, view, t.building_key)) || { x: 0, z: 0 };
+        const { seq } = deps.moveTo(site);
+        deps.whenArrived(
+          seq,
+          () => {
+            deps.onHelped(site, t.building_key);
+            void (async () => {
+              try {
+                const result = await api.submitActions(client(), [{ id: deps.randomId(), project_id: t.id }]);
+                const r = result.results[0];
+                if (r?.status === 'rejected') {
+                  get().showToast(REJECT_MESSAGES[r.reason]);
+                  await get().refresh();
+                } else if (result.tutorial_left === 0) {
+                  tutorialSeq += 1;
+                  set({ tutorialDone: tutorialSeq });
+                  await get().refresh(); // the sign stands; the starter steps open (§7.6d)
+                }
+              } catch {
+                step(t.progress);
+                get().showToast('Could not reach the server. Please try again.');
+              } finally {
+                tutorialBusy = false;
+              }
+            })();
           },
           ARRIVAL_TIMEOUT_MS,
         );
@@ -281,12 +327,8 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
               setQueue(next);
               retryIndex = 0;
               for (const r of feedback.rejected) get().showToast(REJECT_MESSAGES[r.reason]);
-              // Visitor help left today (the limit is shared by all Visitors of the community).
-              const left = result.visitor_help_left;
-              const shown = get().server;
-              if (shown?.me?.visitor && typeof left === 'number') set({ server: { ...shown, me: { ...shown.me, visitor_help_left: left } } });
               const helped = result.results.some((r) => r.status === 'accepted');
-              if (feedback.rejected.some((r) => r.reason === 'project_not_active')) {
+              if (feedback.rejected.some((r) => r.reason === 'project_not_active' || r.reason === 'full_today')) {
                 void get().refresh();
               } else if (helped && refreshedAfterHelpDay !== result.calgary_day) {
                 // Once a day: the streak bar ("2/6 today") should count my first help at once.
