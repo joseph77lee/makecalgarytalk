@@ -87,8 +87,8 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
             {energy > 0 ? (viewOnly ? `Help ${server.community.name}` : 'Tap a project to help') : `New energy in ${resetIn}`}
           </span>
         </div>
-        {/* up to 5 constructions (3 starter steps + one per other track): with more than 3 the 4th card
-            peeks in and the edge shows "›", so it is clear the row scrolls sideways */}
+        {/* up to 5 constructions (3 starter steps + one per other track): with more than 3 the edge
+            shows "›", so it is clear the row scrolls sideways */}
         <div className="relative">
         <div ref={rowRef} onScroll={updateMore} className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label="Constructions">
           {server.projects.map((p, i) => {
@@ -104,7 +104,7 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
                 onClick={() => act(i)}
                 aria-disabled={off}
                 data-highlight={highlightKey === p.building_key || undefined}
-                className={`group flex ${cardCount > 3 ? 'w-[27%] min-w-[5.75rem]' : 'w-[31.5%] min-w-[6.5rem]'} shrink-0 snap-start flex-col gap-1 rounded-2xl bg-slate-50 p-2 text-left transition active:scale-95 ${
+                className={`group flex w-[31.5%] min-w-[6.5rem] shrink-0 snap-start flex-col gap-1 rounded-2xl bg-slate-50 p-2 text-left transition active:scale-95 ${
                   off ? 'opacity-60' : ''
                 } ${highlightKey === p.building_key ? 'animate-pulse ring-2 ring-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.8)]' : ''}`}
               >
