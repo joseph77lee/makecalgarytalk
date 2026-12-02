@@ -68,12 +68,18 @@ interface Item {
   r?: number;
 }
 
-/** Made-up statuses for the picture: level 1–4 and residents. */
-const LIVED: Record<string, [number, number]> = {
+/** `?map3d` shows launch day (nobody yet; my community just started), `?map3d&later` a city some weeks on. */
+const LATER = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('later');
+/** Made-up statuses for the picture "later": level 1–4 and residents. */
+const LIVED_LATER: Record<string, [number, number]> = {
   MAH: [3, 12], AUB: [2, 8], CRA: [1, 3], VAR: [2, 9], BOW: [3, 14], HIL: [3, 11], SSD: [2, 6], TUX: [1, 2], EVN: [2, 5], PAN: [1, 3], SAD: [1, 2],
   LKB: [3, 10], SIL: [1, 4], ROY: [2, 7], BLN: [2, 9], MIS: [2, 6], COP: [1, 3], SET: [1, 2], WIL: [2, 5], BRD: [3, 12], DNC: [4, 18], INL: [2, 6], EDG: [1, 3], MCT: [1, 2],
 };
+/** Launch day: only my community, settled by my own Welcome sign tutorial (level 1, one resident: me). */
+const LIVED: Record<string, [number, number]> = LATER ? LIVED_LATER : { MAH: [1, 1] };
 const MINE = 'MAH';
+/** Share of far-off empty communities under a cloud (fewer on launch day, when nearly all are empty). */
+const CLOUD_SHARE = LATER ? 0.55 : 0.28;
 
 const TOP_LIVED = ['#93d36b', '#88cb62', '#9fda78'];
 const TOP_EMPTY = ['#f0e2b6', '#eddcae', '#f3e6bf'];
@@ -407,7 +413,7 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
   const lived = shapes.communities.filter((c) => LIVED[c.code]);
   shapes.communities.forEach((c, k) => {
     if (LIVED[c.code] || lived.some((l) => Math.hypot(l.label[0] - c.label[0], l.label[1] - c.label[1]) < 2600)) return;
-    if (hash(c.code, 21) > 0.55) return; // not every one: a few clouds, not a blanket
+    if (hash(c.code, 21) > CLOUD_SHARE) return; // not every one: a few clouds, not a blanket
     const [x, z] = [c.label[0] / U, c.label[1] / U];
     const y = world.tops[k]! + 1.8 + hash(c.code, 5);
     const s = 0.8 + hash(c.code, 9) * 0.6;
@@ -597,41 +603,61 @@ function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z:
   );
 }
 
-/** Names (dark with a white outline), "?" pins near lived-in communities, my community's tag and the picked community's pin. */
+/**
+ * Names of the communities in view (dark with a white outline), placed inside the part of the
+ * community that is on screen, so they stay readable however far in you zoom; my community's tag
+ * and the picked community's pin.
+ */
 function Pins({ shapes, extra, tops, view, picked, onPick }: { shapes: Shapes; extra: Extra; tops: number[]; view: View; picked: number | null; onPick: (k: number) => void }) {
   const portal = useHtmlPortal();
   const all = shapes.communities.map((c, k) => ({ c, k }));
-  const lived = all.filter(({ c }) => LIVED[c.code]);
-  const frontier = all.filter(({ c }) => !LIVED[c.code] && lived.some((l) => Math.hypot(l.c.label[0] - c.label[0], l.c.label[1] - c.label[1]) < 2600));
-  const dist = (c: Community) => Math.hypot(c.label[0] / U - view.x, c.label[1] / U - view.z);
   const showNames = view.zoom > 9;
-  const showPins = view.zoom > 5;
   const nameStyle = 'whitespace-nowrap font-extrabold text-slate-800 [text-shadow:0_0_2px_#fff,0_0_3px_#fff,0_1px_3px_rgba(255,255,255,0.9)]';
-  const inView = (c: Community) => dist(c) < 420 / view.zoom;
-  // names: the closest communities to the middle of the view
-  const named = showNames ? all.filter(({ c }) => inView(c)).sort((a, b) => dist(a.c) - dist(b.c)).slice(0, 14) : [];
+  // the ground in view (seen from the south, tilted: the ground looks shorter up and down)
+  const W = typeof window !== 'undefined' ? window.innerWidth : 390;
+  const H = typeof window !== 'undefined' ? window.innerHeight : 844;
+  const hw = (W / 2 / view.zoom) * 0.85;
+  const hh = (H / 2 / view.zoom / 0.62) * 0.7;
+  const onScreen = (x: number, z: number) => Math.abs(x - view.x) < hw && Math.abs(z - view.z) < hh;
+  /** Where to write a community's name: its label point when on screen, else inside its part on screen. */
+  const anchor = (c: Community): [number, number] | null => {
+    const [lx, lz] = [c.label[0] / U, c.label[1] / U];
+    if (onScreen(lx, lz)) return [lx, lz];
+    const inside = (x: number, z: number) => c.rings.some((r) => inRing(r, x * U, z * U));
+    if (inside(view.x, view.z)) return [view.x, view.z];
+    // average of its outline points on screen, if that lies inside it
+    let sx = 0, sz = 0, n = 0;
+    for (const r of c.rings)
+      for (let i = 0; i < r.length; i += 2) {
+        const [x, z] = [r[i]! / U, r[i + 1]! / U];
+        if (onScreen(x, z)) {
+          sx += x;
+          sz += z;
+          n++;
+        }
+      }
+    if (n >= 3 && inside(sx / n, sz / n)) return [sx / n, sz / n];
+    return null;
+  };
+  const named = showNames
+    ? all
+        .map(({ c, k }) => ({ c, k, at: anchor(c) }))
+        .filter((x): x is { c: Community; k: number; at: [number, number] } => x.at !== null)
+        .sort((a, b) => Math.hypot(a.at[0] - view.x, a.at[1] - view.z) - Math.hypot(b.at[0] - view.x, b.at[1] - view.z))
+        .slice(0, 18)
+    : [];
   const pickedC = picked !== null ? shapes.communities[picked] : undefined;
   const status = pickedC ? LIVED[pickedC.code] : undefined;
   const mineK = shapes.communities.findIndex((c) => c.code === MINE);
   return (
     <>
-      {named.map(({ c, k }) => (
-        <Html key={`n-${c.code}`} portal={portal} position={[c.label[0] / U, tops[k]! + 0.35, c.label[1] / U]} center zIndexRange={[16, 10]} style={{ pointerEvents: 'none' }}>
-          <span className={`text-[11px] ${nameStyle}`}>{c.name}</span>
-        </Html>
-      ))}
-      {showPins &&
-        frontier
-          .filter(({ c }) => inView(c))
-          .sort((a, b) => dist(a.c) - dist(b.c))
-          .slice(0, 8)
-          .map(({ c, k }) => (
-            <Html key={`q-${c.code}`} portal={portal} position={[c.label[0] / U, tops[k]! + 1.0, c.label[1] / U]} center zIndexRange={[19, 10]}>
-              <button type="button" onClick={() => onPick(k)} style={{ pointerEvents: 'auto' }} className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm font-black text-slate-700 shadow-md">
-                ?
-              </button>
-            </Html>
-          ))}
+      {named
+        .filter(({ c }) => c.code !== MINE)
+        .map(({ c, k, at }) => (
+          <Html key={`n-${c.code}`} portal={portal} position={[at[0], tops[k]! + 0.35, at[1]]} center zIndexRange={[16, 10]} style={{ pointerEvents: 'none' }}>
+            <span className={`text-[12px] ${nameStyle}`}>{c.name}</span>
+          </Html>
+        ))}
       {mineK >= 0 && picked !== mineK && (
         <Html portal={portal} position={[shapes.communities[mineK]!.label[0] / U, tops[mineK]! + 1.1, shapes.communities[mineK]!.label[1] / U]} center zIndexRange={[20, 10]}>
           <button type="button" onClick={() => onPick(mineK)} style={{ pointerEvents: 'auto' }} className="whitespace-nowrap rounded-full bg-orange-500 px-2 py-0.5 text-[11px] font-bold text-white shadow-md ring-2 ring-orange-200">
@@ -910,7 +936,12 @@ export function WorldMap3dDraft() {
         ) : (
           <>
             <p className="text-sm font-bold text-slate-800">🏘️ Grow your neighbourhood together</p>
-            <p className="text-xs text-slate-500">3D draft 3 · tap a place · statuses are made up</p>
+            <p className="flex items-center justify-between gap-2 text-xs text-slate-500">
+              <span>{LATER ? 'Draft · some weeks after launch (made up)' : 'Draft · launch day: nobody yet, my community just started'}</span>
+              <a href={LATER ? '?map3d' : '?map3d&later'} className="shrink-0 rounded-full bg-sky-100 px-2.5 py-1 font-semibold text-sky-800">
+                {LATER ? 'Launch day' : 'Later'}
+              </a>
+            </p>
           </>
         )}
       </div>
