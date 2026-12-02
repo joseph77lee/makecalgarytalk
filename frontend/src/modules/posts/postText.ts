@@ -25,6 +25,7 @@ export function ageText(daysAgo: number): string {
 export const PROBLEM_TEXT: Record<PostProblem, string> = {
   not_verified: 'Only Verified Residents can post.',
   locked: 'Posts open once the Welcome sign is built.',
+  no_hall: 'Local news opens once the Community Hall is built.',
   daily_limit: 'You already posted today. Come back tomorrow!',
   kind: 'Pick what kind of post this is.',
   kind_locked: 'That kind of post opens at a later step.',
@@ -45,6 +46,8 @@ export function cannotPostText(c: CanPost): string | null {
       return 'Posts, Thanks and today\'s question open once you are a Verified Resident (🏠 Verify I live here).';
     case 'locked':
       return 'Posts open once the Welcome sign is built.';
+    case 'no_hall':
+      return 'Local news opens once the Community Hall is built.';
     case 'daily_limit':
       return 'You posted today. You can post again tomorrow.';
     case 'other_community':

@@ -361,16 +361,18 @@ none yet), or `null` for an unknown code. Works before sign-in (invite landing b
   farewells (with the new community). Game events stay in the community state's `changes`. Written
   **once per community per Calgary day** on the first read, then served from `news.editions`.
   No clock times.
-- Open to everyone from the first day (v1.54 §11); `locked` is always `null`. `resident`: the
-  reader is a Verified Resident of this community (Thanks, today's question, posting).
+- Opens with the community's Community Hall (v1.55 §11): before the Hall is built `locked` is
+  `community_hall` and nothing else is filled (no announcements, lines or posts; `can_post.reason`
+  `no_hall`; `board.open` false). Once built it is open to everyone (`locked` null). `resident`:
+  the reader is a Verified Resident of this community (Thanks, today's question, posting).
 - `announcements`: global operator notices running today (always shown). Add one with SQL:
   `insert into news.announcements (title, body, starts_on, ends_on) values ('…', '…', '2026-12-01', '2026-12-03');`
 - `posts`: residents' local news, newest first: `{id, kind, body, nickname, days_ago, thanks, mine,
   thanked, reported}` (no times, no user ids); `can_post`: `{allowed: true, kinds, active_days,
   next}` (`kinds` open to the viewer; `next` = `{kinds, days, to_go}` for the next personal step,
-  null at the last) or `{allowed: false, reason: not_signed_in | not_verified | locked |
+  null at the last) or `{allowed: false, reason: not_signed_in | not_verified | no_hall |
   daily_limit | other_community}` for the viewer.
-- `board.open` always true; `board.roadmap` = "Coming soon" items
+- `board.open` true once the Hall stands; `board.roadmap` = "Coming soon" items
   from `news.roadmap` (set `done = true` to hide one).
 - The app opens it when the player taps the Welcome sign, later the Community hall; a "📰 News"
   chip marks it.
@@ -400,14 +402,15 @@ community (null for visitors). `champions` of last week wear the crown on the Wo
 `results_day` (Monday) drives the "Since yesterday" announcement.
 
 ## `posts_create(p_kind text, p_body text)` and friends
-- `posts_create`: Verified Residents, own community (no Welcome sign gate since v1.54); `kind` =
+- `posts_create`: Verified Residents, own community, once its Community Hall is built (`no_hall`
+  before, v1.55 §14); `kind` =
   `talk | lost_found | safety`, plus `event | deal` after 14 active days (Calgary days with at
   least one daily action, any community; requirement §14 personal steps); 1–300 characters (spaces
   tidied); 1 per Calgary day (a deleted post still counts). `{ok: true, post_id}` or `{ok: false,
-  problem}`: `not_verified | locked | daily_limit | kind | kind_locked | length | link | phone |
+  problem}`: `not_verified | no_hall | daily_limit | kind | kind_locked | length | link | phone |
   address | blocked`.
   Links, phone numbers, street addresses (house number + street type, or + NW/NE/SW/SE) and
-  blocked words are refused. Visible for 3 Calgary days.
+  blocked words are refused. Visible for 7 Calgary days (the posting day and the next six).
 - `posts_delete(id)`: my own post. `posts_report(id)`: once per player per post, at most 3 per
   Calgary day (`limit`); Verified Residents of the post's community 2 points, others 1; 3 points
   hide the post only when one report is from a Verified Resident of that community (visitors
@@ -417,6 +420,11 @@ community (null for visitors). `champions` of last week wear the crown on the Wo
   otherwise), once per player, not my own.
 
 ## `questions_today(p_community_id uuid)` and `questions_answer(p_choice integer)`
+**On or off by the operator setting `questions.settings.enabled` (v1.55 §14.1), off at launch:**
+when off, `questions_today` returns `null`, `questions_answer` returns `{ok: false, problem: "off"}`
+and the newspaper's `question` is `null`. Turn it on with SQL:
+`update questions.settings set value = 1 where key = 'enabled';`
+
 ```json
 {
   "calgary_day": "2026-12-02",

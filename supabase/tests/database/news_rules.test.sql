@@ -1,7 +1,8 @@
--- Module: news — newspaper lines from yesterday's real records, stored edition, open from the first
--- day, announcements, roadmap, permissions (requirement.md v1.54 §11). Day N = 2026-12-01 + N.
+-- Module: news — newspaper lines from yesterday's real records, stored edition, opening with the
+-- Community Hall, announcements, roadmap, permissions (requirement.md v1.55 §11). Day N = 2026-12-01 + N.
 begin;
-select plan(30);
+select plan(32);
+update questions.settings set value = 1 where key = 'enabled'; -- today's question on for these tests
 
 delete from news.editions;
 delete from news.announcements;
@@ -52,7 +53,17 @@ insert into news.announcements (title, body, starts_on, ends_on) values
   ('Maintenance Sunday', 'Short break at night.', date '2026-12-01', date '2026-12-03'),
   ('Old news', '', date '2026-11-01', date '2026-11-05');
 
--- Open from the first day (v1.54): no Welcome sign gate -----------------------------------------
+-- Locked until the Community Hall (v1.55 §11) -----------------------------------------------------
+select is(pg_temp.paper(0) ->> 'locked', 'community_hall', 'locked before the Community Hall is built');
+select is(pg_temp.paper(0) -> 'posts', '[]'::jsonb, 'with nothing in it');
+-- Mahogany's Hall was built before day 0
+insert into gamecore.projects (community_id, building_key, level, required_actions, started_on)
+values (pg_temp.c('MAH'), 'community-hall', 1, 1, pg_temp.d(-2));
+insert into gamecore.actions (id, user_id, community_id, project_id, calgary_day, energy_slot)
+select gen_random_uuid(), pg_temp.u(12), pg_temp.c('MAH'), p.id, pg_temp.d(-2), 1
+from gamecore.projects p where p.community_id = pg_temp.c('MAH') and p.building_key = 'community-hall';
+
+-- Open once the Hall stands (it does not wait for anything else) ------------------------------------
 select pg_temp.verify(1, 'MAH', 0);
 select pg_temp.verify(2, 'MAH', 0);
 select is(pg_temp.paper(0) ->> 'locked', null, 'open before the Welcome sign is built');
@@ -119,7 +130,7 @@ select is(news.newspaper_at(pg_temp.c('MAH'), pg_temp.noon(5), null) ->> 'reside
 create temp table aub as select pg_temp.c('AUB') as id;
 grant select on aub to anon;
 set local role anon;
-select is(public.news_get_newspaper((select id from aub)) ->> 'locked', null, 'visitors (anon) can read a newspaper, also of an unsettled community');
+select is(public.news_get_newspaper((select id from aub)) ->> 'locked', 'community_hall', 'visitors (anon) can open a newspaper; one without its Hall is locked');
 select throws_ok($$ select * from news.editions $$, '42501', null, 'but not the tables');
 reset role;
 select throws_ok($$ select news.lines_at(gen_random_uuid(), now()) $$, 'P0002', null, 'unknown community');

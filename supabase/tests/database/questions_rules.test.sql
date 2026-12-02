@@ -1,8 +1,10 @@
 -- Module: questions — data rules, picking (season, weekday/weekend, 60 days, yesterday's category,
 -- short pools), who answers, one final answer per Calgary day, counts without names, newspaper
--- result, active days, permissions (requirement.md v1.49 §14, §14.1).
+-- result, active days, the on/off operator setting, permissions (requirement.md v1.55 §14, §14.1).
 begin;
-select plan(49);
+select plan(53);
+select is(questions.enabled(), false, 'today''s question is off at launch (v1.55 §14.1)');
+update questions.settings set value = 1 where key = 'enabled'; -- on for the rules below
 
 delete from questions.answers;
 delete from questions.days;
@@ -141,6 +143,13 @@ select is(questions.yesterday_at(pg_temp.c('MAH'), pg_temp.noon('2026-12-03')) -
 select is(jsonb_path_query_array(questions.yesterday_at(pg_temp.c('MAH'), pg_temp.noon('2026-12-03')), '$.counts.choices[0 to 1]'), '[1, 1]'::jsonb, 'and how many chose each');
 select is(questions.yesterday_at(pg_temp.c('ACA'), pg_temp.noon('2026-12-03')), null, 'no result where nobody answered');
 select is(gamecore.active_days(pg_temp.u(1), '2026-12-03'), 0, 'a question-only day is not an active day');
+
+-- Off: nothing of it shows ----------------------------------------------------------------------
+update questions.settings set value = 0 where key = 'enabled';
+select is(pg_temp.today('MAH', pg_temp.noon('2026-12-03'), 1), null, 'off: no question for the card');
+select is(pg_temp.answer(1, 1, pg_temp.noon('2026-12-03')), 'off', 'off: answers are refused');
+select is(questions.yesterday_at(pg_temp.c('MAH'), pg_temp.noon('2026-12-03')), null, 'off: no result in the newspaper');
+update questions.settings set value = 1 where key = 'enabled';
 
 -- Permissions ------------------------------------------------------------------------------------
 select throws_ok($$ update questions.answers set choice = 1 $$, '42501', null, 'answers are append-only');

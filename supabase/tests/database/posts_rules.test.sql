@@ -1,8 +1,8 @@
 -- Module: posts — who can post, limits, filters (links, phone, address, blocked words), feed and
--- 3-day visibility, reports and hiding, thanks and the badge, newspaper wiring, permissions
--- (requirement.md v1.54 §14: no Welcome sign gate; Thanks by residents; visitors alone never hide). Day N = 2026-12-01 + N.
+-- 7-day visibility, reports and hiding, thanks and the badge, newspaper wiring, permissions
+-- (requirement.md v1.55 §14: posting opens with the Community Hall; Thanks by residents; visitors alone never hide). Day N = 2026-12-01 + N.
 begin;
-select plan(80);
+select plan(81);
 
 delete from posts.thanks;
 delete from posts.reports;
@@ -51,7 +51,15 @@ create function pg_temp.post_id(body text) returns uuid language sql as $$ selec
 -- Who can post ------------------------------------------------------------------------------
 select is(posts.create_at(pg_temp.u(1), 'event', 'Skating on Saturday!', pg_temp.noon(0)) ->> 'problem', 'not_verified', 'only Verified Residents can post');
 select pg_temp.verify(1, 'MAH', 0);
-select is(pg_temp.post(1, 'First day hello', 0), 'ok', 'no Welcome sign needed: a Verified Resident posts on the first day');
+select is(pg_temp.post(1, 'Before the Hall', 0), 'no_hall', 'posting waits for the community''s Community Hall (v1.55 §14)');
+-- Mahogany and Auburn Bay built their Community Hall before day 0
+insert into gamecore.projects (community_id, building_key, level, required_actions, started_on)
+select pg_temp.c(code), 'community-hall', 1, 1, date '2026-11-29' from unnest(array['MAH', 'AUB']) code;
+insert into gamecore.actions (id, user_id, community_id, project_id, calgary_day, energy_slot)
+select gen_random_uuid(), case when p.community_id = pg_temp.c('MAH') then pg_temp.u(20) else pg_temp.u(19) end, p.community_id, p.id, date '2026-11-29', 1
+from gamecore.projects p where p.building_key = 'community-hall' and p.community_id in (pg_temp.c('MAH'), pg_temp.c('AUB'));
+select is(pg_temp.post(1, 'First day hello', 0), 'ok', 'with the Hall built, a Verified Resident posts on the first day');
+select posts.delete_at(pg_temp.u(1), pg_temp.post_id('First day hello')); -- out of the way of the feed checks below (posts now stay 7 days)
 -- Build the Welcome sign (goal lowered to one action for the test); it shows the next day.
 select gamecore.ensure_tree(pg_temp.c('MAH'), date '2026-12-01');
 update gamecore.projects set required_actions = 1 where community_id = pg_temp.c('MAH') and building_key = 'welcome-sign';
@@ -65,7 +73,7 @@ select posts.delete_at(pg_temp.u(1), pg_temp.post_id('Hot chocolate at the rink'
 select is(pg_temp.post(1, 'Reposting after delete', 2), 'daily_limit', 'deleting does not give the day''s post back');
 select is(pg_temp.post(1, 'Bad kind', 3, 'ad'), 'kind', 'unknown kinds are refused');
 select pg_temp.verify(2, 'AUB', 0);
-select is(pg_temp.post(2, 'Hello Auburn Bay', 1), 'ok', 'in any community, built or not');
+select is(pg_temp.post(2, 'Hello Auburn Bay', 1), 'ok', 'in any community with its Hall');
 
 -- Body rules --------------------------------------------------------------------------------
 select is(pg_temp.problem(repeat('a', 300)), 'ok', '300 characters');
@@ -97,8 +105,8 @@ select is(pg_temp.feed('MAH', 3) -> 1 ->> 'days_ago', '2', 'day-level age');
 select is((select array_agg(k order by k) from jsonb_object_keys(pg_temp.feed('MAH', 3) -> 0) k),
   array['body', 'days_ago', 'id', 'kind', 'mine', 'nickname', 'reported', 'thanked', 'thanks'], 'no times or user ids in the feed');
 select is(pg_temp.feed('MAH', 3, 1) -> 0 ->> 'mine', 'true', 'my own post is marked');
-select is(jsonb_path_query_array(pg_temp.feed('MAH', 4), '$[*].body'), '["Lost: blue mitten"]'::jsonb, 'visible for 3 Calgary days (day 1 post gone on day 4)');
-select is(pg_temp.feed('MAH', 6), '[]'::jsonb, 'and the day 3 post is gone on day 6');
+select is(jsonb_path_query_array(pg_temp.feed('MAH', 8), '$[*].body'), '["Lost: blue mitten"]'::jsonb, 'visible for 7 Calgary days (the day 1 post is gone on day 8)');
+select is(pg_temp.feed('MAH', 10), '[]'::jsonb, 'and the day 3 post is gone on day 10');
 
 -- Reports -------------------------------------------------------------------------------------
 select pg_temp.verify(3, 'MAH', 0);
