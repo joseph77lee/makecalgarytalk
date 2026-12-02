@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar, moveTo } from '../modules/avatar';
 import { BuildMap, ChangesPanel, StreakBar, changesPanelOpen, isLandmarkKey, type ChangeCard, type ChangeItem } from '../modules/community-state';
-import { ActionBar, SessionScreen, Toast, useDailyActions, type ServerCommunityState } from '../modules/daily-actions';
+import { ActionBar, AttendanceSheet, SessionScreen, Toast, useDailyActions, type ServerCommunityState } from '../modules/daily-actions';
 import { mockResidents, mockServerBuildings, simulatedState } from './mockBuildMap';
 import { IdentityScreen, ProfileButton, shirtColor, useIdentity } from '../modules/identity';
 import { AdminDashboard } from '../modules/admin';
@@ -166,6 +166,7 @@ function LiveApp() {
   const inTutorial = !!server?.me?.member && !!server.me.tutorial_project;
   const tutorialDone = useDailyActions((s) => s.tutorialDone);
   const [bannerGone, setBannerGone] = useState<number | null>(null);
+  const [attendanceOpen, setAttendanceOpen] = useState(false);
   const builtBanner = tutorialDone !== null && bannerGone !== tutorialDone;
   useEffect(() => {
     if (tutorialDone === null) return;
@@ -204,9 +205,10 @@ function LiveApp() {
               }
               newsBuildings={newsBuildingKeys(view.buildings.filter((b) => b.status === 'built' || b.level > 1).map((b) => b.key))}
               onBuildingTap={(key) => {
-                // The newspaper lives on the Welcome sign's lot, later the Community hall (§7.6, §11),
-                // and is open from the first day (v1.54), even before the sign is built.
+                // The Community Hall holds the newspaper (v1.55 §11); the Welcome sign is the daily
+                // attendance spot with its monthly board (§7.6d), once it stands for me.
                 if (opensNews(key)) void useNews.getState().show(server.community.id);
+                else if (key === 'welcome-sign' && view.buildings.some((b) => b.key === 'welcome-sign' && b.status === 'built')) setAttendanceOpen(true);
               }}
             />
           )}
@@ -299,6 +301,15 @@ function LiveApp() {
                 )
               )}
             </>
+          )}
+          {attendanceOpen && server && (
+            <AttendanceSheet
+              communityId={server.community.id}
+              communityName={server.community.name}
+              mine={!!server.me?.member}
+              onCheckedIn={() => playSound('bubble-pop')}
+              onClose={() => setAttendanceOpen(false)}
+            />
           )}
           {mapOpen && server && view && (
             <BuildMap

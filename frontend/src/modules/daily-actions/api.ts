@@ -251,4 +251,50 @@ export const api = {
   },
   submitActions: (c: SupabaseClient, actions: { id: string; project_id: string }[]) =>
     call<ServerSubmitResult>(c, 'gamecore_submit_actions', { p_actions: actions }),
+  async attendanceBoard(c: SupabaseClient, communityId: string): Promise<AttendanceBoard> {
+    const data = await call<unknown>(c, 'gamecore_attendance_board', { p_community_id: communityId });
+    assertAttendanceBoard(data);
+    return data;
+  },
+  async checkInAttendance(c: SupabaseClient): Promise<AttendanceBoard> {
+    const data = await call<unknown>(c, 'gamecore_check_in_attendance');
+    assertAttendanceBoard(data);
+    return data;
+  },
 };
+
+/** One row of the attendance leaderboard (day-level only, v1.55 §7.6d). */
+export interface AttendanceRow {
+  rank: number;
+  nickname: string;
+  days: number;
+  me?: boolean;
+}
+
+/** The monthly attendance board shown from a community's Welcome sign (v1.55 §7.6d). */
+export interface AttendanceBoard {
+  calgary_day: string;
+  month: string;
+  verified_only: boolean;
+  top: AttendanceRow[];
+  /** Last month's top 3 during the first 7 days of a month, otherwise null. */
+  last_month_top: AttendanceRow[] | null;
+  me: { days: number; rank: number | null; attended_today: boolean; can_attend: boolean } | null;
+  /** Only after a check-in. */
+  result?: 'checked_in' | 'already' | 'not_yet' | 'no_community';
+}
+
+function isRow(v: unknown): v is AttendanceRow {
+  return isObj(v) && Number.isInteger(v.rank) && typeof v.nickname === 'string' && Number.isInteger(v.days);
+}
+
+export function assertAttendanceBoard(v: unknown): asserts v is AttendanceBoard {
+  if (isObj(v) && v.result === 'no_community') {
+    Object.assign(v, { calgary_day: '', month: '', verified_only: false, top: [], last_month_top: null, me: null });
+    return;
+  }
+  check(isObj(v) && typeof v.month === 'string' && Array.isArray(v.top) && (v.top as unknown[]).every(isRow), 'attendance board');
+  const o = v as Record<string, unknown>;
+  check(o.last_month_top === null || (Array.isArray(o.last_month_top) && (o.last_month_top as unknown[]).every(isRow)), 'attendance last_month_top');
+  check(o.me === null || (isObj(o.me) && Number.isInteger(o.me.days) && typeof o.me.can_attend === 'boolean'), 'attendance me');
+}
