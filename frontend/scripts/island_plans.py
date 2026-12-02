@@ -405,9 +405,7 @@ def step_residents(step):
     if step["track"] == "root":
         return 0
     if step["track"] == "community":
-        # starter steps and the Community Hall need no residents; the park does (v1.55 7.6)
-        park = COMMUNITY_TRACK["park"]
-        return park.get("residents", 0) if step["step"] >= park["step"] else 0
+        return 0  # the starter steps and the Community Hall need no residents (v1.55 7.6)
     if step["track"] == "persona" and step["step"] >= 4:
         return landmarks[step["step"] - 3].get("residents", 0)
     return common.get(step["step"], common[max(common)]).get("residents", 0)

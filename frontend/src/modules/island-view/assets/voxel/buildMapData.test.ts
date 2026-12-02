@@ -74,10 +74,11 @@ describe('build map data', () => {
     for (const p of personas) expect(STEPS.filter((s) => s.persona === p).map((s) => s.step).sort()).toEqual([1, 2, 3, 4]);
     const nature = STEPS.filter((s) => s.track === 'nature').map((s) => s.step);
     expect(nature).toEqual(nature.map((_, i) => i + 1));
-    // the community track: each community's 5 starter steps (per community, v1.55 §7.6c), then the Hall and the park
-    expect(STEPS.filter((s) => s.track === 'community').map((s) => [s.key, s.step])).toEqual([['community-hall', 6], ['neighbourhood-park', 7]]);
+    // the community track: each community's 5 starter steps (per community, v1.55 §7.6c), then the Hall, the last step
+    expect(STEPS.filter((s) => s.track === 'community').map((s) => [s.key, s.step])).toEqual([['community-hall', 6]]);
+    expect(STEPS.find((s) => s.key === 'neighbourhood-park')).toMatchObject({ track: 'nature', step: 5 });
     for (const code of ['MAH', 'BLN', 'ACA']) {
-      expect(communitySteps(code, null).filter((s) => s.track === 'community').map((s) => s.step), code).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(communitySteps(code, null).filter((s) => s.track === 'community').map((s) => s.step), code).toEqual([1, 2, 3, 4, 5, 6]);
     }
   });
 

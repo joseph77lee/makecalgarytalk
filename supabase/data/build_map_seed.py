@@ -34,10 +34,8 @@ def conditions(step, doc):
     if track == "root":
         return 0, 0, 0
     if track == "community":
-        # starter steps (fixed actions), the Community Hall and the park (v1.55 §7.6)
+        # starter steps (fixed actions), then the Community Hall, the last step (v1.55 §7.6)
         ct = doc["communityTrack"]
-        if n >= ct["park"]["step"]:
-            return ct["park"]["stage"], ct["park"].get("residents", 0), ct["park"].get("streakDays", 0)
         if n >= ct["hall"]["step"]:
             return ct["hall"]["stage"], 0, 0
         return 1, 0, 0

@@ -89,8 +89,8 @@ select is(
 );
 select is(
   (select array_agg(s.key order by s.step) from gamecore.community_steps(pg_temp.uid('mah')) s where s.track = 'community'),
-  array['real.splash-park@MAH', 'touch.little-free-library@MAH', 'real.outdoor-rink@MAH', 'touch.community-mailbox@MAH', 'real.soccer-field@MAH', 'community-hall', 'neighbourhood-park'],
-  'Mahogany''s community track: its real places mixed with small touches, then the Community Hall and the park (v1.55 §7.6c)'
+  array['real.splash-park@MAH', 'touch.little-free-library@MAH', 'real.outdoor-rink@MAH', 'touch.community-mailbox@MAH', 'real.soccer-field@MAH', 'community-hall'],
+  'Mahogany''s community track: its real places mixed with small touches, then the Community Hall, the last step (v1.55 §7.6c)'
 );
 select is(
   (select array_agg(s.fixed_actions order by s.step) from gamecore.community_steps(pg_temp.uid('mah')) s where gamecore.is_starter(s.track, s.step)),
@@ -125,8 +125,10 @@ select is(
   '{"requires": ["welcome-sign"], "residents": 0, "streak_days": 0, "land_residents": 0}'::jsonb, 'the 4th starter step needs no neighbours (it opens when a starter step is built)'
 );
 select is(
-  pg_temp.building(pg_temp.state('mah', 'd0'), 'neighbourhood-park') -> 'remaining',
-  '{"requires": ["community-hall"], "residents": 10, "streak_days": 14, "land_residents": 0}'::jsonb, 'the park after the Hall: 10 neighbours and a 14-day streak'
+  pg_temp.building(pg_temp.state('mah', 'd0'), 'neighbourhood-park') - 'remaining' - 'status' - 'progress' - 'level' - 'name' - 'stage' - 'tiles' - 'site' - 'landmark_order'
+    || (pg_temp.building(pg_temp.state('mah', 'd0'), 'neighbourhood-park') -> 'remaining'),
+  '{"key": "neighbourhood-park", "track": "nature", "step": 5, "requires": ["community-garden"], "residents": 10, "streak_days": 14, "land_residents": 0}'::jsonb,
+  'the park is nature step 5: after the Community garden, 10 neighbours and a 14-day streak'
 );
 select is((select count(*)::int from gamecore.projects where community_id = pg_temp.uid('mah')), 1,
   'reading the state again does not start more projects');
@@ -278,7 +280,7 @@ select throws_ok(
 set local role anon;
 select throws_ok($$ select count(*) from gamecore.building_openings $$, '42501', null, 'anon cannot read gamecore tables');
 select throws_ok($$ select public.gamecore_submit_actions('[]'::jsonb) $$, '42501', null, 'anon cannot submit actions');
-select is(jsonb_array_length(public.gamecore_get_community_state((select v from t where k = 'mah')::uuid) -> 'buildings'), 29, 'anon can view a community''s build map (root, 7 community, 6 persona, 15 nature)');
+select is(jsonb_array_length(public.gamecore_get_community_state((select v from t where k = 'mah')::uuid) -> 'buildings'), 29, 'anon can view a community''s build map (root, 6 community, 6 persona, 16 nature)');
 reset role;
 
 set local role authenticated;

@@ -58,7 +58,6 @@ interface RawMap {
     starterSteps: number;
     starterActions: { touch: number; real: number[] };
     hall: { key: string; step: number; stage: number };
-    park: { key: string; step: number; stage: number; residents?: number; streakDays?: number };
     fallback: Record<string, { label: string; tiles: [number, number]; site: string }>;
   };
   stageMultipliers: Record<string, number>;
@@ -110,9 +109,8 @@ const TOP_STAGE = 6;
 function conditions(s: RawStep): { stage: number; residents: number; streakDays: number } {
   if (s.track === 'root') return { stage: 0, residents: 0, streakDays: 0 };
   if (s.track === 'community') {
-    // starter steps (fixed actions), the Community Hall and the park (requirement v1.55 §7.6)
+    // starter steps (fixed actions), then the Community Hall, the last step (requirement v1.55 §7.6)
     const t = MAP.communityTrack;
-    if (s.step >= t.park.step) return { stage: t.park.stage, residents: t.park.residents ?? 0, streakDays: t.park.streakDays ?? 0 };
     if (s.step >= t.hall.step) return { stage: t.hall.stage, residents: 0, streakDays: 0 };
     return { stage: 1, residents: 0, streakDays: 0 };
   }

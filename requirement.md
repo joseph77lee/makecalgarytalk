@@ -232,13 +232,13 @@ Community places and construction projects are **one build map**, shaped like a 
 | Track | Steps (starting content) |
 |---|---|
 | 🌱 **Root** | Welcome sign: every new player's **tutorial** (7.6d), then the community's attendance spot; the first player's sign settles the community and opens the three tracks |
-| 🏘️ **Community** (every community, with its own places) | **5 starter steps from the community's real places** (7.6c), **3 open at once**: 3 real places and 2 small touches → **Community Hall** → Neighbourhood park |
+| 🏘️ **Community** (every community, with its own places) | **5 starter steps from the community's real places** (7.6c), **3 open at once**: 3 real places and 2 small touches → **Community Hall**, the last step |
 | ⭐ **Persona** (from the community's persona, 7.9) | 4 places of its persona (the 4th is the persona's landmark, replaced by the community's own signature landmark where it has one), then the community's **further landmarks** (7.9) |
-| 🌳 **Nature & leisure** (every community) | Playground → Sledding hill → Off-leash dog park → Community garden → Pathway lights → then **decoration steps that keep going** (tree lanes, flower beds, benches, small gardens), so there is always something to build |
+| 🌳 **Nature & leisure** (every community) | Playground → Sledding hill → Off-leash dog park → Community garden → **Neighbourhood park** → Pathway lights → then **decoration steps that keep going** (tree lanes, flower beds, benches, small gardens), so there is always something to build |
 
 The Gateway arch and Lit hockey rink models stay in the library for later steps.
 
-- **Who helps where** (operator decision 2026-12-01): the Welcome sign and the community track's 5 starter steps: **anyone, in any community** (Visitors too, 6.3); the **Community Hall**: Verified Residents of that community **with a linked account** (Google or email, 6.1); the Neighbourhood park, the persona track and the nature track: Verified Residents of that community
+- **Who helps where** (operator decision 2026-12-01): the Welcome sign and the community track's 5 starter steps: **anyone, in any community** (Visitors too, 6.3); the **Community Hall**: Verified Residents of that community **with a linked account** (Google or email, 6.1); the persona track and the nature track (the Neighbourhood park included): Verified Residents of that community
 - **Founding Resident:** when the Community Hall is built, everyone who helped build it gets the **Founding Resident** badge (one per player; it follows them across moves, 6.4)
 - **A place appears at most once on a community's build map:** a persona track never repeats a community or nature place (e.g. the mature-suburb persona gets a curling rink, not a second skating rink or garden), and a community's starter steps (7.6c) never repeat a place its persona track already has (e.g. a mature suburb's starter steps skip tennis courts, a curling club and a ball diamond)
 - The **Community hall** and **Neighbourhood park** take a **design matching the persona** (e.g. a lakeside pavilion hall on a lake island, a plaza park downtown); the other community and nature places use the shared designs
@@ -249,7 +249,6 @@ The Gateway arch and Lit hockey rink models stay in the library for later steps.
 |---|---|---|
 | 1–5 starter steps (7.6c) | a small touch 3; real places 5, 8 and 10 | none: 3 are open at once, the next opens when one is built |
 | 6 Community Hall | base × 2 (at least 20) | only Verified Residents with a linked account help |
-| 7 Neighbourhood park | base × 2.5 | 10 residents + 14-day streak |
 
 **Persona and nature tracks** (the Welcome sign, ×0.3, needs nothing; then the previous step of the same track built, plus):
 
@@ -266,7 +265,7 @@ The Gateway arch and Lit hockey rink models stay in the library for later steps.
 - **Every step also needs land:** it opens only when the risen land (7.8) has a free lot that fits its footprint and site, so a big ground (e.g. a 5 × 5 ball diamond) never lands on a young island
 - **Required actions** = base × step multiplier (the community track's starter steps use the fixed numbers above); base = **5 per active resident, minimum 10** (active resident = last active day within the last 30 Calgary days, 7.4); each step 1 needs at least 3. The Welcome sign takes **each player's own 3 tutorial helps** (7.6d)
 - Resident counts are **cumulative Verified Residents** (same basis as island size, 7.8); built places and opened steps never re-lock
-- **Constructions at a time:** the community track's starter steps are open **3 at a time** (the next one, in order, opens when one is built), and the persona and nature tracks build one step at a time each, so an island has at most 5 constructions; the Community Hall and later community steps take one slot (operator decision 2026-12-01)
+- **Constructions at a time:** the community track's starter steps are open **3 at a time** (the next one, in order, opens when one is built), and the persona and nature tracks build one step at a time each, so an island has at most 5 constructions; the Community Hall takes one slot (operator decision 2026-12-01)
 - **A construction already full today takes no more help:** the action bar shows it as "✓ Done for today ☀️" and the energy stays for another construction (in this or another community); help is never carried over to another step, and unused energy is lost at midnight (8)
 - Construction progress is **applied the next day**, except the **Welcome sign**, which stands as soon as its helps are in (operator decision 2026-12-01: the first visit ends with something built); a place finished today shows "☀️" (ready tomorrow) on its site and on the build map; visuals: scaffolding → frame → complete
 - The newspaper (with the community board) opens with the **Community Hall** (11); tapping the Hall opens it, tapping the **Welcome sign** opens attendance and its leaderboard (7.6d)

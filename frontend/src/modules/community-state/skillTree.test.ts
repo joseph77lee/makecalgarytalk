@@ -28,7 +28,6 @@ function lakeMap(): ServerBuilding[] {
     b('touch.community-mailbox@MAH', 'community', 4, 'locked', { remaining: { residents: 0, streak_days: 0, land_residents: 0, requires: [] } }),
     b('real.soccer-field@MAH', 'community', 5, 'locked'),
     b('community-hall', 'community', 6, 'locked'),
-    b('neighbourhood-park', 'community', 7, 'locked'),
     b('place.lake.sailing-dock', 'persona', 1, 'opened'),
     b('place.lake.boardwalk', 'persona', 2, 'locked'),
     b('place.lake.beach-house', 'persona', 3, 'locked'),
@@ -39,8 +38,9 @@ function lakeMap(): ServerBuilding[] {
     b('sledding-hill', 'nature', 2, 'locked'),
     b('dog-park', 'nature', 3, 'locked'),
     b('community-garden', 'nature', 4, 'locked'),
-    b('pathway-lights', 'nature', 5, 'locked'),
-    ...Array.from({ length: 10 }, (_, i) => b(`decoration-${i + 1}`, 'nature', 6 + i, 'locked')),
+    b('neighbourhood-park', 'nature', 5, 'locked'),
+    b('pathway-lights', 'nature', 6, 'locked'),
+    ...Array.from({ length: 10 }, (_, i) => b(`decoration-${i + 1}`, 'nature', 7 + i, 'locked')),
   ];
 }
 
@@ -63,11 +63,11 @@ describe('skill tree bands (requirement.md v1.48 §7.6a)', () => {
     expect(where('real.splash-park@MAH')).toBe(1);
     expect(where('real.soccer-field@MAH')).toBe(1); // starter steps need no neighbours
     expect(where('community-hall')).toBe(1); // nor does the Hall (Verified Residents with a linked account build it)
-    expect(where('neighbourhood-park')).toBe(6); // 10 neighbours
+    expect(where('neighbourhood-park')).toBe(6); // nature step 5: 10 neighbours
     expect(where('place.lake.lighthouse')).toBe(11); // the persona landmark
     expect(where('landmark-2')).toBe(26);
     expect(where('landmark-3')).toBe(51);
-    expect(where('decoration-1')).toBe(11); // nature step 6: 20 neighbours; the one "Decorations" node sits there
+    expect(where('decoration-1')).toBe(11); // after Pathway lights (nature step 6: 20 neighbours); the one "Decorations" node sits there
   });
 
   it('never lists a lane step in a band above an earlier step of the same lane', () => {
@@ -153,13 +153,13 @@ describe('skill tree nodes', () => {
 
   it('writes each condition with its progress for the node detail', () => {
     const t = buildSkillTree(
-      [b('neighbourhood-park', 'community', 7, 'locked', { remaining: { residents: 6, streak_days: 5, land_residents: 1, requires: ['community-hall'] } })],
+      [b('neighbourhood-park', 'nature', 5, 'locked', { remaining: { residents: 6, streak_days: 5, land_residents: 1, requires: ['community-garden'] } })],
       4,
     );
-    const n = t.bands[0]!.lanes.community[0]!;
-    const lines = conditionLines(n, { residents: 4, streakDays: 9 }, (k) => (k === 'community-hall' ? 'Community hall' : k));
+    const n = t.bands[0]!.lanes.nature[0]!;
+    const lines = conditionLines(n, { residents: 4, streakDays: 9 }, (k) => (k === 'community-garden' ? 'Community garden' : k));
     expect(lines).toEqual([
-      { icon: '🔒', text: 'Build the Community hall first', met: false },
+      { icon: '🔒', text: 'Build the Community garden first', met: false },
       { icon: '👥', text: '4 / 10 neighbours', met: false },
       { icon: '🔥', text: '9 / 14 streak days', met: false },
       { icon: '🗺️', text: 'Its land rises with 1 more neighbour', met: false },

@@ -1,16 +1,19 @@
 /**
- * Community development level 0–4 (requirement.md v1.41 §7.4, §9): what players see instead of
- * Vitality. Same rule as the World Map's `gamecore.world_map()` (keep them in step):
- * 0 no Welcome sign · 1 Welcome sign · 2 + Playground or Skating rink · 3 + Community hall ·
- * 4 + Neighbourhood park. A building counts once built (or upgrading past level 1).
+ * Community development level 0–4 (requirement.md v1.55 §7.4, §9): what players see instead of
+ * Vitality. Same rule as the server's `gamecore.development_level()` and the World Map:
+ * 0 no Welcome sign · 1 Welcome sign · 2 + the first persona place · 3 + the Community hall ·
+ * 4 + the signature landmark. A building counts once built (or upgrading past level 1).
  */
+import { buildingSpec } from './plan/buildingTree';
 import type { BuildingView } from './types';
 
 export function developmentLevel(buildings: Pick<BuildingView, 'key' | 'status' | 'level'>[]): number {
-  const built = (key: string) => buildings.some((b) => b.key === key && (b.status === 'built' || b.level > 1));
-  if (!built('welcome-sign')) return 0;
-  if (built('neighbourhood-park')) return 4;
-  if (built('community-hall')) return 3;
-  if (built('playground') || buildings.some((b) => b.key.startsWith('skating-rink') && (b.status === 'built' || b.level > 1))) return 2;
+  const built = buildings.filter((b) => b.status === 'built' || b.level > 1);
+  const has = (test: (key: string) => boolean) => built.some((b) => test(b.key));
+  const spec = (key: string) => buildingSpec(key);
+  if (!has((k) => k === 'welcome-sign')) return 0;
+  if (has((k) => spec(k)?.track === 'persona' && spec(k)?.step === 4)) return 4;
+  if (has((k) => k === 'community-hall')) return 3;
+  if (has((k) => spec(k)?.track === 'persona' && spec(k)?.step === 1)) return 2;
   return 1;
 }
