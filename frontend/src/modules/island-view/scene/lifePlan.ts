@@ -1,6 +1,6 @@
-import { sectorOf } from '../assets/voxel/houses';
 import type { FeatureKey } from '../plan/features';
 import WILDNESS from '../plan/wildness.json';
+import FLIGHT_PATHS from '../plan/flightPaths.json';
 
 /** Which visitors this session gets (decided once when the island opens). */
 export interface LifePlan {
@@ -43,6 +43,17 @@ export function pickSkyBirds(sky: SkyContext, rand: () => number): SkyBirds {
   return 'none';
 }
 
+/**
+ * Seconds between planes (v1.58 §7.3): often under YYC's take-off and landing lines
+ * (scripts/flight_paths.py: metres past the runway end), now and then a little further out, and
+ * only rarely anywhere else.
+ */
+export function planeEvery(code: string): number {
+  const past = (FLIGHT_PATHS as Record<string, number>)[code];
+  if (past === undefined) return 300;
+  return past <= 4000 ? 25 : 90;
+}
+
 /** 0 = city centre … 1 = city edge (scripts/wildness.py); unknown codes count as halfway. */
 export function wildnessOf(code: string): number {
   return (WILDNESS as Record<string, number>)[code] ?? 0.4;
@@ -69,7 +80,7 @@ export function lifePlan(code: string, features: FeatureKey[], hasWater: boolean
     deer: (wildFeature || hasWater) && rand() < 0.5 * w * roomy ? (size > 0.4 ? 2 : 1) : 0,
     cougar: wildFeature && w >= 0.6 && rand() < 0.06,
     geeseOnGround: hasWater && rand() < (0.02 + 0.18 * w) * roomy ? 1 : 0,
-    planeEvery: sectorOf(code) === 'Northeast' ? 22 : 75,
+    planeEvery: planeEvery(code),
     skyBirds: pickSkyBirds(sky, rand),
   };
 }

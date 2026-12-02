@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { islandSize, lifePlan, migrationSeason, pickSkyBirds, wildnessOf, type SkyBirds } from './lifePlan';
+import { islandSize, lifePlan, migrationSeason, pickSkyBirds, planeEvery, wildnessOf, type SkyBirds } from './lifePlan';
 
 const always = () => 0; // every chance succeeds
 const never = () => 0.999;
@@ -22,8 +22,12 @@ function averageAnimals(code: string, landTiles: number, hasWater = true, featur
 }
 
 describe('island life visitors', () => {
-  it('planes pass far more often over NE communities (near the airport)', () => {
-    expect(lifePlan('SAD', [], false, BIG, never).planeEvery).toBeLessThan(lifePlan('MAH', [], false, BIG, never).planeEvery); // Saddle Ridge is NE
+  it('planes (v1.58 §7.3): often under the runway lines, now and then further out, rarely elsewhere', () => {
+    expect(planeEvery('HUN')).toBe(25); // Huntington Hills: beside the 11/29 line
+    expect(planeEvery('MAL')).toBe(25); // Mayland Heights: under 17R/35L
+    expect(planeEvery('EDG')).toBe(90); // Edgemont: further out on the 29 departure line
+    expect(planeEvery('MAH')).toBe(300); // Mahogany: far from the lines
+    expect(lifePlan('MAH', [], false, BIG, never).planeEvery).toBe(300);
   });
 
   it('deer only with a park, hill, creek or water; cougars only with a park, hill or creek, near the edge', () => {

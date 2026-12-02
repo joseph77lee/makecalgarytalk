@@ -17,6 +17,7 @@ import { airplane, cloud, gooseFlyingBody, gooseWing, gullBody, gullWing, hotAir
 import type { FeatureKey } from '../plan/features';
 import type { LandExtent } from './camera';
 import { lifePlan, SKY_BIRDS_EVERY, type SkyBirds, type SkyContext } from './lifePlan';
+import { skyPathAt, skyPathPlan } from './skyPath';
 import { claimedTiles, freeSteps } from './steps';
 import { BoxBatch } from './BoxBatch';
 import { mixHex } from './sky';
@@ -98,7 +99,7 @@ function Wanderer({ kind, speed, seed }: { kind: AnimalKind; speed: number; seed
  * Sounds of island life (§10.5), in step with the movers below: geese honk as their V starts to
  * cross (only on visits with geese), a plane hums as it comes over, and at night an owl hoots every 40–90 s.
  */
-function LifeSounds({ planeEvery, geese, night }: { planeEvery: number; geese: boolean; night: boolean }) {
+function LifeSounds({ planeEvery, planeShift, geese, night }: { planeEvery: number; planeShift: number; geese: boolean; night: boolean }) {
   const last = useRef({ geese: -1, plane: -1, owlAt: 30 + Math.floor(planeEvery % 7) * 5 });
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -109,7 +110,7 @@ function LifeSounds({ planeEvery, geese, night }: { planeEvery: number; geese: b
       if (l.geese >= 0 && geese) playSound('geese-honk');
       l.geese = g;
     }
-    const p = Math.floor((t - 2) / planeEvery);
+    const p = Math.floor((t + planeShift - 2) / planeEvery);
     if (p !== l.plane) {
       if (l.plane >= 0) playSound('plane-flyby');
       l.plane = p;
@@ -162,12 +163,14 @@ export function IslandLife({ code, features, hasWater, landTiles, radius, extent
     [cloudGrey],
   );
   const plane = useMemo(() => airplane(), []);
+  // the first plane comes at a random moment of its period, not as the island opens
+  const [planeShift] = useState(() => Math.random() * plan.planeEvery);
   const balloon = useMemo(() => hotAirBalloon(code.charCodeAt(0)), [code]);
   const span = radius * 2 + 16;
 
   return (
     <>
-      <LifeSounds planeEvery={plan.planeEvery} geese={!quiet && plan.skyBirds === 'geese'} night={night} />
+      <LifeSounds planeEvery={plan.planeEvery} planeShift={planeShift} geese={!quiet && plan.skyBirds === 'geese'} night={night} />
       {clouds.map((c, i) => (
         // Clouds hug the island like it floats on them: tucked against the real left and right
         // edges just below the ground, and one under the front cliff. They drift a little along
@@ -201,10 +204,11 @@ export function IslandLife({ code, features, hasWater, landTiles, radius, extent
       <Mover
         move={(t, g) => {
           const period = plan.planeEvery;
-          const k = (t % period) / period;
+          const tt = t + planeShift;
+          const k = (tt % period) / period;
           const flying = k < 16 / period;
           g.visible = flying;
-          const p = (t % period) / 16;
+          const p = (tt % period) / 16;
           g.position.set(-span + p * span * 2, 15, span * 0.5 - p * span);
           g.rotation.y = Math.atan2(span, span * 2);
         }}
@@ -245,33 +249,43 @@ const SKY_PASS: Record<Exclude<SkyBirds, 'none'>, { body: () => BoxPart[]; wing:
   // Canada geese in a V, high up
   geese: { body: gooseFlyingBody, wing: gooseWing, count: 7, height: 9, flap: 4, scale: 1 },
 };
-/** One pass takes this long; the rest of the period the sky is empty. */
-const PASS_SECONDS = 12;
-
-/** Birds crossing the island now and then: one kind per visit, a pass every SKY_BIRDS_EVERY seconds. */
+/** Birds crossing the island now and then: one kind per visit, a pass every SKY_BIRDS_EVERY seconds,
+ * each pass on its own random path (straight, curved or circling, skyPath.ts). */
 function SkyPass({ kind, span, radius }: { kind: Exclude<SkyBirds, 'none'>; span: number; radius: number }) {
   const look = SKY_PASS[kind];
   const body = useMemo(() => look.body(), [look]);
   const wing = useMemo(() => look.wing(), [look]);
   const every = SKY_BIRDS_EVERY[kind];
-  // the first pass comes a little after the island opens
+  // the first pass comes a little after the island opens; paths differ from visit to visit
   const offset = every - 8;
+  const [seed] = useState(() => Math.floor(Math.random() * 1000));
   return (
     <>
       {Array.from({ length: look.count }, (_, i) => {
-        // formation: geese in a V, the others in a loose line
+        // formation: geese in a V, the others in a loose line; followers trail the leader in time
         const rank = kind === 'geese' ? Math.ceil(i / 2) : i;
-        const side = kind === 'geese' ? (i === 0 ? 0 : i % 2 ? 1 : -1) : (i % 2 ? 0.6 : -0.4);
+        const side = kind === 'geese' ? (i === 0 ? 0 : i % 2 ? 1 : -1) * rank * 0.9 : (i % 2 ? 0.6 : -0.4) * (i > 0 ? 1.2 : 0);
+        const delay = kind === 'geese' ? rank * 0.45 : rank * (kind === 'gulls' ? 0.9 : 0.6);
         return (
           <Mover
             key={`${kind}${i}`}
             move={(t, g) => {
-              const k = ((t + offset) % every) / PASS_SECONDS;
-              g.visible = k < 1;
+              const tt = t + offset;
+              const path = skyPathPlan(Math.floor(tt / every), seed);
+              const k = ((tt % every) - delay) / path.seconds;
+              g.visible = k >= 0 && k <= 1;
               if (!g.visible) return;
-              const lag = kind === 'geese' ? rank * 1.1 : rank * 1.6;
+              const [x, z] = skyPathAt(path, k, span, radius);
+              const [x2, z2] = skyPathAt(path, Math.min(1, k + 0.01), span, radius);
+              const hx = x2 - x || Math.cos(path.heading);
+              const hz = z2 - z || Math.sin(path.heading);
+              const hl = Math.hypot(hx, hz);
+              // sideways offset in the formation, left of the way it is flying
+              const ox = (-hz / hl) * side;
+              const oz = (hx / hl) * side;
               const bob = kind === 'magpies' ? Math.abs(Math.sin(t * 3 + i)) * 0.5 : Math.sin(t * 0.8 + i) * 0.2;
-              g.position.set(-span / 2 + k * span - lag, look.height + bob + rank * 0.1, radius * 0.3 + side * (kind === 'geese' ? rank * 0.9 : 1.2));
+              g.position.set(x + ox, look.height + bob + rank * 0.1, z + oz);
+              g.rotation.y = Math.atan2(-hz, hx);
               // gulls glide most of the time
               const beating = kind !== 'gulls' || Math.sin(t * 0.7 + i) > 0.4;
               const flap = beating ? Math.sin(t * look.flap + i * 0.6) * 0.6 : 0.12;
