@@ -17,6 +17,14 @@ export interface HintInput {
   hasPosts: boolean;
   /** Places that have all their help today (ready tomorrow). */
   readyTomorrow: string[];
+  /** Starter guide (v1.57 §7.3): I saved the look form at least once. */
+  customized: boolean;
+  /** I checked in at the Welcome sign today. */
+  attendedToday: boolean;
+  /** I did the Welcome sign tutorial today (the check-in starts the next day). */
+  tutorialDoneToday: boolean;
+  /** I have helped a community other than my own. */
+  helpedElsewhere: boolean;
 }
 
 export const HINT_TEXTS = {
@@ -29,6 +37,9 @@ export const HINT_TEXTS = {
   readyTomorrow: (place: string) => `Our ${place} will be ready tomorrow!`,
   threeHelps: 'Every tap builds our neighbourhood, 3 helps a day!',
   neighbours: 'More neighbours, more places to build!',
+  customize: 'Tap your face at the top to change how you look.',
+  checkIn: 'Tap the Welcome sign once a day to climb the board.',
+  helpElsewhere: 'Open the map to help other neighbourhoods too!',
 } as const;
 
 export function hintsFor(s: HintInput): string[] {
@@ -44,6 +55,10 @@ export function hintsFor(s: HintInput): string[] {
   } else if (!s.hallBuilt) {
     hints.push(HINT_TEXTS.buildHall);
   }
+  // starter hints (v1.57 §7.3), each only while not done
+  if (!s.customized) hints.push(HINT_TEXTS.customize);
+  if (!s.attendedToday && !s.tutorialDoneToday) hints.push(HINT_TEXTS.checkIn);
+  if (!s.helpedElsewhere) hints.push(HINT_TEXTS.helpElsewhere);
   for (const place of s.readyTomorrow.slice(0, 2)) hints.push(HINT_TEXTS.readyTomorrow(place));
   hints.push(HINT_TEXTS.threeHelps, HINT_TEXTS.neighbours);
   return hints;
