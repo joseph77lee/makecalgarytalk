@@ -87,7 +87,7 @@ const SOIL = new Color('#c0905f');
 const SOIL_DARK = new Color('#8a6040');
 const WATER = '#4fa9e8';
 const ROOFS = ['#f4978e', '#b8a9e8', '#8ec5ea', '#f6d37a', '#f2a6c8'];
-const BEVEL = 0.14;
+const BEVEL = 0.06;
 
 function hash(s: string, salt = 0): number {
   let h = 2166136261 ^ salt;
@@ -137,11 +137,11 @@ function bounds(r: number[]): [number, number, number, number] {
 function piece(r: number[], h: number, bottom: number, top: Color[], gap: number): BufferGeometry | null {
   const [cx, cy] = centre(r);
   const radius = Math.sqrt(ringArea(r) / Math.PI);
-  const f = Math.max(0.85, 1 - (gap + BEVEL * U) / radius);
+  const f = gap > 0 ? Math.max(0.85, 1 - gap / radius) : 1;
   const pts: Vector2[] = [];
   for (let i = 0; i < r.length; i += 2) pts.push(new Vector2((cx + (r[i]! - cx) * f) / U, (cy + (r[i + 1]! - cy) * f) / U));
   const depth = Math.max(0.2, h - bottom - BEVEL * 2);
-  const g = new ExtrudeGeometry(new Shape(pts), { depth, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: BEVEL, bevelSegments: 2, curveSegments: 1 });
+  const g = new ExtrudeGeometry(new Shape(pts), { depth, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: BEVEL, bevelOffset: -BEVEL, bevelSegments: 2, curveSegments: 1 });
   g.rotateX(Math.PI / 2);
   // after the turn the top face is at +BEVEL; put it at h
   g.translate(0, h - BEVEL, 0);
@@ -203,12 +203,12 @@ function buildWorld(shapes: Shapes, land: Land): World {
     const top = [shades[i]!, shades[(i + 1) % shades.length]!];
     for (const r of c.rings) {
       if (ringArea(r) < 20000) continue;
-      add(piece(r, tops[k]!, -1.2, top, 40), k);
+      add(piece(r, tops[k]!, -1.2, top, 0), k);
       if (c.code === MINE) {
         // a glowing orange rim just inside my community's edge
         const [cx, cy] = centre(r);
         const radius = Math.sqrt(ringArea(r) / Math.PI);
-        const f = Math.max(0.85, 1 - (40 + BEVEL * U + 60) / radius);
+        const f = Math.max(0.85, 1 - 70 / radius);
         for (let j = 0; j < r.length; j += 2) {
           const n = (j + 2) % r.length;
           const ax = (cx + (r[j]! - cx) * f) / U, az = (cy + (r[j + 1]! - cy) * f) / U;
@@ -221,7 +221,7 @@ function buildWorld(shapes: Shapes, land: Land): World {
   });
   land.land.forEach((l, j) => {
     const shades = LAND_TOP[l.kind].map((s) => new Color(s));
-    for (const r of l.rings) if (ringArea(r) > 20000) add(piece(r, landTops[j]!, -1.2, shades, 30), -(j + 1));
+    for (const r of l.rings) if (ringArea(r) > 20000) add(piece(r, landTops[j]!, -1.2, shades, 0), -(j + 1));
   });
   const pieces = mergeGeometries(geos)!;
   pieces.computeBoundingSphere();
@@ -402,24 +402,6 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
     for (let j = -4; j <= 4; j++) d.boxes.push(box('solid', x + j * 0.23, h + 0.55 + j * j * 0.025, z, 0.23, 0.14, 1.9, '#bfc8d5'));
     d.boxes.push(box('solid', x, h + 0.22, z + 1.01, 2.0, 0.1, 0.02, '#c0392b'));
   }
-  // the Rockies to the west: snowy low-poly peaks along the city's west side
-  const westX = (row: number) => {
-    let minX = Infinity;
-    for (const c of shapes.communities) for (const r of c.rings) for (let i = 0; i < r.length; i += 2) if (Math.abs(r[i + 1]! / U - row) < 6) minX = Math.min(minX, r[i]! / U);
-    return Number.isFinite(minX) ? minX : 0;
-  };
-  for (let j = 0; j < 26; j++) {
-    const z = -6 + j * ((shapes.height / U + 12) / 26) + (rnd(j, 8) - 0.5) * 3;
-    const x = westX(Math.max(0, Math.min(shapes.height / U, z))) - 16 - rnd(j, 9) * 10;
-    const h = 7 + rnd(j, 4) * 9;
-    const w = 4.5 + rnd(j, 5) * 3;
-    d.peaks.push({ p: [x, -1.5, z], s: [w, h, w], c: ['#8a99b0', '#7f8fa8', '#95a3b9'][j % 3]!, r: j });
-    d.peaks.push({ p: [x, -1.5 + h * 0.68, z], s: [w * 0.33, h * 0.32, w * 0.33], c: '#f6f9fc', r: j });
-    // a smaller one in front
-    const x2 = x + 3 + rnd(j, 6) * 2, h2 = h * 0.5;
-    d.peaks.push({ p: [x2, -1.5, z + 2], s: [w * 0.7, h2, w * 0.7], c: '#9aa8bd', r: j + 2 });
-    d.pines.push({ p: [x2 + 2.5, -1.2, z + 3], s: [0.5, 1.4, 0.5], c: '#3f7f55', r: j });
-  }
   // puffy clouds over communities with nobody nearby
   const lived = shapes.communities.filter((c) => LIVED[c.code]);
   shapes.communities.forEach((c, k) => {
@@ -558,7 +540,8 @@ function Pins({ shapes, extra, tops, view, onPick }: { shapes: Shapes; extra: Ex
             </Html>
           ))}
       {extra.landmarks
-        .filter((l) => l.key !== 'bow-river')
+        // only the Calgary Tower and Fish Creek are named (operator, 2026-12-02)
+        .filter((l) => l.key === 'calgary-tower' || l.key === 'fish-creek')
         .map((l) => (
           <Html key={l.key} portal={portal} position={[l.at[0] / U, l.key === 'calgary-tower' ? 9 : l.key === 'nose-hill' ? 5 : 2.4, l.at[1] / U]} center zIndexRange={[17, 10]} style={{ pointerEvents: 'none' }}>
             <span className="whitespace-nowrap rounded-full bg-sky-900/70 px-2 py-0.5 text-[10px] font-bold text-white shadow">{l.name}</span>
@@ -767,7 +750,6 @@ export function WorldMap3dDraft() {
           <Instances geometry={GEO.pine} items={decor.pines} />
           <Instances geometry={GEO.cube} items={decor.walls} />
           <Instances geometry={GEO.roof} items={decor.roofs} />
-          <Instances geometry={GEO.peak} items={decor.peaks} />
           <DriftingClouds puffs={decor.puffs} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} />}
           {dnc >= 0 && (
