@@ -92,7 +92,7 @@ start while fewer than 3 are active; these rows are written once). `streak` and
       "required": 4, "progress": 1, "stage": "scaffolding" }
   ],
   "today_actions": [{ "nickname": "Snowy Moose", "building_key": "fire-pit", "title": "Fire pit" }],
-  "me": { "member": true, "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 2, "tutorial_left": 0, "linked": true, "founding": false, "house_slot": 0 }
+  "me": { "member": true, "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 2, "tutorial_left": 0, "linked": true, "founding": false, "attended_today": true, "helped_elsewhere": false, "house_slot": 0 }
 }
 ```
 - `community.residents`: cumulative residents = distinct people who have ever joined
@@ -139,7 +139,9 @@ start while fewer than 3 are active; these rows are written once). `streak` and
   `tutorial_left`: Welcome sign tutorial helps still to give here (my community only, §7.6d).
   `linked`: my account is linked (Google or email; needed for the Community Hall). `founding`: I
   helped build this community's Community Hall. `visitor_help_left` is always `null` (the daily
-  visitor help limit is gone; the field goes away with the v1.55 screens).
+  visitor help limit is gone; the field goes away with the v1.55 screens). The starter guide
+  (v1.57 §5.3): `attended_today`: I checked in at the Welcome sign today (any island);
+  `helped_elsewhere`: I have helped a community other than the one I played in that day.
 - Errors: unknown community → `P0002`.
 
 ## `gamecore_world_map()`
@@ -231,12 +233,14 @@ as a Visitor). `null` = no community picked yet.
 { "calgary_day": "2026-12-01", "is_anonymous": true,
   "profile": { "nickname": "Snowy Moose 42", "shirt": 3,
                "look": { "age": 0, "skin": 3, "hair": 2, "hair_colour": 1, "skirt": false, "beard": false, "glasses": true } },
-  "changes_seen_today": false }
+  "changes_seen_today": false, "customized": true }
 ```
+- `customized`: the player saved the look form at least once (the automatic first profile does
+  not count; the guide's "Make your villager" ✓, v1.57 §5.3).
 - `profile` is `null` until the player starts: the app then saves a random look and the
   suggested nickname (no form, v1.54 §5.1); the player changes both from the profile.
 - `shirt`: index 0–7 into the client's palette.
-- `look` (requirement §10.2): `age` 0 adult / 1 child / 2 elder; `skin` 0–5; `hair` style 0–6
+- `look` (requirement §10.2): `age` 0 adult (always 0 from the app since v1.56; 1 child / 2 elder only in older looks); `skin` 0–5; `hair` style 0–6
   (short, long, bun, curly, ponytail, bald, headscarf); `hair_colour` 0–9 (7 colours, then 3
   greys); `skirt`, `beard`, `glasses` booleans. `null` for profiles saved before v1.52 (the
   client keeps the nickname-based look).
