@@ -12,6 +12,19 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-02 — v1.58
+**Changed:** 7.3 **one speech bubble at a time on the whole island**: local posts, today's action replay (the newest 3) and hints take turns, about 5 seconds each with a quiet gap of about 12 seconds (was: up to 2 post bubbles plus a replay and a hint, each on its own clock). 7.3 **birds over the island**: at most one kind per visit and often none (magpies anywhere, gulls only over big water, geese in a V only in the migration months), each passing every one to three minutes (was: the same circling flock over every island and a V of geese every 45 seconds); geese on the ground are rarer.
+
+**Why:** Operator playtest on the phone (2026-12-02): the same birds over every community looked dull, the geese V (taken for gulls) came far too often, and speech bubbles showed too often.
+
+**Previous (verbatim, every changed line):**
+- `- **Local posts**: walking mini villagers carry residents' posts that are still visible (14, 7 days), picked at random, as speech bubbles: "💬 <nickname>: <first ~40 characters>…" with the kind icon, credited to the writer so the villager never looks like the author. **Never Safety posts**; hidden, reported (for me) and deleted posts drop out (same server function as the newspaper). At most 2 post bubbles at a time, taking turns; tapping one opens the post in Community News`
+- `  - One hint bubble at a time, taking turns with post bubbles; drawn in a hint style without a nickname, so it never looks like a player said it`
+- `- **Action replay**: mini villagers replay real actions residents took today, with a system speech bubble`
+- `- **Wildlife** (jackrabbits, deer, Canada geese, rarely a cougar) **depends on where the community is**: downtown and inner-city communities rarely see wild animals (an occasional jackrabbit), communities near the city edge often do (measured by the distance of the community from the city centre); small islands get fewer animals. Deer and cougars need a park, hill, creek or water nearby; geese need water`
+- `| Document version | v1.57 |`
+- (the circling flock and the 45-second geese V were not described in the requirement; they were in the M19 code)
+
 ### 2026-12-02 — v1.57
 **Changed:** 5.3 the "?" guide gains cards for making the villager, the Welcome sign check-in, helping another neighbourhood, inviting a neighbour and linking the account, and becomes the **starter checklist**: cards already done show ✓; no reward and no pop-up for finishing it. 7.3 three starter hints (change your look, check in at the Welcome sign, help other neighbourhoods), each only while it is not done.
 

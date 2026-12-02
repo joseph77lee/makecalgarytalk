@@ -12,6 +12,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-02 — v2.16
+**Changed:** M19 Art Pass ✅ → 🔁 Reopened (table row, heading, a "Reopened" checklist under its goal); header current module and based on `requirement.md` v1.58.
+
+**Why:** Operator playtest (2026-12-02): the same birds over every island, the geese V too often, too many speech bubbles; fixed on `fix/m19-sky-birds-and-bubbles` (requirement v1.58).
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.15 |`
+- `| Current module | M16 Deploy & Playtest (M30 ✅) |`
+- `| M19 | Art Pass | FE (R3F) | | M14 | ✅ |`
+- `### M19 — Art Pass ✅`
+- `| Based on | \`requirement.md\` v1.57 |`
+
 ### 2026-12-02 — v2.15
 **Changed:** New module **M30 Starter Guide** 🟦 before M16 (table row, section with scope and Definition of Done); M16 now depends on M30. Header: version, last updated, based on `requirement.md` v1.57, current module M30. The "Before M16" note names M30 instead of the open starter checklist.
 
