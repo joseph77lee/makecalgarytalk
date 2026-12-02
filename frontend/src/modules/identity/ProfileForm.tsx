@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { AvatarPreview } from '../avatar';
-import { randomLook, type AvatarLook } from '../common';
+import { fixLook, randomLook, type AvatarLook } from '../common';
 import { LOOK_HAIR_COLOURS, SCARF_COLOURS, SKIN_TONES } from '../island-view';
-import { AGE_LABELS, HAIR_LABELS, HEADSCARF, beardAllowed, withPart } from './lookParts';
+import { HAIR_LABELS, HEADSCARF, withPart } from './lookParts';
 import { nicknameHint, NICKNAME_MESSAGES, suggestNickname } from './nickname';
 import { SHIRT_COLORS } from './shirts';
 
@@ -56,7 +56,7 @@ function Swatch({ colour, on, label, onClick }: { colour: string; on: boolean; l
 export function ProfileForm({ initialNickname, initialShirt = 0, initialLook, submitLabel, onSubmit }: Props) {
   const [nickname, setNickname] = useState(() => initialNickname ?? suggestNickname());
   const [shirt, setShirt] = useState(initialShirt);
-  const [look, setLook] = useState<AvatarLook>(() => initialLook ?? randomLook());
+  const [look, setLook] = useState<AvatarLook>(() => (initialLook ? fixLook(initialLook) : randomLook()));
   const set = <K extends keyof AvatarLook>(key: K, value: AvatarLook[K]) => setLook((l) => withPart(l, key, value));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -94,13 +94,6 @@ export function ProfileForm({ initialNickname, initialShirt = 0, initialLook, su
           </button>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <Row label="Age">
-            {AGE_LABELS.map((l, i) => (
-              <Chip key={l} on={look.age === i} onClick={() => set('age', i)}>
-                {l}
-              </Chip>
-            ))}
-          </Row>
           <Row label="Skin">
             {SKIN_TONES.map((c, i) => (
               <Swatch key={c} colour={c} on={look.skin === i} label={`Skin tone ${i + 1}`} onClick={() => set('skin', i)} />
@@ -140,7 +133,7 @@ export function ProfileForm({ initialNickname, initialShirt = 0, initialLook, su
         <Chip on={look.skirt} onClick={() => set('skirt', true)}>
           Skirt
         </Chip>
-        <Chip on={look.beard} disabled={!beardAllowed(look)} onClick={() => set('beard', !look.beard)}>
+        <Chip on={look.beard} onClick={() => set('beard', !look.beard)}>
           Beard
         </Chip>
         <Chip on={look.glasses} onClick={() => set('glasses', !look.glasses)}>

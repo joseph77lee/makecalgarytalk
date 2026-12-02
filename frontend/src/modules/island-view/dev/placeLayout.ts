@@ -2,6 +2,30 @@
 import { box, translate, type BoxPart } from '../assets/boxes';
 import { LANDMARK_LIBRARY, type LandmarkKey } from '../assets/voxel/landmarkLibrary';
 import { PLACE_LIBRARY, personaTrack, type Persona } from '../assets/voxel/placeLibrary';
+import { BUILDING_VOXELS } from '../assets/voxel/buildings';
+import { curlingClub, tennisCourts } from '../assets/voxel/placesSuburb';
+import { outdoorRinkSummer, STARTER_PLACES, underSnow } from '../assets/voxel/placesStarter';
+import { MOOD_PALETTES } from '../mood';
+
+const RINK = (summer: boolean): BoxPart[] => {
+  const winter = BUILDING_VOXELS['skating-rink']({ w: 3, d: 2, level: 1, variant: 0 }, { palette: MOOD_PALETTES.lively, snow: false });
+  return summer ? outdoorRinkSummer(winter) : winter;
+};
+
+/** Starter steps of the community track (requirement v1.55 §7.6c): real places, small touches, summer looks; courts under snow as on the island. */
+const STARTER_ROWS: [string, { label: string; tiles: [number, number]; build: () => BoxPart[] }[]][] = [
+  ['Starter: real places', [
+    ...Object.entries(STARTER_PLACES).filter(([k]) => k.startsWith('real.')).map(([, v]) => ({ label: v.label, tiles: v.tiles, build: () => underSnow(v.build(7)) })),
+    { label: 'Tennis courts (reused)', tiles: [3, 2], build: () => underSnow(tennisCourts(7)) },
+    { label: 'Curling club (reused)', tiles: [3, 2], build: () => underSnow(curlingClub(7)) },
+    { label: 'Outdoor rink (reused)', tiles: [3, 2], build: () => RINK(false) },
+  ]],
+  ['Starter: small touches', Object.entries(STARTER_PLACES).filter(([k]) => k.startsWith('touch.')).map(([, v]) => ({ label: v.label, tiles: v.tiles, build: () => underSnow(v.build(7)) }))],
+  ['Starter: summer looks', [
+    ...Object.values(STARTER_PLACES).filter((v) => v.seasonal).map((v) => ({ label: `${v.label} (summer)`, tiles: v.tiles, build: () => underSnow(v.build(7, true)) })),
+    { label: 'Outdoor rink (summer)', tiles: [3, 2], build: () => RINK(true) },
+  ]],
+];
 
 export const PLACE_ORIGIN: [number, number] = [240, 0];
 const ROW_GAP = 2;
@@ -30,6 +54,27 @@ function buildScene(): { parts: BoxPart[]; labels: PlaceLabel[]; rows: Record<st
   const labels: PlaceLabel[] = [];
   const rows: Record<string, [number, number]> = {};
   let z = Z0;
+  // four to a row so each row fits the camera preset
+  const starterRows = STARTER_ROWS.flatMap(([title, items]) =>
+    Array.from({ length: Math.ceil(items.length / 4) }, (_, i) => [items.length > 4 ? `${title} ${i + 1}` : title, items.slice(i * 4, i * 4 + 4)] as const),
+  );
+  for (const [title, items] of starterRows) {
+    let x = X0;
+    for (const it of items) {
+      const [w, d] = it.tiles;
+      const cx = x + w / 2;
+      const cz = z + d / 2;
+      parts.push(box('solid', cx, -0.3, cz, w + 0.6, 0.3, d + 0.6, '#9fd47a'), box('solid', cx, -0.6, cz, w + 0.6, 0.3, d + 0.6, '#c49a6c'));
+      parts.push(...translate(it.build(), cx, cz));
+      labels.push({ text: it.label, at: [cx, 0.2, cz + d / 2 + 0.6], landmark: false });
+      x += w + 1.4;
+    }
+    const depth = Math.max(...items.map((i) => i.tiles[1]));
+    labels.push({ text: title.replace('Starter: ', ''), at: [X0 - 1.6, 0.2, z + depth / 2], landmark: false });
+    rows[title] = [(X0 + x) / 2, z + depth / 2];
+    z += depth + ROW_GAP + 0.6;
+  }
+  z += 2;
   PERSONAS.forEach(([persona, title]) => {
     let x = X0;
     const track = personaTrack(persona);

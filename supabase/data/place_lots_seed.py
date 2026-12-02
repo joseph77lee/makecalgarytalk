@@ -23,7 +23,9 @@ def q(v):
 
 
 def main(out):
-    keys = {s["key"] for s in json.loads((HERE / "build_map.json").read_text())["steps"]}
+    sys.path.insert(0, str(HERE))
+    from starter_steps import starter_rows  # the community track's starter steps (v1.55 §7.6c)
+    keys = {s["key"] for s in json.loads((HERE / "build_map.json").read_text())["steps"]} | {s["key"] for s in starter_rows()}
     rows = []
     capacity = []
     for f in sorted(PLANS.glob("*.json")):

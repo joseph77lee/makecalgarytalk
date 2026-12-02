@@ -18,6 +18,7 @@ client never computes time zones; it only counts down to `next_day_start`.
 | `gamecore_get_me()` | authenticated | My community, visitor flag and visitor help left, energy |
 | `identity_get_profile()` | authenticated | My nickname, shirt, villager look, account type |
 | `identity_save_profile(p_nickname, p_shirt, p_look)` | authenticated | First-visit setup and later changes |
+| `identity_check_link_email(p_email)` | authenticated | Whether an email can link the account (format, disposable domains) before asking Auth to send the link |
 | `identity_mark_changes_seen()` | authenticated | "What changed since yesterday" seen today |
 | `residency_get_status()` | authenticated | My residency: my community, verifying, verified, moving |
 | `residency_check_location(p_lat, p_lon, p_accuracy)` | authenticated | "Near me" suggestion or verification check (coordinates never stored) |
@@ -91,7 +92,7 @@ start while fewer than 3 are active; these rows are written once). `streak` and
       "required": 4, "progress": 1, "stage": "scaffolding" }
   ],
   "today_actions": [{ "nickname": "Snowy Moose", "building_key": "fire-pit", "title": "Fire pit" }],
-  "me": { "member": true, "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 2, "house_slot": 0 }
+  "me": { "member": true, "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 2, "tutorial_left": 0, "linked": true, "founding": false, "house_slot": 0 }
 }
 ```
 - `community.residents`: cumulative residents = distinct people who have ever joined
@@ -133,10 +134,12 @@ start while fewer than 3 are active; these rows are written once). `streak` and
   the snapshot is built (lowest free slot on risen land; when all have an owner, the least shared
   slot — residents share lots, only the owner sees the marker). Never taken back; moving away
   frees it. Lots per land stage: `gamecore.house_capacity`, from the island plans.
-- `me`: `null` when not signed in. `member`: this is my community (otherwise I am only looking
-  around and cannot act). `visitor`: I am a Visitor here (not verified, or moving, v1.54 §6.3): my
-  help counts like a resident's, within the daily visitor help limit; `visitor_help_left`: what is
-  left of it today for this community (`null` for Verified Residents).
+- `me`: `null` when not signed in. `member`: this is my community. `visitor`: I am not a Verified
+  Resident of this community (v1.55 §6.3): my help reaches its Welcome sign and starter steps only.
+  `tutorial_left`: Welcome sign tutorial helps still to give here (my community only, §7.6d).
+  `linked`: my account is linked (Google or email; needed for the Community Hall). `founding`: I
+  helped build this community's Community Hall. `visitor_help_left` is always `null` (the daily
+  visitor help limit is gone; the field goes away with the v1.55 screens).
 - Errors: unknown community → `P0002`.
 
 ## `gamecore_world_map()`
@@ -159,7 +162,7 @@ At most 10 entries per call. Each entry is processed in order and gets a result:
 ```json
 {
   "calgary_day": "2026-12-01", "next_day_start": "2026-12-02T06:00:00+00:00",
-  "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 0,
+  "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 0, "tutorial_left": 0,
   "results": [
     { "id": "…", "status": "accepted" },
     { "id": "…", "status": "duplicate" },
@@ -170,12 +173,13 @@ At most 10 entries per call. Each entry is processed in order and gets a result:
 
 | Status / reason | Meaning |
 |---|---|
-| `accepted` | Stored; one energy spent |
+| `accepted` | Stored; one energy spent (none for a Welcome sign tutorial help) |
 | `duplicate` | This id was already accepted for you (safe retry; no energy spent, even after midnight) |
 | `rejected` · `no_energy` | 3 actions already today (Calgary day) |
-| `rejected` · `visitor_limit` | A Visitor, and the community's daily visitor help limit is reached (no energy spent) |
 | `rejected` · `not_member` | You have no community yet (none picked) |
-| `rejected` · `other_community` | The project (building) belongs to another community |
+| `rejected` · `full_today` | The construction already has all its help today (ready tomorrow; no energy spent) |
+| `rejected` · `residents_only` | Persona, nature and Hall steps: only Verified Residents of that community |
+| `rejected` · `link_account` | The Community Hall: link an account (Google or email) first |
 | `rejected` · `project_not_active` | The construction is finished (goal reached) |
 | `rejected` · `project_not_found` | Unknown project id |
 | `rejected` · `id_conflict` | Another player already used this id |
@@ -185,16 +189,39 @@ At most 10 entries per call. Each entry is processed in order and gets a result:
   reuse it on retries.
 - The action's day is the **server's** Calgary day when it arrives. An action queued
   offline before midnight and sent after midnight counts for the new day.
-- Actions go to my community (`gamecore_get_me`). A Visitor's are stored with `visitor = true`
-  and count toward progress like everyone's (shown the day after); all Visitors of a community
-  together give at most `gamecore.settings.visitor_help_limit` (9) actions per Calgary day
-  (change it with SQL: `update gamecore.settings set value = 12 where key = 'visitor_help_limit';`).
-  Visitor help never counts for the streak, Vitality or ranking.
+- Actions go to the project's community, any community (v1.55 §6.3, §7.6): the Welcome sign and
+  the 5 starter steps take anyone's help; the Community Hall only Verified Residents of that
+  community with a linked account; every other step only its Verified Residents. Help from someone
+  who is not a Verified Resident there is stored with `visitor = true`; it counts toward progress
+  like everyone's (shown the day after) but never for the streak, Vitality or ranking.
+- **Welcome sign tutorial (§7.6d):** a player's first 3 helps on the Welcome sign of their own
+  community are tutorial helps (energy slots 4–6): no daily energy, accepted even when the sign
+  already stands, once per account. The Welcome sign counts today's helps at once.
 - Errors: not signed in → `28000`; body not an array or more than 10 entries → `22023`.
+
+## `gamecore_check_in_attendance()` (signed in)
+Check in at my community's Welcome sign (requirement v1.55 §7.6d): once per Calgary day, no
+energy, from the day after the player's Welcome sign tutorial. Returns
+`{ "result": "checked_in | already | not_yet | no_community", ...board }` (the board of my
+community, as below; nothing else for `no_community`). Errors: not signed in → `28000`.
+
+## `gamecore_attendance_board(p_community_id uuid)` (anyone)
+```json
+{ "calgary_day": "2027-01-02", "next_day_start": "…", "month": "2027-01", "verified_only": false,
+  "top": [{ "rank": 1, "nickname": "Aspen Owl", "days": 2, "me": false }],
+  "last_month_top": [{ "rank": 1, "nickname": "Aspen Owl", "days": 22 }],
+  "me": { "days": 1, "rank": 2, "attended_today": true, "can_attend": true } }
+```
+Top 10 by attendance days in the current Calgary month (resets on the 1st); ties share a rank
+and are listed by nickname, never by who came first (day-level only). `last_month_top`: last
+month's top 3 during the first 7 days of a month, otherwise `null`. `me`: `null` when not signed
+in; `can_attend` only on my own community. `verified_only` follows the operator setting
+`gamecore.settings.leaderboard_verified_only` (0 everyone, 1 Verified Residents of the community;
+change it with SQL and announce it in the newspaper). Errors: unknown community → `P0002`.
 
 ## `gamecore_get_me()`
 ```json
-{ "calgary_day": "2026-12-01", "next_day_start": "…", "community_id": "uuid | null", "visitor": true, "visitor_help_left": 8, "energy_max": 3, "energy_left": 3 }
+{ "calgary_day": "2026-12-01", "next_day_start": "…", "community_id": "uuid | null", "visitor": true, "visitor_help_left": null, "energy_max": 3, "energy_left": 3, "tutorial_left": 3, "linked": false }
 ```
 `community_id` comes from Residency: my community (the one I picked; during a move, the new one,
 as a Visitor). `null` = no community picked yet.
@@ -223,6 +250,15 @@ Creates or updates my profile. Returns `{ "ok": true, ...identity_get_profile }`
   language), digits, spaces and `- _ . '`, with at least one letter or digit; not a blocked
   word (`identity.blocked_words`: equal to one of its words, or contained in it with symbols
   removed for words of 5+ letters).
+
+## `identity_check_link_email(p_email text)`
+`{ "ok": true }` or `{ "ok": false, "problem": "format" | "disposable" }` (requirement v1.55 §6.1).
+The app calls it before `supabase.auth.updateUser({ email }, { emailRedirectTo })`; Auth then
+emails a confirmation link (Confirm email must be on), and opening it makes the anonymous account
+permanent with the same user id. A player already linked elsewhere signs in with
+`signInWithOtp({ email, options: { shouldCreateUser: false } })`. Server side, an account counts as
+linked (the Community Hall rule) only with a Google identity or a **confirmed** email whose domain
+is not in `identity.disposable_domains` (add domains with SQL).
 
 ## `identity_mark_changes_seen()`
 Records today's Calgary day as seen; returns the same shape as `identity_get_profile()`.
@@ -335,16 +371,18 @@ none yet), or `null` for an unknown code. Works before sign-in (invite landing b
   farewells (with the new community). Game events stay in the community state's `changes`. Written
   **once per community per Calgary day** on the first read, then served from `news.editions`.
   No clock times.
-- Open to everyone from the first day (v1.54 §11); `locked` is always `null`. `resident`: the
-  reader is a Verified Resident of this community (Thanks, today's question, posting).
+- Opens with the community's Community Hall (v1.55 §11): before the Hall is built `locked` is
+  `community_hall` and nothing else is filled (no announcements, lines or posts; `can_post.reason`
+  `no_hall`; `board.open` false). Once built it is open to everyone (`locked` null). `resident`:
+  the reader is a Verified Resident of this community (Thanks, today's question, posting).
 - `announcements`: global operator notices running today (always shown). Add one with SQL:
   `insert into news.announcements (title, body, starts_on, ends_on) values ('…', '…', '2026-12-01', '2026-12-03');`
 - `posts`: residents' local news, newest first: `{id, kind, body, nickname, days_ago, thanks, mine,
   thanked, reported}` (no times, no user ids); `can_post`: `{allowed: true, kinds, active_days,
   next}` (`kinds` open to the viewer; `next` = `{kinds, days, to_go}` for the next personal step,
-  null at the last) or `{allowed: false, reason: not_signed_in | not_verified | locked |
+  null at the last) or `{allowed: false, reason: not_signed_in | not_verified | no_hall |
   daily_limit | other_community}` for the viewer.
-- `board.open` always true; `board.roadmap` = "Coming soon" items
+- `board.open` true once the Hall stands; `board.roadmap` = "Coming soon" items
   from `news.roadmap` (set `done = true` to hide one).
 - The app opens it when the player taps the Welcome sign, later the Community hall; a "📰 News"
   chip marks it.
@@ -374,14 +412,15 @@ community (null for visitors). `champions` of last week wear the crown on the Wo
 `results_day` (Monday) drives the "Since yesterday" announcement.
 
 ## `posts_create(p_kind text, p_body text)` and friends
-- `posts_create`: Verified Residents, own community (no Welcome sign gate since v1.54); `kind` =
+- `posts_create`: Verified Residents, own community, once its Community Hall is built (`no_hall`
+  before, v1.55 §14); `kind` =
   `talk | lost_found | safety`, plus `event | deal` after 14 active days (Calgary days with at
   least one daily action, any community; requirement §14 personal steps); 1–300 characters (spaces
   tidied); 1 per Calgary day (a deleted post still counts). `{ok: true, post_id}` or `{ok: false,
-  problem}`: `not_verified | locked | daily_limit | kind | kind_locked | length | link | phone |
+  problem}`: `not_verified | no_hall | daily_limit | kind | kind_locked | length | link | phone |
   address | blocked`.
   Links, phone numbers, street addresses (house number + street type, or + NW/NE/SW/SE) and
-  blocked words are refused. Visible for 3 Calgary days.
+  blocked words are refused. Visible for 7 Calgary days (the posting day and the next six).
 - `posts_delete(id)`: my own post. `posts_report(id)`: once per player per post, at most 3 per
   Calgary day (`limit`); Verified Residents of the post's community 2 points, others 1; 3 points
   hide the post only when one report is from a Verified Resident of that community (visitors
@@ -391,6 +430,11 @@ community (null for visitors). `champions` of last week wear the crown on the Wo
   otherwise), once per player, not my own.
 
 ## `questions_today(p_community_id uuid)` and `questions_answer(p_choice integer)`
+**On or off by the operator setting `questions.settings.enabled` (v1.55 §14.1), off at launch:**
+when off, `questions_today` returns `null`, `questions_answer` returns `{ok: false, problem: "off"}`
+and the newspaper's `question` is `null`. Turn it on with SQL:
+`update questions.settings set value = 1 where key = 'enabled';`
+
 ```json
 {
   "calgary_day": "2026-12-02",

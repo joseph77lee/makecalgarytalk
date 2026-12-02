@@ -10,13 +10,22 @@ import { BUBBLE_Z, LABEL_Z, remainingText } from './labelText';
 
 /** HTML overlays (crisp text, any language) positioned over 3D objects (requirement.md §10.1). */
 
-function Overlay({ x, y, z, children, front = false }: { x: number; y: number; z: number; children: ReactNode; front?: boolean }) {
+function Overlay({ x, y, z, children, front = false, above = false }: { x: number; y: number; z: number; children: ReactNode; front?: boolean; above?: boolean }) {
   const portal = useHtmlPortal();
   return (
-    <Html portal={portal} position={[x, y, z]} center zIndexRange={front ? BUBBLE_Z : LABEL_Z} style={{ pointerEvents: 'none' }}>
-      {children}
+    <Html portal={portal} position={[x, y, z]} center={!above} zIndexRange={front ? BUBBLE_Z : LABEL_Z} style={{ pointerEvents: 'none' }}>
+      {above ? <BubbleAbove>{children}</BubbleAbove> : children}
     </Html>
   );
+}
+
+/**
+ * Lifts a speech bubble so its tail ends a few pixels above the anchor (the speaker's head). The
+ * bubble keeps its screen size at every zoom, so centring it on the head would cover a far-away
+ * speaker; anchored by its tail it always floats above them.
+ */
+export function BubbleAbove({ children }: { children: ReactNode }) {
+  return <div style={{ transform: 'translate(-50%, calc(-100% - 8px))' }}>{children}</div>;
 }
 
 export function SpeechBubbleLabel({ text }: { text: string }) {
@@ -125,11 +134,12 @@ function HouseInfo({ nickname, activeToday, founding, mine }: { nickname: string
 
 export function IslandLabels({ objects, houseBubbles, communityName, selectedHouseId, newsBuildingKeys, onNewsTap }: Props) {
   const detailed = useDetailedLabels();
-  const showLabels = useIslandUi((u) => u.showLabels);
-  // House names float only when labels are on and the player zoomed in (no clutter, §7.2).
-  const showNames = detailed;
+  const showLabels = useIslandUi((u) => u.showBuildingLabels);
+  const showBubbles = useIslandUi((u) => u.showBubbles);
+  // House names float only when bubbles are on and the player zoomed in (no clutter, §7.2).
+  const showNames = detailed && showBubbles;
   const marks = <HouseMarks objects={objects} selectedHouseId={selectedHouseId} newsBuildingKeys={newsBuildingKeys} onNewsTap={onNewsTap} />;
-  if (!showLabels) return marks;
+  if (!showLabels && !showBubbles) return marks;
   return (
     <>
       {marks}
@@ -139,8 +149,8 @@ export function IslandLabels({ objects, houseBubbles, communityName, selectedHou
             const bubble = houseBubbles.get(o.houseId);
             if (o.houseId === selectedHouseId) return null;
             return [
-              bubble && (
-                <Overlay key={`${o.id}:bubble`} x={o.x} y={o.height + 0.75} z={o.z} front>
+              showBubbles && bubble && (
+                <Overlay key={`${o.id}:bubble`} x={o.x} y={o.height + 0.35} z={o.z} front above>
                   <SpeechBubbleLabel text={bubble} />
                 </Overlay>
               ),
@@ -154,6 +164,12 @@ export function IslandLabels({ objects, houseBubbles, communityName, selectedHou
               ),
             ];
           }
+          default:
+            break;
+        }
+        // Everything below is a building label (the "Building labels" switch).
+        if (!showLabels) return null;
+        switch (o.assetKey) {
           case 'silhouette':
             return (
               <Overlay key={o.id} x={o.x} y={1.35} z={o.z}>

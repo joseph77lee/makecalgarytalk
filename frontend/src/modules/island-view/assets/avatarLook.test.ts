@@ -6,7 +6,7 @@ describe('a chosen look drawn as a voxel person (requirement.md v1.52 §10.2)', 
   it('uses every chosen part and the shirt; no coat or hat', () => {
     const p = personLookFrom({ age: 2, skin: 5, hair: 6, hair_colour: 9, skirt: true, beard: true, glasses: true }, '#123456');
     expect(p).toEqual({
-      age: 'elder',
+      age: 'adult', // no age choice (v1.56): an old elder look is drawn grown-up
       skin: SKIN_TONES[5],
       hair: LOOK_HAIR_COLOURS[9],
       style: 'headscarf',
@@ -19,7 +19,8 @@ describe('a chosen look drawn as a voxel person (requirement.md v1.52 §10.2)', 
       beard: true,
       scarf: SCARF_COLOURS[9 % 5],
     });
-    expect(personLookFrom({ age: 1, skin: 0, hair: 0, hair_colour: 0, skirt: false, beard: true, glasses: false }, '#fff').beard).toBe(false);
+    const oldChild = personLookFrom({ age: 1, skin: 0, hair: 0, hair_colour: 0, skirt: false, beard: false, glasses: false }, '#fff');
+    expect(oldChild.age).toBe('adult');
   });
   it('lists 3 ages, 7 hair styles and 10 hair colours (the ranges the server checks)', () => {
     expect(LOOK_HAIR_STYLES).toHaveLength(7);
@@ -39,8 +40,9 @@ describe('a chosen look drawn as a voxel person (requirement.md v1.52 §10.2)', 
       const look = avatarLookFromSeed(seed);
       expect(isAvatarLook(look)).toBe(true);
       const after = personLookFrom(look, '#abcdef');
+      expect(look.age).toBe(0);
       expect({ age: after.age, skin: after.skin, hair: after.hair, skirt: after.skirt, glasses: after.glasses }).toEqual({
-        age: before.age,
+        age: 'adult',
         skin: before.skin,
         hair: before.hair,
         skirt: before.skirt,

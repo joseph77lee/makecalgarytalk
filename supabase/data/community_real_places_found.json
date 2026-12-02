@@ -1,0 +1,2631 @@
+{
+ "about": "Every real place found per community (OpenStreetMap, ODbL, after the operator override), for review. Built by build_real_places.py.",
+ "communities": {
+  "ABB": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Abbeydale Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "ABP": [],
+  "ABR": [],
+  "ACA": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "SMS Panthers home field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "ALB": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Albert Park Radisson Heights public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "ALP": [],
+  "ALT": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "APP": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "ARB": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Crowfoot"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "ASP": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "AUB": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.splash-park"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "BDO": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Bonavista Downs Community tennis court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "Bow Bottom West"
+   }
+  ],
+  "BED": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "BEL": [
+   {
+    "key": "real.tennis-courts"
+   }
+  ],
+  "BLM": [
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "BLN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.pickleball-courts"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Haultain Park tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.skate-park"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Memorial Park"
+   }
+  ],
+  "BNF": [
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "BNK": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "BOW": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.splash-park",
+    "name": "Bowness Park Wading Pool"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.skate-park"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Bowness"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "BRA": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Braeside public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "BRD": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Bridgeland public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "BRE": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Brentwood public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Brentwood Outdoor Rink"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Nose Hill"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Brenner Soccer Field"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "Orioles Baseball Diamond"
+   }
+  ],
+  "BRI": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "BRT": [
+   {
+    "key": "real.outdoor-rink"
+   }
+  ],
+  "BVD": [
+   {
+    "key": "real.basketball-court"
+   }
+  ],
+  "BYV": [],
+  "CAM": [
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CAN": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Canyon Meadows Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CAP": [
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CAR": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.skate-park",
+    "name": "Carrington Skate Park"
+   }
+  ],
+  "CAS": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CED": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Practice Field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CGR": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CHA": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.pickleball-courts",
+    "name": "Lake Chaparral Tennis Court"
+   },
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CHK": [],
+  "CHN": [],
+  "CHR": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CHV": [
+   {
+    "key": "real.outdoor-rink",
+    "name": "East Arena"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Country Hills"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "CHW": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Canmore Park public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CIT": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Citadel Park Tennis Courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Citadel Public Rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CLI": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CNS": [],
+  "COA": [
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "COL": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "COR": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "COU": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "COV": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CPF": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Marquis de Lorne Community tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Marquis de Lorne Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CRA": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.splash-park"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Tennis Courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CRE": [
+   {
+    "key": "real.basketball-court",
+    "name": "Crescent Heights Public Basketball Court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Crescent Heights public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Crescent Heights Community outdoor rink"
+   },
+   {
+    "key": "real.curling-club",
+    "name": "North Hill Curling Club"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "CRM": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.splash-park"
+   }
+  ],
+  "CSC": [],
+  "CUR": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "DAL": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Dalhousie public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "DDG": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.library",
+    "name": "Quarry Park Library"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "DIA": [],
+  "DIS": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "DNC": [
+   {
+    "key": "real.basketball-court"
+   }
+  ],
+  "DNE": [
+   {
+    "key": "real.basketball-court",
+    "name": "The Bounce Outdoor Basketball Court"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Central Library"
+   }
+  ],
+  "DNW": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.skate-park"
+   }
+  ],
+  "DOV": [
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.splash-park"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.curling-club"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "DRG": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "DRN": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Deer Run public tennis courts"
+   },
+   {
+    "key": "real.skate-park",
+    "name": "Deer Run Skatespot"
+   },
+   {
+    "key": "real.library",
+    "name": "Little Library"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "EAG": [
+   {
+    "key": "real.tennis-courts"
+   }
+  ],
+  "EAU": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Prince's Island Lagoon"
+   }
+  ],
+  "EDG": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Edgemont public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Edgemont Outdoor Rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "Edgepark Baseball Diamond"
+   }
+  ],
+  "EPK": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.curling-club",
+    "name": "The Glencoe Club"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "ERI": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "ERL": [],
+  "EVE": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Evergreen Community Association"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Evergreen Soccer Field"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "Duncan McRae East Field"
+   }
+  ],
+  "EVN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "EYA": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "FAI": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "FAL": [
+   {
+    "key": "real.outdoor-rink",
+    "name": "outdoor ice rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "FHT": [
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "FLN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Forest Lawn"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "GAG": [],
+  "GAW": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.curling-club",
+    "name": "Garrison Curling Club"
+   }
+  ],
+  "GBK": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "GDL": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Glendale Community Tennis Courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Glendale Community Outdoor Rink"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "#02 Field Hockey/Lacrosse"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "#04 Baseball"
+   }
+  ],
+  "GLA": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "GLR": [],
+  "GRE": [
+   {
+    "key": "real.basketball-court"
+   }
+  ],
+  "GRV": [],
+  "HAM": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Hamptons public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "HAR": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Harvest Outdoor Rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "HAW": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "HAY": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Haysboro Community tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Haysboro Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "HID": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Hidden Valley public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "outdoor ice rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "HIL": [
+   {
+    "key": "real.splash-park",
+    "name": "Riley Park wading pool"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Hillhurst Sunnyside Community tennis courts"
+   },
+   {
+    "key": "real.library",
+    "name": "Reg Erhardt Library"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Cohos Commons"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "HIW": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Highwood Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "HKS": [],
+  "HOU": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Louise Riley Branch"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "HPK": [
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "HSD": [],
+  "HSN": [
+   {
+    "key": "real.splash-park",
+    "name": "Bearspaw Marina"
+   }
+  ],
+  "HUN": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Thornhill public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Murray T. Capot Arena"
+   },
+   {
+    "key": "real.skate-park",
+    "name": "Huntington Hills Skatepark"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Judith Ubach branch (Thorncliffe)"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "HUX": [],
+  "ING": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Inglewood Community outdoor rink"
+   }
+  ],
+  "KCA": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "KEL": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "CKE Community tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "CKE Icerink"
+   },
+   {
+    "key": "real.skate-park",
+    "name": "CKE Skatespot"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "KIL": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Killarney public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "KIN": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Kingsland Community Association outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "KSH": [],
+  "LEB": [],
+  "LEG": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "LIV": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   }
+  ],
+  "LKB": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "FM1"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "LKV": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Lakeview Community Rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "LMR": [],
+  "LPK": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MAC": [
+   {
+    "key": "real.tennis-courts",
+    "name": "MacEwan Glen public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MAF": [
+   {
+    "key": "real.tennis-courts"
+   }
+  ],
+  "MAH": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.splash-park"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "MAL": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Mayland/Deerfoot Park public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MAN": [],
+  "MCK": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MCT": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.splash-park"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MDH": [],
+  "MEA": [
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MID": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.pickleball-courts"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.skate-park",
+    "name": "Mid-Sun Skatespot"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MIS": [
+   {
+    "key": "real.basketball-court"
+   }
+  ],
+  "MLR": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MON": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Field 8"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "Field 5"
+   }
+  ],
+  "MOP": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Confederation Park (East) public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MOR": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Monterey Park public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MPK": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Marlborough Park public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MPL": [
+   {
+    "key": "real.pickleball-courts"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Ice Rink/Basketball Court"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Mapleridge Soccer Field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MRL": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Marlborough public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "MRN": [],
+  "MRT": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "outdoor ice rink"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Saddletowne"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "NEB": [
+   {
+    "key": "real.basketball-court",
+    "name": "Basketball Court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "New Brighton community outdoor rink"
+   },
+   {
+    "key": "real.skate-park",
+    "name": "New Brighton Skate Park"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Field 3"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "Field 5 (baseball diamond)"
+   }
+  ],
+  "NGM": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "NHU": [],
+  "NHV": [
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "NOL": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "OAK": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Oakridge Community tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Oakridge Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "OGD": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "1"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "6"
+   }
+  ],
+  "OPH": [],
+  "PAL": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "PAN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "PAT": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Patterson public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "PCK": [],
+  "PEN": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "PIN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Pineridge public tennis courts"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Village Square"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "PKD": [
+   {
+    "key": "real.outdoor-rink",
+    "name": "Parkdale Outdoor Rink"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "PKH": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "PKL": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.splash-park"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "POI": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Point McKay Tennis Courts"
+   }
+  ],
+  "PUM": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "QLD": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Queensland public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "QPK": [],
+  "RAM": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Ramsay public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "RAN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Ranchlands public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "RCK": [
+   {
+    "key": "real.library",
+    "name": "Nicholls Family Library"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "RDL": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "RED": [
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "REN": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Henry Viney Arena"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "Ed Corbett Diamond"
+   }
+  ],
+  "RIC": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Richmond Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "RID": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "RIV": [
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "RMT": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "ROC": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.splash-park"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "ROX": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Derek Lester Tennis Courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "ROY": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "RRC": [],
+  "RSN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "RUN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "RUT": [
+   {
+    "key": "real.outdoor-rink",
+    "name": "Rutland Park Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "RVW": [],
+  "SAD": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SAN": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Sandstone public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "outdoor ice rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SCA": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SCE": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Scenic Acres public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SDC": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Sundance Residents tennis courts"
+   },
+   {
+    "key": "real.skate-park"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Midsun Football Pitch"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "Fish Creek Baseball Field"
+   }
+  ],
+  "SET": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.library",
+    "name": "Seton Calgary Public Library"
+   }
+  ],
+  "SGH": [
+   {
+    "key": "real.library",
+    "name": "Sage Hill Public Library"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SHG": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Shaganappi Community tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SHN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Shawnessey public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Shawnessy"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SHS": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Shawnee Slopes public tennis courts"
+   }
+  ],
+  "SHW": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SIG": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Signal Hill public tennis court"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.skate-park"
+   },
+   {
+    "key": "real.library",
+    "name": "Signal Hill Library"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SIL": [
+   {
+    "key": "real.pickleball-courts"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Silver Springs public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Silver Springs Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Allwest Field"
+   },
+   {
+    "key": "real.ball-diamond",
+    "name": "SIlver Spring Batting Cage"
+   }
+  ],
+  "SKR": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Prototype: Skyview"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SNA": [
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "SOC": [
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "South Calgary Community tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "South Calgary Community outdoor rink"
+   },
+   {
+    "key": "real.skate-park"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Giuffre Family"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "SOM": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Somerset public tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SOV": [
+   {
+    "key": "real.outdoor-rink",
+    "name": "Southview Community outdoor rink"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SOW": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Southwood Community outdoor rink"
+   },
+   {
+    "key": "real.skate-park",
+    "name": "Southwood Skatepark"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Southwood"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Harold Panabaker Soccer Field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SPH": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Hauk Field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SPR": [
+   {
+    "key": "real.basketball-court"
+   }
+  ],
+  "SSD": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Sunnyside Outdoor Skating Rink"
+   },
+   {
+    "key": "real.curling-club",
+    "name": "Calgary Curling Club"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "SSW": [],
+  "STA": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "St. Andrew's Heights Community tennis courts"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "STR": [
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "outdoor ice rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SVO": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "SVR": [],
+  "TAR": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "TEM": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "THO": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "THS": [],
+  "TUS": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.splash-park",
+    "name": "Tuscany Club Splash Park"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Tuscany Club courts"
+   },
+   {
+    "key": "real.skate-park",
+    "name": "Skating rink/skate park"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "TUX": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.volleyball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "UMR": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Mount Royal Community tennis courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "UND": [
+   {
+    "key": "real.splash-park"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Field 7"
+   }
+  ],
+  "UNI": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "UOC": [
+   {
+    "key": "real.volleyball-court",
+    "name": "Volleydome"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.library",
+    "name": "Gallagher Library"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Field 5"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "VAL": [
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   }
+  ],
+  "VAR": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "VIS": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WAL": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WBN": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.pickleball-courts"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.skate-park"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WGT": [
+   {
+    "key": "real.outdoor-rink",
+    "name": "Westgate Community outdoor rink"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WHI": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Whitehorn public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Whitehorn Outdoor Rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WHL": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.pickleball-courts"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field",
+    "name": "Broadview Park"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WIL": [
+   {
+    "key": "real.splash-park",
+    "name": "Trico Centre"
+   },
+   {
+    "key": "real.library",
+    "name": "Calgary Public Library - Fish Creek"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WIN": [
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WLD": [
+   {
+    "key": "real.tennis-courts",
+    "name": "Wildwood Community tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Wildwood Community outdoor rink"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WND": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Windsor Park Community tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WOO": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts",
+    "name": "Woodlands public tennis courts"
+   },
+   {
+    "key": "real.outdoor-rink",
+    "name": "Woodcreek Community outdoor rink"
+   },
+   {
+    "key": "real.skate-park"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WSP": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.tennis-courts"
+   },
+   {
+    "key": "real.soccer-field"
+   },
+   {
+    "key": "real.ball-diamond"
+   }
+  ],
+  "WWO": [],
+  "YKV": [
+   {
+    "key": "real.basketball-court"
+   },
+   {
+    "key": "real.skate-park",
+    "name": "Yorkville Skatepark"
+   }
+  ]
+ }
+}

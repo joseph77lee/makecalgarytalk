@@ -121,7 +121,7 @@ describe('residency texts', () => {
     expect(formatDay('2027-01-31')).toBe('Jan 31');
   });
   it('describes verification and move progress', () => {
-    expect(progressText(verifying(1))).toBe('Mahogany: day 1 of 3. Open the game at home on 2 more days within a week.');
+    expect(progressText(verifying(1))).toBe('Mahogany: day 1 of 3. Check in from Mahogany on 2 more days within a week.');
     expect(progressText(verifying(2))).toMatch(/on 1 more day within a week/);
     expect(
       progressText(

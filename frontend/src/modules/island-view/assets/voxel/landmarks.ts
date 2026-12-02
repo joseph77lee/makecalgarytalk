@@ -5,7 +5,7 @@
  * umbrellas. Town centre: main-street shops and a plaza with a fountain. Voxels (12 per tile),
  * front towards +z, centred on the origin unless noted.
  */
-import { asSway, type BoxPart } from '../boxes';
+import { asBob, asSway, type BoxPart } from '../boxes';
 import { ART } from './samples';
 import { gableRoof, hipRoof, pick, rnd, shade, vb, windowX, windowZ } from './voxel';
 
@@ -95,13 +95,15 @@ export function boardwalk(tiles: number): BoxPart[] {
 /** A small sailboat (along x) with a white sail that sways. */
 export function sailboat(seed: number): BoxPart[] {
   const hull = pick(['#fbf8f2', '#5b8fd6', '#e46a5c', '#f2c14e'], rnd(seed, 4));
-  return [
+  // the whole boat rocks gently on the water (sails included, so nothing comes apart)
+  return asBob([
     vb(-4, -0.6, -1.4, 3.4, 1.2, 1.4, hull),
     vb(3.4, -0.4, -0.9, 4.6, 1.2, 0.9, hull),
     vb(-3.6, 1.2, -1, 2.8, 1.5, 1, WOOD),
     vb(-0.2, 1.2, -0.2, 0.2, 11, 0.2, '#e9dccb'),
-    ...asSway([vb(0.2, 2, -0.1, 3.8, 10.5, 0.1, '#fbf8f2'), vb(-3.4, 2, -0.1, -0.2, 8, 0.1, pick(['#e46a5c', '#5b8fd6', '#fbf8f2'], rnd(seed, 5)))]),
-  ];
+    vb(0.2, 2, -0.1, 3.8, 10.5, 0.1, '#fbf8f2'),
+    vb(-3.4, 2, -0.1, -0.2, 8, 0.1, pick(['#e46a5c', '#5b8fd6', '#fbf8f2'], rnd(seed, 5))),
+  ]);
 }
 
 /** A sailing dock: planks out into the lake along −z, `tiles` long, with mooring posts. */
@@ -134,7 +136,7 @@ export function plaza(size: number): BoxPart[] {
   const parts: BoxPart[] = [vb(-h, 0, -h, h, 0.3, h, '#e2d9c8')];
   for (let x = -h; x < h; x += 3) for (let z = -h; z < h; z += 3) if (((x + z) / 3) % 2 === 0) parts.push(vb(x, 0.28, z, x + 3, 0.34, z + 3, '#d3c8b4'));
   // fountain
-  parts.push(vb(-7, 0.3, -7, 7, 2.2, 7, '#cfc6b8'), vb(-6, 0.3, -6, 6, 2.3, 6, '#8ec5ea'), vb(-2, 2, -2, 2, 5, 2, '#cfc6b8'), vb(-3.4, 5, -3.4, 3.4, 5.8, 3.4, '#cfc6b8'), vb(-2.6, 5.6, -2.6, 2.6, 5.9, 2.6, '#8ec5ea'), vb(-0.6, 5.8, -0.6, 0.6, 9, 0.6, '#c8e6f4', 'glow'));
+  parts.push(vb(-7, 0.3, -7, 7, 2.2, 7, '#cfc6b8'), vb(-6, 0.3, -6, 6, 2.3, 6, '#8ec5ea'), vb(-2, 2, -2, 2, 5, 2, '#cfc6b8'), vb(-3.4, 5, -3.4, 3.4, 5.8, 3.4, '#cfc6b8'), vb(-2.6, 5.6, -2.6, 2.6, 5.9, 2.6, '#8ec5ea'), vb(-0.6, 5.8, -0.6, 0.6, 9, 0.6, '#c8e6f4', 'jet'));
   // flower beds at the corners and benches facing the fountain
   for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const cx = sx * (h - 4);

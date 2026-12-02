@@ -21,6 +21,8 @@ export interface ServerProject {
   required: number;
   progress: number;
   stage: 'scaffolding' | 'frame';
+  /** Today's helps so far (live; they show on the bar tomorrow, v1.55 §7.6). */
+  today?: number;
 }
 
 export const SERVER_BUILDING_STATUSES = ['locked', 'opened', 'building', 'built'] as const;
@@ -99,17 +101,33 @@ export interface ServerCommunityState {
   /** Today's real actions, newest first (at most 20), for the villagers' replay. */
   today_actions: { nickname: string; building_key: string; title: string }[];
   /**
-   * `member`: this is my community; `visitor`: I am a Visitor here (v1.54 §6.3: my help counts like
-   * everyone's, within the daily visitor help limit, `visitor_help_left`); `house_slot`: my house here.
+   * `member`: this is my community; `visitor`: I am not a Verified Resident here (v1.55 §6.3: my help
+   * reaches its Welcome sign and starter steps); `house_slot`: my house here. `tutorial_project`: the
+   * Welcome sign my first 3 helps go to (my community, while some are left, §7.6d); `linked`: my
+   * account is linked (the Community Hall); `founding`: I helped build this Hall.
    */
   me: {
     member: boolean;
     visitor: boolean;
-    visitor_help_left: number | null;
     energy_max: number;
     energy_left: number;
     house_slot: number | null;
+    tutorial_left?: number;
+    tutorial_project?: TutorialProject | null;
+    /** I finished the Welcome sign tutorial today (no "Since yesterday" panel today, §5.1). */
+    tutorial_done_today?: boolean;
+    linked?: boolean;
+    founding?: boolean;
   } | null;
+}
+
+/** The Welcome sign tutorial (v1.55 §7.6d): `progress` of the player's own 3 helps. */
+export interface TutorialProject {
+  id: string;
+  building_key: string;
+  title: string;
+  required: number;
+  progress: number;
 }
 
 export interface ServerMe {
@@ -118,9 +136,10 @@ export interface ServerMe {
   /** My community (where I play), and whether I am a Visitor there (v1.54 §6.3). */
   community_id: string | null;
   visitor: boolean;
-  visitor_help_left: number | null;
   energy_max: number;
   energy_left: number;
+  tutorial_left?: number;
+  linked?: boolean;
 }
 
 export type ActionStatus =
@@ -132,6 +151,9 @@ export type ActionStatus =
         | 'visitor_limit'
         | 'not_member'
         | 'other_community'
+        | 'full_today'
+        | 'residents_only'
+        | 'link_account'
         | 'project_not_active'
         | 'project_not_found'
         | 'id_conflict'
@@ -142,9 +164,9 @@ export interface ServerSubmitResult {
   calgary_day: string;
   next_day_start: string;
   visitor?: boolean;
-  visitor_help_left?: number | null;
   energy_max: number;
   energy_left: number;
+  tutorial_left?: number;
   results: (ActionStatus & { id: string })[];
 }
 
@@ -229,4 +251,50 @@ export const api = {
   },
   submitActions: (c: SupabaseClient, actions: { id: string; project_id: string }[]) =>
     call<ServerSubmitResult>(c, 'gamecore_submit_actions', { p_actions: actions }),
+  async attendanceBoard(c: SupabaseClient, communityId: string): Promise<AttendanceBoard> {
+    const data = await call<unknown>(c, 'gamecore_attendance_board', { p_community_id: communityId });
+    assertAttendanceBoard(data);
+    return data;
+  },
+  async checkInAttendance(c: SupabaseClient): Promise<AttendanceBoard> {
+    const data = await call<unknown>(c, 'gamecore_check_in_attendance');
+    assertAttendanceBoard(data);
+    return data;
+  },
 };
+
+/** One row of the attendance leaderboard (day-level only, v1.55 §7.6d). */
+export interface AttendanceRow {
+  rank: number;
+  nickname: string;
+  days: number;
+  me?: boolean;
+}
+
+/** The monthly attendance board shown from a community's Welcome sign (v1.55 §7.6d). */
+export interface AttendanceBoard {
+  calgary_day: string;
+  month: string;
+  verified_only: boolean;
+  top: AttendanceRow[];
+  /** Last month's top 3 during the first 7 days of a month, otherwise null. */
+  last_month_top: AttendanceRow[] | null;
+  me: { days: number; rank: number | null; attended_today: boolean; can_attend: boolean } | null;
+  /** Only after a check-in. */
+  result?: 'checked_in' | 'already' | 'not_yet' | 'no_community';
+}
+
+function isRow(v: unknown): v is AttendanceRow {
+  return isObj(v) && Number.isInteger(v.rank) && typeof v.nickname === 'string' && Number.isInteger(v.days);
+}
+
+export function assertAttendanceBoard(v: unknown): asserts v is AttendanceBoard {
+  if (isObj(v) && v.result === 'no_community') {
+    Object.assign(v, { calgary_day: '', month: '', verified_only: false, top: [], last_month_top: null, me: null });
+    return;
+  }
+  check(isObj(v) && typeof v.month === 'string' && Array.isArray(v.top) && (v.top as unknown[]).every(isRow), 'attendance board');
+  const o = v as Record<string, unknown>;
+  check(o.last_month_top === null || (Array.isArray(o.last_month_top) && (o.last_month_top as unknown[]).every(isRow)), 'attendance last_month_top');
+  check(o.me === null || (isObj(o.me) && Number.isInteger(o.me.days) && typeof o.me.can_attend === 'boolean'), 'attendance me');
+}

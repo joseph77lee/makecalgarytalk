@@ -11,11 +11,14 @@ const MAX_LAND_STAGE = BUILDING_TREE.landTiers.length - 1;
  */
 export function toViewState(s: ServerCommunityState, actedToday = false): CommunityViewState {
   const mySlot = s.me?.house_slot ?? null;
+  // A player still in the Welcome sign tutorial sees the sign as a construction site of their own
+  // 3 helps, even when it already stands for everyone else (v1.55 §7.6d).
+  const tutorial = s.me?.tutorial_project ?? null;
   const buildings: BuildingView[] = s.buildings.map((b) => ({
     key: b.key,
-    status: b.status,
-    level: b.level,
-    progress: b.progress,
+    ...(tutorial && b.key === tutorial.building_key
+      ? { status: 'building' as const, level: 1, progress: tutorial.progress / tutorial.required }
+      : { status: b.status, level: b.level, progress: b.progress }),
     title: b.name,
     remaining: b.remaining && { residents: b.remaining.residents, streakDays: b.remaining.streak_days, landResidents: b.remaining.land_residents, requires: b.remaining.requires },
   }));

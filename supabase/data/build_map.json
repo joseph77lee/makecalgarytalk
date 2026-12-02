@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "about": "Build map (requirement.md v1.48 7.6, 7.6b, 7.9). Single source for the gamecore seed (supabase/data/build_map_seed.py) and the island plan generator (frontend/scripts/island_plans.py); a frontend test checks every key has a model with the same tiles and site. A step applies to a community when its persona/community match (missing = every community); among steps with the same track and step number the most specific wins (community > persona > every). tiles [0, 0] = no lot (drawn along the paths). Starting values; tune after launch.",
+  "about": "Build map (requirement.md v1.55 7.6, 7.6b, 7.6c, 7.9). Single source for the gamecore seed (supabase/data/build_map_seed.py) and the island plan generator (frontend/scripts/island_plans.py); a frontend test checks every key has a model with the same tiles and site. A step applies to a community when its persona/community match (missing = every community); among steps with the same track and step number the most specific wins (community > persona > every). tiles [0, 0] = no lot (drawn along the paths). Starting values; tune after launch.",
   "stageMultipliers": {
     "0": 0.3,
     "1": 0.3,
@@ -60,11 +60,11 @@
   "landTiers": [
     {
       "minResidents": 0,
-      "tiles": 64
+      "tiles": 120
     },
     {
       "minResidents": 3,
-      "tiles": 144
+      "tiles": 176
     },
     {
       "minResidents": 6,
@@ -96,59 +96,15 @@
       "site": "entrance"
     },
     {
-      "key": "fire-pit",
-      "label": "Fire pit",
-      "track": "community",
-      "step": 1,
-      "tiles": [
-        3,
-        3
-      ],
-      "site": "plaza"
-    },
-    {
-      "key": "warming-hut",
-      "label": "Warming hut",
-      "track": "community",
-      "step": 2,
-      "tiles": [
-        3,
-        3
-      ],
-      "site": "plaza"
-    },
-    {
-      "key": "skating-rink",
-      "label": "Skating rink",
-      "track": "community",
-      "step": 3,
-      "tiles": [
-        3,
-        2
-      ],
-      "site": "park"
-    },
-    {
       "key": "community-hall",
       "label": "Community hall",
       "track": "community",
-      "step": 4,
+      "step": 6,
       "tiles": [
         3,
         3
       ],
       "site": "plaza"
-    },
-    {
-      "key": "neighbourhood-park",
-      "label": "Neighbourhood park",
-      "track": "community",
-      "step": 5,
-      "tiles": [
-        3,
-        3
-      ],
-      "site": "park"
     },
     {
       "key": "playground",
@@ -195,10 +151,21 @@
       "site": "park"
     },
     {
+      "key": "neighbourhood-park",
+      "label": "Neighbourhood park",
+      "track": "nature",
+      "step": 5,
+      "tiles": [
+        3,
+        3
+      ],
+      "site": "park"
+    },
+    {
       "key": "pathway-lights",
       "label": "Pathway lights",
       "track": "nature",
-      "step": 5,
+      "step": 6,
       "tiles": [
         0,
         0
@@ -209,7 +176,7 @@
       "key": "decoration-1",
       "label": "Decoration",
       "track": "nature",
-      "step": 6,
+      "step": 7,
       "tiles": [
         2,
         2
@@ -220,7 +187,7 @@
       "key": "decoration-2",
       "label": "Decoration",
       "track": "nature",
-      "step": 7,
+      "step": 8,
       "tiles": [
         2,
         2
@@ -231,7 +198,7 @@
       "key": "decoration-3",
       "label": "Decoration",
       "track": "nature",
-      "step": 8,
+      "step": 9,
       "tiles": [
         2,
         2
@@ -242,7 +209,7 @@
       "key": "decoration-4",
       "label": "Decoration",
       "track": "nature",
-      "step": 9,
+      "step": 10,
       "tiles": [
         2,
         2
@@ -253,7 +220,7 @@
       "key": "decoration-5",
       "label": "Decoration",
       "track": "nature",
-      "step": 10,
+      "step": 11,
       "tiles": [
         2,
         2
@@ -264,7 +231,7 @@
       "key": "decoration-6",
       "label": "Decoration",
       "track": "nature",
-      "step": 11,
+      "step": 12,
       "tiles": [
         2,
         2
@@ -275,7 +242,7 @@
       "key": "decoration-7",
       "label": "Decoration",
       "track": "nature",
-      "step": 12,
+      "step": 13,
       "tiles": [
         2,
         2
@@ -286,7 +253,7 @@
       "key": "decoration-8",
       "label": "Decoration",
       "track": "nature",
-      "step": 13,
+      "step": 14,
       "tiles": [
         2,
         2
@@ -297,7 +264,7 @@
       "key": "decoration-9",
       "label": "Decoration",
       "track": "nature",
-      "step": 14,
+      "step": 15,
       "tiles": [
         2,
         2
@@ -308,7 +275,7 @@
       "key": "decoration-10",
       "label": "Decoration",
       "track": "nature",
-      "step": 15,
+      "step": 16,
       "tiles": [
         2,
         2
@@ -509,7 +476,7 @@
     },
     {
       "key": "place.main-street.cafe-patio",
-      "label": "Caf\u00e9 patio",
+      "label": "Café patio",
       "track": "persona",
       "step": 1,
       "tiles": [
@@ -1235,5 +1202,49 @@
       "community": "GAG",
       "landmarkOrder": 1
     }
-  ]
+  ],
+  "communityTrack": {
+    "about": "Community track (requirement v1.55 §7.6, §7.6c): steps 1-5 are each community's starter steps from supabase/data/community_real_places.json (key = <model key>@<community code>), open 3 at a time with fixed required actions; step 6, the last, is the Community Hall (built only by Verified Residents with a linked account). The Neighbourhood park is nature step 5.",
+    "starterSteps": 5,
+    "openAtOnce": 3,
+    "starterActions": {
+      "touch": 3,
+      "real": [
+        5,
+        8,
+        10
+      ]
+    },
+    "hall": {
+      "key": "community-hall",
+      "step": 6,
+      "stage": 4
+    },
+    "fallback": {
+      "fire-pit": {
+        "label": "Fire pit",
+        "tiles": [
+          3,
+          3
+        ],
+        "site": "plaza"
+      },
+      "warming-hut": {
+        "label": "Warming hut",
+        "tiles": [
+          3,
+          3
+        ],
+        "site": "plaza"
+      },
+      "skating-rink": {
+        "label": "Skating rink",
+        "tiles": [
+          3,
+          2
+        ],
+        "site": "park"
+      }
+    }
+  }
 }

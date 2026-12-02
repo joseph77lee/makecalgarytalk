@@ -11,6 +11,8 @@ import { LANDMARK_LIBRARY, type LandmarkKey } from './landmarkLibrary';
 import { extent } from './designFit';
 import { PLACE_LIBRARY, type PlaceKey } from './placeLibrary';
 import { decorationGarden } from './placeParts';
+import { STARTER_PLACES } from './placesStarter';
+import { BUILD_STEPS, communitySteps, modelKey } from '../../plan/buildingTree';
 
 interface Step {
   key: string;
@@ -70,9 +72,22 @@ describe('build map data', () => {
     const personas = [...new Set(STEPS.filter((s) => s.persona).map((s) => s.persona))];
     expect(personas).toHaveLength(10);
     for (const p of personas) expect(STEPS.filter((s) => s.persona === p).map((s) => s.step).sort()).toEqual([1, 2, 3, 4]);
-    for (const t of ['community', 'nature'] as const) {
-      const steps = STEPS.filter((s) => s.track === t).map((s) => s.step);
-      expect(steps, t).toEqual(steps.map((_, i) => i + 1));
+    const nature = STEPS.filter((s) => s.track === 'nature').map((s) => s.step);
+    expect(nature).toEqual(nature.map((_, i) => i + 1));
+    // the community track: each community's 5 starter steps (per community, v1.55 §7.6c), then the Hall, the last step
+    expect(STEPS.filter((s) => s.track === 'community').map((s) => [s.key, s.step])).toEqual([['community-hall', 6]]);
+    expect(STEPS.find((s) => s.key === 'neighbourhood-park')).toMatchObject({ track: 'nature', step: 5 });
+    for (const code of ['MAH', 'BLN', 'ACA']) {
+      expect(communitySteps(code, null).filter((s) => s.track === 'community').map((s) => s.step), code).toEqual([1, 2, 3, 4, 5, 6]);
+    }
+  });
+
+  it('gives every starter step a model with its footprint (the model named before the @, v1.55 §7.6c)', () => {
+    const reused: Record<string, [number, number]> = { 'real.tennis-courts': [3, 2], 'real.outdoor-rink': [3, 2], 'real.curling-club': [3, 2] };
+    for (const s of BUILD_STEPS.filter((x) => x.key.includes('@'))) {
+      const m = modelKey(s.key);
+      const tiles = STARTER_PLACES[m]?.tiles ?? reused[m] ?? (BUILDING_VOXELS[m] ? s.tiles : undefined);
+      expect(tiles, s.key).toEqual(s.tiles);
     }
   });
 

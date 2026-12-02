@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Island plan generator (requirement.md v1.48 7.2, 7.6, 7.8): one stored plan per community.
+Island plan generator (requirement.md v1.55 7.2, 7.6, 7.6c, 7.8): one stored plan per community.
 
 Plan v4 (M24): lots for every step of the community's build map (supabase/data/build_map.json
 and community_personas.csv, the same "most specific step wins" rule as the server), placed by
@@ -40,6 +40,10 @@ OUT = ROOT / "frontend" / "public" / "islands"
 
 TREE = json.loads((DATA / "building_tree.json").read_text())
 BUILD = json.loads((DATA / "build_map.json").read_text())
+sys.path.insert(0, str(DATA))
+from starter_steps import starter_rows  # noqa: E402  (the community track's starter steps, v1.55 7.6c)
+BUILD["steps"] = BUILD["steps"] + starter_rows(BUILD)
+COMMUNITY_TRACK = BUILD["communityTrack"]
 PERSONAS = {r["code"]: r["persona"] for r in csv.DictReader(open(DATA / "community_personas.csv"))}
 LAND_MIN = [t["minResidents"] for t in BUILD["landTiers"]]
 TRACK_ORDER = {"root": 0, "community": 1, "persona": 2, "nature": 3}
@@ -53,7 +57,7 @@ BASE_TIERS = [t["tiles"] for t in TREE["landTiers"]]  # last is None = all
 TIERS = list(BASE_TIERS)  # current tiers; the first stage may be enlarged for water (see main)
 # If the first buildings (or Main Street) do not fit next to central water, the first two
 # stages get a little more dry land, smallest change first.
-EARLY_STAGE_TRIES = [(64, 144), (80, 144), (96, 144), (112, 144), (112, 160), (112, 176)]
+EARLY_STAGE_TRIES = [(120, 176), (132, 176), (144, 176), (144, 196)]
 TARGET_TILES = 1024
 N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 RING8 = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
@@ -400,6 +404,8 @@ def step_residents(step):
     landmarks = {c["order"]: c for c in BUILD["conditions"]["landmarks"]}
     if step["track"] == "root":
         return 0
+    if step["track"] == "community":
+        return 0  # the starter steps and the Community Hall need no residents (v1.55 7.6)
     if step["track"] == "persona" and step["step"] >= 4:
         return landmarks[step["step"] - 3].get("residents", 0)
     return common.get(step["step"], common[max(common)]).get("residents", 0)
@@ -761,9 +767,9 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
                         return c in water
                     return c in path_set or c in plaza_set
                 counts = {f: sum(1 for c in side_cells(x, z, w, d, f) if feature(c)) for f in range(4)}
-                if wet and max(counts.values()) == 0:
-                    continue  # water places stand on the shore
                 face = max(faces, key=lambda f: (counts[f], -f))
+                if wet and counts[face] == 0:
+                    continue  # water places stand on the shore, facing the water
                 best_any = max(counts.values())
                 cx, cz = x + w / 2 - pc[0], z + d / 2 - pc[1]
                 dist = math.hypot(cx, cz)
@@ -831,6 +837,12 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
     # scarce sites first: each track's first place (a founder builds them in the first days), then the
     # signature landmark (its shore or street spot must exist by 11 residents), then the rest
     def priority(st):
+        # the persona's first place first (its shore or street spot is the scarcest), then the
+        # starter steps and the Hall, which open with no residents (v1.55 7.6, 7.8)
+        if st["track"] == "persona" and st["step"] == 1:
+            return -2
+        if st["track"] == "community" and st["step"] <= COMMUNITY_TRACK["hall"]["step"]:
+            return -1
         if st["step"] == 1:
             return 0  # every track's first place (taking turns between tracks below)
         return 1 if st.get("landmarkOrder") == 1 else 2

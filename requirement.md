@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v1.54 |
+| Document version | v1.56 |
 | First written | 2026-11-16 |
-| Last updated | 2026-11-27 |
+| Last updated | 2026-12-02 |
 | Status | Initial draft for starting MVP development |
 
 ---
@@ -84,24 +84,30 @@ The service grows in this order; features are judged by how they serve it. The *
 ## 5. Core user flows
 
 ### 5.1 First visit (60 seconds)
-Goal: the player reaches their community's island in **two taps**, with no form, no location prompt and no sign-up first (operator decision 2026-11-27).
-1. Land on the site → the **Calgary World Map** (9) fills the screen behind **one card**: "Let's build Calgary together" (a few words on how neighbours grow their community together; no finished island is shown, so players imagine the final look themselves), a **community name search** (type-ahead over the residential communities) and a small "📍 Find communities near me". Tapping a community on the map works too. Shown until the player has a community
-2. Picking a community shows a short sheet (name, neighbours, the next place and what it needs, e.g. "1 more neighbour for the skating rink") → **"Start with this community"**; the 13+ and Terms line sits under this button (18)
-3. Starting creates the anonymous account (6.1), gives a **random villager look and the suggested nickname** (both changeable any time from the profile button, 6.1, 10.2) and makes the picked community **my community** (6.3) → its voxel diorama island appears, with **my avatar** standing in it
-   - "📍 Find communities near me" asks for location only when tapped (6.2) and suggests the community the player is in; starting from it counts that check as the **first verification day** (6.3), so the player is not asked again. When location fails (permission denied, accuracy worse than 1 km) it says so, with "Computers locate by Wi-Fi and are often wrong: try your phone", and returns to the search
-   - An **invite link** opens the card with the inviter's community already picked (12.3)
-4. A short **welcome card**: "Welcome to <community>! N neighbours live here" (or "Nobody lives here yet: you are the first!") and the next goal from the build map ("N more neighbours and the island grows") with Invite neighbours / Look around first. Then the action bar: the first help shows "+1 today" at once and the bar rises the next morning, like everyone's help (7.6, 8)
-5. The next goal from the build map, e.g. "2 more neighbours to build our skating rink" or "11 neighbours to build our landmark" + **Invite button**
-   - "N more neighbours" goals (welcome card, streak bar, build map) open the invite
+Goal: the player reaches their community's island in **two taps**, with no form, no location prompt, no sign-up first and **no card or pop-up that has to be tapped away** (operator decisions 2026-11-27 and 2026-12-01).
+1. Land on the site → the **Calgary World Map** (9) fills the screen with a **community name search** on top ("Find your neighbourhood", type-ahead over the residential communities), one short line ("Grow your neighbourhood together") and a small secondary **"📍 I'm home now"**. Tapping a community on the map works too. Shown until the player has a community
+   - The player picks the community they **live in**: a first visit usually happens somewhere else (work, school), so location is never the main way to pick
+   - "📍 I'm home now" asks for location only when tapped (6.2) and picks the community the player is in; starting from it counts that check as the **first verification day** (6.3). When location fails (permission denied, accuracy worse than 1 km) it says so, with "Computers locate by Wi-Fi and are often wrong: try your phone", and returns to the search
+2. Picking a community shows a small sheet (name, neighbours) with one button, **"Start"**; the 13+ and Terms line sits under it (18)
+3. Starting creates the anonymous account (6.1), gives a **random villager look and the suggested nickname** (both changeable any time from the profile button, 6.1, 10.2) and makes the picked community **my community** (6.3) → its voxel diorama island appears, with **my avatar** standing in it and the action bar at the bottom. **No welcome card**
+   - An **invite link** opens the search with the inviter's community already picked (12.3)
+4. **The Welcome sign tutorial** (7.6d): every new player's first three helps go to the Welcome sign, shown to them as a construction site; the third help makes it rise at once with a sound, so the player learns how energy builds places by doing it. The first player to finish it settles the community (its fog clears on the World Map)
+   - Then a short banner that disappears by itself ("You built it! Now help build your neighbourhood."), **3 new energy** for the day, and the community track's **3 open starter places** above the action bar (7.6c), all ready to help
+5. What to do next comes from the island itself, never from pop-ups: mini villagers' **hint bubbles** (7.3), the build map's next places (7.6a) and the "?" guide (5.3)
+   - "N more neighbours" goals (streak bar, build map) open the invite
    - A floating **Invite** button is always visible at the bottom right of my community; a small × hides it for the rest of the Calgary day. At good moments (the island or a building is 1–2 neighbours away, something was built, the island grew) it shows a one-line nudge, at most once a day and not on a hidden day
-   - The first-visit card says that a community can only be built together ("You can't finish it alone")
 6. A small **"🏠 Verify I live here (N/3)"** chip stays on my community until the player is verified; it never pops up by itself (6.3)
 
 ### 5.2 Daily routine
 1. **World Map**: see how developed all of Calgary is. Tap an empty community to invite a friend who lives there
-2. **My community**: "What changed since yesterday" summary + life on the island (mini villagers, today's local posts)
+2. **My community**: "What changed since yesterday" summary + life on the island (mini villagers, local posts and hint bubbles, 7.3)
 3. **Today's 3 actions**: pick one of the active projects and click
-4. **Community News** (11, open from the first day): read the newspaper with the community board and residents' local news (14); Verified Residents also answer **today's question** (14.1)
+4. **Community News** (11, opens with the Community Hall): read the newspaper with the community board and residents' local news; Verified Residents thank and post (14), and answer **today's question** when the operator turns it on (14.1)
+
+### 5.3 Screen text and guide
+- Player-facing text stays as short as possible (operator decision 2026-12-01): icons, numbers and pictures first (e.g. "🏠 1/3", progress rings, a "☀️" for "ready tomorrow"); a sentence only where an icon would be unclear, one line, plain words anyone understands
+- A **"?" button** on the island opens the **guide**: a few picture cards in the simplest words (pick your neighbourhood → help 3 times a day → check in from your community on 3 days → build the Community Hall together → post neighbourhood news). It never opens by itself
+- Next steps are told by hint bubbles (7.3), not pop-ups; the "?" guide and the Welcome sign tutorial (7.6d) replace written instructions
 
 ---
 
@@ -112,11 +118,11 @@ Goal: the player reaches their community's island in **two taps**, with no form,
 - **Bot protection**: Cloudflare Turnstile
 - **Sign-up rate limit**: cap accounts created per IP/device per day
 - **Nickname**: the first visit gives a suggested nickname (e.g. "Snowy Moose 42") together with a random villager look (10.2), with no form (5.1); both can be changed any time from the profile button; 2–16 characters, a basic blocked-words filter, checked on the server. Shown on house name tags (7.2) and in the newspaper (11)
-- **Link Google account (optional)**: prompt "Link Google to keep your progress" once the community grows or the user becomes verified; never as a step of verification or of the first visit
-- Re-joining with the same Google account **restores the existing record** instead of creating a new one (deleted accounts keep only a hashed identifier)
+- **Link an account (optional)**: **Google**, or an **email link** for players without Google (no password: a one-time sign-in link sent by email; disposable email domains are refused). Needed to help build the **Community Hall** (7.6); otherwise suggested by hint bubbles (7.3) and in the profile; never a step of verification or of the first visit
+- Re-joining with the same Google account or email **restores the existing record** instead of creating a new one (deleted accounts keep only a hashed identifier)
 
 ### 6.2 Location check
-- Location is used for two things only: **suggesting a community** ("📍 Find communities near me" on the first-visit card and in "Change my community") and **resident verification** in my community (6.3). Picking a community never needs it (5.1)
+- Location is used for two things only: **picking a community from where the player is** ("📍 I'm home now" on the first-visit screen and "📍 near me" in "Change my community") and **resident verification** in my community (6.3). Picking a community never needs it (5.1)
 - The browser's location permission is asked only when the player taps one of those. Once it is granted, a check runs **automatically when the game opens** while the player is not yet verified or has a move in progress (6.4); never after that
 - **Never store exact coordinates.** The server checks inside/outside the community boundary, discards the coordinates immediately, and stores only the result (community ID)
 - Never collect home addresses
@@ -124,25 +130,26 @@ Goal: the player reaches their community's island in **two taps**, with no form,
 - Only residential communities count; a check outside every residential boundary (or outside Calgary) finds no community
 
 ### 6.3 Resident verification
-- **Two roles only** (operator decision 2026-11-27): **Visitor** (everyone who is not a Verified Resident of that community, including a player who picked it but is not verified yet) and **Verified Resident**. **My community** is the community the player picked (5.1); it is a home setting, not a role: the island the game opens on, where the player's daily help goes and where verification is counted
+- **Two roles only** (operator decision 2026-11-27): **Visitor** (everyone who is not a Verified Resident of that community, including a player who picked it but is not verified yet) and **Verified Resident**. **My community** is the community the player picked (5.1); it is a home setting, not a role: the island the game opens on and where verification is counted; daily help can also go to other communities (8)
 - A check from inside **my community** on **3 different days within 7 days** → **Verified Resident** of it
   - The check runs from the "🏠 Verify I live here" chip, or automatically when the game opens once location is allowed (6.2); at most one verification day per Calgary day
-  - A check from **another** residential community asks "You are in <community>. Make it your community?": yes changes my community (free before verification, 6.4) and counts the check as its first day; no records nothing, and automatic checks do not ask again for 7 days (the chip still works). A check outside every residential community says so and records nothing
+  - A check from **another** residential community asks "This isn't <my community>. Your location shows <community>." with **"Keep <my community>"** / **"I live in <community>"**: the second changes my community (free before verification, 6.4) and counts the check as its first day; keeping records nothing, and automatic checks do not ask again for 7 days (the chip still works). A check outside every residential community says so and records nothing
   - Check days from a community that is no longer my community do not carry over
 - **What each role can do**
 
 | | Visitor | Verified Resident (in their community) |
 |---|---|---|
-| See any island and build map, read any community's newspaper (11) | ✅ | ✅ |
+| See any island and build map; read any community's newspaper once it has its Community Hall (11) | ✅ | ✅ |
 | Report a post (14) | ✅ (1 point) | ✅ (2 points) |
-| Help build with the daily energy (8) | ✅ in my community only, within the community's **daily visitor help limit** | ✅ |
-| 👍 Thanks, answer today's question, write posts (14) | — | ✅ |
+| Help build the Welcome sign and the community track's starter steps (7.6), in **any** community | ✅ | ✅ |
+| Help build the **Community Hall** (7.6) | — | ✅ with a linked account (6.1) |
+| Help build the persona and nature tracks and the steps after the Hall (7.6) | — | ✅ |
+| 👍 Thanks, write posts (14), answer today's question when it is on (14.1) | — | ✅ |
 | Counted as a neighbour (cumulative Verified Residents: unlocks, island growth, 7.6, 7.8), my house (7.2), streak (7.5), Vitality (7.4), ranking (12.1) | — | ✅ |
 
-- **Visitor help** counts toward construction exactly like a resident's (shown as "+1 today", on the bar the next day, 7.6), with no waiting for verification, and a Visitor may keep helping without ever verifying (e.g. a former resident cheering on their old community). It never counts for the streak, Vitality or ranking
-- **Daily visitor help limit**: all Visitors together give at most **9 actions per community per Calgary day** (an operator setting, not code). When it is reached, a Visitor's action is refused without using energy: "Today's visitor help in <community> is full. Thanks! 🏠 Verified Residents can always help". The operator dashboard lists the communities that reached it (21)
+- **Visitor help** counts toward the Welcome sign and the community track's starter steps exactly like a resident's (shown as "+1 today", on the bar the next day, 7.6), in any community, with no limit and no waiting for verification; a Visitor may keep helping without ever verifying. It never counts for the streak, Vitality or ranking. The rest of the build map is built by Verified Residents (operator decision 2026-12-01: this replaces the daily visitor help limit; what Visitors can reach is small, and the Community Hall needs verification and a linked account)
 - After verification
-  - A celebration ("Welcome home, <community> resident!"), my house appears (7.2) and the community counts one more neighbour; Thanks, today's question and posting open
+  - A celebration ("Welcome home, <community> resident!"), my house appears (7.2) and the community counts one more neighbour; the persona and nature tracks open to the player; with a linked account, the Community Hall too; Thanks and posting open once the community has its Hall (11, 14)
   - **No more location checks** (play from anywhere)
 - **Changing community**: "Change my community" in the profile (6.4)
 - Users getting verified in their workplace community are allowed in the MVP (keep rules simple); a free correction is available (6.4)
@@ -154,7 +161,7 @@ Goal: moving never punishes the person who moves or the residents who stay.
   - The user stays a Verified Resident of the old community and keeps their house there (no limbo); Thanks, today's question and posting stay with the old community until the move completes
   - The game opens on the new community; location checks run automatically again when the game opens (6.2)
   - From the moment the move starts, they are **excluded from the old community's streak and Vitality denominators** (7.4, 7.5), so they cannot break its streak or drag its mood down
-  - Their daily help goes to the new community as a Visitor's (counts the next day, within its daily visitor help limit, 6.3)
+  - In the new community they help as a Visitor (the Welcome sign and the community track's starter steps, 6.3) until the move completes
   - If re-verification is not completed within **7 days** of starting, the move is **cancelled automatically**: nothing is lost, they count normally in the old community again, the cooldown is not used, and they can start again at any time
   - The user can also **cancel the move themselves** at any time before it completes, with the same result as the automatic cancel
 - **When the move completes**:
@@ -173,7 +180,7 @@ Goal: moving never punishes the person who moves or the residents who stay.
 
 ### 7.1 Community states
 - **Unsettled**: 0 residents. Covered by fog/clouds on the World Map
-- **Settled**: the community's **Welcome sign** (the root of the build map, 7.6) is built → fog clears on the World Map; the first resident (the community's **first Verified Resident**) gets the "Founding Resident" badge. A first player can build it on their first day (Visitors too, 6.3)
+- **Settled**: the community's **Welcome sign** (the root of the build map, 7.6) is built → fog clears on the World Map. The first player to finish the Welcome sign tutorial (7.6d) settles it (Visitors too, 6.3). The **Founding Resident** badge goes to everyone who helps build the community's Community Hall (7.6)
 
 ### 7.2 Houses: scenery, and my own house
 - **Houses are scenery** (operator decision 2026-11-25): they are placed to make a beautiful island, not one per resident, and never stand for players. They stand in **2–4 residential zones** of the island plan (7.8), together at most about 30 % of the land, each zone filling as its land rises. As the community grows, houses grow **up** inside the zones (townhouses, small apartments) instead of spreading over the island
@@ -186,12 +193,16 @@ Goal: moving never punishes the person who moves or the residents who stay.
 
 ### 7.3 Mini villagers and wildlife (ambient life)
 - **Ambient characters that make every island feel lived in**, whatever the number of players (operator decision 2026-11-24); they never pretend to be real players (no names, not counted as residents)
-- **Count: natural and random**, chosen on the device for each visit and **scaled by the size of the walkable land**: the smallest islands have 0–1, the largest up to 20 (20.3a); fewer at night (about 40 %) and in rain or snow (about half). Not based on player counts or activity. There is always one villager per real story to tell (today's action replay, today's posts), so a tiny island still shows them
+- **Count: natural and random**, chosen on the device for each visit and **scaled by the size of the walkable land**: the smallest islands have 0–1, the largest up to 20 (20.3a); fewer at night (about 40 %) and in rain or snow (about half). Not based on player counts or activity. There is always one villager per real story to tell (today's action replay, local posts, a hint), so a tiny island still shows them
 - Behaviour follows the time and weather (strolling, resting, cheering when someone helps), each with its own pace (10.1)
 - **Action replay**: mini villagers replay real actions residents took today, with a system speech bubble
   - e.g. a mini villager shovels snow with "Sarah cleared the snow"
   - Always based on real records (nothing fake)
-- **Today's local posts**: walking mini villagers carry residents' posts from today (14) as speech bubbles: "💬 <nickname>: <first ~40 characters>…" with the kind icon, credited to the writer so the villager never looks like the author. **Never Safety posts**; hidden, reported (for me) and deleted posts drop out (same server function as the newspaper). At most 2 post bubbles at a time, taking turns; tapping one opens the post in Community News
+- **Local posts**: walking mini villagers carry residents' posts that are still visible (14, 7 days), picked at random, as speech bubbles: "💬 <nickname>: <first ~40 characters>…" with the kind icon, credited to the writer so the villager never looks like the author. **Never Safety posts**; hidden, reported (for me) and deleted posts drop out (same server function as the newspaper). At most 2 post bubbles at a time, taking turns; tapping one opens the post in Community News
+- **Hint bubbles** (operator decision 2026-12-01): a mini villager sometimes says a short hint about the player's next step, mostly before the Community Hall is built and on days without posts. One plain sentence of about ten words, **no emoji**, saying what to do and what it brings, e.g. "Check in from <my community> on 3 days to become a resident!" (the community's name, e.g. "Check in from Mahogany…"), "Residents can build our Community Hall.", "Once the Hall is built, we can post neighbourhood news!", "Link your account to help build the Hall!", "Our basketball court will be ready tomorrow!"
+  - Picked for the player's state: not verified → verification; verified without a linked account → linking (6.1); both → building the Hall together; never a hint for something already done
+  - One hint bubble at a time, taking turns with post bubbles; drawn in a hint style without a nickname, so it never looks like a player said it
+  - The hint texts are data (English, editable by the operator)
 - **Wildlife** (jackrabbits, deer, Canada geese, rarely a cougar) **depends on where the community is**: downtown and inner-city communities rarely see wild animals (an occasional jackrabbit), communities near the city edge often do (measured by the distance of the community from the city centre); small islands get fewer animals. Deer and cougars need a park, hill, creek or water nearby; geese need water
 
 ### 7.4 Community development (Vitality is internal)
@@ -220,19 +231,28 @@ Community places and construction projects are **one build map**, shaped like a 
 
 | Track | Steps (starting content) |
 |---|---|
-| 🌱 **Root** | Welcome sign (from the start; all three tracks open when it is built) |
-| 🏘️ **Community** (every community) | Fire pit → Warming hut → Skating rink → Community hall → Neighbourhood park |
+| 🌱 **Root** | Welcome sign: every new player's **tutorial** (7.6d), then the community's attendance spot; the first player's sign settles the community and opens the three tracks |
+| 🏘️ **Community** (every community, with its own places) | **5 starter steps from the community's real places** (7.6c), **3 open at once**: 3 real places and 2 small touches → **Community Hall**, the last step |
 | ⭐ **Persona** (from the community's persona, 7.9) | 4 places of its persona (the 4th is the persona's landmark, replaced by the community's own signature landmark where it has one), then the community's **further landmarks** (7.9) |
-| 🌳 **Nature & leisure** (every community) | Playground → Sledding hill → Off-leash dog park → Community garden → Pathway lights → then **decoration steps that keep going** (tree lanes, flower beds, benches, small gardens), so there is always something to build |
+| 🌳 **Nature & leisure** (every community) | Playground → Sledding hill → Off-leash dog park → Community garden → **Neighbourhood park** → Pathway lights → then **decoration steps that keep going** (tree lanes, flower beds, benches, small gardens), so there is always something to build |
 
 The Gateway arch and Lit hockey rink models stay in the library for later steps.
 
-- **A place appears at most once on a community's build map:** a persona track never repeats a community or nature place (e.g. the mature-suburb persona gets a curling rink, not a second skating rink or garden)
+- **Who helps where** (operator decision 2026-12-01): the Welcome sign and the community track's 5 starter steps: **anyone, in any community** (Visitors too, 6.3); the **Community Hall**: Verified Residents of that community **with a linked account** (Google or email, 6.1); the persona track and the nature track (the Neighbourhood park included): Verified Residents of that community
+- **Founding Resident:** when the Community Hall is built, everyone who helped build it gets the **Founding Resident** badge (one per player; it follows them across moves, 6.4)
+- **A place appears at most once on a community's build map:** a persona track never repeats a community or nature place (e.g. the mature-suburb persona gets a curling rink, not a second skating rink or garden), and a community's starter steps (7.6c) never repeat a place its persona track already has (e.g. a mature suburb's starter steps skip tennis courts, a curling club and a ball diamond)
 - The **Community hall** and **Neighbourhood park** take a **design matching the persona** (e.g. a lakeside pavilion hall on a lake island, a plaza park downtown); the other community and nature places use the shared designs
 
-**Conditions** (the Welcome sign, ×0.3, needs nothing; then the previous step of the same track built, plus):
+**Community track** (after the Welcome sign; operator decision 2026-12-01: quick steps first so a new player always has something to build):
 
-| Step | Actions × | Community and Nature tracks | Persona track |
+| Step | Required actions | Condition (besides the previous step built) |
+|---|---|---|
+| 1–5 starter steps (7.6c) | a small touch 3; real places 5, 8 and 10 | none: 3 are open at once, the next opens when one is built |
+| 6 Community Hall | base × 2 (at least 20) | only Verified Residents with a linked account help |
+
+**Persona and nature tracks** (the Welcome sign, ×0.3, needs nothing; then the previous step of the same track built, plus):
+
+| Step | Actions × | Nature track | Persona track |
 |---|---|---|---|
 | 1 | ×0.3 | — | — |
 | 2 | ×1 | 3-day streak | 3-day streak |
@@ -243,11 +263,12 @@ The Gateway arch and Lit hockey rink models stay in the library for later steps.
 | 7+ | ×3 | decoration steps: no new condition | ⭐ 3rd landmark (×3): 51 residents + 30-day streak |
 
 - **Every step also needs land:** it opens only when the risen land (7.8) has a free lot that fits its footprint and site, so a big ground (e.g. a 5 × 5 ball diamond) never lands on a young island
-- **Required actions** = base × step multiplier; base = **5 per active resident, minimum 10** (active resident = last active day within the last 30 Calgary days, 7.4); the Welcome sign and each step 1 need at least 3, so **a single resident finishes the Welcome sign on day one** (shown the next morning) and a first place of each track on the following days
+- **Required actions** = base × step multiplier (the community track's starter steps use the fixed numbers above); base = **5 per active resident, minimum 10** (active resident = last active day within the last 30 Calgary days, 7.4); each step 1 needs at least 3. The Welcome sign takes **each player's own 3 tutorial helps** (7.6d)
 - Resident counts are **cumulative Verified Residents** (same basis as island size, 7.8); built places and opened steps never re-lock
-- **At most 3 constructions at a time**; other opened steps wait, taking turns between the tracks
-- Construction progress is **applied the next day**; visuals: scaffolding → frame → complete
-- The newspaper (with the community board) is open to read from the first day; tapping the **Welcome sign**, and once built the **Community hall**, opens it (11)
+- **Constructions at a time:** the community track's starter steps are open **3 at a time** (the next one, in order, opens when one is built), and the persona and nature tracks build one step at a time each, so an island has at most 5 constructions; the Community Hall takes one slot (operator decision 2026-12-01)
+- **A construction already full today takes no more help:** the action bar shows it as "✓ Done for today ☀️" and the energy stays for another construction (in this or another community); help is never carried over to another step, and unused energy is lost at midnight (8)
+- Construction progress is **applied the next day**, except the **Welcome sign**, which stands as soon as its helps are in (operator decision 2026-12-01: the first visit ends with something built); a place finished today shows "☀️" (ready tomorrow) on its site and on the build map; visuals: scaffolding → frame → complete
+- The newspaper (with the community board) opens with the **Community Hall** (11); tapping the Hall opens it, tapping the **Welcome sign** opens attendance and its leaderboard (7.6d)
 - **Locked steps are not drawn on the island** (their lot is plain, walkable land, so the island stays tidy and new places are a surprise); the build map screen (7.6a) shows them with what is missing (e.g. "2 more neighbours", "1 more streak day", "Build the Warming hut first"). A step whose conditions are met appears on its lot as a faded silhouette marked ✨ "Ready to build"
 - Names are generic (no trademarks); landmark rules in 7.9
 - Community level is permanent (separate from the weekly ranking)
@@ -271,6 +292,27 @@ The Gateway arch and Lit hockey rink models stay in the library for later steps.
 - A client that does not know a place yet draws a **generic placeholder model**, never an error
 - Every island keeps **spare lots for future places** and separate **Main Street lots** (22.4)
 
+### 7.6c Real places (the community track's starter steps)
+Operator decision 2026-12-01: a new player builds places their neighbourhood really has, so every community starts differently.
+- The **5 starter steps** of the community track are **3 real places and 2 small touches, mixed** (real, touch, real, touch, real), **3 open at once**: the order decides which opens first; real places come in order of size, small courts first and big fields last (they need more land, 7.6b)
+- **Real places** are the community's own recreation places: basketball, tennis, pickleball and volleyball courts, soccer fields, ball diamonds, skate parks, outdoor rinks, splash parks, libraries, arenas, **curling clubs** and leisure centres. Source: OpenStreetMap (ODbL) and City of Calgary Open Data; outdoor pools are left out (private pools cannot be told apart). Only the derived mapping is stored (community → place keys and public names), as for features (7.9); an operator CSV adds or removes places per community
+- **Small touches** are little, cosy, typically Calgary scenes built in a day: a Little Free Library, a community mailbox, a snowman corner, a backyard rink, a bus stop, a bench with flower pots, a bird-feeder tree (a lemonade stand in summer); each community gets 2, chosen from the community so neighbours differ where possible
+- A community with fewer than 3 real places fills the gap from the Fire pit, Warming hut, Skating rink and Playground (in that order, skipping one it already has)
+- Every real place is **a little scene, not a bare field**: a compact footprint with its props (benches, a ball basket, a small scoreboard, a hot-chocolate hut); labels show the public name when known (e.g. "Haultain Park tennis courts")
+- **Representative venues** (stadiums and major arenas, e.g. McMahon Stadium) stay landmarks or persona places (7.9), never starter steps
+- **Seasonal looks** (operator decision 2026-12-01): a place keeps its step, lot and name all year; only its look follows the season, like snow on roofs (10.4). Outdoor rinks are ice with skaters in winter and ball hockey or basketball inside the same boards the rest of the year; the snowman corner becomes a lemonade stand and the backyard rink a garden or paddling pool; splash parks are off and snowy in winter; fields and courts lie under snow when there is snow. Snow follows the real weather; ice and snowmen follow the date (rinks frozen about December to February, from the server's Calgary day), so a warm day never melts a rink. Winter looks come first (winter launch), the other looks before spring
+
+### 7.6d Welcome sign: tutorial and attendance
+Operator decision 2026-12-01: the Welcome sign teaches every new player how energy builds a place, then becomes the community's daily attendance spot.
+- **Tutorial:** until a player has put their own 3 helps into it, the Welcome sign shows to them as a construction site and is the first project on their action bar, like any construction; the third help makes it rise **at once** with a sound and a short celebration. These 3 tutorial helps are the player's first energy; afterwards they get **3 new energy** for that day (so a first day has 6), and the action bar shows the 3 open starter places (7.6c)
+  - The first player of a community to finish it settles the community (7.1) and opens the three tracks; for later players it is their own tutorial (no community progress)
+  - The tutorial runs in my community, once per account (a move does not repeat it)
+- **Attendance:** from the day after the tutorial, tapping the Welcome sign of my community checks in for the day: once per Calgary day, no energy, a small effect and the month's attendance count
+- **Attendance leaderboard** (opened from the Welcome sign once it stands): the top 10 by **attendance days in the current Calgary month**, plus my own rank and count
+  - Resets on the 1st of every month (Calgary time, computed on the server); during the first 7 days of a month it also shows **last month's top 3**
+  - Ties share a rank and are listed by nickname, never by who checked in first: **day-level only, no times or order of the day** (18)
+  - Open to everyone, Visitors included, to welcome newcomers; an **operator setting** limits it to Verified Residents (announced in the newspaper) if fake accounts become a problem (17)
+
 ### 7.7 Projects (construction)
 - A project is the construction of one step of the build map (7.6); residents **choose** which active project to help with each action
 - Progress is counted from the append-only action log (never a stored counter)
@@ -283,19 +325,21 @@ The Gateway arch and Lit hockey rink models stay in the library for later steps.
 
 | Cumulative Verified Residents | Land shown (tiles) |
 |---|---|
-| 1–2 | 64 |
-| 3–5 | 144 |
+| 0–2 | 120 |
+| 3–5 | 176 |
 | 6–10 | 256 |
 | 11–25 | 400 |
 | 26–50 | 676 |
 | 51+ | all (~1,024) |
 
+- The first stage is large enough for the Welcome sign, the community track's 5 starter steps, the Community Hall and the first places of the other tracks (operator decision 2026-12-01: at 64 tiles most islands had no room for the starter steps and the Hall before 3–6 neighbours, which would have made them wait for neighbours)
+
 - Growth effect: new land **rises at the island edge**, mini villagers cheer, share card generated.
 - **The island never shrinks.** Inactivity is shown by the streak (7.5), not by size or scenery.
-- **Positions never change.** Each community's lot plan (place lots, residential zones and house lots, spare lots, Main Street lots, paths) is generated **once** and stored; later algorithm changes apply only to new communities or newly added lots. **One exception before launch:** every plan is regenerated once for the build map (7.6) and the new house rule (7.2), since no player has a house yet (operator decision 2026-11-25).
+- **Positions never change.** Each community's lot plan (place lots, residential zones and house lots, spare lots, Main Street lots, paths) is generated **once** and stored; later algorithm changes apply only to new communities or newly added lots. **Exceptions before launch:** every plan is regenerated once for the build map (7.6) and the new house rule (7.2) (operator decision 2026-11-25), and once more for the real places of the community track (7.6c, 2026-12-01), since no player has a house yet.
 - **Places are laid out by meaning**, not by track: community places around the plaza (a cosy village centre), persona places beside their nature (lake shore, riverbank, hilltop, main street), nature and decoration along the paths between them, residential zones spread out. Each land stage opens a new **zone** with a mix of tracks, so every growth brings new spots in different directions. The plan reserves lots so that each step's resident condition (7.6) matches the land risen at that count.
 - **Terrain** (hills, escarpments, ravines as levels of the island floor) is a later step (22.6); MVP islands are flat apart from real water.
-- **Real water** (lakes, ponds, wetlands, creeks; City of Calgary Hydrology) is placed at its real position and shape inside the island when the plan is generated (e.g. Mahogany Lake). Water is not walkable and never holds buildings, **except bridge places** (site crossing, 7.6b), which span the water with both ends on dry land (when an island has no water a bridge can span, it stands on the riverbank instead); if water would cut the land apart, a small bridge path keeps every part reachable. Land amounts count dry land only; where water sits next to the plaza, the first two stages get a little more dry land (up to 112 / 176 tiles) so the first buildings and Main Street fit.
+- **Real water** (lakes, ponds, wetlands, creeks; City of Calgary Hydrology) is placed at its real position and shape inside the island when the plan is generated (e.g. Mahogany Lake). Water is not walkable and never holds buildings, **except bridge places** (site crossing, 7.6b), which span the water with both ends on dry land (when an island has no water a bridge can span, it stands on the riverbank instead); if water would cut the land apart, a small bridge path keeps every part reachable. Land amounts count dry land only; where water sits next to the plaza, the first two stages get a little more dry land (up to 144 / 196 tiles) so the first buildings and Main Street fit.
 - **Map orientation:** every island opens with the same diagonal camera angle, keeping the World Map's orientation (east to the lower right, north to the upper right), so a community looks like its outline on the map (9). Players can then turn it all the way round (10.1); a small compass shows where north is, turns with the view and brings the default angle back when tapped. Places face their site (the water, the street, the plaza), not the camera.
 - UI shows the next growth goal (e.g. "2 more neighbours until the island grows").
 
@@ -333,8 +377,8 @@ Each community gets its identity from its **real shape** (7.8) and from:
 
 ## 8. Daily actions
 
-- **3 energy per day** (resets at Calgary midnight)
-- Action = choose one active project and **click once** (themes: clear snow, plant trees/flowers, help construction)
+- **3 energy per day** (resets at Calgary midnight); a new player's first day adds the 3 Welcome sign tutorial helps (7.6d), so it has 6. Unused energy is lost at midnight, never carried over
+- Action = choose one active project and **click once** (themes: clear snow, plant trees/flowers, help construction), on **any community's island**: my community or another one, for the projects open to me there (7.6)
 - Satisfying feedback is required: mini villager runs over, short sound effect, progress bar animation
 - Occasional **random surprises** (e.g. "A moose wandered into the village!") — only a few types in the MVP
 - No matter how much one person plays in a day, they count as **at most 1 person per day** for community score (ranking fairness)
@@ -399,8 +443,8 @@ Each community gets its identity from its **real shape** (7.8) and from:
 - No virtual joystick (conflicts with camera drag on phones)
 - Camera gently follows the avatar
 - **Action buttons stay at the bottom**: pressing an action makes the avatar run to the related spot (e.g. construction site) and perform it. Walking up and tapping the spot directly is also allowed (Art Pass polish)
-- Tap a place to see info (e.g. Welcome sign / Community hall → newspaper); other houses do nothing when tapped (7.2)
-- **MVP: the player chooses their own villager's look** from the profile button (the first visit starts with a random look, 5.1; changeable any time): **age** (adult, child, elder), **skin tone** (6), **hair style** (short, long, bun, curly, ponytail, bald, headscarf), **hair colour** (including greys), **trousers or skirt**, **beard** (not for children), **glasses**, and the **shirt colour**. Parts, not labels: no "race" or "gender" buttons, so anyone can look like themselves. The form opens filled with a random look and a 🎲 button shuffles it, so "Continue" works at once; every part can be changed on its own. The look is stored with the profile (checked on the server) and stays when the nickname changes; mini villagers stay random. More customization (hats, accessories, emotes) is earned through ranks (13.3, Phase 2), never by chance draws
+- Tap a place to see info (e.g. Welcome sign → attendance and its leaderboard (7.6d), Community Hall → newspaper); other houses do nothing when tapped (7.2)
+- **MVP: the player chooses their own villager's look** from the profile button (the first visit starts with a random look, 5.1; changeable any time): **skin tone** (6), **hair style** (short, long, bun, curly, ponytail, bald, headscarf), **hair colour** (including greys), **trousers or skirt**, **beard**, **glasses**, and the **shirt colour**. Parts, not labels: no "race" or "gender" buttons, so anyone can look like themselves. The form opens filled with a random look and a 🎲 button shuffles it, so "Continue" works at once; every part can be changed on its own. The look is stored with the profile (checked on the server) and stays when the nickname changes; mini villagers stay random. The player's villager has no age choice: it is always drawn grown-up (operator decision 2026-12-02; looks saved earlier with another age are drawn grown-up too). More customization (hats, accessories, emotes) is earned through ranks (13.3, Phase 2), never by chance draws
 - Movement is driven by **destination events** ("avatar X moves to tile (5,7)"), not per-frame positions, so the same events can be broadcast for real-time presence later (22.3)
 
 ### 10.3 Other residents' avatars (asynchronous)
@@ -434,15 +478,15 @@ Each community gets its identity from its **real shape** (7.8) and from:
 
 ## 11. Community news (community newspaper)
 
-- **Available from the MVP, open from the first day** (operator decision 2026-11-27): every community's newspaper can be **read by everyone**, visitors included (newspaper, operator announcements, the community board with events and roadmap, local news); Thanks, today's question and posting are for Verified Residents of that community (6.3, 14)
-  - Opens from the Community button, and by tapping the **Welcome sign** or, once built, the **Community hall** (7.6); the avatar does not need to walk there
+- **Available from the MVP, opens with the Community Hall** (operator decision 2026-12-01): once a community has built its Community Hall (7.6), its newspaper can be **read by everyone**, visitors included (newspaper, operator announcements, the community board with events and roadmap, local news); Thanks and posting are for Verified Residents of that community (6.3, 14). Before that, the build map shows the Hall as what opens it
+  - Opens from the Community button and by tapping the **Community Hall** (7.6); the avatar does not need to walk there
 - **Auto-generated community newspaper** (no operator effort)
   - e.g. "Yesterday in Mahogany: 7 residents cleared snow and the playground was completed."
   - The newspaper is about **real community life, not game events**: how many new neighbours joined yesterday (with nicknames), farewells, and **local news written by Verified Residents** (events, deals, lost & found; see 14, built right after this section's first version). Game events (buildings, island growth, who helped, streak) stay in the "What changed since yesterday" panel. No personal streak lines; day-level only, no times
   - Written **once per community per Calgary day** (the first time someone opens it) and then served as stored (no extra cost per reader)
   - A community with no news yet shows a first-edition line instead of an empty page, e.g. "<community>'s newspaper is waiting for its first neighbours. Verified Residents can write local news here", under the operator announcements
   - Shows nicknames of active residents (recognition)
-  - Yesterday's **today's question** result for the community (14.1), e.g. "Yesterday 3 of 5 neighbours went with 🧅 Layers" (counts only, never who chose what)
+  - Yesterday's **today's question** result for the community, when today's question is on (14.1), e.g. "Yesterday 3 of 5 neighbours went with 🧅 Layers" (counts only, never who chose what)
   - Farewell line when a resident moves away (6.4), e.g. "Sarah moved to Bridgeland — thanks for everything, neighbour!" (no times)
 - **Upcoming updates (roadmap)**: e.g. "December: Community board opens"
 - **Operator announcements (global)**: short notices written by the operator (events, maintenance, rule changes), shown to **all communities** at the top of the newspaper. No per-community announcements in the MVP
@@ -510,12 +554,12 @@ Each community gets its identity from its **real shape** (7.8) and from:
 
 ## 14. Community posts (resident-written local news, MVP)
 
-- Part of the newspaper from the first day (11). What a player can do grows in **personal steps** (not community ones, so a small community is never held back); the write box shows the next step and what it needs (e.g. "🎉 Events opens after 14 active days (9 to go)")
+- Part of the newspaper, which opens with the Community Hall (11). What a player can do grows in **personal steps** (not community ones, so a small community is never held back); the write box shows the next step and what it needs (e.g. "🎉 Events opens after 14 active days (9 to go)")
 
 | Step | Who | Can do |
 |---|---|---|
-| 0 | Anyone signed in (visitors too), in any community | Read, report |
-| 1 | Verified Residents, in their own community | 👍 Thanks, answer **today's question** (14.1), write posts: 💬 Free talk, 🔎 Lost & found, 🚨 Safety |
+| 0 | Anyone signed in (visitors too), in any community whose newspaper is open | Read, report |
+| 1 | Verified Residents, in their own community | 👍 Thanks, answer **today's question** when it is on (14.1), write posts: 💬 Free talk, 🔎 Lost & found, 🚨 Safety |
 | 2 | Verified Residents with **14 active days** | Also 🎉 Events and 🏷️ Local deals |
 
   - **Active day** = a Calgary day on which the player took at least one daily action (answering today's question alone does not count); total active days follow the person across moves (6.4) and are the same count the ranks use (13.2: 14 = Neighbour). Computed on the server from the action log (no counter), checked on the server when posting
@@ -525,8 +569,8 @@ Each community gets its identity from its **real shape** (7.8) and from:
 - A post: a kind and up to **300 characters**; **1 post per resident per Calgary day**; **no links or photos**
   - Kinds are about what is really happening in the community: 🚨 **Safety** (e.g. car break-ins overnight), 🏷️ **Local deals** (local store events and sales), 🎉 **Events**, 🔎 **Lost & found**, 💬 **Free talk**
   - Safety posts remind the writer and readers: "Say what happened, not who. No names or photos. In an emergency, call 911"
-- Visible for **3 Calgary days** (the posting day and the next two), then gone; the author can delete their own post (no editing)
-- Day-level only: posts show "today", "yesterday", "2 days ago", never a time
+- Visible for **7 Calgary days** (the posting day and the next six; operator decision 2026-12-01: three days was too short for lost & found and events), then gone; the author can delete their own post (no editing)
+- Day-level only: posts show "today", "yesterday", "2 days ago" … "6 days ago", never a time
 - **Safety**
   - Blocked-words filter (same list as nicknames); **phone numbers and street addresses are blocked** (e.g. "403 555 1234", "123 Main St")
   - **Reports**: any signed-in player can report a post once, **at most 3 reports per day**; reports from Verified Residents of that community count 2, others 1; **3 points hide the post, and only when at least one of the reports is from a Verified Resident of that community** (one person alone cannot hide a post, and visitors alone never can: their reports go to the operator, 21). Reporting asks to confirm, and a report can be **taken back** (a mistake), which removes its points and frees that day's report. Thanks and a report exclude each other: reporting takes back my thanks, and a post I reported is folded away for me ("You reported this post · Undo") until I take the report back The operator can hide any post, **restore** a hidden one (a restored post ignores reports), see who reported restored posts, and block an account from reporting
@@ -538,6 +582,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 - Paid business ads stay in Phase 4 (22.4); residents may mention a local deal in words (no links)
 
 ### 14.1 Today's question (MVP)
+- **On or off by an operator setting** (operator decision 2026-12-01): **off at launch** (it added a pop-up to the first minutes without much value); when off, nothing of it shows (no card, no newspaper section, no posting-step line)
 - **One multiple-choice question a day for the whole city**: a question and 2–4 choices, each an emoji and a short text; one tap and it is done (no free text, so nothing to moderate). A daily reason to visit and the first posting step (14)
 - **Who answers**: Verified Residents of their own community (14 step 1); **one answer per player per Calgary day**, final (no changing). Visitors (including players not verified yet) see the question and today's counts in Community News with "🏠 Verified Residents answer here", but cannot answer and get no pop-up
 - **Shown** as a small card the first time the player opens the game that Calgary day (after the "What changed since yesterday" panel when that is open), only while the player can still answer; it can be closed and is also in Community News
@@ -580,7 +625,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 ### MVP
 - Turnstile, per-IP/device sign-up rate limits
 - 3-of-7-days location verification for everything that counts people (6.3)
-- Daily visitor help limit per community (6.3); visitors' reports alone never hide a post (14)
+- Visitors help only the Welcome sign and the community track's starter steps (6.3); the Community Hall needs verification and a linked account (7.6); visitors' reports alone never hide a post (14)
 - Community score counts each person at most 1 per day
 - Flag on admin screen when a community's daily new verifications exceed 3× its usual level
 - Server-side validation of daily action limits
@@ -604,9 +649,10 @@ Each community gets its identity from its **real shape** (7.8) and from:
 - Never expose activity times in public information
 - Petition photos (16.2): location metadata stripped on upload, never published, operator-only, deleted after the decision
 - Provide a contact email: **hello@makecalgarytalk.com** (forwarded by Cloudflare Email Routing)
-- Pages: `/terms.html`, `/privacy.html`, `/credits.html` (static; linked from the first visit and the profile sheet). The first-visit card states, under "Start with this community", "By tapping Start you confirm you are 13 or older and agree to the Terms and Privacy Policy"
+- Pages: `/terms.html`, `/privacy.html`, `/credits.html` (static; linked from the first visit and the profile sheet). The first-visit sheet states, under "Start", "By tapping Start you confirm you are 13 or older and agree to the Terms and Privacy Policy"
 - Data is hosted in Canada (Supabase, Canada Central region); account deletion on request by email within 30 days (all game data is deleted with the account)
 - Email updates: the profile sheet has an unticked checkbox with the consent wording; the address is asked only after ticking; consent time and wording version are recorded; unticking withdraws at once (the address is deleted, the withdrawal time kept). The MVP only collects; sending comes later
+- Sign-in email (email link, 6.1): used only to sign in and keep the account, never for updates unless the player opts in separately; stated in the Privacy Policy
 - Data credits: City of Calgary Open Data (Open Government Licence – City of Calgary) and OpenStreetMap (ODbL) on `/credits.html`
 
 ---
@@ -628,7 +674,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 - **Isometric orthographic view**, turnable all the way round (10.1): every house, place and landmark is **finished on all sides** (windows, doors, details), not only the sides the default angle shows
 - **One pastel palette** for everything (roofs and walls picked per house)
 - **A grown community looks varied, never patterned**: many house designs per house type (shapes may take ideas from free model catalogues such as Polyfork, redrawn in voxels), per-house roof and wall colours, mirrored plans, a mix of sizes by community type; new designs keep the **volume of the existing voxel models** (same footprint and height class, checked by tests)
-- **People look like Calgary**: adults, children and elders, many skin tones, hair styles (headscarves included) and clothes
+- **People look like Calgary**: the mini villagers are adults, children and elders (the player's own villager has no age choice, 10.2), many skin tones, hair styles (headscarves included) and clothes
 - Weather and time apply to every model (10.4): snow settles on roofs, windows light at night, crowns sway in the wind
 - Light from the sun's real direction (10.4), gentle ambient light, no harsh contrast
 - Small, cute characters with HTML speech bubbles and name labels
@@ -727,7 +773,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 ### MVP
 - Operator screen at `?admin`, for accounts in the `admin.operators` table (added by hand); the server refuses everyone else
 - Daily new verifications per community + spike flags (at least 3 new verifications and more than 3× the community's daily average over the previous 28 days)
-- Communities that reached the daily visitor help limit (6.3), and posts with 3+ report points from visitors only (14); the limit itself is an operator setting
+- Posts with 3+ report points from visitors only (14); operator settings: today's question on/off (14.1) and the attendance leaderboard for everyone or Verified Residents only (7.6d)
 - Analytics dashboard (last 28 days): visitors, new visitors (first visit that day), % of new visitors acting on their first day, D1 / D7 retention (share of a day's new visitors who visit again 1 / 7 days later; shown once that day has passed), shares, invite-link visits, visits by community (last 7 days), number of email opt-ins
 - Analytics data is day-level only (no times, no location, no device data), capped at 50 events per player per day, and deleted with the account
 
@@ -741,19 +787,20 @@ Each community gets its identity from its **real shape** (7.8) and from:
 ### 22.1 MVP (winter launch theme)
 
 **Included**
-- Anonymous account + Turnstile + Google linking
-- Community picked by the player (search, World Map, optional "near me"); 3-of-7-days resident verification in it; Visitor / Verified Resident roles with a daily visitor help limit (6.3)
+- Anonymous account + Turnstile + account linking (Google or email link, 6.1)
+- Community picked by the player (search, World Map, optional "I'm home now"); 3-of-7-days resident verification in it; Visitor / Verified Resident roles: anyone helps the community track's starter steps in any community, Verified Residents build the rest (6.3, 7.6)
 - Calgary World Map from **real community boundary polygons**, each showing **small development illustrations** (houses, welcome sign, playground, community hall, park by level) with Vitality mood, #1 crown, tap-to-zoom and invite for unsettled communities
 - Community view as a **box-built three.js voxel diorama island in the community's real shape** (outline from day one, land growth by residents, build map, houses as scenery with my own house, persona places and landmarks, mini villagers, 3 Vitality levels, action replay with speech bubbles, a few signature features from the feature library)
-- First visit: the World Map behind one "Let's build Calgary together" card with community search, island in two taps (5.1)
+- First visit: the World Map with a community search, the island in two taps, no card to tap away, the Welcome sign tutorial with 3 new energy after it (5.1, 7.6d); hint bubbles (7.3) and the "?" guide (5.3)
 - **My avatar**: tap/click to move with pathfinding; action buttons make the avatar run to the spot and act
 - 3 daily energy + project choice + satisfying click feedback + a few surprises
-- Community streak, **build map** (7.6: the Welcome sign as root, three tracks built in order, persona places, up to 3 landmarks per community, no place twice), ready-to-build silhouettes
+- Community streak, **build map** (7.6: the Welcome sign as root, three tracks built in order, the community track's starter steps from real places and small touches (7.6c), the Community Hall built by Verified Residents with a linked account, persona places, up to 3 landmarks per community, no place twice), ready-to-build silhouettes
 - **Build map screen** (7.6a) drawn like a skill tree: three lanes, resident-count bands, node states, landmark nodes; the "Let's build <community> together" banner on top
 - Avatar look: random at first, then age, skin tone, hair, clothes and shirt colour chosen by the player (10.2)
 - Next-day construction progress + "What changed since yesterday"
-- Auto community newspaper with the community board (open to read from the first day) + roadmap notice + "Coming soon"
-- **Today's question** (14.1) and resident posts opening in personal steps (14)
+- Auto community newspaper with the community board (opens with the Community Hall) + roadmap notice + "Coming soon"
+- **Welcome sign tutorial and attendance** with a monthly attendance leaderboard (7.6d)
+- **Today's question** (14.1; operator on/off, off at launch) and resident posts (kept 7 days) opening in personal steps (14)
 - Weekly ranking (basic) + share cards
 - Invite link + invite rewards + Pioneer Sponsor badge
 - Update email subscription (optional, CASL opt-in)
@@ -766,7 +813,8 @@ Each community gets its identity from its **real shape** (7.8) and from:
 3. Silhouette of the next building (anticipation)
 4. Real weather/time (novelty)
 5. Community newspaper with my name (recognition)
-6. Today's question (a small, new reason to open the game every day)
+6. A clear next step every day: hint bubbles and the Community Hall goal (7.3, 7.6)
+7. Daily attendance at the Welcome sign and the monthly leaderboard (7.6d)
 
 ### 22.2 Phase 2
 - **Art Pass** and **day/night and weather** — *moved before the deploy and playtest (22.6, 10.4; 2026-11-24)*: refined pastel voxel models and props (Section 19.1–19.4), styled World Map with animated Bow/Elbow rivers, moving CTrain trains, Calgary landmark buildings and transitions, character variants and animations, avatar customization, walk-up-and-tap actions, day/night and weather effects
@@ -823,6 +871,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 | 6f | **Terrain** (hills, escarpments, ravines as island levels): a separate step after 6e; whether it comes before the launch is decided after playing 6e |
 | 6g | **Community News steps** (decided with the operator 2026-11-26, details in 11, 14, 14.1): one newspaper with the community board from the Welcome sign, posting in personal steps (the last by active days), today's question for the whole city; before the launch |
 | 6h | **First visit & open residency** (decided with the operator 2026-11-27, details in 5.1, 6.2–6.4, 11, 14): the World Map behind one card, community picked by search or map, the island in two taps with a random villager; Visitor / Verified Resident roles, visitor help counted with a daily limit, verification in my community, newspaper readable from the first day; before the launch |
+| 6i | **Neighbourhood start** (decided with the operator 2026-12-01, details in 5.1, 5.3, 6.1, 6.3, 7.3, 7.6, 7.6c, 7.6d, 11, 14, 14.1): pick your home community with no card to tap away, the Welcome sign as every new player's tutorial and then the daily attendance spot with a monthly leaderboard, the community track's starter steps from real places and small touches (3 open at once), the Community Hall built by Verified Residents with a linked account (Google or email link) and the Founding Resident badge for its builders, the newspaper with the Hall, posts kept 7 days, hint bubbles, the "?" guide, today's question off; the daily visitor help limit is removed; before the launch |
 | 7 | Deploy with **all communities open** → family/friends playtest → public launch |
 
 ### 22.7 Launch
@@ -843,6 +892,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 - [ ] Build map numbers (conditions, step multipliers, footprints), the landmark list of each community and the models still missing
 - [x] Project list and required actions per project (decided 2026-11-18, see 7.7)
 - [x] Vitality smoothing details (2026-11-24: Vitality is no longer shown to players, 7.4)
+- [ ] Hint bubble texts, the small-touch list and the real-place models (7.3, 7.6c)
 - [ ] Random surprise types and probabilities
 - [ ] Newspaper sentence templates
 - [x] Analytics tool choice (decided 2026-11-23: own in Supabase + Cloudflare Web Analytics, see 20.1 / 21)
@@ -857,10 +907,15 @@ Each community gets its identity from its **real shape** (7.8) and from:
 | Term | Meaning |
 |---|---|
 | Community | A real City of Calgary community (neighbourhood), e.g. Mahogany. The team unit of the game |
-| My community | The community a player picked (5.1); the island the game opens on, where their daily help goes and where verification counts. A home setting, not a role (6.3) |
-| Visitor | Anyone who is not a Verified Resident of a community, including a player who picked it but is not verified yet; can read, report and help build their own community within the daily visitor help limit (6.3) |
+| My community | The community a player picked (5.1); the island the game opens on and where verification counts; daily help can also go to other communities (8). A home setting, not a role (6.3) |
+| Visitor | Anyone who is not a Verified Resident of a community, including a player who picked it but is not verified yet; can read, report and help the Welcome sign and the community track's starter steps of any community (6.3, 7.6) |
 | Verified Resident | A user who opened the site from inside their community on 3 different days within 7 days |
-| Daily visitor help limit | The most actions all Visitors together can give one community in a Calgary day (9 at launch, an operator setting, 6.3) |
+| Linked account | Google or an email link attached to the anonymous account; keeps progress across devices and is needed to help build the Community Hall (6.1) |
+| Real places | The community track's starter steps taken from recreation places a community really has (courts, fields, rinks, library, curling club…), mixed with small touches (7.6c) |
+| Small touch | A small cosy starter step built in a day (Little Free Library, snowman corner, bus stop…) (7.6c) |
+| Hint bubble | A mini villager's one-sentence tip about the player's next step, picked for their state, no emoji (7.3) |
+| Welcome sign tutorial | Every new player's first 3 helps, which raise the Welcome sign at once for them; the first player's also settles the community (7.6d) |
+| Attendance | Tapping my community's Welcome sign once per Calgary day (no energy); counted per month for the attendance leaderboard (7.6d) |
 | House | Scenery in the residential zones of an island (7.2); only "My house" is personal, and only its owner sees it as theirs |
 | Mini villager | Ambient voxel character that makes the island feel lived in (random count by island size); never represents or impersonates a real player |
 | Avatar | The user's own controllable character in their community's island (tap/click to move) |
@@ -883,7 +938,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 | Build map | The data-driven community places, shaped like a skill tree: the Welcome sign as root, then three tracks (community, persona, nature & leisure), each built in order: the previous step plus residents, streak and land open a step, residents build it (7.6) |
 | Active day | A Calgary day on which a player took at least one daily action; counted per person across moves; opens posting step 3 at 14 (14) and the ranks (13.2) |
 | Posting steps | What a player can do in Community News, growing with their own progress: read and report → (Verified Resident) Thanks, today's question and posts → Events and Local deals (14) |
-| Today's question | One multiple-choice question a day for the whole city, answered by Verified Residents, shown as community counts only (14.1) |
+| Today's question | One multiple-choice question a day for the whole city, answered by Verified Residents, shown as community counts only; an operator setting, off at launch (14.1) |
 | Unlock | A build map step whose conditions are met (it can now be built) |
 | Main Street | Reserved temporary lots for local business shops (Phase 4, 22.4) |
 | Silhouette | Faded preview of a step that is ready to build |
@@ -891,7 +946,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 | Community view | The 3D voxel diorama island screen of a single community |
 | Village Notice Board / Community newspaper | Auto-generated daily news of what happened in the community |
 | Share card | Shareable image that always includes the community name |
-| Founding Resident | Badge for the first resident of an unsettled community |
+| Founding Resident | Badge for everyone who helped build their community's Community Hall (7.6) |
 | Pioneer Sponsor | Badge for inviting the first resident of an empty community |
 | Snapshot | Pre-computed JSON of community state/ranking, refreshed every 5–10 minutes and served via CDN |
 

@@ -1,6 +1,7 @@
 /**
- * The build map (requirement.md v1.48 §7.6, §7.6b): supabase/data/build_map.json is the single
- * source, shared with the gamecore seed and the island plan generator. Main Street and spare lots
+ * The build map (requirement.md v1.55 §7.6, §7.6b, §7.6c): supabase/data/build_map.json and the
+ * starter steps of supabase/data/community_real_places.json are the single source, shared with the
+ * gamecore seed and the island plan generator. Main Street and spare lots
  * (not build map steps) still come from supabase/data/building_tree.json.
  *
  * The client never decides what opens (the server does); this is for drawing: names, tracks and
@@ -8,6 +9,7 @@
  */
 import rawLots from '../../../../../supabase/data/building_tree.json';
 import rawMap from '../../../../../supabase/data/build_map.json';
+import rawStarters from '../../../../../supabase/data/community_real_places.json';
 
 export type Track = 'root' | 'community' | 'persona' | 'nature';
 
@@ -52,6 +54,12 @@ interface RawStep {
 }
 
 interface RawMap {
+  communityTrack: {
+    starterSteps: number;
+    starterActions: { touch: number; real: number[] };
+    hall: { key: string; step: number; stage: number };
+    fallback: Record<string, { label: string; tiles: [number, number]; site: string }>;
+  };
   stageMultipliers: Record<string, number>;
   conditions: { common: { step: number; residents?: number; streakDays?: number }[]; landmarks: { order: number; residents?: number; streakDays?: number }[] };
   landTiers: { minResidents: number; tiles: number | null }[];
@@ -59,11 +67,53 @@ interface RawMap {
 }
 
 const MAP = rawMap as unknown as RawMap;
+
+interface RawStarters {
+  kinds: Record<string, { label: string; tiles: [number, number] }>;
+  communities: Record<string, { starter: string[]; names?: Record<string, string> }>;
+}
+const STARTERS = rawStarters as unknown as RawStarters;
+
+/**
+ * Every community's 5 starter steps (requirement v1.55 §7.6c), the same rows as
+ * supabase/data/starter_steps.py: key `<model key>@<community code>`, fixed required actions.
+ */
+function starterSteps(): (RawStep & { fixedActions: number })[] {
+  const t = MAP.communityTrack;
+  const rows: (RawStep & { fixedActions: number })[] = [];
+  for (const code of Object.keys(STARTERS.communities).sort()) {
+    const c = STARTERS.communities[code];
+    let nReal = 0;
+    c.starter.forEach((model, i) => {
+      const kind = STARTERS.kinds[model];
+      const fb = t.fallback[model];
+      const touch = model.startsWith('touch.');
+      const label = touch ? kind.label : (c.names?.[model] ?? kind?.label ?? fb.label);
+      const tiles = kind?.tiles ?? fb.tiles;
+      const site = touch ? 'plaza' : kind ? 'park' : fb.site;
+      const fixedActions = touch ? t.starterActions.touch : t.starterActions.real[Math.min(nReal++, t.starterActions.real.length - 1)];
+      rows.push({ key: `${model}@${code}`, label, track: 'community', step: i + 1, tiles, site, community: code, fixedActions });
+    });
+  }
+  return rows;
+}
+
+/** The model a step is drawn with: the part before `@` (starter steps are per community, v1.55 §7.6c). */
+export function modelKey(key: string): string {
+  const at = key.indexOf('@');
+  return at < 0 ? key : key.slice(0, at);
+}
 const TOP_STAGE = 6;
 
 /** Stage and conditions of a step (the same rule as supabase/data/build_map_seed.py). */
 function conditions(s: RawStep): { stage: number; residents: number; streakDays: number } {
   if (s.track === 'root') return { stage: 0, residents: 0, streakDays: 0 };
+  if (s.track === 'community') {
+    // starter steps (fixed actions), then the Community Hall, the last step (requirement v1.55 §7.6)
+    const t = MAP.communityTrack;
+    if (s.step >= t.hall.step) return { stage: t.hall.stage, residents: 0, streakDays: 0 };
+    return { stage: 1, residents: 0, streakDays: 0 };
+  }
   if (s.track === 'persona' && s.step >= 4) {
     const c = MAP.conditions.landmarks.find((x) => x.order === s.step - 3);
     return { stage: TOP_STAGE, residents: c?.residents ?? 0, streakDays: c?.streakDays ?? 0 };
@@ -72,7 +122,7 @@ function conditions(s: RawStep): { stage: number; residents: number; streakDays:
   return c ? { stage: Math.min(s.step, TOP_STAGE), residents: c.residents ?? 0, streakDays: c.streakDays ?? 0 } : { stage: TOP_STAGE, residents: 0, streakDays: 0 };
 }
 
-export const BUILD_STEPS: BuildingSpec[] = MAP.steps.map((s) => ({
+export const BUILD_STEPS: BuildingSpec[] = [...MAP.steps, ...starterSteps()].map((s) => ({
   key: s.key,
   name: s.label,
   track: s.track,
@@ -114,8 +164,10 @@ export function landStageForResidents(residents: number): number {
   return stage;
 }
 
+const SPEC_BY_KEY = new Map(BUILD_STEPS.map((b) => [b.key, b]));
+
 export function buildingSpec(key: string): BuildingSpec | undefined {
-  return BUILD_STEPS.find((b) => b.key === key);
+  return SPEC_BY_KEY.get(key);
 }
 
 /** One community's steps: per track and step the most specific applicable row (as on the server). */

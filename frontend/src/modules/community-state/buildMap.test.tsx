@@ -35,18 +35,19 @@ const step = (key: string, name: string, track: 'root' | 'community' | 'persona'
 
 const MAP = [
   step('welcome-sign', 'Welcome sign', 'root', 0, 'built'),
-  step('fire-pit', 'Fire pit', 'community', 1, 'building'),
+  step('real.splash-park@MAH', 'Splash park', 'community', 1, 'building'),
   step('playground', 'Playground', 'nature', 1, 'opened'),
-  step('skating-rink', 'Skating rink', 'community', 3, 'locked', { residents: 1, streak_days: 0, land_residents: 0, requires: ['fire-pit'] }),
+  step('place.lake.boardwalk', 'Boardwalk', 'persona', 2, 'opened'),
+  step('place.lake.beach-house', 'Beach house', 'persona', 3, 'locked', { residents: 1, streak_days: 0, land_residents: 0, requires: ['place.lake.boardwalk'] }),
 ];
 
 describe('build map as a skill tree (requirement.md v1.48 §7.6a)', () => {
   it('draws the root, the bands and every node with its state', () => {
     render(<BuildMap community={community} streakDays={4} buildings={MAP} onClose={() => {}} />);
     expect(screen.getByRole('button', { name: 'Welcome sign: Built' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Fire pit: Under construction' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Splash park: Under construction' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Playground: Ready to build' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Skating rink: Locked' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Beach house: Locked' })).toBeTruthy();
     expect(screen.getByText('👥 3 neighbours')).toBeTruthy();
     expect(screen.getByText(/1 more neighbour$/)).toBeTruthy();
     expect(screen.getByText('👥 1')).toBeTruthy(); // missing chip on the locked node
@@ -55,20 +56,20 @@ describe('build map as a skill tree (requirement.md v1.48 §7.6a)', () => {
   it('offers "Help build it today" on a construction to residents, never to visitors', () => {
     const helped: string[] = [];
     const { unmount } = render(<BuildMap community={community} streakDays={4} buildings={MAP} onClose={() => {}} onHelp={(k) => helped.push(k)} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Fire pit: Under construction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Splash park: Under construction' }));
     fireEvent.click(screen.getByRole('button', { name: 'Help build it today' }));
-    expect(helped).toEqual(['fire-pit']);
+    expect(helped).toEqual(['real.splash-park@MAH']);
     unmount();
 
     render(<BuildMap community={community} streakDays={4} buildings={MAP} onClose={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Fire pit: Under construction' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Splash park: Under construction' }));
     expect(screen.queryByRole('button', { name: 'Help build it today' })).toBeNull();
   });
 
   it('shows a locked node\'s conditions and no "See it on the island" (locked places are not drawn)', () => {
     render(<BuildMap community={community} streakDays={4} buildings={MAP} onClose={() => {}} onSeeOnIsland={() => {}} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Skating rink: Locked' }));
-    expect(screen.getByText('Build the Fire pit first')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Beach house: Locked' }));
+    expect(screen.getByText('Build the Boardwalk first')).toBeTruthy();
     expect(screen.getByText('2 / 3 neighbours')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'See it on the island' })).toBeNull();
   });
@@ -80,7 +81,7 @@ describe('build map banner (requirement.md v1.53 §7.6a)', () => {
     expect(screen.getByText("Let's build Varsity together")).toBeTruthy();
     expect(screen.getByText('🛶 Lake life')).toBeTruthy();
     expect(screen.getByText(/Next at 3 neighbours:/)).toBeTruthy();
-    expect(screen.getByText(/Next at 3 neighbours:/).textContent).toContain('Skating rink');
+    expect(screen.getByText(/Next at 3 neighbours:/).textContent).toContain('Beach house');
   });
 
   it('shows no finished-island picture and no "See a finished example"', () => {

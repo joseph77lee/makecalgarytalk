@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Avatar, moveTo } from '../modules/avatar';
 import { BuildMap, ChangesPanel, StreakBar, changesPanelOpen, isLandmarkKey, type ChangeCard, type ChangeItem } from '../modules/community-state';
-import { ActionBar, SessionScreen, Toast, useDailyActions, type ServerCommunityState } from '../modules/daily-actions';
+import { ActionBar, AttendanceSheet, SessionScreen, Toast, useDailyActions, type ServerCommunityState } from '../modules/daily-actions';
 import { mockResidents, mockServerBuildings, simulatedState } from './mockBuildMap';
 import { IdentityScreen, ProfileButton, shirtColor, useIdentity } from '../modules/identity';
 import { AdminDashboard } from '../modules/admin';
 import { track } from '../modules/analytics';
-import { InviteFab, InviteSection, WelcomeCard, arrivedByInvite, inviteNudge, shareOutcomeText, useInvites } from '../modules/invites';
+import { InviteFab, InviteSection, arrivedByInvite, inviteNudge, shareOutcomeText, useInvites } from '../modules/invites';
 import { installSound, playSound } from '../modules/sound';
 import { QuestionPopUp, useQuestion } from '../modules/daily-question';
 import { NewspaperPanel, newsBuildingKeys, opensNews, useNews, useTodayPostBubbles } from '../modules/news';
@@ -15,6 +15,8 @@ import { useRanking, weeklyAnnouncement, weeklyCardTitle } from '../modules/rank
 import { ShareCardDialog, type ShareCard } from '../modules/share-cards';
 import { WorldMap } from '../modules/world-map';
 import { StartScreen } from './StartScreen';
+import { GuideButton } from './Guide';
+import { hintsFor } from './hints';
 import {
   AssetGallery,
   PicturePrinter,
@@ -24,6 +26,7 @@ import {
   captureIsland,
   requestLookAt,
   celebrateNewBuilding,
+  iceSeason,
   useMockCommunityStore,
   type CommunityViewState,
   type IslandPlan,
@@ -92,7 +95,6 @@ function LiveApp() {
   const plan = useDailyActions((s) => s.plan);
   const init = useDailyActions((s) => s.init);
   const residencyStatus = useResidency((s) => s.status?.status);
-  const welcomedIds = useInvites((s) => s.welcomedIds);
   const ranking = useRanking((s) => s.data);
   const [shareCard, setShareCard] = useState<{ card: ShareCard; island: HTMLCanvasElement | null } | null>(null);
   const member = server?.me?.member === true;
@@ -158,17 +160,25 @@ function LiveApp() {
     setShareCard({ card: { ...c, communityName }, island: server?.community.name === communityName ? captureIsland() : null });
   const weekly = member && ranking?.home?.code === server?.community.code ? weeklyAnnouncement(ranking) : null;
   const extraChanges: ChangeItem[] = weekly ? [{ icon: '🏆', text: weekly.text, card: { kind: 'weekly', title: weeklyCardTitle(weekly.rank) } }] : [];
-  const panelOpen = !!server?.me?.member && changesPanelOpen(server.changes, changesSeen, extraChanges);
-  // Welcome card when a player arrives in their community as a Visitor (§5.1), once per community.
-  const showWelcome =
-    status === 'ready' &&
-    !!server?.me?.member &&
-    server.me.visitor &&
-    (residencyStatus === 'verifying' || residencyStatus === 'moving') &&
-    !welcomedIds.includes(server.community.id);
-  // Today's question pops up once the changes panel (and the welcome card) are out of the way,
-  // for players who can still answer it in their own community (§14.1).
-  const questionCommunity = status === 'ready' && server?.me?.member && !panelOpen && !showWelcome ? server.community.id : null;
+  // No "Since yesterday" panel on the tutorial day: what it lists just happened in front of the player (v1.55 §5.1).
+  const panelOpen = !!server?.me?.member && !server.me.tutorial_project && !server.me.tutorial_done_today && changesPanelOpen(server.changes, changesSeen, extraChanges);
+  // No welcome card and nothing to tap away on entering (v1.55 §5.1): a new player starts with the
+  // Welcome sign tutorial on the action bar; its end is celebrated below.
+  const inTutorial = !!server?.me?.member && !!server.me.tutorial_project;
+  const tutorialDone = useDailyActions((s) => s.tutorialDone);
+  const [bannerGone, setBannerGone] = useState<number | null>(null);
+  const [attendanceOpen, setAttendanceOpen] = useState(false);
+  const builtBanner = tutorialDone !== null && bannerGone !== tutorialDone;
+  useEffect(() => {
+    if (tutorialDone === null) return;
+    playSound('celebrate-built');
+    celebrateNewBuilding();
+    const t = setTimeout(() => setBannerGone(tutorialDone), 4500);
+    return () => clearTimeout(t);
+  }, [tutorialDone]);
+  // Today's question pops up once the changes panel is out of the way, for players who can still
+  // answer it in their own community (§14.1; the server sends none while it is turned off).
+  const questionCommunity = status === 'ready' && server?.me?.member && !panelOpen && !inTutorial ? server.community.id : null;
   useEffect(() => {
     if (questionCommunity) void useQuestion.getState().load(questionCommunity, { popUp: true });
   }, [questionCommunity, server?.calgary_day]);
@@ -181,12 +191,26 @@ function LiveApp() {
               plan={plan}
               state={view}
               communityId={server.community.id}
-              showAvatar={server.me?.member === true}
+              ice={iceSeason(server.calgary_day)}
+              showAvatar={!!server.me}
+              hints={(hasPosts) =>
+                hintsFor({
+                  mine: !!server.me?.member,
+                  inTutorial,
+                  communityName: server.community.name,
+                  verified: server.me?.visitor === false,
+                  linked: server.me?.linked === true,
+                  hallBuilt: server.buildings.some((b) => b.key === 'community-hall' && b.status === 'built'),
+                  hasPosts,
+                  readyTomorrow: server.projects.filter((p) => p.progress + (p.today ?? 0) >= p.required).map((p) => p.title),
+                })
+              }
               newsBuildings={newsBuildingKeys(view.buildings.filter((b) => b.status === 'built' || b.level > 1).map((b) => b.key))}
               onBuildingTap={(key) => {
-                // The newspaper lives on the Welcome sign's lot, later the Community hall (§7.6, §11),
-                // and is open from the first day (v1.54), even before the sign is built.
+                // The Community Hall holds the newspaper (v1.55 §11); the Welcome sign is the daily
+                // attendance spot with its monthly board (§7.6d), once it stands for me.
                 if (opensNews(key)) void useNews.getState().show(server.community.id);
+                else if (key === 'welcome-sign' && view.buildings.some((b) => b.key === 'welcome-sign' && b.status === 'built')) setAttendanceOpen(true);
               }}
             />
           )}
@@ -200,17 +224,25 @@ function LiveApp() {
                 </ProfileButton>
               }
               right={
-                <button
-                  type="button"
-                  onClick={() => setWorldOpen(true)}
-                  aria-label="Calgary map"
-                  title="Calgary map"
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-lg shadow-sm backdrop-blur"
-                >
-                  🗺️
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setWorldOpen(true)}
+                    aria-label="Calgary map"
+                    title="Calgary map"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-lg shadow-sm backdrop-blur"
+                  >
+                    🗺️
+                  </button>
+                </>
               }
             />
+          )}
+          {view && (
+            // above the weather chip and the compass in the island's lower-left column (v1.55 §5.3)
+            <div className="absolute bottom-[16.5rem] left-3 z-20">
+              <GuideButton />
+            </div>
           )}
           {status === 'ready' && server && (
             <>
@@ -238,7 +270,7 @@ function LiveApp() {
                 )}
               </StreakBar>
               <ActionBar highlightKey={helpKey} />
-              {server.me?.member && !showWelcome && (
+              {server.me?.member && !inTutorial && (
                 // Remounts when the changes panel closes, so the nudge is not shown behind it.
                 <InviteFab
                   key={panelOpen ? 'behind-panel' : 'visible'}
@@ -247,15 +279,14 @@ function LiveApp() {
                   onInvite={invite}
                 />
               )}
-              {showWelcome ? (
-                <WelcomeCard
-                  communityId={server.community.id}
-                  communityName={server.community.name}
-                  residents={server.community.residents}
-                  nextLandResidents={server.community.next_land_residents}
-                  onInvite={invite}
-                />
-              ) : (
+              {builtBanner && (
+                <div role="status" className="pointer-events-none absolute inset-x-0 top-28 z-40 flex justify-center px-4">
+                  <p className="rounded-3xl bg-white/95 px-5 py-3 text-center text-sm font-semibold text-slate-800 shadow-lg">
+                    🎉 You built it! Now help build your neighbourhood.
+                  </p>
+                </div>
+              )}
+              {inTutorial || server.me?.tutorial_done_today ? null : (
                 // Only in my own community (visiting elsewhere must not use up today's panel).
                 server.me?.member && (
                   <ChangesPanel
@@ -272,6 +303,15 @@ function LiveApp() {
                 )
               )}
             </>
+          )}
+          {attendanceOpen && server && (
+            <AttendanceSheet
+              communityId={server.community.id}
+              communityName={server.community.name}
+              mine={!!server.me?.member}
+              onCheckedIn={() => playSound('bubble-pop')}
+              onClose={() => setAttendanceOpen(false)}
+            />
           )}
           {mapOpen && server && view && (
             <BuildMap
@@ -437,17 +477,27 @@ function Island({
   newsBuildings = [],
   onBuildingTap,
   communityId = null,
+  hints,
+  ice,
 }: {
   plan: IslandPlan;
   state: CommunityViewState;
+  /** Hint bubbles for the player's state (v1.55 §7.3), given whether today's posts ride the villagers. */
+  hints?: (hasPosts: boolean) => string[];
   /** Community shown (today's local posts ride on the mini villagers, §7.3); null in previews. */
   communityId?: string | null;
   showAvatar?: boolean;
   newsBuildings?: string[];
   onBuildingTap?: (key: string) => void;
+  /** Rinks frozen today (from the server's Calgary day, v1.55 §7.6c). */
+  ice?: boolean;
 }) {
   const profile = useIdentity((s) => s.profile);
   const postBubbles = useTodayPostBubbles(communityId);
+  const hintList = hints ? hints(postBubbles.length > 0) : [];
+  // a stable list for the island (its hint rotation restarts only when the sentences change)
+  const hintKey = hintList.join('|');
+  const stableHints = useMemo(() => (hintKey ? hintKey.split('|') : []), [hintKey]);
   return (
     <IslandView
       plan={plan}
@@ -456,6 +506,8 @@ function Island({
       onBuildingTap={onBuildingTap}
       newsBuildingKeys={newsBuildings}
       postBubbles={postBubbles}
+      hints={stableHints}
+      ice={ice}
       onPostTap={communityId ? () => void useNews.getState().show(communityId) : undefined}
     >
       {showAvatar && <Avatar nickname={profile?.nickname ?? 'You'} shirtColor={shirtColor(profile?.shirt)} look={profile?.look ?? null} />}

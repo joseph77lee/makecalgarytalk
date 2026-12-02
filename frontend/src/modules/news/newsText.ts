@@ -9,14 +9,14 @@ export function yesterdayLabel(calgaryDay: string): string {
   return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
 }
 
-/** Buildings that hold the newspaper (requirement.md v1.49 §7.6, §11): the Welcome sign, until the Community hall is built. */
+/** Buildings that hold the newspaper (requirement.md v1.55 §7.6, §11): the Community Hall, once built (none before). */
 export function newsBuildingKeys(builtKeys: Iterable<string>): string[] {
   for (const k of builtKeys) if (k === 'community-hall') return ['community-hall'];
-  return ['welcome-sign'];
+  return [];
 }
 
-/** Whether tapping this building opens the newspaper. */
+/** Whether tapping this building opens the newspaper (the Welcome sign opens attendance, §7.6d). */
 export function opensNews(key: string): boolean {
-  return key === 'welcome-sign' || key === 'community-hall';
+  return key === 'community-hall';
 }
 

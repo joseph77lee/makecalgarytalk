@@ -11,7 +11,7 @@ import { building } from '../assets/models';
 import { PERSONA_DESIGNS } from '../assets/voxel/buildings';
 import type { BuildingObject } from '../layout';
 import { scenePalette } from '../mood';
-import { BUILD_STEPS } from '../plan/buildingTree';
+import { BUILD_STEPS, modelKey } from '../plan/buildingTree';
 
 const PICTURE = 192;
 /** Places with a design per persona (and so a picture per persona). */
@@ -25,7 +25,7 @@ function stepParts(key: string, tiles: [number, number], persona: string | null 
   return [
     { layer: 'solid', p: [0, -0.15, 0], s: [w + 0.4, 0.3, d + 0.4], c: '#9fd47a' },
     { layer: 'solid', p: [0, -0.45, 0], s: [w + 0.4, 0.3, d + 0.4], c: '#c49a6c' },
-    ...parts.map((b) => (b.layer === 'sway' ? { ...b, layer: 'solid' as const } : b.layer === 'mist' ? null : b)).filter((b): b is BoxPart => b !== null),
+    ...parts.map((b) => (b.layer === 'sway' || b.layer === 'bob' ? { ...b, layer: 'solid' as const } : b.layer === 'jet' ? { ...b, layer: 'ghost' as const } : b.layer === 'flicker' ? { ...b, layer: 'glow' as const } : b.layer === 'mist' ? null : b)).filter((b): b is BoxPart => b !== null),
   ];
 }
 
@@ -91,7 +91,8 @@ export function PicturePrinter() {
     canvas.height = PICTURE;
     const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setClearColor(0x000000, 0);
-    const keys = [...new Map(BUILD_STEPS.map((s) => [s.key, s])).values()];
+    // one picture per model: every community's starter steps share their model's picture (v1.55 §7.6c)
+    const keys = [...new Map(BUILD_STEPS.map((s) => [modelKey(s.key), { ...s, key: modelKey(s.key) }])).values()];
     const done: { key: string; url: string }[] = [];
     for (const s of keys) {
       const url = renderParts(renderer, stepParts(s.key, s.tiles));

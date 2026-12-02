@@ -6,6 +6,7 @@ import { fitZoom } from '../scene/camera';
 import { remainingText } from '../scene/labelText';
 import { futureLandParts, terrainParts } from '../scene/terrainParts';
 import { asGhost, box } from './boxes';
+import { withSnow } from './environmentParts';
 import { building, constructionSite, house, reservedPlot, silhouette, tree, type BuildCtx } from './models';
 import { BUILDING_VARIANTS, BUILDING_VOXELS } from './voxel/buildings';
 
@@ -233,7 +234,7 @@ describe('remainingText (requirement.md §7.6)', () => {
   it.each([
     [{ streakDays: 1, residents: 0, requires: [] }, '1 more streak day'],
     [{ streakDays: 4, residents: 1, requires: [] }, '1 more neighbour · 4 more streak days'],
-    [{ streakDays: 0, residents: 2, requires: ['warming-hut'] }, 'Build the Warming hut first · 2 more neighbours'],
+    [{ streakDays: 0, residents: 2, requires: ['sledding-hill'] }, 'Build the Sledding hill first · 2 more neighbours'],
     [{ streakDays: 0, residents: 0, requires: [] }, 'Opens tomorrow'],
   ])('%o → %s', (remaining, text) => {
     expect(remainingText(remaining)).toBe(text);
@@ -322,5 +323,36 @@ describe('island orientation (World Map)', () => {
     expect(northScreenAngle(1, 0)).toBeCloseTo(-Math.PI / 2); // looking east: north is left
     const a = ISLAND_AZIMUTH; // default camera looks along (-sin a, -cos a)
     expect(northScreenAngle(-Math.sin(a), -Math.cos(a))).toBeCloseTo(Math.PI / 4); // upper right
+  });
+});
+
+describe('seasonal looks of places (requirement v1.55 §7.6c)', () => {
+  const site = (buildingKey: string, w: number, d: number): BuildingObject => ({
+    assetKey: `building.${buildingKey}`, id: 'b', x: 0, z: 0, stage: 0, w, d, facing: 0, variant: 0, buildingKey, title: buildingKey, level: 1, next: null, upgrade: null,
+  });
+  const look = (key: string, w: number, d: number, ice?: boolean) => JSON.stringify(building(site(key, w, d), { ...ctx('normal'), ice }));
+
+  it('shows the winter look when the season is unknown (previews, pictures)', () => {
+    expect(look('touch.snowman-corner@MAH', 2, 2)).toBe(look('touch.snowman-corner@MAH', 2, 2, true));
+    expect(look('skating-rink', 3, 2)).toBe(look('skating-rink', 3, 2, true));
+  });
+  it.each([['touch.snowman-corner@MAH', 2, 2], ['touch.backyard-rink@MAH', 2, 2], ['real.splash-park@MAH', 2, 2], ['real.outdoor-rink@MAH', 3, 2], ['skating-rink', 3, 2]] as const)(
+    '%s changes outside the ice season',
+    (key, w, d) => {
+      expect(look(key, w, d, false)).not.toBe(look(key, w, d, true));
+    },
+  );
+  it('keeps non-seasonal places the same all year', () => {
+    expect(look('real.basketball-court@MAH', 2, 2, false)).toBe(look('real.basketball-court@MAH', 2, 2, true));
+  });
+  it('lays snow on courts and their lines when snow lies, but not on rink ice', () => {
+    const court = building(site('real.basketball-court@MAH', 2, 2), ctx('normal'));
+    const ground = court.filter((b) => b.tag === 'ground');
+    expect(ground.length).toBeGreaterThan(5);
+    expect(ground.every((b) => b.p[1] + b.s[1] / 2 <= 0.8 / 12 + 1e-9)).toBe(true);
+    const snowy = withSnow(court, true).filter((b) => b.tag === 'ground');
+    expect(new Set(snowy.map((b) => b.c))).toEqual(new Set(['#eef3f9']));
+    const rink = building(site('real.outdoor-rink@MAH', 3, 2), ctx('normal'));
+    expect(rink.some((b) => b.tag === 'ground' && b.c === '#dff1fb')).toBe(false);
   });
 });

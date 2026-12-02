@@ -5,7 +5,7 @@
  * missing condition comes from the server unchanged; the bands only place nodes on the screen.
  */
 import type { ServerCommunityState } from '../daily-actions';
-import { buildingSpec } from '../island-view';
+import { buildingSpec, modelKey } from '../island-view';
 
 export type ServerBuilding = ServerCommunityState['buildings'][number];
 export type Lane = 'community' | 'persona' | 'nature';
@@ -109,7 +109,8 @@ export function buildSkillTree(buildings: ServerBuilding[], residents: number): 
   const group = decorationGroup(decorations);
   const placed = [...nodes.filter((n) => !isDecoration(n.key)), ...(group ? [group] : [])].sort((a, b) => a.step - b.step);
 
-  const bands: Band[] = BANDS.map((r) => ({ residents: r, reached: residents >= r, lanes: { community: [], persona: [], nature: [] } }));
+  // the first band needs no neighbours (the starter steps, the Hall, every track's first place, v1.55 §7.6): always open
+  const bands: Band[] = BANDS.map((r, i) => ({ residents: r, reached: i === 0 || residents >= r, lanes: { community: [], persona: [], nature: [] } }));
   for (const n of placed) {
     if (n.lane === 'root') continue;
     // a band never sits above the previous step's band in its lane (the lane reads top to bottom)
@@ -122,7 +123,7 @@ export function buildSkillTree(buildings: ServerBuilding[], residents: number): 
 
   const counted = nodes.filter((n) => !isDecoration(n.key));
   const percent = counted.length === 0 ? 0 : Math.round((counted.filter((n) => n.state === 'built').length / counted.length) * 100);
-  const next = BANDS.find((b) => b > residents);
+  const next = BANDS.slice(1).find((b) => b > residents);
   return {
     root,
     bands: bands.filter((b) => LANES.some((l) => b.lanes[l].length > 0)),
@@ -190,7 +191,12 @@ export function conditionLines(n: TreeNode, now: { residents: number; streakDays
   const lines: ConditionLine[] = [];
   const m = n.missing;
   const done = n.state !== 'locked';
-  for (const key of m?.requires ?? []) lines.push({ icon: '🔒', text: `Build the ${titleOf(key)} first`, met: false });
+  // starter steps open 3 at a time (v1.55 §7.6c): a waiting one opens when an open one is built
+  const starter = n.key.includes('@');
+  if (starter && n.state === 'locked') lines.push({ icon: '🔒', text: 'Opens when one of the open places is built', met: false });
+  for (const key of starter ? [] : (m?.requires ?? [])) lines.push({ icon: '🔒', text: `Build the ${titleOf(key)} first`, met: false });
+  // the Community Hall: Verified Residents with a linked account build it (§7.6)
+  if (n.key === 'community-hall' && n.state !== 'built') lines.push({ icon: '🔗', text: 'Built by residents with a linked account (Google or email)', met: false });
   if (n.residents > 0) {
     const met = done || (m ? m.residents === 0 : now.residents >= n.residents);
     lines.push({ icon: '👥', text: `${Math.min(now.residents, n.residents)} / ${n.residents} neighbours`, met });
@@ -208,7 +214,8 @@ export function missingChips(n: TreeNode): string[] {
   const m = n.missing;
   if (!m) return [];
   const chips: string[] = [];
-  if (m.requires.length > 0) chips.push('🔒 previous step');
+  if (n.key.includes('@')) chips.push('⏳ next'); // a starter step waiting for one of the 3 open ones (v1.55 §7.6c)
+  else if (m.requires.length > 0) chips.push('🔒 previous step');
   if (m.residents > 0) chips.push(`👥 ${m.residents}`);
   if (m.streakDays > 0) chips.push(`🔥 ${m.streakDays}`);
   if (m.landResidents > 0) chips.push(`🗺️ ${m.landResidents}`);
@@ -220,7 +227,7 @@ const PERSONA_PICTURES = new Set(['community-hall', 'neighbourhood-park']);
 
 /** Static picture of a place (pre-rendered, §7.6a); the hall and park in the community's persona design. */
 export const nodePicture = (key: string, persona: string | null = null): string =>
-  persona && PERSONA_PICTURES.has(key) ? `/places/${key}.${persona.replaceAll('_', '-')}.png` : `/places/${key}.png`;
+  persona && PERSONA_PICTURES.has(key) ? `/places/${key}.${persona.replaceAll('_', '-')}.png` : `/places/${modelKey(key)}.png`;
 
 /** The next band's places by name for the banner ("Next at 3 neighbours: …"); null when every band is reached. */
 export function nextBandPlaces(tree: SkillTree): { residents: number; names: string[] } | null {

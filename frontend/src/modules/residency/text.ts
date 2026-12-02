@@ -40,13 +40,13 @@ export function progressText(s: ServerResidency): string | null {
   const left = daysLeft(c);
   const more = left === 1 ? '1 more day' : `${left} more days`;
   if (s.status === 'moving' && s.move) return `${c.name}: day ${c.days ?? 0} of ${c.needed}. Open the game there on ${more} by ${formatDay(s.move.last_day)}.`;
-  return `${c.name}: day ${c.days ?? 0} of ${c.needed}. Open the game at home on ${more} within a week.`;
+  return `${c.name}: day ${c.days ?? 0} of ${c.needed}. Check in from ${c.name} on ${more} within a week.`;
 }
 
 /** What verification brings (§6.3), shown on the verify sheet. */
 export const VERIFY_EXPLAINER =
-  'Verified Residents count as neighbours (they grow the community and open new places), get a house on the island, ' +
-  'and can answer today\'s question, thank and write local news. Your help already counts today.';
+  'Residents count as neighbours (the island grows, new places open), get their own house, build the persona and nature places ' +
+  'and, with a linked account, the Community Hall. Check in from anywhere inside your community.';
 
 export function checkResultMessage(r: CheckResponse): Message {
   const name = r.checked_community?.name ?? '';

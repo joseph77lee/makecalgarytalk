@@ -64,22 +64,22 @@ describe('land and outline (requirement.md §7.8)', () => {
 
 describe('lots and the building tree (requirement.md §7.6)', () => {
   it('each step shows on its own lot as it progresses (requirement v1.48 §7.6)', () => {
-    const lot = (buildings: BuildingView[], id = 'lot:fire-pit') => at(buildIslandLayout(MAH, stateWith({ buildings })).objects, id);
+    const lot = (buildings: BuildingView[], id = 'lot:real.splash-park@MAH') => at(buildIslandLayout(MAH, stateWith({ buildings })).objects, id);
     expect(lot([])).toBeUndefined(); // not on this map yet: not drawn
-    expect(lot([view('fire-pit', { status: 'locked' })])).toBeUndefined();
-    expect(lot([view('fire-pit', { status: 'opened' })])).toMatchObject({ assetKey: 'silhouette', buildingKey: 'fire-pit', ready: true });
-    expect(lot([view('fire-pit', { status: 'building', progress: 0.4 })])).toMatchObject({ assetKey: 'construction-site', buildingKey: 'fire-pit', progress: 0.4 });
+    expect(lot([view('real.splash-park@MAH', { status: 'locked' })])).toBeUndefined();
+    expect(lot([view('real.splash-park@MAH', { status: 'opened' })])).toMatchObject({ assetKey: 'silhouette', buildingKey: 'real.splash-park@MAH', ready: true });
+    expect(lot([view('real.splash-park@MAH', { status: 'building', progress: 0.4 })])).toMatchObject({ assetKey: 'construction-site', buildingKey: 'real.splash-park@MAH', progress: 0.4 });
     // built: the next step of the same track is named on its label
-    expect(lot([view('fire-pit', { status: 'built' }), view('warming-hut', { title: 'Warming hut' })])).toMatchObject({
-      assetKey: 'building.fire-pit',
+    expect(lot([view('real.splash-park@MAH', { status: 'built' }), view('touch.little-free-library@MAH', { title: 'Little Free Library' })])).toMatchObject({
+      assetKey: 'building.real.splash-park@MAH',
       level: 1,
       upgrade: null,
-      next: { title: 'Warming hut', status: 'locked' },
+      next: { title: 'Little Free Library', status: 'locked' },
     });
-    // the Warming hut is a place of its own, on its own lot: the Fire pit stays
-    const both = buildIslandLayout(MAH, stateWith({ buildings: [view('fire-pit', { status: 'built' }), view('warming-hut', { status: 'building', progress: 0.1 })] })).objects;
-    expect(at(both, 'lot:fire-pit')).toMatchObject({ assetKey: 'building.fire-pit' });
-    expect(at(both, 'lot:warming-hut')).toMatchObject({ assetKey: 'construction-site', buildingKey: 'warming-hut' });
+    // the Little Free Library is a place of its own, on its own lot: the Splash park stays
+    const both = buildIslandLayout(MAH, stateWith({ buildings: [view('real.splash-park@MAH', { status: 'built' }), view('touch.little-free-library@MAH', { status: 'building', progress: 0.1 })] })).objects;
+    expect(at(both, 'lot:real.splash-park@MAH')).toMatchObject({ assetKey: 'building.real.splash-park@MAH' });
+    expect(at(both, 'lot:touch.little-free-library@MAH')).toMatchObject({ assetKey: 'construction-site', buildingKey: 'touch.little-free-library@MAH' });
   });
 
   it('persona places and landmarks stand on their own lots, turned to the plan\'s facing', () => {
@@ -103,14 +103,14 @@ describe('lots and the building tree (requirement.md §7.6)', () => {
 
   it('a locked lot is plain walkable land; once shown it blocks walking', () => {
     const walkOf = (buildings: BuildingView[]) => new Set(buildIslandLayout(MAH, stateWith({ buildings })).walkable.map(tileKey));
-    const tiles = lotTiles(MAH.lots['fire-pit']);
+    const tiles = lotTiles(MAH.lots['real.splash-park@MAH']);
     expect(tiles.every((t) => walkOf([]).has(tileKey(t)))).toBe(true);
-    expect(tiles.some((t) => walkOf([view('fire-pit', { status: 'opened' })]).has(tileKey(t)))).toBe(false);
+    expect(tiles.some((t) => walkOf([view('real.splash-park@MAH', { status: 'opened' })]).has(tileKey(t)))).toBe(false);
   });
 
   it('a lot fills its stored rectangle', () => {
-    const o = at(buildIslandLayout(MAH, stateWith({ buildings: [view('fire-pit', { status: 'built' })] })).objects, 'lot:fire-pit') as BuildingObject;
-    const r = MAH.lots['fire-pit'];
+    const o = at(buildIslandLayout(MAH, stateWith({ buildings: [view('real.splash-park@MAH', { status: 'built' })] })).objects, 'lot:real.splash-park@MAH') as BuildingObject;
+    const r = MAH.lots['real.splash-park@MAH'];
     expect([o.x, o.z, o.w, o.d]).toEqual([r.x + r.w / 2, r.z + r.d / 2, r.w, r.d]);
   });
 
@@ -125,7 +125,7 @@ describe('lots and the building tree (requirement.md §7.6)', () => {
     expect(at(l.objects, 'lot:spare-1')).toBeUndefined();
     const walk = new Set(l.walkable.map(tileKey));
     expect(lotTiles(MAH.lots['spare-1']).every((t) => walk.has(tileKey(t)))).toBe(true);
-    expect(lotTiles(MAH.lots['fire-pit']).some((t) => walk.has(tileKey(t)))).toBe(false);
+    expect(lotTiles(MAH.lots['real.splash-park@MAH']).some((t) => walk.has(tileKey(t)))).toBe(false);
   });
 
   it('unknown buildings use the placeholder on spare lots (§7.6b); extra ones are counted, not overlapped', () => {
@@ -155,9 +155,9 @@ describe('lots and the building tree (requirement.md §7.6)', () => {
   });
 
   it('the avatar\'s site for a building is next to its lot', () => {
-    const l = buildIslandLayout(MAH, stateWith({ buildings: [view('warming-hut', { status: 'building', progress: 0.2 })] }));
-    const site = buildingSiteTile(l, 'warming-hut');
-    const r = MAH.lots['warming-hut'];
+    const l = buildIslandLayout(MAH, stateWith({ buildings: [view('touch.little-free-library@MAH', { status: 'building', progress: 0.2 })] }));
+    const site = buildingSiteTile(l, 'touch.little-free-library@MAH');
+    const r = MAH.lots['touch.little-free-library@MAH'];
     expect(lotTiles(r).some((t) => t.x === site?.x && t.z === site?.z)).toBe(true);
     expect(buildingSiteTile(l, 'not-a-building')).toBeNull();
   });

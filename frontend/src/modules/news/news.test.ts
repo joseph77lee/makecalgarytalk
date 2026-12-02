@@ -24,9 +24,9 @@ describe('newspaper texts', () => {
     expect(yesterdayLabel('2026-12-01')).toBe('Nov 30');
     expect(yesterdayLabel('2027-01-01')).toBe('Dec 31');
   });
-  it('the newspaper lives on the Welcome sign lot (sign or arch), then moves to the Community hall', () => {
-    expect(newsBuildingKeys(['welcome-sign', 'fire-pit'])).toEqual(['welcome-sign']);
-    expect(opensNews('welcome-sign')).toBe(true);
+  it('the newspaper lives in the Community hall (v1.55 §11); the Welcome sign opens attendance', () => {
+    expect(newsBuildingKeys(['welcome-sign', 'fire-pit'])).toEqual([]); // no newspaper before the Hall (v1.55 §11)
+    expect(opensNews('welcome-sign')).toBe(false); // the Welcome sign opens attendance (§7.6d)
     expect(opensNews('community-hall')).toBe(true);
     expect(opensNews('gateway-arch')).toBe(false);
     expect(opensNews('warming-hut')).toBe(false);

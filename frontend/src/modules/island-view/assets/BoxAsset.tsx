@@ -11,10 +11,10 @@ export type ItemsProps<T extends PlacedObject> = { items: T[] };
 /** Turns a box-model builder into an asset component that draws all its items in one batch. */
 export function boxAsset<T extends PlacedObject>(build: (item: T, ctx: BuildCtx) => BoxPart[]): ComponentType<ItemsProps<T>> {
   function BoxAsset({ items }: ItemsProps<T>) {
-    const { palette, snow, lightsOn } = useIslandCtx();
+    const { palette, snow, ice, lightsOn } = useIslandCtx();
     const parts = useMemo(
-      () => withLights(withSnow(withWater(items.flatMap((item) => translate(build(item, { palette, snow }), item.x, item.z)), palette.water), snow), lightsOn),
-      [items, palette, snow, lightsOn],
+      () => withLights(withSnow(withWater(items.flatMap((item) => translate(build(item, { palette, snow, ice }), item.x, item.z)), palette.water), snow), lightsOn),
+      [items, palette, snow, ice, lightsOn],
     );
     return <BoxBatch parts={parts} />;
   }

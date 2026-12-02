@@ -38,6 +38,9 @@ const REPLAY_MS = 6000;
 /** Post bubbles take turns this often; at most MAX_POST_BUBBLES show at once (§7.3). */
 const POST_TURN_MS = 9000;
 const MAX_POST_BUBBLES = 2;
+/** A hint bubble shows for one turn, then rests for one turn (v1.55 §7.3: now and then, one at a time). */
+const HINT_TURN_MS = 8000;
+const NO_HINTS: string[] = [];
 const CHEER_MS = 2500;
 /** Max pointer travel (px) for a press to count as a tap rather than a camera drag. */
 const TAP_MAX_DRAG_PX = 8;
@@ -67,6 +70,10 @@ interface IslandViewProps {
   postBubbles?: { id: string; text: string }[];
   /** Tapping a post bubble (opens Community News). */
   onPostTap?: (postId: string) => void;
+  /** Hint bubbles (v1.55 §7.3): one plain sentence about the player's next step, now and then. */
+  hints?: string[];
+  /** Rinks frozen (`iceSeason` of the server's Calgary day, v1.55 §7.6c); unset shows the winter look. */
+  ice?: boolean;
 }
 
 function liveEnvironment(live: LiveWeather): IslandEnvironment {
@@ -100,12 +107,12 @@ function useShownSnow(cover: boolean, snowing: boolean): boolean {
 }
 
 /** The 3D voxel island for one community, rendered purely from its plan and `state`. */
-export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuildingKeys = [], children, environment, postBubbles = NO_POSTS, onPostTap }: IslandViewProps) {
+export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuildingKeys = [], children, environment, postBubbles = NO_POSTS, onPostTap, hints = NO_HINTS, ice }: IslandViewProps) {
   // Mini villagers: a random number for this visit, by island size (§7.3); one at least when
   // there is something real to replay.
   const [villagerSeed] = useState(() => Math.random());
   // one villager per real story: today's action replay, today's posts
-  const storyVillagers = ((state.replay?.length ?? 0) > 0 ? 1 : 0) + (postBubbles.length > 0 ? 1 : 0);
+  const storyVillagers = ((state.replay?.length ?? 0) > 0 ? 1 : 0) + (postBubbles.length > 0 ? 1 : 0) + (hints.length > 0 ? 1 : 0);
   const layout = useMemo(
     () => buildIslandLayout(plan, state, undefined, (w) => villagerCount(w, seededRandom(villagerSeed), storyVillagers)),
     [plan, state, villagerSeed, storyVillagers],
@@ -137,6 +144,7 @@ export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuilding
           layout={layout}
           palette={palette}
           snow={snow}
+          ice={ice}
           look={look}
           env={env}
           lowQuality={lowQuality}
@@ -144,6 +152,7 @@ export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuilding
           state={state}
           postBubbles={postBubbles}
           onPostTap={onPostTap}
+          hints={hints}
           onTileTap={onTileTap}
           onBuildingTap={onBuildingTap}
           newsBuildingKeys={newsBuildingKeys}
@@ -166,6 +175,7 @@ function IslandScene({
   layout,
   palette,
   snow,
+  ice,
   look,
   env,
   lowQuality,
@@ -173,6 +183,7 @@ function IslandScene({
   state,
   postBubbles,
   onPostTap,
+  hints,
   onTileTap,
   onBuildingTap,
   newsBuildingKeys,
@@ -182,12 +193,14 @@ function IslandScene({
   layout: IslandLayout;
   palette: MoodPalette;
   snow: boolean;
+  ice?: boolean;
   look: SkyLook;
   env: IslandEnvironment;
   lowQuality: boolean;
   flash: AngleChannel;
   postBubbles: { id: string; text: string }[];
   onPostTap?: (postId: string) => void;
+  hints: string[];
   state: CommunityViewState;
   onTileTap?: (tile: Tile) => void;
   onBuildingTap?: (buildingKey: string) => void;
@@ -210,7 +223,7 @@ function IslandScene({
   const replay = state.replay ?? [];
   // fewer villagers outside at night and in rain or snow (§7.3)
   const villagersTotal = layout.objects.filter((o) => o.assetKey === 'mini-villager').length;
-  const outside = villagersOutside(villagersTotal, { weather: env.weather, nightness: look.nightness }, (replay.length > 0 ? 1 : 0) + (postBubbles.length > 0 ? 1 : 0));
+  const outside = villagersOutside(villagersTotal, { weather: env.weather, nightness: look.nightness }, (replay.length > 0 ? 1 : 0) + (postBubbles.length > 0 ? 1 : 0) + (hints.length > 0 ? 1 : 0));
   const villagerCount = outside;
   const [replayTick, setReplayTick] = useState(0);
   useEffect(() => {
@@ -226,6 +239,14 @@ function IslandScene({
     return () => clearInterval(t);
   }, [postBubbles.length]);
   const replayText = replayIndex >= 0 ? `${replay[replayTick % replay.length].nickname} helped the ${replay[replayTick % replay.length].title}` : '';
+  const [hintTick, setHintTick] = useState(0);
+  useEffect(() => {
+    if (hints.length === 0) return;
+    const t = setInterval(() => setHintTick((n) => n + 1), HINT_TURN_MS);
+    return () => clearInterval(t);
+  }, [hints.length]);
+  // shown on even turns, resting on odd ones; a different sentence each time
+  const hintText = hints.length > 0 && hintTick % 2 === 0 ? hints[(hintTick / 2) % hints.length] : null;
 
   // Tapping a house shows whose it is (§7.2).
   const [selectedHouse, setSelectedHouse] = useState<string | null>(null);
@@ -262,10 +283,21 @@ function IslandScene({
       villagerBubbles.set(villager, post.text);
       if (onPostTap) villagerBubbleTaps.set(villager, () => onPostTap(post.id));
     }
+    // One hint at a time on a villager with nothing else to say (§7.3).
+    if (hintText && villagerCount > 0) {
+      for (let k = 0; k < villagerCount; k++) {
+        const v = (hintTick + k) % villagerCount;
+        if (!villagerBubbles.has(v)) {
+          villagerBubbles.set(v, hintText);
+          break;
+        }
+      }
+    }
     const walkable = layout.walkable.filter((t) => (stages.get(tileKey(t)) ?? 99) <= settled);
     return {
       palette,
       snow,
+      ice,
       lightsOn: look.lightsOn,
       mood: villagerMood,
       villagerSpeed: MOOD_PALETTES[villagerMood].villagerSpeed,
@@ -276,7 +308,7 @@ function IslandScene({
       villagerBubbleTaps,
       crowd,
     };
-  }, [palette, snow, look.lightsOn, villagerMood, layout, state.speechBubbles, settled, stages, replayIndex, replayText, crowd, postBubbles, postTick, villagerCount, onPostTap]);
+  }, [palette, snow, ice, look.lightsOn, villagerMood, layout, state.speechBubbles, settled, stages, replayIndex, replayText, crowd, postBubbles, postTick, villagerCount, onPostTap, hintText, hintTick]);
 
   const houseBubbles = useMemo(() => {
     const m = new Map<string, string>();
@@ -695,7 +727,7 @@ function FlashOverlay({ channel }: { channel: AngleChannel }) {
  * time of day and what is on the island. Ambience stops when the island closes; music carries on.
  */
 function IslandSound({ env, look, layout, hasWater }: { env: IslandEnvironment; look: SkyLook; layout: IslandLayout; hasWater: boolean }) {
-  const campfire = layout.objects.some((o) => o.assetKey === 'building.fire-pit');
+  const campfire = layout.objects.some((o) => o.assetKey === 'building.fire-pit' || o.assetKey.startsWith('building.fire-pit@'));
   const construction = layout.objects.some((o) => o.assetKey === 'construction-site');
   const night = look.nightness > 0.5 ? 1 : 0;
   useEffect(() => {

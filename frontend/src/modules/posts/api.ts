@@ -25,12 +25,12 @@ export interface NextStep {
 
 export type CanPost =
   | { allowed: true; kinds: PostKind[]; active_days: number; next: NextStep | null }
-  | { allowed: false; reason: 'not_signed_in' | 'not_verified' | 'locked' | 'daily_limit' | 'other_community' };
+  | { allowed: false; reason: 'not_signed_in' | 'not_verified' | 'locked' | 'no_hall' | 'daily_limit' | 'other_community' };
 
 /** Kinds open at step 2 (an older server sends no `kinds`). */
 export const STEP2_KINDS: PostKind[] = ['talk', 'lost_found', 'safety'];
 
-export type PostProblem = 'not_verified' | 'locked' | 'daily_limit' | 'kind' | 'kind_locked' | 'length' | 'link' | 'phone' | 'address' | 'blocked';
+export type PostProblem = 'not_verified' | 'locked' | 'no_hall' | 'daily_limit' | 'kind' | 'kind_locked' | 'length' | 'link' | 'phone' | 'address' | 'blocked';
 
 export function isPost(v: unknown): v is Post {
   const o = v as Record<string, unknown> | null;
