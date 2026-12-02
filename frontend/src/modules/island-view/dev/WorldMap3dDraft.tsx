@@ -382,21 +382,22 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
       }
     }
   });
-  // downtown towers
+  // downtown: towers only as it develops (none while it is bare land), more with each level
   const dncK = shapes.communities.findIndex((c) => c.code === 'DNC');
-  if (dncK >= 0) {
+  const dncLevel = dncK >= 0 ? (LIVED['DNC']?.[0] ?? 0) : 0;
+  if (dncLevel > 0) {
     const h = world.tops[dncK]!;
-    pointsInRing(biggest(shapes.communities[dncK]!.rings), 24, 991, 60).forEach(([x, z], j) => {
-      const tall = 1.4 + rnd(j, 3) * 4;
+    pointsInRing(biggest(shapes.communities[dncK]!.rings), dncLevel * 6, 991, 60).forEach(([x, z], j) => {
+      const tall = (1 + rnd(j, 3) * 3) * (0.5 + dncLevel * 0.2);
       const col = ['#a9c3dd', '#c8d3df', '#e6d3b3', '#9fb7cf', '#d9a679'][j % 5]!;
       d.boxes.push(box('solid', x, h, z, 0.62, tall, 0.62, col), box('glow', x, h + tall * 0.55, z + 0.311, 0.46, tall * 0.3, 0.01, '#e3f3ff'));
     });
   }
-  // Saddledome
+  // the Saddledome stands only once its community's signature landmark is built (level 4, as on the island)
   const sd = extra.landmarks.find((l) => l.key === 'saddledome');
-  if (sd) {
-    const k = shapes.communities.findIndex((c) => c.rings.some((r) => inRing(r, sd.at[0], sd.at[1])));
-    const h = k >= 0 ? world.tops[k]! : 0.5;
+  const sdK = sd ? shapes.communities.findIndex((c) => c.rings.some((r) => inRing(r, sd.at[0], sd.at[1]))) : -1;
+  if (sd && sdK >= 0 && (LIVED[shapes.communities[sdK]!.code]?.[0] ?? 0) >= 4) {
+    const h = world.tops[sdK]!;
     const [x, z] = [sd.at[0] / U, sd.at[1] / U];
     d.boxes.push(box('solid', x, h, z, 2.0, 0.55, 2.0, '#d6dde7'));
     for (let j = -4; j <= 4; j++) d.boxes.push(box('solid', x + j * 0.23, h + 0.55 + j * j * 0.025, z, 0.23, 0.14, 1.9, '#bfc8d5'));
@@ -432,118 +433,228 @@ function NoseHill({ at, y }: { at: [number, number]; y: number }) {
   );
 }
 
-/** CTrain tracks and a train along the Red Line. */
+/** A line as a path: points, running distance, and a sampler (position and heading at a distance). */
+function linePath(points: number[]) {
+  const pts: [number, number][] = [];
+  for (let i = 0; i < points.length; i += 2) pts.push([points[i]! / U, points[i + 1]! / U]);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+  const total = cum[cum.length - 1]!;
+  const at = (d: number): [number, number, number] => {
+    const dd = Math.min(total, Math.max(0, d));
+    let lo = 1, hi = cum.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid]! < dd) lo = mid + 1;
+      else hi = mid;
+    }
+    const [a, b] = [pts[lo - 1]!, pts[lo]!];
+    const f = (dd - cum[lo - 1]!) / Math.max(1e-6, cum[lo]! - cum[lo - 1]!);
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0])];
+  };
+  /** Distance along the line of the point nearest to (x, z). */
+  const project = (x: number, z: number): number => {
+    let best = Infinity, bestD = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1]!, pts[i]!];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const len2 = dx * dx + dz * dz || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / len2));
+      const e = Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z);
+      if (e < best) {
+        best = e;
+        bestD = cum[i - 1]! + t * Math.sqrt(len2);
+      }
+    }
+    return bestD;
+  };
+  return { total, at, project };
+}
+
+const CAR = 0.72;
+const CAR_GAP = 0.08;
+const SPEED = 1.1; // units per second at cruising speed
+const DWELL = 2.5; // seconds at each station
+
+/**
+ * Where a train is at time t: it runs station to station, easing out of and into each one, waits
+ * at the platform, and turns back at the end of the line.
+ */
+function trainSchedule(stops: number[]) {
+  const legs: { from: number; to: number; start: number; run: number }[] = [];
+  let t = 0;
+  const order = [...stops, ...stops.slice(1, -1).reverse()];
+  for (let i = 0; i < order.length; i++) {
+    const from = order[i]!, to = order[(i + 1) % order.length]!;
+    const run = Math.max(1.5, Math.abs(to - from) / SPEED);
+    legs.push({ from, to, start: t, run });
+    t += run + DWELL;
+  }
+  const cycle = t;
+  return {
+    cycle,
+    at(time: number): { d: number; dir: number } {
+      const tt = ((time % cycle) + cycle) % cycle;
+      let leg = legs[legs.length - 1]!;
+      for (const l of legs) if (tt >= l.start) leg = l;
+      const into = tt - leg.start;
+      const dir = Math.sign(leg.to - leg.from) || 1;
+      if (into >= leg.run) return { d: leg.to, dir };
+      const f = into / leg.run;
+      const eased = f * f * (3 - 2 * f); // gentle start and stop
+      return { d: leg.from + (leg.to - leg.from) * eased, dir };
+    },
+  };
+}
+
+/** CTrain: ballast and rails, platforms with canopies in the line colour, and three-car trains that stop at every station. */
 function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z: number) => number }) {
+  const lines = useMemo(
+    () =>
+      (shapes.ctrain?.lines ?? []).map((l) => {
+        const path = linePath(l.points);
+        const stops = (shapes.ctrain as { stations?: { at: [number, number]; lines: string[] }[] } | undefined)?.stations
+          ?.filter((st) => st.lines.includes(l.line))
+          .map((st) => path.project(st.at[0] / U, st.at[1] / U))
+          .sort((a, b) => a - b) ?? [];
+        const ends = [0, ...stops.filter((d) => d > 0.5 && d < path.total - 0.5), path.total];
+        return { line: l, path, stops: ends, schedule: trainSchedule(ends) };
+      }),
+    [shapes],
+  );
   const parts = useMemo(() => {
     const out: BoxPart[] = [];
-    for (const l of shapes.ctrain?.lines ?? []) {
-      for (let i = 2; i < l.points.length; i += 2) {
-        const [ax, az, bx, bz] = [l.points[i - 2]! / U, l.points[i - 1]! / U, l.points[i]! / U, l.points[i + 1]! / U];
+    for (const { line, path, stops } of lines) {
+      for (let i = 2; i < line.points.length; i += 2) {
+        const [ax, az, bx, bz] = [line.points[i - 2]! / U, line.points[i - 1]! / U, line.points[i]! / U, line.points[i + 1]! / U];
         const len = Math.hypot(bx - ax, bz - az);
-        const y = heightAt((ax + bx) / 2, (az + bz) / 2) + 0.04;
-        out.push({ layer: 'solid', p: [(ax + bx) / 2, y, (az + bz) / 2], s: [len + 0.12, 0.06, 0.24], c: l.colour, r: [0, -Math.atan2(bz - az, bx - ax), 0] });
+        const ang = Math.atan2(bz - az, bx - ax);
+        const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
+        const y = heightAt(mx, mz) + 0.02;
+        const rot: [number, number, number] = [0, -ang, 0];
+        const [nx, nz] = [-Math.sin(ang), Math.cos(ang)];
+        out.push({ layer: 'solid', p: [mx, y, mz], s: [len + 0.1, 0.04, 0.34], c: '#a39d92', r: rot });
+        for (const side of [-0.075, 0.075]) out.push({ layer: 'solid', p: [mx + nx * side, y + 0.04, mz + nz * side], s: [len + 0.1, 0.025, 0.03], c: '#5b6068', r: rot });
+      }
+      for (const d of stops.slice(1, -1)) {
+        const [x, z, ang] = path.at(d);
+        const y = heightAt(x, z) + 0.02;
+        const [nx, nz] = [-Math.sin(ang), Math.cos(ang)];
+        const rot: [number, number, number] = [0, -ang, 0];
+        const [px, pz] = [x + nx * 0.3, z + nz * 0.3];
+        out.push({ layer: 'solid', p: [px, y + 0.05, pz], s: [1.5, 0.1, 0.24], c: '#e4e6ea', r: rot });
+        out.push({ layer: 'solid', p: [px, y + 0.42, pz], s: [1.3, 0.05, 0.3], c: line.colour, r: rot });
+        for (const along of [-0.55, 0.55]) out.push({ layer: 'solid', p: [px + Math.cos(ang) * along, y + 0.1, pz + Math.sin(ang) * along], s: [0.04, 0.32, 0.04], c: '#9aa1ab' });
       }
     }
     return out;
-  }, [shapes, heightAt]);
-  const red = shapes.ctrain?.lines.find((l) => l.line.toLowerCase().includes('red')) ?? shapes.ctrain?.lines[0];
-  const path = useMemo(() => {
-    if (!red) return null;
-    const pts: [number, number][] = [];
-    for (let i = 0; i < red.points.length; i += 2) pts.push([red.points[i]! / U, red.points[i + 1]! / U]);
-    const cum = [0];
-    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
-    return { pts, cum, total: cum[cum.length - 1]! };
-  }, [red]);
-  const train = useRef<Group>(null);
+  }, [lines, heightAt]);
+  // three trains on the Red Line and two on the Blue, spread over the timetable
+  const trains = useMemo(() => lines.flatMap((l, li) => Array.from({ length: l.line.line === 'Red' ? 3 : 2 }, (_, n) => ({ li, offset: (l.schedule.cycle * n) / (l.line.line === 'Red' ? 3 : 2) }))), [lines]);
+  const refs = useRef<(Group | null)[]>([]);
   useFrame(({ clock }) => {
-    const g = train.current;
-    if (!g || !path) return;
-    const u = (clock.elapsedTime / 50) % 2;
-    const d = (u < 1 ? u : 2 - u) * path.total;
-    let i = 1;
-    while (i < path.cum.length - 1 && path.cum[i]! < d) i++;
-    const [a, b] = [path.pts[i - 1]!, path.pts[i]!];
-    const f = (d - path.cum[i - 1]!) / Math.max(1e-6, path.cum[i]! - path.cum[i - 1]!);
-    const x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f;
-    g.position.set(x, heightAt(x, z) + 0.1, z);
-    g.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    trains.forEach((tr, ti) => {
+      const { path, schedule } = lines[tr.li]!;
+      const { d, dir } = schedule.at(clock.elapsedTime + tr.offset);
+      for (let c = 0; c < 3; c++) {
+        const g = refs.current[ti * 3 + c];
+        if (!g) continue;
+        // each car follows the track on its own, so the train bends round curves
+        const cd = d - dir * (c * (CAR + CAR_GAP) + CAR / 2);
+        const [x, z, ang] = path.at(cd);
+        g.position.set(x, heightAt(x, z) + 0.08, z);
+        g.rotation.y = -ang;
+      }
+    });
   });
   return (
     <>
       <BoxBatch parts={parts} castShadow={false} />
-      <group ref={train}>
-        {[-0.9, 0, 0.9].map((dx) => (
-          <mesh key={dx} position={[dx, 0.16, 0]} castShadow>
-            <boxGeometry args={[0.82, 0.3, 0.34]} />
-            <meshStandardMaterial color="#d9534f" />
-          </mesh>
-        ))}
-        <mesh position={[0, 0.22, 0.172]}>
-          <boxGeometry args={[2.5, 0.08, 0.01]} />
-          <meshBasicMaterial color="#fff6d8" />
-        </mesh>
-      </group>
+      {trains.flatMap((_, ti) =>
+        [0, 1, 2].map((c) => (
+          <group
+            key={`${ti}-${c}`}
+            ref={(g) => {
+              refs.current[ti * 3 + c] = g;
+            }}
+          >
+            <mesh position={[0, 0.13, 0]} castShadow>
+              <boxGeometry args={[CAR, 0.22, 0.22]} />
+              <meshStandardMaterial color="#f4f5f7" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0.06, 0]}>
+              <boxGeometry args={[CAR + 0.01, 0.05, 0.225]} />
+              <meshStandardMaterial color="#c8102e" />
+            </mesh>
+            <mesh position={[0, 0.17, 0]}>
+              <boxGeometry args={[CAR - 0.08, 0.06, 0.226]} />
+              <meshStandardMaterial color="#2c3440" roughness={0.3} />
+            </mesh>
+          </group>
+        )),
+      )}
     </>
   );
 }
 
-/** Pins and names (HTML in a fixed container, see htmlPortal.ts); fewer when zoomed out. */
-function Pins({ shapes, extra, tops, view, onPick }: { shapes: Shapes; extra: Extra; tops: number[]; view: View; onPick: (k: number) => void }) {
+/** Names (dark with a white outline), "?" pins near lived-in communities, my community's tag and the picked community's pin. */
+function Pins({ shapes, extra, tops, view, picked, onPick }: { shapes: Shapes; extra: Extra; tops: number[]; view: View; picked: number | null; onPick: (k: number) => void }) {
   const portal = useHtmlPortal();
   const all = shapes.communities.map((c, k) => ({ c, k }));
   const lived = all.filter(({ c }) => LIVED[c.code]);
   const frontier = all.filter(({ c }) => !LIVED[c.code] && lived.some((l) => Math.hypot(l.c.label[0] - c.label[0], l.c.label[1] - c.label[1]) < 2600));
   const dist = (c: Community) => Math.hypot(c.label[0] / U - view.x, c.label[1] / U - view.z);
-  const near = (c: Community, r: number) => dist(c) < r;
-  const nearest = (list: { c: Community; k: number }[], n: number) => list.filter(({ c }) => near(c, 420 / view.zoom)).sort((a, b) => dist(a.c) - dist(b.c)).slice(0, n);
   const showNames = view.zoom > 9;
   const showPins = view.zoom > 5;
-  const radius = 220 / view.zoom;
-  const nameStyle = 'whitespace-nowrap font-extrabold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.6)]';
+  const nameStyle = 'whitespace-nowrap font-extrabold text-slate-800 [text-shadow:0_0_2px_#fff,0_0_3px_#fff,0_1px_3px_rgba(255,255,255,0.9)]';
+  const inView = (c: Community) => dist(c) < 420 / view.zoom;
+  // names: the closest communities to the middle of the view
+  const named = showNames ? all.filter(({ c }) => inView(c)).sort((a, b) => dist(a.c) - dist(b.c)).slice(0, 14) : [];
+  const pickedC = picked !== null ? shapes.communities[picked] : undefined;
+  const status = pickedC ? LIVED[pickedC.code] : undefined;
+  const mineK = shapes.communities.findIndex((c) => c.code === MINE);
   return (
     <>
-      {lived.map(({ c, k }) => {
-        const [level, residents] = LIVED[c.code]!;
-        const mine = c.code === MINE;
-        if (!showPins && !mine) return null;
-        return (
-          <Html key={c.code} portal={portal} position={[c.label[0] / U, tops[k]! + 1.3, c.label[1] / U]} center zIndexRange={[20, 10]}>
-            <button type="button" onClick={() => onPick(k)} style={{ pointerEvents: 'auto' }} className="flex flex-col items-center">
-              <span className={`whitespace-nowrap rounded-xl px-2 py-0.5 text-center text-[10px] font-bold leading-tight shadow-md ${mine ? 'bg-orange-500 text-white ring-2 ring-orange-200' : 'bg-white text-slate-800'}`}>
-                LV.{level}
-                <span className="block text-[9px] font-semibold opacity-80">👥 {residents}</span>
-              </span>
-              <span className={`-mt-1 h-2 w-2 rotate-45 ${mine ? 'bg-orange-500' : 'bg-white'}`} />
-              {(showNames || mine) && <span className={`mt-0.5 text-[11px] ${nameStyle}`}>{c.name}</span>}
-            </button>
-          </Html>
-        );
-      })}
+      {named.map(({ c, k }) => (
+        <Html key={`n-${c.code}`} portal={portal} position={[c.label[0] / U, tops[k]! + 0.35, c.label[1] / U]} center zIndexRange={[16, 10]} style={{ pointerEvents: 'none' }}>
+          <span className={`text-[11px] ${nameStyle}`}>{c.name}</span>
+        </Html>
+      ))}
       {showPins &&
-        nearest(frontier, 8).map(({ c, k }) => (
-          <Html key={c.code} portal={portal} position={[c.label[0] / U, tops[k]! + 1.0, c.label[1] / U]} center zIndexRange={[19, 10]}>
-            <button type="button" onClick={() => onPick(k)} style={{ pointerEvents: 'auto' }} className="flex flex-col items-center">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm font-black text-slate-700 shadow-md">?</span>
-              {showNames && <span className={`mt-0.5 text-[10px] ${nameStyle}`}>{c.name}</span>}
-            </button>
-          </Html>
-        ))}
-      {showNames &&
-        all
-          .filter(({ c }) => !LIVED[c.code] && !frontier.some((f) => f.c.code === c.code) && near(c, radius))
+        frontier
+          .filter(({ c }) => inView(c))
           .sort((a, b) => dist(a.c) - dist(b.c))
           .slice(0, 8)
           .map(({ c, k }) => (
-            <Html key={c.code} portal={portal} position={[c.label[0] / U, tops[k]! + 0.4, c.label[1] / U]} center zIndexRange={[18, 10]} style={{ pointerEvents: 'none' }}>
-              <span className={`text-[10px] ${nameStyle}`}>{c.name}</span>
+            <Html key={`q-${c.code}`} portal={portal} position={[c.label[0] / U, tops[k]! + 1.0, c.label[1] / U]} center zIndexRange={[19, 10]}>
+              <button type="button" onClick={() => onPick(k)} style={{ pointerEvents: 'auto' }} className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm font-black text-slate-700 shadow-md">
+                ?
+              </button>
             </Html>
           ))}
+      {mineK >= 0 && picked !== mineK && (
+        <Html portal={portal} position={[shapes.communities[mineK]!.label[0] / U, tops[mineK]! + 1.1, shapes.communities[mineK]!.label[1] / U]} center zIndexRange={[20, 10]}>
+          <button type="button" onClick={() => onPick(mineK)} style={{ pointerEvents: 'auto' }} className="whitespace-nowrap rounded-full bg-orange-500 px-2 py-0.5 text-[11px] font-bold text-white shadow-md ring-2 ring-orange-200">
+            🏠 {shapes.communities[mineK]!.name}
+          </button>
+        </Html>
+      )}
+      {pickedC && picked !== null && (
+        <Html portal={portal} position={[pickedC.label[0] / U, tops[picked]! + 1.4, pickedC.label[1] / U]} center zIndexRange={[25, 21]}>
+          <div className="flex flex-col items-center" style={{ pointerEvents: 'none' }}>
+            <div className={`whitespace-nowrap rounded-2xl px-3 py-1.5 text-center shadow-lg ${pickedC.code === MINE ? 'bg-orange-500 text-white' : 'bg-white text-slate-800'}`}>
+              <div className="text-[12px] font-extrabold">{pickedC.name}</div>
+              <div className="text-[11px] font-semibold opacity-80">{status ? `LV.${status[0]} · 👥 ${status[1]}` : 'Nobody yet · be the first!'}</div>
+            </div>
+            <span className={`-mt-1.5 h-3 w-3 rotate-45 ${pickedC.code === MINE ? 'bg-orange-500' : 'bg-white'}`} />
+          </div>
+        </Html>
+      )}
       {extra.landmarks
-        // only the Calgary Tower and Fish Creek are named (operator, 2026-12-02)
-        .filter((l) => l.key === 'calgary-tower' || l.key === 'fish-creek')
+        // only the Calgary Tower (once it stands) and Fish Creek are named (operator, 2026-12-02)
+        .filter((l) => (l.key === 'calgary-tower' && (LIVED['DNC']?.[0] ?? 0) >= 4) || l.key === 'fish-creek')
         .map((l) => (
-          <Html key={l.key} portal={portal} position={[l.at[0] / U, l.key === 'calgary-tower' ? 9 : l.key === 'nose-hill' ? 5 : 2.4, l.at[1] / U]} center zIndexRange={[17, 10]} style={{ pointerEvents: 'none' }}>
+          <Html key={l.key} portal={portal} position={[l.at[0] / U, l.key === 'calgary-tower' ? 9 : 2.4, l.at[1] / U]} center zIndexRange={[17, 10]} style={{ pointerEvents: 'none' }}>
             <span className="whitespace-nowrap rounded-full bg-sky-900/70 px-2 py-0.5 text-[10px] font-bold text-white shadow">{l.name}</span>
           </Html>
         ))}
@@ -670,6 +781,7 @@ export function WorldMap3dDraft() {
   const [extra, setExtra] = useState<Extra | null>(null);
   const [land, setLand] = useState<Land | null>(null);
   const [picked, setPicked] = useState<{ name: string; detail: string } | null>(null);
+  const [pickedK, setPickedK] = useState<number | null>(null);
   useEffect(() => {
     void fetch('/worldmap/calgary.json').then((r) => r.json()).then(setShapes);
     void fetch('/worldmap/water.json').then((r) => r.json()).then(setExtra);
@@ -701,6 +813,7 @@ export function WorldMap3dDraft() {
     const c = shapes!.communities[k]!;
     const s = LIVED[c.code];
     setPicked({ name: c.name, detail: s ? `LV.${s[0]} · ${s[1]} residents` : 'Nobody lives here yet: be the first!' });
+    setPickedK(k);
   };
 
   return (
@@ -733,6 +846,7 @@ export function WorldMap3dDraft() {
               if (who === undefined) return;
               if (who >= 0) pickCommunity(who);
               else {
+                setPickedK(null);
                 const l = land.land[-who - 1]!;
                 setPicked({ name: l.name, detail: { airport: 'Calgary International Airport', industrial: 'Industrial area', park: 'Park', open: 'Open land' }[l.kind] });
               }
@@ -752,13 +866,14 @@ export function WorldMap3dDraft() {
           <Instances geometry={GEO.roof} items={decor.roofs} />
           <DriftingClouds puffs={decor.puffs} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} />}
-          {dnc >= 0 && (
+          {/* the Calgary Tower is downtown's signature landmark: it stands at level 4 (as on the island) */}
+          {dnc >= 0 && (LIVED['DNC']?.[0] ?? 0) >= 4 && (
             <group position={[shapes.communities[dnc]!.label[0] / U + 1.2, world.tops[dnc]!, shapes.communities[dnc]!.label[1] / U + 0.6]} scale={1.6}>
               <BoxBatch parts={tower} />
             </group>
           )}
           <Ctrain shapes={shapes} heightAt={heightAt} />
-          <Pins shapes={shapes} extra={extra} tops={world.tops} view={view} onPick={pickCommunity} />
+          <Pins shapes={shapes} extra={extra} tops={world.tops} view={view} picked={pickedK} onPick={pickCommunity} />
           <CameraRig apiRef={api} onView={setView} start={startView} />
           <Fps />
         </Canvas>
