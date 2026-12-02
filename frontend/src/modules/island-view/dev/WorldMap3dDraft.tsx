@@ -75,9 +75,11 @@ const LIVED_LATER: Record<string, [number, number]> = {
   MAH: [3, 12], AUB: [2, 8], CRA: [1, 3], VAR: [2, 9], BOW: [3, 14], HIL: [3, 11], SSD: [2, 6], TUX: [1, 2], EVN: [2, 5], PAN: [1, 3], SAD: [1, 2],
   LKB: [3, 10], SIL: [1, 4], ROY: [2, 7], BLN: [2, 9], MIS: [2, 6], COP: [1, 3], SET: [1, 2], WIL: [2, 5], BRD: [3, 12], DNC: [4, 18], INL: [2, 6], EDG: [1, 3], MCT: [1, 2],
 };
-/** Launch day: only my community, settled by my own Welcome sign tutorial (level 1, one resident: me). */
-const LIVED: Record<string, [number, number]> = LATER ? LIVED_LATER : { MAH: [1, 1] };
-const MINE = 'MAH';
+/** Launch day: nobody has started anywhere, so every community is bare land and nobody has a home community yet. */
+const LIVED: Record<string, [number, number]> = LATER ? LIVED_LATER : {};
+/** My community ("later" only); the camera starts over Mahogany either way. */
+const MINE = LATER ? 'MAH' : '';
+const START = 'MAH';
 /** Share of far-off empty communities under a cloud (fewer on launch day, when nearly all are empty). */
 const CLOUD_SHARE = LATER ? 0.55 : 0.28;
 
@@ -647,7 +649,7 @@ function fittingNames(shapes: Shapes, tops: number[], areas: number[], zoom: num
  * Community names at the middle of their land, one size at every zoom; only the names that fit
  * show (fittingNames), fading in and out. My community's tag and the picked community's pin.
  */
-function Pins({ shapes, extra, tops, zoom, picked, onPick }: { shapes: Shapes; extra: Extra; tops: number[]; zoom: number; picked: number | null; onPick: (k: number) => void }) {
+function Pins({ shapes, tops, zoom, picked, onPick }: { shapes: Shapes; tops: number[]; zoom: number; picked: number | null; onPick: (k: number) => void }) {
   const portal = useHtmlPortal();
   const nameStyle = 'whitespace-nowrap text-center font-extrabold leading-[14px] text-slate-800 [text-shadow:0_0_2px_#fff,0_0_3px_#fff,0_1px_3px_rgba(255,255,255,0.9)]';
   const areas = useMemo(() => shapes.communities.map((c) => c.rings.reduce((a, r) => a + ringArea(r), 0)), [shapes]);
@@ -689,14 +691,6 @@ function Pins({ shapes, extra, tops, zoom, picked, onPick }: { shapes: Shapes; e
           </div>
         </Html>
       )}
-      {extra.landmarks
-        // only the Calgary Tower (once it stands) and Fish Creek are named (operator, 2026-12-02)
-        .filter((l) => (l.key === 'calgary-tower' && (LIVED['DNC']?.[0] ?? 0) >= 4) || l.key === 'fish-creek')
-        .map((l) => (
-          <Html key={l.key} portal={portal} position={[l.at[0] / U, l.key === 'calgary-tower' ? 9 : 2.4, l.at[1] / U]} center zIndexRange={[17, 10]} style={{ pointerEvents: 'none' }}>
-            <span className="whitespace-nowrap rounded-full bg-sky-900/70 px-2 py-0.5 text-[10px] font-bold text-white shadow">{l.name}</span>
-          </Html>
-        ))}
     </>
   );
 }
@@ -840,7 +834,7 @@ export function WorldMap3dDraft() {
     [shapes, world, land],
   );
   const W = typeof window !== 'undefined' ? window.innerWidth : 390;
-  const mine = shapes?.communities.find((c) => c.code === MINE) ?? null;
+  const mine = shapes?.communities.find((c) => c.code === START) ?? null;
   const sx = mine ? mine.label[0] / U : 60;
   const sz = mine ? mine.label[1] / U : 80;
   const [view, setView] = useState<View>({ zoom: 13, x: 0, z: 0 });
@@ -912,7 +906,7 @@ export function WorldMap3dDraft() {
             </group>
           )}
           <Ctrain shapes={shapes} heightAt={heightAt} />
-          <Pins shapes={shapes} extra={extra} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
+          <Pins shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
           <CameraRig apiRef={api} onView={setView} start={startView} />
           <Fps />
         </Canvas>
@@ -950,7 +944,7 @@ export function WorldMap3dDraft() {
           <>
             <p className="text-sm font-bold text-slate-800">🏘️ Grow your neighbourhood together</p>
             <p className="flex items-center justify-between gap-2 text-xs text-slate-500">
-              <span>{LATER ? 'Draft · some weeks after launch (made up)' : 'Draft · launch day: nobody yet, my community just started'}</span>
+              <span>{LATER ? 'Draft · some weeks after launch (made up)' : 'Draft · launch day: nobody has started yet'}</span>
               <a href={LATER ? '?map3d' : '?map3d&later'} className="shrink-0 rounded-full bg-sky-100 px-2.5 py-1 font-semibold text-sky-800">
                 {LATER ? 'Launch day' : 'Later'}
               </a>
