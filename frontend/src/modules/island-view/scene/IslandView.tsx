@@ -72,6 +72,8 @@ interface IslandViewProps {
   onPostTap?: (postId: string) => void;
   /** Hint bubbles (v1.55 §7.3): one plain sentence about the player's next step, now and then. */
   hints?: string[];
+  /** Rinks frozen (`iceSeason` of the server's Calgary day, v1.55 §7.6c); unset shows the winter look. */
+  ice?: boolean;
 }
 
 function liveEnvironment(live: LiveWeather): IslandEnvironment {
@@ -105,7 +107,7 @@ function useShownSnow(cover: boolean, snowing: boolean): boolean {
 }
 
 /** The 3D voxel island for one community, rendered purely from its plan and `state`. */
-export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuildingKeys = [], children, environment, postBubbles = NO_POSTS, onPostTap, hints = NO_HINTS }: IslandViewProps) {
+export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuildingKeys = [], children, environment, postBubbles = NO_POSTS, onPostTap, hints = NO_HINTS, ice }: IslandViewProps) {
   // Mini villagers: a random number for this visit, by island size (§7.3); one at least when
   // there is something real to replay.
   const [villagerSeed] = useState(() => Math.random());
@@ -142,6 +144,7 @@ export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuilding
           layout={layout}
           palette={palette}
           snow={snow}
+          ice={ice}
           look={look}
           env={env}
           lowQuality={lowQuality}
@@ -172,6 +175,7 @@ function IslandScene({
   layout,
   palette,
   snow,
+  ice,
   look,
   env,
   lowQuality,
@@ -189,6 +193,7 @@ function IslandScene({
   layout: IslandLayout;
   palette: MoodPalette;
   snow: boolean;
+  ice?: boolean;
   look: SkyLook;
   env: IslandEnvironment;
   lowQuality: boolean;
@@ -292,6 +297,7 @@ function IslandScene({
     return {
       palette,
       snow,
+      ice,
       lightsOn: look.lightsOn,
       mood: villagerMood,
       villagerSpeed: MOOD_PALETTES[villagerMood].villagerSpeed,
@@ -302,7 +308,7 @@ function IslandScene({
       villagerBubbleTaps,
       crowd,
     };
-  }, [palette, snow, look.lightsOn, villagerMood, layout, state.speechBubbles, settled, stages, replayIndex, replayText, crowd, postBubbles, postTick, villagerCount, onPostTap, hintText, hintTick]);
+  }, [palette, snow, ice, look.lightsOn, villagerMood, layout, state.speechBubbles, settled, stages, replayIndex, replayText, crowd, postBubbles, postTick, villagerCount, onPostTap, hintText, hintTick]);
 
   const houseBubbles = useMemo(() => {
     const m = new Map<string, string>();

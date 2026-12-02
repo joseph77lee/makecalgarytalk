@@ -210,6 +210,17 @@ export function outdoorRinkSummer(winter: BoxPart[]): BoxPart[] {
   return parts;
 }
 
+/** Top of a surface that counts as ground for snow: courts, fields, sand and their lines (voxels). */
+const GROUND_TOP = 0.8 / V;
+
+/**
+ * Courts and fields under real snow (v1.55 §7.6c): flat surfaces on the ground are tagged `ground`,
+ * so snow covers them fully when it lies; rink ice and the models' own water stay as they are.
+ */
+export function underSnow(parts: BoxPart[]): BoxPart[] {
+  return parts.map((b) => (b.layer === 'solid' && !b.tag && b.c !== ICE && b.p[1] + b.s[1] / 2 <= GROUND_TOP ? { ...b, tag: 'ground' } : b));
+}
+
 // --- Small touches ------------------------------------------------------------------------------
 
 /** Little Free Library (1 × 1): a tiny house of books on a post, with a flower pot. */

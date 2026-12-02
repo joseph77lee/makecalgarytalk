@@ -15,6 +15,7 @@ export { useMockCommunityStore } from './mockStore';
 export { parseCommunityViewState, type ParseResult } from './parseState';
 export { MOOD_PALETTES } from './mood';
 export { developmentLevel } from './development';
+export { iceSeason } from './season';
 export { buildIslandLayout, buildingSiteTile, tileKey, type IslandLayout, type Tile } from './layout';
 export { loadIslandPlan } from './plan/loadPlan';
 export { decodePlan, walkableTiles, type IslandPlan } from './plan/islandPlan';

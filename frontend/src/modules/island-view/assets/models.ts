@@ -11,7 +11,7 @@ import { asGhost, box, translate, type BoxPart } from './boxes';
 import { BUILDING_VOXELS, placeholderModel } from './voxel/buildings';
 import { LANDMARK_LIBRARY, type LandmarkKey } from './voxel/landmarkLibrary';
 import { PLACE_LIBRARY, type PlaceKey } from './voxel/placeLibrary';
-import { STARTER_PLACES } from './voxel/placesStarter';
+import { outdoorRinkSummer, STARTER_PLACES, underSnow } from './voxel/placesStarter';
 import { curlingClub, tennisCourts } from './voxel/placesSuburb';
 import { modelKey } from '../plan/buildingTree';
 import { finishAllSides } from './allSides';
@@ -26,6 +26,11 @@ export interface BuildCtx {
   palette: MoodPalette;
   /** Snow lies on the island (real weather, requirement.md v1.40 §10.4). */
   snow: boolean;
+  /**
+   * Rinks are frozen (about December to February, from the server's Calgary day; v1.55 §7.6c).
+   * Unset means frozen: previews and pictures show the winter look of the winter launch.
+   */
+  ice?: boolean;
 }
 
 const WALL = '#fbf3e4';
@@ -270,10 +275,11 @@ const REUSED_LIBRARY: Record<string, (seed: number) => BoxPart[]> = { 'real.tenn
 function treeModel(stepKey: string, w: number, d: number, level: number, variant: number, facing: number, ctx: BuildCtx, persona: string | null = null): BoxPart[] {
   // A community's starter step is drawn with the model named before the `@` (v1.55 §7.6c).
   const key = REUSED_STARTERS[modelKey(stepKey)] ?? modelKey(stepKey);
+  const summer = ctx.ice === false;
   const starter = STARTER_PLACES[key];
-  if (starter) return vturn(finishAllSides(starter.build(variant)), facing);
+  if (starter) return vturn(finishAllSides(underSnow(starter.build(variant, starter.seasonal && summer))), facing);
   const reused = REUSED_LIBRARY[key];
-  if (reused) return vturn(finishAllSides(reused(variant)), facing);
+  if (reused) return vturn(finishAllSides(underSnow(reused(variant))), facing);
   // Persona places and landmarks (requirement v1.48 §7.6): written for their own footprint, front +z.
   const library = PLACE_LIBRARY[key as PlaceKey] ?? LANDMARK_LIBRARY[key as LandmarkKey];
   if (library) return vturn(finishAllSides(library.build(variant)), facing);
@@ -281,7 +287,9 @@ function treeModel(stepKey: string, w: number, d: number, level: number, variant
   const make = BUILDING_VOXELS[key];
   if (!make) return placeholderModel({ w, d, level, variant }, ctx);
   const turned = facing % 2 === 1;
-  return vturn(finishAllSides(make({ w: turned ? d : w, d: turned ? w : d, level, variant, persona }, ctx)), facing);
+  const made = make({ w: turned ? d : w, d: turned ? w : d, level, variant, persona }, ctx);
+  // outdoor rinks play ball hockey outside the ice season (v1.55 §7.6c)
+  return vturn(finishAllSides(key === 'skating-rink' && summer ? outdoorRinkSummer(made) : made), facing);
 }
 
 /** A built building of the tree (placeholder for unknown keys), with upgrade markers. */

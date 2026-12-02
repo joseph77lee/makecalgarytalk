@@ -4,7 +4,7 @@ import { LANDMARK_LIBRARY, type LandmarkKey } from '../assets/voxel/landmarkLibr
 import { PLACE_LIBRARY, personaTrack, type Persona } from '../assets/voxel/placeLibrary';
 import { BUILDING_VOXELS } from '../assets/voxel/buildings';
 import { curlingClub, tennisCourts } from '../assets/voxel/placesSuburb';
-import { outdoorRinkSummer, STARTER_PLACES } from '../assets/voxel/placesStarter';
+import { outdoorRinkSummer, STARTER_PLACES, underSnow } from '../assets/voxel/placesStarter';
 import { MOOD_PALETTES } from '../mood';
 
 const RINK = (summer: boolean): BoxPart[] => {
@@ -12,17 +12,17 @@ const RINK = (summer: boolean): BoxPart[] => {
   return summer ? outdoorRinkSummer(winter) : winter;
 };
 
-/** Starter steps of the community track (requirement v1.55 §7.6c): real places, small touches, summer looks. */
+/** Starter steps of the community track (requirement v1.55 §7.6c): real places, small touches, summer looks; courts under snow as on the island. */
 const STARTER_ROWS: [string, { label: string; tiles: [number, number]; build: () => BoxPart[] }[]][] = [
   ['Starter: real places', [
-    ...Object.entries(STARTER_PLACES).filter(([k]) => k.startsWith('real.')).map(([, v]) => ({ label: v.label, tiles: v.tiles, build: () => v.build(7) })),
-    { label: 'Tennis courts (reused)', tiles: [3, 2], build: () => tennisCourts(7) },
-    { label: 'Curling club (reused)', tiles: [3, 2], build: () => curlingClub(7) },
+    ...Object.entries(STARTER_PLACES).filter(([k]) => k.startsWith('real.')).map(([, v]) => ({ label: v.label, tiles: v.tiles, build: () => underSnow(v.build(7)) })),
+    { label: 'Tennis courts (reused)', tiles: [3, 2], build: () => underSnow(tennisCourts(7)) },
+    { label: 'Curling club (reused)', tiles: [3, 2], build: () => underSnow(curlingClub(7)) },
     { label: 'Outdoor rink (reused)', tiles: [3, 2], build: () => RINK(false) },
   ]],
-  ['Starter: small touches', Object.entries(STARTER_PLACES).filter(([k]) => k.startsWith('touch.')).map(([, v]) => ({ label: v.label, tiles: v.tiles, build: () => v.build(7) }))],
+  ['Starter: small touches', Object.entries(STARTER_PLACES).filter(([k]) => k.startsWith('touch.')).map(([, v]) => ({ label: v.label, tiles: v.tiles, build: () => underSnow(v.build(7)) }))],
   ['Starter: summer looks', [
-    ...Object.values(STARTER_PLACES).filter((v) => v.seasonal).map((v) => ({ label: `${v.label} (summer)`, tiles: v.tiles, build: () => v.build(7, true) })),
+    ...Object.values(STARTER_PLACES).filter((v) => v.seasonal).map((v) => ({ label: `${v.label} (summer)`, tiles: v.tiles, build: () => underSnow(v.build(7, true)) })),
     { label: 'Outdoor rink (summer)', tiles: [3, 2], build: () => RINK(true) },
   ]],
 ];

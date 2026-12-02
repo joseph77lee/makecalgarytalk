@@ -26,9 +26,10 @@ export interface BoxPart {
    * What the part is, for weather and time of day (requirement.md v1.40 §10.4): `roof` gets snow
    * when snow lies; `village-window` is a house window, lit at night on every house (v1.48 §7.2);
    * `water` is water a model draws itself (a landmark's lake): it takes the island's water colour,
-   * so it matches the real water next to it and turns icy with snow (v1.48 §7.6b).
+   * so it matches the real water next to it and turns icy with snow (v1.48 §7.6b); `ground` is a
+   * flat surface on the ground (a court, a field, its lines) that snow covers fully (v1.55 §7.6c).
    */
-  tag?: 'roof' | 'village-window' | 'water';
+  tag?: 'roof' | 'village-window' | 'water' | 'ground';
 }
 
 /** Box helper with the BOTTOM at y (easier to stack than centres). */

@@ -44,11 +44,11 @@ const SNOW_GROUND = '#eef3f9';
 /** Thin enough to be ground (a lawn or a terrace top), not a bush or leaves. */
 const GROUND_THICKNESS = 1.2 / 12;
 
-/** Snowy roofs (the roof colour shows only faintly through the snow) and snow on the models' own lawns. */
+/** Snowy roofs (the roof colour shows only faintly through the snow), snow on the models' own lawns and on courts and fields. */
 export function withSnow(parts: BoxPart[], snow: boolean): BoxPart[] {
   if (!snow) return parts;
   return parts.map((b) =>
-    b.tag === 'roof' ? { ...b, c: snowOver(b.c) } : b.layer === 'solid' && MODEL_GRASS.has(b.c) && b.s[1] <= GROUND_THICKNESS ? { ...b, c: SNOW_GROUND } : b,
+    b.tag === 'roof' ? { ...b, c: snowOver(b.c) } : b.tag === 'ground' ? { ...b, c: SNOW_GROUND } : b.layer === 'solid' && MODEL_GRASS.has(b.c) && b.s[1] <= GROUND_THICKNESS ? { ...b, c: SNOW_GROUND } : b,
   );
 }
 
