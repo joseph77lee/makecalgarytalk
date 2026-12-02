@@ -25,8 +25,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { box, type BoxPart } from '../assets/boxes';
 import { observationTower } from '../assets/voxel/uniqueLandmarksThree';
 import { BoxBatch } from '../scene/BoxBatch';
-import { Precipitation } from '../scene/Precipitation';
-import { precipitation, skyLook, windVector } from '../scene/sky';
+import { skyLook, windVector } from '../scene/sky';
 import type { IslandEnvironment } from '../types';
 import { useLiveWeather } from '../../weather';
 import { useHtmlPortal } from '../scene/htmlPortal';
@@ -1117,20 +1116,113 @@ function CloudLayer({ clouds, width, height, wind, cloudiness }: { clouds: Decor
   );
 }
 
-/** Rain or snow falling around the middle of the view. */
-function WeatherFall({ weather, wind }: { weather: IslandEnvironment['weather']; wind: { x: number; z: number } }) {
-  const g = useRef<Group>(null);
-  const controls = useThree((s) => s.controls) as unknown as { target: { x: number; z: number } } | null;
-  useFrame(() => {
-    if (g.current && controls) g.current.position.set(controls.target.x, 0, controls.target.z);
-  });
-  const p = precipitation(weather, false);
-  if (!p) return null;
-  return (
-    <group ref={g}>
-      <Precipitation kind={p.kind} count={p.count} radius={18} wind={wind} />
-    </group>
-  );
+/**
+ * The weather over the whole screen, whatever the zoom or where you drag: rain, snow or both
+ * falling slanted by the wind, wind streaks on windy days, lightning flashes in a storm and a haze
+ * in fog. A 2D layer over the map (a map shows a whole city, so the weather covers the whole view).
+ */
+function ScreenWeather({ weather, wind, night }: { weather: IslandEnvironment['weather']; wind: { x: number; z: number; strength: number }; night: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const rain = weather === 'rain' || weather === 'thunderstorm' || weather === 'mix';
+    const snow = weather === 'snow' || weather === 'mix';
+    const windy = wind.strength > 0.6;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    let W = 0, H = 0;
+    const resize = () => {
+      W = canvas.clientWidth;
+      H = canvas.clientHeight;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    // the wind pushes sideways on screen (east is to the right on this map)
+    const side = wind.x * 2.2;
+    const drops = Array.from({ length: rain ? (weather === 'thunderstorm' ? 320 : 240) : 0 }, () => ({ x: Math.random() * W, y: Math.random() * H, v: 9 + Math.random() * 6, l: 9 + Math.random() * 8 }));
+    const flakes = Array.from({ length: snow ? 170 : 0 }, () => ({ x: Math.random() * W, y: Math.random() * H, v: 0.6 + Math.random() * 0.9, r: 1.2 + Math.random() * 1.8, ph: Math.random() * 6.3 }));
+    const streaks = Array.from({ length: windy ? 9 : 0 }, () => ({ x: Math.random() * W, y: Math.random() * H, len: 60 + Math.random() * 90, v: 5 + Math.random() * 4 }));
+    let flash = 0;
+    let raf = 0;
+    let t = 0;
+    const frame = () => {
+      t += 1;
+      ctx.clearRect(0, 0, W, H);
+      if (weather === 'fog') {
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.35)';
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (rain) {
+        ctx.strokeStyle = night > 0.5 ? 'rgba(190, 205, 230, 0.45)' : 'rgba(120, 150, 190, 0.5)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        for (const d of drops) {
+          ctx.moveTo(d.x, d.y);
+          ctx.lineTo(d.x + side * 1.5, d.y + d.l);
+          d.y += d.v;
+          d.x += side;
+          if (d.y > H) {
+            d.y = -d.l;
+            d.x = Math.random() * W;
+          }
+          if (d.x > W) d.x -= W;
+          if (d.x < 0) d.x += W;
+        }
+        ctx.stroke();
+      }
+      if (snow) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        for (const f of flakes) {
+          ctx.beginPath();
+          ctx.arc(f.x + Math.sin(t * 0.03 + f.ph) * 6, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+          f.y += f.v;
+          f.x += side * 0.35;
+          if (f.y > H) {
+            f.y = -4;
+            f.x = Math.random() * W;
+          }
+          if (f.x > W) f.x -= W;
+          if (f.x < 0) f.x += W;
+        }
+      }
+      if (windy) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 1.4;
+        const dir = Math.sign(wind.x) || 1;
+        for (const s2 of streaks) {
+          ctx.beginPath();
+          ctx.moveTo(s2.x, s2.y);
+          ctx.quadraticCurveTo(s2.x + dir * s2.len * 0.5, s2.y - 6, s2.x + dir * s2.len, s2.y);
+          ctx.stroke();
+          s2.x += dir * s2.v;
+          if (s2.x > W + 150 || s2.x < -150) {
+            s2.x = dir > 0 ? -s2.len : W + s2.len;
+            s2.y = Math.random() * H;
+          }
+        }
+      }
+      if (weather === 'thunderstorm') {
+        if (flash <= 0 && Math.random() < 0.004) flash = 1;
+        if (flash > 0) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${flash * 0.55})`;
+          ctx.fillRect(0, 0, W, H);
+          flash -= 0.08;
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+    };
+  }, [weather, wind.x, wind.strength, night]);
+  return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" />;
 }
 
 export function WorldMap3dDraft() {
@@ -1244,7 +1336,6 @@ export function WorldMap3dDraft() {
           <Instances geometry={GEO.cube} items={decor.walls} />
           <Instances geometry={GEO.roof} items={decor.roofs} />
           <CloudLayer clouds={decor.clouds} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
-          <WeatherFall weather={env.weather} wind={wind} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} grass={pal.land.open} />}
           {/* the Calgary Tower is downtown's signature landmark: it stands at level 4 (as on the island) */}
           {dnc >= 0 && (LIVED['DNC']?.[0] ?? 0) >= 4 && (
@@ -1259,6 +1350,7 @@ export function WorldMap3dDraft() {
           <Fps />
         </Canvas>
       )}
+      <ScreenWeather weather={env.weather} wind={wind} night={look.nightness} />
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-3">
         <div className="pointer-events-auto flex-1 rounded-full bg-white/95 px-4 py-2.5 text-sm text-slate-400 shadow-md">🔎 Find a community</div>
         <span className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-white/95 shadow-md">🏆</span>
