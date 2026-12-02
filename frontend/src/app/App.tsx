@@ -20,6 +20,7 @@ import { guideDone } from './guideDone';
 import { hintsFor } from './hints';
 import {
   AssetGallery,
+  WorldMap3dDraft,
   PicturePrinter,
   IslandDevPanel,
   IslandHud,
@@ -44,6 +45,8 @@ const adminMode = params.has('admin');
 const galleryMode = params.has('gallery');
 /** Dev only: the draft World Map look (2026-12-02). */
 const mapDraftMode = import.meta.env.DEV && params.has('mapdraft');
+/** Dev only: the 3D voxel World Map draft (2026-12-02). */
+const map3dMode = import.meta.env.DEV && params.has('map3d');
 /** `?pictures` (dev server only) prints the build map's static pictures. */
 const picturesMode = import.meta.env.DEV && params.has('pictures');
 
@@ -52,6 +55,7 @@ export function App() {
   useEffect(() => installSound(), []);
   if (galleryMode) return <AssetGallery />;
   if (mapDraftMode) return <WorldMapDraft />;
+  if (map3dMode) return <WorldMap3dDraft />;
   if (picturesMode) return <PicturePrinter />;
   return mockMode ? <MockApp /> : <IdentityGate />;
 }
