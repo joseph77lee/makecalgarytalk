@@ -94,8 +94,6 @@ const SOIL_DARK = new Color('#8a6040');
 const WATER = '#4fa9e8';
 const ROOFS = ['#f4978e', '#b8a9e8', '#8ec5ea', '#f6d37a', '#f2a6c8'];
 const BEVEL = 0.06;
-/** Html distanceFactor for names: about 1 / the starting zoom, so names are 12 px there. */
-const NAME_SCALE = typeof window !== 'undefined' ? 30 / window.innerWidth : 0.08;
 
 function hash(s: string, salt = 0): number {
   let h = 2166136261 ^ salt;
@@ -605,14 +603,57 @@ function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z:
   );
 }
 
+/** A long name on two lines (split at the space nearest the middle). */
+function nameLines(name: string): string[] {
+  if (name.length <= 14) return [name];
+  const mid = name.length / 2;
+  let best = -1;
+  for (let i = 0; i < name.length; i++) if ((name[i] === ' ' || name[i] === '/') && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return best < 0 ? [name] : [name.slice(0, best + (name[best] === '/' ? 1 : 0)), name.slice(best + 1)];
+}
+
 /**
- * Every community's name, fixed at the middle of its land (its label point) and sized with the map
- * like a name printed on the ground: bigger as you zoom in, smaller as you zoom out, never popping
- * in or out. My community's tag and the picked community's pin.
+ * Which names fit at this zoom, as map apps do: names keep one size; they are placed in order of
+ * priority (the picked community, then bigger communities first) and a name that would overlap
+ * one already placed is left out. Zooming in makes room, so smaller communities' names appear;
+ * zooming out hides them first. Panning changes nothing (only the zoom matters).
  */
-function Pins({ shapes, extra, tops, picked, onPick }: { shapes: Shapes; extra: Extra; tops: number[]; picked: number | null; onPick: (k: number) => void }) {
+function fittingNames(shapes: Shapes, tops: number[], areas: number[], zoom: number, first: number | null): Set<number> {
+  // screen offsets (px) on this camera: across = x · zoom; down = (70 z − 90 y) / 114 · zoom
+  const order = shapes.communities.map((_, k) => k).filter((k) => shapes.communities[k]!.code !== MINE);
+  order.sort((a, b) => (a === first ? -1 : b === first ? 1 : areas[b]! - areas[a]!));
+  const placed: [number, number, number, number][] = [];
+  const shown = new Set<number>();
+  // my community's tag takes its own room first
+  const mineK = shapes.communities.findIndex((c) => c.code === MINE);
+  const rectOf = (k: number, w: number, h: number): [number, number, number, number] => {
+    const c = shapes.communities[k]!;
+    const x = (c.label[0] / U) * zoom;
+    const y = ((70 * (c.label[1] / U) - 90 * (tops[k]! + 0.35)) / 114) * zoom;
+    return [x - w / 2 - 4, y - h / 2 - 3, x + w / 2 + 4, y + h / 2 + 3];
+  };
+  if (mineK >= 0) placed.push(rectOf(mineK, shapes.communities[mineK]!.name.length * 7 + 30, 20));
+  for (const k of order) {
+    const lines = nameLines(shapes.communities[k]!.name);
+    const r = rectOf(k, Math.max(...lines.map((l) => l.length)) * 7, lines.length * 14);
+    if (placed.some((p) => r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1])) continue;
+    placed.push(r);
+    shown.add(k);
+  }
+  return shown;
+}
+
+/**
+ * Community names at the middle of their land, one size at every zoom; only the names that fit
+ * show (fittingNames), fading in and out. My community's tag and the picked community's pin.
+ */
+function Pins({ shapes, extra, tops, zoom, picked, onPick }: { shapes: Shapes; extra: Extra; tops: number[]; zoom: number; picked: number | null; onPick: (k: number) => void }) {
   const portal = useHtmlPortal();
-  const nameStyle = 'whitespace-nowrap font-extrabold text-slate-800 [text-shadow:0_0_2px_#fff,0_0_3px_#fff,0_1px_3px_rgba(255,255,255,0.9)]';
+  const nameStyle = 'whitespace-nowrap text-center font-extrabold leading-[14px] text-slate-800 [text-shadow:0_0_2px_#fff,0_0_3px_#fff,0_1px_3px_rgba(255,255,255,0.9)]';
+  const areas = useMemo(() => shapes.communities.map((c) => c.rings.reduce((a, r) => a + ringArea(r), 0)), [shapes]);
+  // recomputed only in steps of zoom (about 12 %), never while panning
+  const step = Math.round(Math.log(zoom) / Math.log(1.12));
+  const shown = useMemo(() => fittingNames(shapes, tops, areas, Math.pow(1.12, step), picked), [shapes, tops, areas, step, picked]);
   const named = shapes.communities.map((c, k) => ({ c, k })).filter(({ c }) => c.code !== MINE);
   const pickedC = picked !== null ? shapes.communities[picked] : undefined;
   const status = pickedC ? LIVED[pickedC.code] : undefined;
@@ -620,9 +661,14 @@ function Pins({ shapes, extra, tops, picked, onPick }: { shapes: Shapes; extra: 
   return (
     <>
       {named.map(({ c, k }) => (
-        // distanceFactor: with this camera the name scales with the zoom (12 px at the starting zoom)
-        <Html key={`n-${c.code}`} portal={portal} position={[c.label[0] / U, tops[k]! + 0.35, c.label[1] / U]} center distanceFactor={NAME_SCALE} zIndexRange={[16, 10]} style={{ pointerEvents: 'none' }}>
-          <span className={`text-[12px] ${nameStyle}`}>{c.name}</span>
+        <Html key={`n-${c.code}`} portal={portal} position={[c.label[0] / U, tops[k]! + 0.35, c.label[1] / U]} center zIndexRange={[16, 10]} style={{ pointerEvents: 'none' }}>
+          <span className={`block text-[12px] transition-opacity duration-200 ${nameStyle}`} style={{ opacity: shown.has(k) ? 1 : 0 }}>
+            {nameLines(c.name).map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))}
+          </span>
         </Html>
       ))}
       {mineK >= 0 && picked !== mineK && (
@@ -866,7 +912,7 @@ export function WorldMap3dDraft() {
             </group>
           )}
           <Ctrain shapes={shapes} heightAt={heightAt} />
-          <Pins shapes={shapes} extra={extra} tops={world.tops} picked={pickedK} onPick={pickCommunity} />
+          <Pins shapes={shapes} extra={extra} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
           <CameraRig apiRef={api} onView={setView} start={startView} />
           <Fps />
         </Canvas>
