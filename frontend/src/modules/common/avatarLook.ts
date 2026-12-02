@@ -4,7 +4,7 @@
  * avatar / island renderer (draws it). The server checks the same ranges.
  */
 export interface AvatarLook {
-  /** 0 adult, 1 child, 2 elder */
+  /** 0 adult; always 0 when saved since v1.56 (no age choice); 1 child, 2 elder only in older looks */
   age: number;
   /** 0–5, light to deep */
   skin: number;
@@ -35,24 +35,26 @@ export function isAvatarLook(v: unknown): v is AvatarLook {
   return !(o.age === AGE_CHILD && o.beard);
 }
 
-/** The same look with the rules applied (no beard for children). */
+/**
+ * The same look with the rules applied: the player's villager has no age choice and is always
+ * saved grown-up (requirement.md v1.56 §10.2), which also keeps the server's "no beard for
+ * children" check satisfied for looks saved earlier as a child.
+ */
 export function fixLook(look: AvatarLook): AvatarLook {
-  return look.age === AGE_CHILD && look.beard ? { ...look, beard: false } : look;
+  return look.age === AGE_ADULT ? look : { ...look, age: AGE_ADULT };
 }
 
-/** A random look to start from (the 🎲 shuffle): mostly adults; elders usually grey. */
+/** A random look to start from (the 🎲 shuffle): grown-up (v1.56), now and then grey-haired. */
 export function randomLook(rand: () => number = Math.random): AvatarLook {
   const int = (n: number) => Math.min(n - 1, Math.floor(rand() * n));
-  const a = rand();
-  const age = a < 0.7 ? AGE_ADULT : a < 0.85 ? AGE_CHILD : AGE_ELDER;
-  const hair_colour = age === AGE_ELDER && rand() < 0.8 ? FIRST_GREY + int(3) : int(FIRST_GREY);
+  const hair_colour = rand() < 0.1 ? FIRST_GREY + int(3) : int(FIRST_GREY);
   return fixLook({
-    age,
+    age: AGE_ADULT,
     skin: int(LOOK_MAX.skin + 1),
     hair: int(LOOK_MAX.hair + 1),
     hair_colour,
     skirt: rand() < 0.35,
-    beard: age !== AGE_CHILD && rand() < 0.2,
-    glasses: rand() < (age === AGE_ELDER ? 0.5 : 0.15),
+    beard: rand() < 0.2,
+    glasses: rand() < 0.2,
   });
 }

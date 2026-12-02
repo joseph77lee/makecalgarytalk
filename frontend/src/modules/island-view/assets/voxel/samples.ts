@@ -382,9 +382,9 @@ const LOOK_BOTTOM = '#3b4260';
 
 /** The person drawn from a look the player chose (no coat or hat: those are earned later). */
 export function personLookFrom(look: AvatarLook, shirt: string): PersonLook {
-  const age = LOOK_AGES[look.age] ?? 'adult';
+  // no age choice for the player's villager (v1.56): drawn grown-up, whatever an old look saved
   return {
-    age,
+    age: 'adult',
     skin: SKIN_TONES[look.skin] ?? SKIN_TONES[0],
     hair: LOOK_HAIR_COLOURS[look.hair_colour] ?? HAIR[0],
     style: LOOK_HAIR_STYLES[look.hair] ?? 'short',
@@ -394,7 +394,7 @@ export function personLookFrom(look: AvatarLook, shirt: string): PersonLook {
     coat: false,
     hat: 'none',
     glasses: look.glasses,
-    beard: look.beard && age !== 'child',
+    beard: look.beard,
     scarf: SCARF_COLOURS[look.hair_colour % SCARF_COLOURS.length],
   };
 }
@@ -403,7 +403,7 @@ export function personLookFrom(look: AvatarLook, shirt: string): PersonLook {
 export function avatarLookFromSeed(seed: number): AvatarLook {
   const p = personLook(seed);
   return {
-    age: LOOK_AGES.indexOf(p.age),
+    age: LOOK_AGES.indexOf('adult'),
     skin: Math.max(0, (SKIN_TONES as readonly string[]).indexOf(p.skin)),
     hair: Math.max(0, LOOK_HAIR_STYLES.indexOf(p.style)),
     hair_colour: Math.max(0, LOOK_HAIR_COLOURS.indexOf(p.hair)),

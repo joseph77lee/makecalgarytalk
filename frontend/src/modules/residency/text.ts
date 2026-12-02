@@ -40,7 +40,7 @@ export function progressText(s: ServerResidency): string | null {
   const left = daysLeft(c);
   const more = left === 1 ? '1 more day' : `${left} more days`;
   if (s.status === 'moving' && s.move) return `${c.name}: day ${c.days ?? 0} of ${c.needed}. Open the game there on ${more} by ${formatDay(s.move.last_day)}.`;
-  return `${c.name}: day ${c.days ?? 0} of ${c.needed}. Open the game at home on ${more} within a week.`;
+  return `${c.name}: day ${c.days ?? 0} of ${c.needed}. Check in from ${c.name} on ${more} within a week.`;
 }
 
 /** What verification brings (§6.3), shown on the verify sheet. */

@@ -20,9 +20,12 @@ describe('villager look (requirement.md v1.52 §10.2)', () => {
     expect(isAvatarLook(null)).toBe(false);
     expect(isAvatarLook([])).toBe(false);
   });
-  it('choosing Child takes the beard off', () => {
-    expect(fixLook({ ...look, age: AGE_CHILD, beard: true }).beard).toBe(false);
-    expect(fixLook({ ...look, beard: true }).beard).toBe(true);
+  it('saves every look grown-up: no age choice (v1.56), and an old child look may now have a beard', () => {
+    expect(fixLook({ ...look, age: AGE_CHILD, beard: true })).toEqual({ ...look, age: 0, beard: true });
+    expect(fixLook({ ...look, age: AGE_ELDER, hair_colour: 8 })).toEqual({ ...look, age: 0, hair_colour: 8 });
+    expect(isAvatarLook(fixLook({ ...look, age: AGE_CHILD, beard: true }))).toBe(true);
+    const same = { ...look, beard: true };
+    expect(fixLook(same)).toBe(same);
   });
   it('the shuffle always gives a valid look and uses every part', () => {
     let seed = 7;
@@ -33,18 +36,19 @@ describe('villager look (requirement.md v1.52 §10.2)', () => {
       expect(isAvatarLook(l)).toBe(true);
       for (const k of Object.keys(seen) as (keyof typeof seen)[]) seen[k].add(l[k]);
     }
-    expect(seen.age.size).toBe(3);
+    expect([...seen.age]).toEqual([0]);
     expect(seen.skin.size).toBe(6);
     expect(seen.hair.size).toBe(7);
     expect(seen.hair_colour.size).toBe(10);
   });
-  it('the shuffle is mostly adults, and elders are usually grey', () => {
+  it('the shuffle is grown-up and only now and then grey-haired', () => {
     let seed = 11;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const looks = Array.from({ length: 3000 }, () => randomLook(rand));
-    expect(looks.filter((l) => l.age === 0).length / looks.length).toBeGreaterThan(0.6);
-    const elders = looks.filter((l) => l.age === AGE_ELDER);
-    expect(elders.filter((l) => l.hair_colour >= FIRST_GREY).length / elders.length).toBeGreaterThan(0.7);
+    expect(looks.every((l) => l.age === 0)).toBe(true);
+    const grey = looks.filter((l) => l.hair_colour >= FIRST_GREY).length / looks.length;
+    expect(grey).toBeGreaterThan(0.05);
+    expect(grey).toBeLessThan(0.15);
     // and even a rand() of exactly 0.999… stays in range
     expect(isAvatarLook(randomLook(() => 0.9999999))).toBe(true);
   });
