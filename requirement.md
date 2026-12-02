@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v1.55 |
+| Document version | v1.56 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-01 |
+| Last updated | 2026-12-02 |
 | Status | Initial draft for starting MVP development |
 
 ---
@@ -444,7 +444,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 - Camera gently follows the avatar
 - **Action buttons stay at the bottom**: pressing an action makes the avatar run to the related spot (e.g. construction site) and perform it. Walking up and tapping the spot directly is also allowed (Art Pass polish)
 - Tap a place to see info (e.g. Welcome sign → attendance and its leaderboard (7.6d), Community Hall → newspaper); other houses do nothing when tapped (7.2)
-- **MVP: the player chooses their own villager's look** from the profile button (the first visit starts with a random look, 5.1; changeable any time): **age** (adult, child, elder), **skin tone** (6), **hair style** (short, long, bun, curly, ponytail, bald, headscarf), **hair colour** (including greys), **trousers or skirt**, **beard** (not for children), **glasses**, and the **shirt colour**. Parts, not labels: no "race" or "gender" buttons, so anyone can look like themselves. The form opens filled with a random look and a 🎲 button shuffles it, so "Continue" works at once; every part can be changed on its own. The look is stored with the profile (checked on the server) and stays when the nickname changes; mini villagers stay random. More customization (hats, accessories, emotes) is earned through ranks (13.3, Phase 2), never by chance draws
+- **MVP: the player chooses their own villager's look** from the profile button (the first visit starts with a random look, 5.1; changeable any time): **skin tone** (6), **hair style** (short, long, bun, curly, ponytail, bald, headscarf), **hair colour** (including greys), **trousers or skirt**, **beard**, **glasses**, and the **shirt colour**. Parts, not labels: no "race" or "gender" buttons, so anyone can look like themselves. The form opens filled with a random look and a 🎲 button shuffles it, so "Continue" works at once; every part can be changed on its own. The look is stored with the profile (checked on the server) and stays when the nickname changes; mini villagers stay random. The player's villager has no age choice: it is always drawn grown-up (operator decision 2026-12-02; looks saved earlier with another age are drawn grown-up too). More customization (hats, accessories, emotes) is earned through ranks (13.3, Phase 2), never by chance draws
 - Movement is driven by **destination events** ("avatar X moves to tile (5,7)"), not per-frame positions, so the same events can be broadcast for real-time presence later (22.3)
 
 ### 10.3 Other residents' avatars (asynchronous)
@@ -674,7 +674,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 - **Isometric orthographic view**, turnable all the way round (10.1): every house, place and landmark is **finished on all sides** (windows, doors, details), not only the sides the default angle shows
 - **One pastel palette** for everything (roofs and walls picked per house)
 - **A grown community looks varied, never patterned**: many house designs per house type (shapes may take ideas from free model catalogues such as Polyfork, redrawn in voxels), per-house roof and wall colours, mirrored plans, a mix of sizes by community type; new designs keep the **volume of the existing voxel models** (same footprint and height class, checked by tests)
-- **People look like Calgary**: adults, children and elders, many skin tones, hair styles (headscarves included) and clothes
+- **People look like Calgary**: the mini villagers are adults, children and elders (the player's own villager has no age choice, 10.2), many skin tones, hair styles (headscarves included) and clothes
 - Weather and time apply to every model (10.4): snow settles on roofs, windows light at night, crowns sway in the wind
 - Light from the sun's real direction (10.4), gentle ambient light, no harsh contrast
 - Small, cute characters with HTML speech bubbles and name labels

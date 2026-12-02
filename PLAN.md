@@ -5,7 +5,7 @@
 | Plan version | v2.14 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-01 |
-| Based on | `requirement.md` v1.55 |
+| Based on | `requirement.md` v1.56 |
 | Current module | M29 Neighbourhood Start 🟨 Ready for playtest, then M16 Deploy & Playtest |
 
 ---
@@ -759,6 +759,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Decisions:** a starter step's key is `<model>@<CODE>` (one row per community; `modelKey()` gives the model); the rows come from `supabase/data/starter_steps.py`, read by both the seed and the island plan generator, so regenerate both together. `ensure_tree` opens starters 3 at a time and the Hall only when all 5 are built. Tutorial helps use energy slots 4–6 (`energy_used` counts slots 1–3 only). "Linked" = not anonymous and a Google identity or a confirmed, non-disposable email (`identity.account_linked`). Ice follows the server's Calgary day (Dec–Feb, `iceSeason`); previews and printed pictures always show the winter look.
   - **Deviations:** none from v1.55. The first land stage grew to 120 tiles (agreed) because 64 tiles could not hold the starter steps.
   - **Not tested:** real Google OAuth and real SMTP email (M16); the monthly board reset and last month's top 3 on screen (DB tests only); summer looks on a live island (gallery and unit tests only, it is December); the Hall built by linked Verified Residents and the Founding badge on screen (DB tests only); real phone touch and GPS; phone frame rate on the bigger first land.
+  - **Playtest changes (2026-12-02):** the action bar shows a "›" edge when more cards are to the right; separate switches for building labels and speech bubbles; speech bubbles float above the speaker at every zoom; requirement v1.56: no age choice for the player's villager (always drawn grown-up; mini villagers keep children and elders).
   - **Waiting for the operator:** the five sample communities' starter steps (Mahogany, Varsity, Bowness, Beltline, Auburn Bay) — data check item above.
   - **Gotchas:** local Auth has `enable_confirmations = true` (production must match, `docs/launch.md`); `VITE_EMAIL_LINKING` turns the email form on; after changing a place model, reprint pictures with `?pictures` and do not edit files during the run. Construction progress bars at 0 % look like empty white pills from far away.
   - **Follow-ups:** the starter checklist (note above M16); M16 operator steps (Google OAuth, SMTP, Confirm email).
