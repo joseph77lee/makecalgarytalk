@@ -9,7 +9,7 @@ import type { ObjectOf } from '../layout';
 import type { ItemsProps } from './BoxAsset';
 import { villagerPersonality } from './villagerPersonality';
 import { useIslandUi } from '../uiStore';
-import { SpeechBubbleLabel } from '../scene/Labels';
+import { BubbleAbove, SpeechBubbleLabel } from '../scene/Labels';
 import { VoxelPerson, type PersonMotion } from './VoxelPerson';
 import { BUBBLE_Z } from '../scene/labelText';
 import { useHtmlPortal } from '../scene/htmlPortal';
@@ -115,7 +115,9 @@ function MiniVillager({ index, startTile, colorIndex }: { index: number; startTi
         <VoxelPerson seed={index * 7 + 3} shirt={ACCENTS[colorIndex % ACCENTS.length]} motion={motion} headTilt={headTilt} />
       </group>
       {bubble && (
-        <Html portal={portal} position={[0, 0.85, 0]} center zIndexRange={BUBBLE_Z} style={{ pointerEvents: onBubbleTap ? 'auto' : 'none' }}>
+        // anchored just above the head (PERSON_SCALE × 11.3 voxels ≈ 0.68), lifted by its tail
+        <Html portal={portal} position={[0, 0.72, 0]} zIndexRange={BUBBLE_Z} style={{ pointerEvents: onBubbleTap ? 'auto' : 'none' }}>
+          <BubbleAbove>
           {onBubbleTap ? (
             <button type="button" onClick={onBubbleTap} aria-label={`Open in Community News: ${bubble}`} className="block cursor-pointer">
               <SpeechBubbleLabel text={bubble} />
@@ -123,6 +125,7 @@ function MiniVillager({ index, startTile, colorIndex }: { index: number; startTi
           ) : (
             <SpeechBubbleLabel text={bubble} />
           )}
+          </BubbleAbove>
         </Html>
       )}
     </group>

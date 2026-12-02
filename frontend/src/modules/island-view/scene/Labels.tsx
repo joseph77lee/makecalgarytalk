@@ -10,13 +10,22 @@ import { BUBBLE_Z, LABEL_Z, remainingText } from './labelText';
 
 /** HTML overlays (crisp text, any language) positioned over 3D objects (requirement.md §10.1). */
 
-function Overlay({ x, y, z, children, front = false }: { x: number; y: number; z: number; children: ReactNode; front?: boolean }) {
+function Overlay({ x, y, z, children, front = false, above = false }: { x: number; y: number; z: number; children: ReactNode; front?: boolean; above?: boolean }) {
   const portal = useHtmlPortal();
   return (
-    <Html portal={portal} position={[x, y, z]} center zIndexRange={front ? BUBBLE_Z : LABEL_Z} style={{ pointerEvents: 'none' }}>
-      {children}
+    <Html portal={portal} position={[x, y, z]} center={!above} zIndexRange={front ? BUBBLE_Z : LABEL_Z} style={{ pointerEvents: 'none' }}>
+      {above ? <BubbleAbove>{children}</BubbleAbove> : children}
     </Html>
   );
+}
+
+/**
+ * Lifts a speech bubble so its tail ends a few pixels above the anchor (the speaker's head). The
+ * bubble keeps its screen size at every zoom, so centring it on the head would cover a far-away
+ * speaker; anchored by its tail it always floats above them.
+ */
+export function BubbleAbove({ children }: { children: ReactNode }) {
+  return <div style={{ transform: 'translate(-50%, calc(-100% - 8px))' }}>{children}</div>;
 }
 
 export function SpeechBubbleLabel({ text }: { text: string }) {
@@ -141,7 +150,7 @@ export function IslandLabels({ objects, houseBubbles, communityName, selectedHou
             if (o.houseId === selectedHouseId) return null;
             return [
               showBubbles && bubble && (
-                <Overlay key={`${o.id}:bubble`} x={o.x} y={o.height + 0.75} z={o.z} front>
+                <Overlay key={`${o.id}:bubble`} x={o.x} y={o.height + 0.35} z={o.z} front above>
                   <SpeechBubbleLabel text={bubble} />
                 </Overlay>
               ),
