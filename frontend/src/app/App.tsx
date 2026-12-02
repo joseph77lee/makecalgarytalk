@@ -28,6 +28,7 @@ import {
   requestLookAt,
   celebrateNewBuilding,
   iceSeason,
+  migrationSeason,
   useMockCommunityStore,
   type CommunityViewState,
   type IslandPlan,
@@ -197,6 +198,7 @@ function LiveApp() {
               state={view}
               communityId={server.community.id}
               ice={iceSeason(server.calgary_day)}
+              migration={migrationSeason(server.calgary_day)}
               showAvatar={!!server.me}
               hints={(hasPosts) =>
                 hintsFor({
@@ -501,6 +503,7 @@ function Island({
   communityId = null,
   hints,
   ice,
+  migration,
 }: {
   plan: IslandPlan;
   state: CommunityViewState;
@@ -513,6 +516,8 @@ function Island({
   onBuildingTap?: (key: string) => void;
   /** Rinks frozen today (from the server's Calgary day, v1.55 §7.6c). */
   ice?: boolean;
+  /** Spring or fall migration today (geese may fly over, v1.58 §7.3). */
+  migration?: boolean;
 }) {
   const profile = useIdentity((s) => s.profile);
   const postBubbles = useTodayPostBubbles(communityId);
@@ -530,6 +535,7 @@ function Island({
       postBubbles={postBubbles}
       hints={stableHints}
       ice={ice}
+      migration={migration}
       onPostTap={communityId ? () => void useNews.getState().show(communityId) : undefined}
     >
       {showAvatar && <Avatar nickname={profile?.nickname ?? 'You'} shirtColor={shirtColor(profile?.shirt)} look={profile?.look ?? null} />}

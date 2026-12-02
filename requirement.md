@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v1.57 |
+| Document version | v1.58 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-02 |
 | Status | Initial draft for starting MVP development |
@@ -196,15 +196,18 @@ Goal: moving never punishes the person who moves or the residents who stay.
 - **Count: natural and random**, chosen on the device for each visit and **scaled by the size of the walkable land**: the smallest islands have 0–1, the largest up to 20 (20.3a); fewer at night (about 40 %) and in rain or snow (about half). Not based on player counts or activity. There is always one villager per real story to tell (today's action replay, local posts, a hint), so a tiny island still shows them
 - Behaviour follows the time and weather (strolling, resting, cheering when someone helps), each with its own pace (10.1)
 - **Action replay**: mini villagers replay real actions residents took today, with a system speech bubble
+- **One speech bubble at a time on the whole island** (operator decision 2026-12-02): local posts, today's action replay (only the newest 3) and hint bubbles take turns in that order, each shown for about 5 seconds with a quiet gap of about 12 seconds before the next
   - e.g. a mini villager shovels snow with "Sarah cleared the snow"
   - Always based on real records (nothing fake)
-- **Local posts**: walking mini villagers carry residents' posts that are still visible (14, 7 days), picked at random, as speech bubbles: "💬 <nickname>: <first ~40 characters>…" with the kind icon, credited to the writer so the villager never looks like the author. **Never Safety posts**; hidden, reported (for me) and deleted posts drop out (same server function as the newspaper). At most 2 post bubbles at a time, taking turns; tapping one opens the post in Community News
+- **Local posts**: walking mini villagers carry residents' posts that are still visible (14, 7 days), picked at random, as speech bubbles: "💬 <nickname>: <first ~40 characters>…" with the kind icon, credited to the writer so the villager never looks like the author. **Never Safety posts**; hidden, reported (for me) and deleted posts drop out (same server function as the newspaper). Tapping one opens the post in Community News
 - **Hint bubbles** (operator decision 2026-12-01): a mini villager sometimes says a short hint about the player's next step, mostly before the Community Hall is built and on days without posts. One plain sentence of about ten words, **no emoji**, saying what to do and what it brings, e.g. "Check in from <my community> on 3 days to become a resident!" (the community's name, e.g. "Check in from Mahogany…"), "Residents can build our Community Hall.", "Once the Hall is built, we can post neighbourhood news!", "Link your account to help build the Hall!", "Our basketball court will be ready tomorrow!"
   - Picked for the player's state: not verified → verification; verified without a linked account → linking (6.1); both → building the Hall together; never a hint for something already done
   - Starter hints, each only while it is not done (operator decision 2026-12-02): "Tap your face at the top to change how you look." (never saved the look form), "Tap the Welcome sign once a day to climb the board." (not checked in today), "Open the map to help other neighbourhoods too!" (never helped another community)
-  - One hint bubble at a time, taking turns with post bubbles; drawn in a hint style without a nickname, so it never looks like a player said it
+  - Hints take turns with the other bubbles (below); drawn in a hint style without a nickname, so it never looks like a player said it
   - The hint texts are data (English, editable by the operator)
 - **Wildlife** (jackrabbits, deer, Canada geese, rarely a cougar) **depends on where the community is**: downtown and inner-city communities rarely see wild animals (an occasional jackrabbit), communities near the city edge often do (measured by the distance of the community from the city centre); small islands get fewer animals. Deer and cougars need a park, hill, creek or water nearby; geese need water
+- **Birds over the island** (operator decision 2026-12-02): now and then a few birds cross the sky, at most one kind per visit and often none, so communities do not all look the same: black-billed magpies anywhere, ring-billed gulls only over big water (lakes and the rivers), Canada geese in a V only in the spring and fall migration (March–May, September–November, from the server's Calgary day), each passing every one to three minutes on a path picked at random each time (straight across, a long curve, or circling over the island before flying on). Geese on the ground by water are rare (one at most)
+- **Planes** (operator decision 2026-12-02): often over communities near YYC's take-off and landing lines (the extended runway centrelines, within about 4 km past the runway ends), now and then a little further out (up to 12 km), and only rarely anywhere else; the first plane of a visit comes at a random moment, not as the island opens
 
 ### 7.4 Community development (Vitality is internal)
 - **Players see their community's development, not an activity score** (operator decision 2026-11-24): the **development level 0–4** from the build map (7.6; the same level as the World Map, 9) is shown next to the community name, e.g. "Mahogany · Lv 2": **1** Welcome sign built, **2** the first persona place built, **3** Community hall built, **4** the signature landmark built. It never goes down; development means new places (7.6) and, later, things to do inside them (22.3)

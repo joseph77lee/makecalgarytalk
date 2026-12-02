@@ -521,6 +521,38 @@ export function birdWing(): BoxPart[] {
 }
 
 /**
+ * Black-billed magpie (Calgary's everyday bird, v1.58 §7.3), facing +x: black head and back, a
+ * white belly, a long dark tail with a blue-green sheen.
+ */
+export function magpieBody(): BoxPart[] {
+  return [
+    vb(-1, 0, -0.55, 1, 1.1, 0.55, '#1f2328'),
+    vb(-0.6, -0.05, -0.5, 0.8, 0.5, 0.5, '#f4f4f2'),
+    vb(1, 0.35, -0.42, 1.8, 1.15, 0.42, '#1f2328'),
+    vb(1.8, 0.55, -0.12, 2.3, 0.8, 0.12, '#2a2d33'),
+    vb(-3.6, 0.45, -0.3, -1, 0.8, 0.3, '#24504f'),
+  ];
+}
+/** A magpie wing: black with a white patch near the body. */
+export function magpieWing(): BoxPart[] {
+  return [vb(-0.6, 0.6, 0, 0.8, 0.9, 0.9, '#f4f4f2'), vb(-0.6, 0.6, 0.9, 0.8, 0.9, 2.6, '#1f2328')];
+}
+
+/** Ring-billed gull (big lakes and the rivers, v1.58 §7.3), facing +x: white with a yellow bill. */
+export function gullBody(): BoxPart[] {
+  return [
+    vb(-1.4, 0, -0.6, 1.2, 1.1, 0.6, '#fbfbf8'),
+    vb(1.2, 0.35, -0.45, 2.1, 1.2, 0.45, '#fbfbf8'),
+    vb(2.1, 0.55, -0.12, 2.8, 0.8, 0.12, '#f2c94c'),
+    vb(-2.2, 0.3, -0.4, -1.4, 0.8, 0.4, '#e9ecef'),
+  ];
+}
+/** A gull wing: pale grey, long and narrow, with black tips. */
+export function gullWing(): BoxPart[] {
+  return [vb(-0.7, 0.7, 0, 0.9, 0.95, 3, '#b9c1c9'), vb(-0.7, 0.7, 3, 0.5, 0.95, 3.9, '#2b2d31')];
+}
+
+/**
  * Hot-air balloon like the reference (docs/references/reference-ballon.png): a round voxel envelope
  * in a patchwork of colours (only the shell voxels are drawn), narrowing into a neck over a wicker
  * basket, with a cloth banner hanging below (about 3 tiles tall).

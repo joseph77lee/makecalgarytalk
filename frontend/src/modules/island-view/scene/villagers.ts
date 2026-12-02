@@ -31,14 +31,3 @@ export function seededRandom(seed: number): () => number {
     return s / 2147483647;
   };
 }
-
-/**
- * Which posts ride on which free villagers at turn `tick` (§7.3): at most `max` at once, taking
- * turns so every post comes round, and the villagers carrying them change too.
- */
-export function pickPostBubbles<T>(posts: T[], villagers: number, busy: Set<number>, tick: number, max: number): { villager: number; post: T }[] {
-  if (posts.length === 0 || villagers === 0) return [];
-  const free = Array.from({ length: villagers }, (_, i) => (i + tick) % villagers).filter((i) => !busy.has(i));
-  const showing = Math.min(max, posts.length, free.length);
-  return Array.from({ length: showing }, (_, k) => ({ villager: free[k], post: posts[(tick * showing + k) % posts.length] }));
-}
