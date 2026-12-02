@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatCountdown, msUntil, useNow } from '../common';
 import { energyShown } from './actionQueue';
 import { useDailyActions } from './liveStore';
@@ -15,6 +16,19 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
   const act = useDailyActions((s) => s.act);
   const actTutorial = useDailyActions((s) => s.actTutorial);
   const now = useNow(30_000);
+  // More cards to the right: the edge fades and a "›" shows until the row is scrolled to its end.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const updateMore = useCallback(() => {
+    const row = rowRef.current;
+    setMore(!!row && row.scrollLeft + row.clientWidth < row.scrollWidth - 4);
+  }, []);
+  const cardCount = server?.projects.length ?? 0;
+  useEffect(() => {
+    updateMore();
+    window.addEventListener('resize', updateMore);
+    return () => window.removeEventListener('resize', updateMore);
+  }, [cardCount, updateMore]);
   if (!server || !queue) return null;
 
   const energy = energyShown(queue);
@@ -73,8 +87,10 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
             {energy > 0 ? (viewOnly ? `Help ${server.community.name}` : 'Tap a project to help') : `New energy in ${resetIn}`}
           </span>
         </div>
-        {/* up to 5 constructions (3 starter steps + one per other track): swipe sideways for more */}
-        <div className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label="Constructions">
+        {/* up to 5 constructions (3 starter steps + one per other track): with more than 3 the 4th card
+            peeks in and the edge shows "›", so it is clear the row scrolls sideways */}
+        <div className="relative">
+        <div ref={rowRef} onScroll={updateMore} className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label="Constructions">
           {server.projects.map((p, i) => {
             const mine = queue.today[p.id] ?? 0;
             const waiting = queue.pending.filter((x) => x.projectId === p.id).length;
@@ -88,7 +104,7 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
                 onClick={() => act(i)}
                 aria-disabled={off}
                 data-highlight={highlightKey === p.building_key || undefined}
-                className={`group flex w-[31.5%] min-w-[6.5rem] shrink-0 snap-start flex-col gap-1 rounded-2xl bg-slate-50 p-2 text-left transition active:scale-95 ${
+                className={`group flex ${cardCount > 3 ? 'w-[27%] min-w-[5.75rem]' : 'w-[31.5%] min-w-[6.5rem]'} shrink-0 snap-start flex-col gap-1 rounded-2xl bg-slate-50 p-2 text-left transition active:scale-95 ${
                   off ? 'opacity-60' : ''
                 } ${highlightKey === p.building_key ? 'animate-pulse ring-2 ring-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.8)]' : ''}`}
               >
@@ -120,6 +136,19 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
               </button>
             );
           })}
+        </div>
+          {more && (
+            <div className="pointer-events-none absolute inset-y-0 -right-1 flex w-9 items-center justify-end bg-gradient-to-l from-white/95 to-transparent pr-0.5">
+              <button
+                type="button"
+                aria-label="More places"
+                onClick={() => rowRef.current?.scrollBy({ left: rowRef.current.clientWidth * 0.7, behavior: 'smooth' })}
+                className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full bg-white text-lg font-bold leading-none text-slate-600 shadow"
+              >
+                ›
+              </button>
+            </div>
+          )}
         </div>
         <p className="mt-1.5 px-1 text-center text-[10px] text-slate-400">Today's help shows in the community tomorrow ☀️</p>
       </div>
