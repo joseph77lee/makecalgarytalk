@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-01 |
 | Based on | `requirement.md` v1.56 |
-| Current module | M29 Neighbourhood Start 🟨 Ready for playtest, then M16 Deploy & Playtest |
+| Current module | M16 Deploy & Playtest (M29 ✅; the starter checklist is revisited first) |
 
 ---
 
@@ -64,7 +64,7 @@
 | M26 | Community News Steps | BE + FE + data | | M24 | ✅ |
 | M27 | Avatar Look | BE + FE (R3F) | | M26 | ✅ |
 | M28 | First Visit & Open Residency | BE + FE | | M27 | ✅ |
-| M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | 🟨 |
+| M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | ✅ |
 | M16 | Deploy & Playtest | All + operator accounts | | M29 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
@@ -737,7 +737,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Playtest fixes (2026-11-29):** the verify sheet closes after a counted check and its button turns into "✓ Today is counted" (9bb589e); a saved session of a deleted account (or a reset DB) is dropped before making a new one, which had failed on `profiles_user_id_fkey` (357b671); an automatic check on open that counts a day or verifies now shows its result in the chip's place for 4 s (b31e6db). The 3rd verification day was seen on screen (automatic check with `?devloc=`).
   - **Follow-ups:** starter checklist (note above M16); local DB was reset without seed on 2026-11-27 for the fresh-browser check (`supabase db reset` brings the dev users back).
 
-### M29 — Neighbourhood Start 🟨
+### M29 — Neighbourhood Start ✅
 **Goal:** A first-time player picks their home community and builds something on the first visit, and every community starts with its own places (`requirement.md` v1.55 §5.1, 5.3, 6.1, 6.3, 7.1, 7.3, 7.6, 7.6c, 7.6d, 7.8, 8, 11, 14, 14.1): no pop-ups to tap away, the Welcome sign as every new player's tutorial and then the daily attendance spot, real places and small touches open to anyone in any community, then a Community Hall built by Verified Residents with a linked account (Google or email link) whose builders become Founding Residents; the newspaper opens with the Hall; hint bubbles tell the next step. Built after M28, **before M16**.
 - **In scope**
   - [x] data: real places per community from OpenStreetMap and City of Calgary Open Data (community → place keys and public names, outdoor pools left out, curling clubs included), an operator override CSV, fallback places (Fire pit, Warming hut, Skating rink, Playground), 2 small touches per community; build map data: community track = 5 starter steps (real, touch, real, touch, real; real places by size; 3 open at once) → Community Hall (the last step); the Neighbourhood park moves to the nature track as step 5; mature-suburb persona places that moved to real places get replacements; the first land stage 120 tiles and the second 176 (7.8); island plans regenerated once more, with the starter steps and the Hall placed first — `supabase/data/build_real_places.py` → `community_real_places.json` (+ `_found.json`, override CSV), `starter_steps.py` shared by the seed and `frontend/scripts/island_plans.py`; keys `<model>@<CODE>`; all 223 plans regenerated (c023705, 6998f2e, 3eb4635)
@@ -751,18 +751,18 @@ M0 ─┬─ M1 ── M2 ─┐
 - **Out of scope:** production Google OAuth and SMTP (M16); mini villagers using the places, night lights on courts (later); Apple sign-in; the starter checklist (revisit after M29)
 - **Definition of Done**
   - [x] DB tests: who helps where (a Visitor's action on a persona or nature step is refused, on a starter step of another community counts; the Hall refuses a Verified Resident without a linked account and a linked Visitor), the Welcome sign tutorial (per player, first one settles, 3 new energy after it, once per account), attendance once a day and the monthly leaderboard (reset on the 1st at Calgary midnight, ties share a rank, Visitors included unless the setting says otherwise), 3 starter steps open at once, a full-today construction refuses help and keeps the energy, starter steps' fixed numbers, Founding Resident for every Hall helper once, newspaper closed before the Hall, posts visible on day 7 and gone on day 8 (Calgary midnight), question off shows nothing, no visitor limit left — 697 pgTAP tests pass with seed and without (`gamecore_rules`, `gamecore_state`, `gamecore_attendance`, `news_rules`, `posts_rules`, `questions_rules`, `residency_rules`, `invites_rules`, `identity_email_link`)
-  - [ ] data checks: every residential community has 5 starter steps with known models, real places by size, no place twice on one build map; the five sample communities (Mahogany, Varsity, Bowness, Beltline, Auburn Bay) match what the operator expects — automatic part passes (`buildMapData.test.ts`: a model and footprint for every starter step, no place twice; `placesStarter.test.ts`: a model for every key the data can choose; `islandPlans.test.ts`); the five samples are waiting for the operator
+  - [x] data checks: every residential community has 5 starter steps with known models, real places by size, no place twice on one build map; the five sample communities (Mahogany, Varsity, Bowness, Beltline, Auburn Bay) match what the operator expects — automatic part passes (`buildMapData.test.ts`: a model and footprint for every starter step, no place twice; `placesStarter.test.ts`: a model for every key the data can choose; `islandPlans.test.ts`); the five samples' starter steps were shown to the operator on 2026-12-02 and kept as they are
   - [x] frontend tests: hint choice by state, first-visit states, no pop-up on entering — 1351 tests (`hints.test.ts`, `dailyActions.test.ts`, `skillTree.test.ts`, `placesStarter.test.ts`, `models.test.ts`, `season.test.ts`)
   - [x] screen check on a phone-sized viewport from a fresh browser: two taps to the island with nothing to tap away, the Welcome sign tutorial with sound and 3 new energy, a second player's tutorial in a settled community, attendance and the leaderboard, helping another community's starter step, hint bubbles, the "?" guide, real places on the sample islands; console clean — 390×844, local server, `?devloc=MAH`, fresh browser: "📍 I'm home now" → Start → island (2 taps, nothing to tap away); a second player's tutorial in settled Mahogany (3 taps, banner, 3 new energy, Splash park 0/5, Little Free Library "✓ Done for today", Outdoor rink 0/8, Residents tags on persona/nature steps); hint bubbles without emoji; the "?" guide; attendance sheet and board; another community's starter steps; the build map with the Start band and new pictures; courts under snow in the place gallery. Console: no errors
-  - [ ] user has played it
+  - [x] user has played it (2026-12-02, PC and phone; playtest changes below)
 - **Handoff (2026-12-02)**
   - **Decisions:** a starter step's key is `<model>@<CODE>` (one row per community; `modelKey()` gives the model); the rows come from `supabase/data/starter_steps.py`, read by both the seed and the island plan generator, so regenerate both together. `ensure_tree` opens starters 3 at a time and the Hall only when all 5 are built. Tutorial helps use energy slots 4–6 (`energy_used` counts slots 1–3 only). "Linked" = not anonymous and a Google identity or a confirmed, non-disposable email (`identity.account_linked`). Ice follows the server's Calgary day (Dec–Feb, `iceSeason`); previews and printed pictures always show the winter look.
   - **Deviations:** none from v1.55. The first land stage grew to 120 tiles (agreed) because 64 tiles could not hold the starter steps.
   - **Not tested:** real Google OAuth and real SMTP email (M16); the monthly board reset and last month's top 3 on screen (DB tests only); summer looks on a live island (gallery and unit tests only, it is December); the Hall built by linked Verified Residents and the Founding badge on screen (DB tests only); real phone touch and GPS; phone frame rate on the bigger first land.
   - **Playtest changes (2026-12-02):** the action bar shows a "›" edge when more cards are to the right; separate switches for building labels and speech bubbles; speech bubbles float above the speaker at every zoom; requirement v1.56: no age choice for the player's villager (always drawn grown-up; mini villagers keep children and elders).
-  - **Waiting for the operator:** the five sample communities' starter steps (Mahogany, Varsity, Bowness, Beltline, Auburn Bay) — data check item above.
   - **Gotchas:** local Auth has `enable_confirmations = true` (production must match, `docs/launch.md`); `VITE_EMAIL_LINKING` turns the email form on; after changing a place model, reprint pictures with `?pictures` and do not edit files during the run. Construction progress bars at 0 % look like empty white pills from far away.
-  - **Follow-ups:** the starter checklist (note above M16); M16 operator steps (Google OAuth, SMTP, Confirm email).
+  - **Follow-ups:** the starter checklist (note above M16); M16 operator steps (Google OAuth, SMTP, Confirm email). Beltline has only one real place in the data (tennis courts), so its other starter steps are fallback places; the override CSV can change any community's places.
+  - **Done:** the operator played M29 and confirmed on 2026-12-02; next is the starter checklist review, then M16.
 
 ### M16 — Deploy & Playtest ⬜
 > **Before M16:** M29 Neighbourhood Start (`requirement.md` v1.55, decided 2026-12-01 after the first-visit playtests). The **starter checklist** is revisited after M29 (hint bubbles and the starter steps may already cover the first days). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
