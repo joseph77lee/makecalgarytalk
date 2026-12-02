@@ -94,6 +94,8 @@ const SOIL_DARK = new Color('#8a6040');
 const WATER = '#4fa9e8';
 const ROOFS = ['#f4978e', '#b8a9e8', '#8ec5ea', '#f6d37a', '#f2a6c8'];
 const BEVEL = 0.06;
+/** Html distanceFactor for names: about 1 / the starting zoom, so names are 12 px there. */
+const NAME_SCALE = typeof window !== 'undefined' ? 30 / window.innerWidth : 0.08;
 
 function hash(s: string, salt = 0): number {
   let h = 2166136261 ^ salt;
@@ -604,60 +606,25 @@ function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z:
 }
 
 /**
- * Names of the communities in view (dark with a white outline), placed inside the part of the
- * community that is on screen, so they stay readable however far in you zoom; my community's tag
- * and the picked community's pin.
+ * Every community's name, fixed at the middle of its land (its label point) and sized with the map
+ * like a name printed on the ground: bigger as you zoom in, smaller as you zoom out, never popping
+ * in or out. My community's tag and the picked community's pin.
  */
-function Pins({ shapes, extra, tops, view, picked, onPick }: { shapes: Shapes; extra: Extra; tops: number[]; view: View; picked: number | null; onPick: (k: number) => void }) {
+function Pins({ shapes, extra, tops, picked, onPick }: { shapes: Shapes; extra: Extra; tops: number[]; picked: number | null; onPick: (k: number) => void }) {
   const portal = useHtmlPortal();
-  const all = shapes.communities.map((c, k) => ({ c, k }));
-  const showNames = view.zoom > 9;
   const nameStyle = 'whitespace-nowrap font-extrabold text-slate-800 [text-shadow:0_0_2px_#fff,0_0_3px_#fff,0_1px_3px_rgba(255,255,255,0.9)]';
-  // the ground in view (seen from the south, tilted: the ground looks shorter up and down)
-  const W = typeof window !== 'undefined' ? window.innerWidth : 390;
-  const H = typeof window !== 'undefined' ? window.innerHeight : 844;
-  const hw = (W / 2 / view.zoom) * 0.85;
-  const hh = (H / 2 / view.zoom / 0.62) * 0.7;
-  const onScreen = (x: number, z: number) => Math.abs(x - view.x) < hw && Math.abs(z - view.z) < hh;
-  /** Where to write a community's name: its label point when on screen, else inside its part on screen. */
-  const anchor = (c: Community): [number, number] | null => {
-    const [lx, lz] = [c.label[0] / U, c.label[1] / U];
-    if (onScreen(lx, lz)) return [lx, lz];
-    const inside = (x: number, z: number) => c.rings.some((r) => inRing(r, x * U, z * U));
-    if (inside(view.x, view.z)) return [view.x, view.z];
-    // average of its outline points on screen, if that lies inside it
-    let sx = 0, sz = 0, n = 0;
-    for (const r of c.rings)
-      for (let i = 0; i < r.length; i += 2) {
-        const [x, z] = [r[i]! / U, r[i + 1]! / U];
-        if (onScreen(x, z)) {
-          sx += x;
-          sz += z;
-          n++;
-        }
-      }
-    if (n >= 3 && inside(sx / n, sz / n)) return [sx / n, sz / n];
-    return null;
-  };
-  const named = showNames
-    ? all
-        .map(({ c, k }) => ({ c, k, at: anchor(c) }))
-        .filter((x): x is { c: Community; k: number; at: [number, number] } => x.at !== null)
-        .sort((a, b) => Math.hypot(a.at[0] - view.x, a.at[1] - view.z) - Math.hypot(b.at[0] - view.x, b.at[1] - view.z))
-        .slice(0, 18)
-    : [];
+  const named = shapes.communities.map((c, k) => ({ c, k })).filter(({ c }) => c.code !== MINE);
   const pickedC = picked !== null ? shapes.communities[picked] : undefined;
   const status = pickedC ? LIVED[pickedC.code] : undefined;
   const mineK = shapes.communities.findIndex((c) => c.code === MINE);
   return (
     <>
-      {named
-        .filter(({ c }) => c.code !== MINE)
-        .map(({ c, k, at }) => (
-          <Html key={`n-${c.code}`} portal={portal} position={[at[0], tops[k]! + 0.35, at[1]]} center zIndexRange={[16, 10]} style={{ pointerEvents: 'none' }}>
-            <span className={`text-[12px] ${nameStyle}`}>{c.name}</span>
-          </Html>
-        ))}
+      {named.map(({ c, k }) => (
+        // distanceFactor: with this camera the name scales with the zoom (12 px at the starting zoom)
+        <Html key={`n-${c.code}`} portal={portal} position={[c.label[0] / U, tops[k]! + 0.35, c.label[1] / U]} center distanceFactor={NAME_SCALE} zIndexRange={[16, 10]} style={{ pointerEvents: 'none' }}>
+          <span className={`text-[12px] ${nameStyle}`}>{c.name}</span>
+        </Html>
+      ))}
       {mineK >= 0 && picked !== mineK && (
         <Html portal={portal} position={[shapes.communities[mineK]!.label[0] / U, tops[mineK]! + 1.1, shapes.communities[mineK]!.label[1] / U]} center zIndexRange={[20, 10]}>
           <button type="button" onClick={() => onPick(mineK)} style={{ pointerEvents: 'auto' }} className="whitespace-nowrap rounded-full bg-orange-500 px-2 py-0.5 text-[11px] font-bold text-white shadow-md ring-2 ring-orange-200">
@@ -899,7 +866,7 @@ export function WorldMap3dDraft() {
             </group>
           )}
           <Ctrain shapes={shapes} heightAt={heightAt} />
-          <Pins shapes={shapes} extra={extra} tops={world.tops} view={view} picked={pickedK} onPick={pickCommunity} />
+          <Pins shapes={shapes} extra={extra} tops={world.tops} picked={pickedK} onPick={pickCommunity} />
           <CameraRig apiRef={api} onView={setView} start={startView} />
           <Fps />
         </Canvas>
