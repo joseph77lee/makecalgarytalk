@@ -49,6 +49,8 @@ export interface IdentityState {
   isAnonymous: boolean;
   profile: Profile | null;
   changesSeenToday: boolean;
+  /** I saved the look form at least once (v1.57 §5.3). */
+  customized: boolean;
   init: () => Promise<void>;
   /** Makes sure there is a (anonymous) session; returns an error message or null. */
   ensureSession: () => Promise<string | null>;
@@ -89,7 +91,7 @@ export function createIdentityStore(deps: IdentityDeps) {
 
   return create<IdentityState>((set, get) => {
     const apply = (s: ServerIdentity) =>
-      set({ isAnonymous: s.is_anonymous, profile: s.profile, changesSeenToday: s.changes_seen_today });
+      set({ isAnonymous: s.is_anonymous, profile: s.profile, changesSeenToday: s.changes_seen_today, customized: s.customized === true });
 
     return {
       status: 'loading',
@@ -97,6 +99,7 @@ export function createIdentityStore(deps: IdentityDeps) {
       isAnonymous: true,
       profile: null,
       changesSeenToday: false,
+      customized: false,
 
       async init() {
         try {

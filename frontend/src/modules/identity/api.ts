@@ -15,6 +15,8 @@ export interface ServerIdentity {
   is_anonymous: boolean;
   profile: Profile | null;
   changes_seen_today: boolean;
+  /** I saved the look form at least once (the guide's ✓, v1.57 §5.3); older servers leave it out. */
+  customized?: boolean;
 }
 
 export type SaveResult = ({ ok: true } & ServerIdentity) | { ok: false; problem: NicknameProblem | 'shirt' | 'look' };

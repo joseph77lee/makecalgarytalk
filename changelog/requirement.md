@@ -12,6 +12,16 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-02 — v1.57
+**Changed:** 5.3 the "?" guide gains cards for making the villager, the Welcome sign check-in, helping another neighbourhood, inviting a neighbour and linking the account, and becomes the **starter checklist**: cards already done show ✓; no reward and no pop-up for finishing it. 7.3 three starter hints (change your look, check in at the Welcome sign, help other neighbourhoods), each only while it is not done.
+
+**Why:** Starter checklist review with the operator after M29 (2026-12-02): the first days are already guided by the tutorial, the starter steps, hint bubbles and the guide; only making the villager, the daily check-in and helping other neighbourhoods had no prompt. The operator chose a quiet checklist inside the guide over a new checklist screen ("그렇게 진행해줘"); the earlier draft's rewards (opening the newspaper, a Founding Neighbour badge) no longer apply after v1.55.
+
+**Previous (verbatim, every changed line):**
+- `- A **"?" button** on the island opens the **guide**: a few picture cards in the simplest words (pick your neighbourhood → help 3 times a day → check in from your community on 3 days → build the Community Hall together → post neighbourhood news). It never opens by itself`
+- `  - Picked for the player's state: not verified → verification; verified without a linked account → linking (6.1); both → building the Hall together; never a hint for something already done`
+- `| Document version | v1.56 |`
+
 ### 2026-12-02 — v1.56
 **Changed:** 10.2 the player's villager look has **no age choice** (adult, child, elder removed from the form); the player's villager is always drawn grown-up, and looks saved earlier as a child or an elder are drawn grown-up too; the beard is no longer limited to children's looks. 19 the mini villagers keep adults, children and elders. The stored look format and its server check are unchanged.
 

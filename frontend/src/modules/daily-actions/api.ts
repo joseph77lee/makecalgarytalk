@@ -104,7 +104,9 @@ export interface ServerCommunityState {
    * `member`: this is my community; `visitor`: I am not a Verified Resident here (v1.55 §6.3: my help
    * reaches its Welcome sign and starter steps); `house_slot`: my house here. `tutorial_project`: the
    * Welcome sign my first 3 helps go to (my community, while some are left, §7.6d); `linked`: my
-   * account is linked (the Community Hall); `founding`: I helped build this Hall.
+   * account is linked (the Community Hall); `founding`: I helped build this Hall. The starter guide
+   * (v1.57 §5.3): `attended_today`: I checked in at the Welcome sign today; `helped_elsewhere`: I
+   * have helped a community other than my own.
    */
   me: {
     member: boolean;
@@ -118,6 +120,8 @@ export interface ServerCommunityState {
     tutorial_done_today?: boolean;
     linked?: boolean;
     founding?: boolean;
+    attended_today?: boolean;
+    helped_elsewhere?: boolean;
   } | null;
 }
 

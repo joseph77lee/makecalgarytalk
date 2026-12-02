@@ -16,6 +16,7 @@ import { ShareCardDialog, type ShareCard } from '../modules/share-cards';
 import { WorldMap } from '../modules/world-map';
 import { StartScreen } from './StartScreen';
 import { GuideButton } from './Guide';
+import { guideDone } from './guideDone';
 import { hintsFor } from './hints';
 import {
   AssetGallery,
@@ -91,6 +92,10 @@ function LiveApp() {
   const [changeBusy, setChangeBusy] = useState(false);
   const myCommunityId = useResidency((s) => s.status?.play_community?.id ?? null);
   const changesSeen = useIdentity((s) => s.changesSeenToday);
+  // the starter guide's ticks (v1.57 §5.3)
+  const customized = useIdentity((s) => s.customized);
+  const residencyVisitor = useResidency((s) => s.status?.visitor ?? null);
+  const invitesMine = useInvites((s) => s.mine);
   const markChangesSeen = useIdentity((s) => s.markChangesSeen);
   const plan = useDailyActions((s) => s.plan);
   const init = useDailyActions((s) => s.init);
@@ -203,6 +208,10 @@ function LiveApp() {
                   hallBuilt: server.buildings.some((b) => b.key === 'community-hall' && b.status === 'built'),
                   hasPosts,
                   readyTomorrow: server.projects.filter((p) => p.progress + (p.today ?? 0) >= p.required).map((p) => p.title),
+                  customized,
+                  attendedToday: server.me?.attended_today === true,
+                  tutorialDoneToday: server.me?.tutorial_done_today === true,
+                  helpedElsewhere: server.me?.helped_elsewhere === true,
                 })
               }
               newsBuildings={newsBuildingKeys(view.buildings.filter((b) => b.status === 'built' || b.level > 1).map((b) => b.key))}
@@ -241,7 +250,20 @@ function LiveApp() {
           {view && (
             // above the weather chip and the compass in the island's lower-left column (v1.55 §5.3)
             <div className="absolute bottom-[16.5rem] left-3 z-20">
-              <GuideButton />
+              <GuideButton
+                done={guideDone({
+                  hasCommunity: !!myCommunityId,
+                  customized,
+                  mine: !!server?.me?.member,
+                  inTutorial,
+                  attendedToday: server?.me?.attended_today === true,
+                  verified: residencyVisitor === false,
+                  helpedElsewhere: server?.me?.helped_elsewhere === true,
+                  invited: invitesMine?.invited ?? 0,
+                  linked: server?.me?.linked === true,
+                  hallBuilt: !!server?.buildings.some((b) => b.key === 'community-hall' && b.status === 'built'),
+                })}
+              />
             </div>
           )}
           {status === 'ready' && server && (

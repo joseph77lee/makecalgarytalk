@@ -10,6 +10,10 @@ const base: HintInput = {
   hallBuilt: false,
   hasPosts: false,
   readyTomorrow: [],
+  customized: true,
+  attendedToday: true,
+  tutorialDoneToday: false,
+  helpedElsewhere: true,
 };
 
 describe('hint bubbles (v1.55 §7.3)', () => {
@@ -56,8 +60,24 @@ describe('hint bubbles (v1.55 §7.3)', () => {
     ).toEqual([]);
   });
 
+  it('starter hints (v1.57 §7.3) come only while not done', () => {
+    const fresh = { ...base, customized: false, attendedToday: false, helpedElsewhere: false };
+    expect(hintsFor(fresh)).toEqual(expect.arrayContaining([HINT_TEXTS.customize, HINT_TEXTS.checkIn, HINT_TEXTS.helpElsewhere]));
+    const h = hintsFor(base);
+    for (const t of [HINT_TEXTS.customize, HINT_TEXTS.checkIn, HINT_TEXTS.helpElsewhere]) expect(h).not.toContain(t);
+    // no check-in hint on the tutorial day: the Welcome sign takes check-ins from the next day
+    expect(hintsFor({ ...fresh, tutorialDoneToday: true })).not.toContain(HINT_TEXTS.checkIn);
+    // a resident with everything else to do still hears them, after the main next step
+    const resident = hintsFor({ ...fresh, verified: true });
+    expect(resident[0]).toBe(HINT_TEXTS.linkForHall);
+    expect(resident).toContain(HINT_TEXTS.customize);
+    expect(hintsFor({ ...fresh, mine: false })).toEqual([]);
+    expect(hintsFor({ ...fresh, inTutorial: true })).toEqual([]);
+  });
+
   it('every hint is one plain sentence without emoji', () => {
     const all = [
+      ...hintsFor({ ...base, customized: false, attendedToday: false, helpedElsewhere: false }),
       ...hintsFor(base),
       ...hintsFor({ ...base, verified: true }),
       ...hintsFor({
