@@ -198,6 +198,26 @@ At most 10 entries per call. Each entry is processed in order and gets a result:
   already stands, once per account. The Welcome sign counts today's helps at once.
 - Errors: not signed in → `28000`; body not an array or more than 10 entries → `22023`.
 
+## `gamecore_check_in_attendance()` (signed in)
+Check in at my community's Welcome sign (requirement v1.55 §7.6d): once per Calgary day, no
+energy, from the day after the player's Welcome sign tutorial. Returns
+`{ "result": "checked_in | already | not_yet | no_community", ...board }` (the board of my
+community, as below; nothing else for `no_community`). Errors: not signed in → `28000`.
+
+## `gamecore_attendance_board(p_community_id uuid)` (anyone)
+```json
+{ "calgary_day": "2027-01-02", "next_day_start": "…", "month": "2027-01", "verified_only": false,
+  "top": [{ "rank": 1, "nickname": "Aspen Owl", "days": 2, "me": false }],
+  "last_month_top": [{ "rank": 1, "nickname": "Aspen Owl", "days": 22 }],
+  "me": { "days": 1, "rank": 2, "attended_today": true, "can_attend": true } }
+```
+Top 10 by attendance days in the current Calgary month (resets on the 1st); ties share a rank
+and are listed by nickname, never by who came first (day-level only). `last_month_top`: last
+month's top 3 during the first 7 days of a month, otherwise `null`. `me`: `null` when not signed
+in; `can_attend` only on my own community. `verified_only` follows the operator setting
+`gamecore.settings.leaderboard_verified_only` (0 everyone, 1 Verified Residents of the community;
+change it with SQL and announce it in the newspaper). Errors: unknown community → `P0002`.
+
 ## `gamecore_get_me()`
 ```json
 { "calgary_day": "2026-12-01", "next_day_start": "…", "community_id": "uuid | null", "visitor": true, "visitor_help_left": null, "energy_max": 3, "energy_left": 3, "tutorial_left": 3, "linked": false }
