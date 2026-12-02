@@ -91,7 +91,7 @@ start while fewer than 3 are active; these rows are written once). `streak` and
       "required": 4, "progress": 1, "stage": "scaffolding" }
   ],
   "today_actions": [{ "nickname": "Snowy Moose", "building_key": "fire-pit", "title": "Fire pit" }],
-  "me": { "member": true, "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 2, "house_slot": 0 }
+  "me": { "member": true, "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 2, "tutorial_left": 0, "linked": true, "founding": false, "house_slot": 0 }
 }
 ```
 - `community.residents`: cumulative residents = distinct people who have ever joined
@@ -133,10 +133,12 @@ start while fewer than 3 are active; these rows are written once). `streak` and
   the snapshot is built (lowest free slot on risen land; when all have an owner, the least shared
   slot — residents share lots, only the owner sees the marker). Never taken back; moving away
   frees it. Lots per land stage: `gamecore.house_capacity`, from the island plans.
-- `me`: `null` when not signed in. `member`: this is my community (otherwise I am only looking
-  around and cannot act). `visitor`: I am a Visitor here (not verified, or moving, v1.54 §6.3): my
-  help counts like a resident's, within the daily visitor help limit; `visitor_help_left`: what is
-  left of it today for this community (`null` for Verified Residents).
+- `me`: `null` when not signed in. `member`: this is my community. `visitor`: I am not a Verified
+  Resident of this community (v1.55 §6.3): my help reaches its Welcome sign and starter steps only.
+  `tutorial_left`: Welcome sign tutorial helps still to give here (my community only, §7.6d).
+  `linked`: my account is linked (Google or email; needed for the Community Hall). `founding`: I
+  helped build this community's Community Hall. `visitor_help_left` is always `null` (the daily
+  visitor help limit is gone; the field goes away with the v1.55 screens).
 - Errors: unknown community → `P0002`.
 
 ## `gamecore_world_map()`
@@ -159,7 +161,7 @@ At most 10 entries per call. Each entry is processed in order and gets a result:
 ```json
 {
   "calgary_day": "2026-12-01", "next_day_start": "2026-12-02T06:00:00+00:00",
-  "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 0,
+  "visitor": false, "visitor_help_left": null, "energy_max": 3, "energy_left": 0, "tutorial_left": 0,
   "results": [
     { "id": "…", "status": "accepted" },
     { "id": "…", "status": "duplicate" },
@@ -170,12 +172,13 @@ At most 10 entries per call. Each entry is processed in order and gets a result:
 
 | Status / reason | Meaning |
 |---|---|
-| `accepted` | Stored; one energy spent |
+| `accepted` | Stored; one energy spent (none for a Welcome sign tutorial help) |
 | `duplicate` | This id was already accepted for you (safe retry; no energy spent, even after midnight) |
 | `rejected` · `no_energy` | 3 actions already today (Calgary day) |
-| `rejected` · `visitor_limit` | A Visitor, and the community's daily visitor help limit is reached (no energy spent) |
 | `rejected` · `not_member` | You have no community yet (none picked) |
-| `rejected` · `other_community` | The project (building) belongs to another community |
+| `rejected` · `full_today` | The construction already has all its help today (ready tomorrow; no energy spent) |
+| `rejected` · `residents_only` | Persona, nature and Hall steps: only Verified Residents of that community |
+| `rejected` · `link_account` | The Community Hall: link an account (Google or email) first |
 | `rejected` · `project_not_active` | The construction is finished (goal reached) |
 | `rejected` · `project_not_found` | Unknown project id |
 | `rejected` · `id_conflict` | Another player already used this id |
@@ -185,16 +188,19 @@ At most 10 entries per call. Each entry is processed in order and gets a result:
   reuse it on retries.
 - The action's day is the **server's** Calgary day when it arrives. An action queued
   offline before midnight and sent after midnight counts for the new day.
-- Actions go to my community (`gamecore_get_me`). A Visitor's are stored with `visitor = true`
-  and count toward progress like everyone's (shown the day after); all Visitors of a community
-  together give at most `gamecore.settings.visitor_help_limit` (9) actions per Calgary day
-  (change it with SQL: `update gamecore.settings set value = 12 where key = 'visitor_help_limit';`).
-  Visitor help never counts for the streak, Vitality or ranking.
+- Actions go to the project's community, any community (v1.55 §6.3, §7.6): the Welcome sign and
+  the 5 starter steps take anyone's help; the Community Hall only Verified Residents of that
+  community with a linked account; every other step only its Verified Residents. Help from someone
+  who is not a Verified Resident there is stored with `visitor = true`; it counts toward progress
+  like everyone's (shown the day after) but never for the streak, Vitality or ranking.
+- **Welcome sign tutorial (§7.6d):** a player's first 3 helps on the Welcome sign of their own
+  community are tutorial helps (energy slots 4–6): no daily energy, accepted even when the sign
+  already stands, once per account. The Welcome sign counts today's helps at once.
 - Errors: not signed in → `28000`; body not an array or more than 10 entries → `22023`.
 
 ## `gamecore_get_me()`
 ```json
-{ "calgary_day": "2026-12-01", "next_day_start": "…", "community_id": "uuid | null", "visitor": true, "visitor_help_left": 8, "energy_max": 3, "energy_left": 3 }
+{ "calgary_day": "2026-12-01", "next_day_start": "…", "community_id": "uuid | null", "visitor": true, "visitor_help_left": null, "energy_max": 3, "energy_left": 3, "tutorial_left": 3, "linked": false }
 ```
 `community_id` comes from Residency: my community (the one I picked; during a move, the new one,
 as a Visitor). `null` = no community picked yet.

@@ -150,12 +150,9 @@ select is(
     pg_temp.act(pg_temp.project('mah', 'welcome-sign')),
     pg_temp.act(pg_temp.project('mah', 'welcome-sign'))
   ), pg_temp.at('d0'))),
-  array['accepted', 'accepted', 'accepted', 'no_energy'], 'a first resident builds the Welcome sign on day one; the 4th action has no energy'
+  array['accepted', 'accepted', 'accepted', 'project_not_active'], 'a first resident''s 3 tutorial helps build the Welcome sign at once; it takes no more help (v1.55 §7.6d)'
 );
-select is(
-  pg_temp.statuses(gamecore.submit_actions_at(pg_temp.uid('a'), jsonb_build_array(pg_temp.act(pg_temp.project('mah', 'welcome-sign'))), pg_temp.at('d0_last'))),
-  array['no_energy'], 'still no energy at 23:59:59 Calgary time'
-);
+select is((gamecore.me_at(pg_temp.uid('a'), pg_temp.at('d0_last')) ->> 'energy_left')::int, 3, 'the tutorial used none of the 3 daily energy');
 select is((gamecore.me_at(pg_temp.uid('a'), pg_temp.at('d1_midnight')) ->> 'energy_left')::int, 3, 'energy resets at Calgary midnight');
 
 -- Idempotency
@@ -248,7 +245,7 @@ select is(
   pg_temp.statuses(gamecore.submit_actions_at(pg_temp.uid('a'), jsonb_build_array(pg_temp.act(
     (select id from gamecore.projects where community_id = pg_temp.uid('aub') limit 1)
   )), pg_temp.at('d3'))),
-  array['other_community'], 'cannot act on another community''s building'
+  array['accepted'], 'help reaches another community''s Welcome sign (v1.55 §6.3)'
 );
 select is(
   pg_temp.statuses(gamecore.submit_actions_at(pg_temp.uid('a'), jsonb_build_array(
@@ -266,7 +263,7 @@ select throws_ok(
 -- Database-level guarantees -------------------------------------------------------------
 select throws_ok(
   format($$ insert into gamecore.actions (id, user_id, community_id, project_id, calgary_day, energy_slot)
-            values (gen_random_uuid(), %L, %L, %L, '2026-12-01', 1) $$, pg_temp.v('a'), pg_temp.v('mah'), pg_temp.project('mah', 'real.splash-park@MAH')),
+            values (gen_random_uuid(), %L, %L, %L, '2026-12-01', 4) $$, pg_temp.v('a'), pg_temp.v('mah'), pg_temp.project('mah', 'real.splash-park@MAH')),
   '23505', null, 'an energy slot can be used only once per day'
 );
 select throws_ok($$ update gamecore.actions set calgary_day = calgary_day + 1 $$, '42501', 'gamecore.actions is append-only', 'actions cannot be updated');

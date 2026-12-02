@@ -1,11 +1,11 @@
 -- Module: residency — my community picked by the player, location checks, 3-of-7-day
--- verification in my community, switching, Visitor help and the daily visitor help limit
+-- verification in my community, switching, who helps where (v1.55: no daily visitor help limit)
 -- (gamecore), moving, privacy and permissions (requirement.md v1.54 §5.1, §6.2–§6.4).
 --
 -- Day N = date '2026-12-01' + N; its noon is 18:00Z (Alberta is UTC-6 year-round).
 -- Points inside a community come from its boundary (ST_PointOnSurface).
 begin;
-select plan(118);
+select plan(120);
 
 delete from residency.verifications;
 delete from residency.moves;
@@ -17,7 +17,6 @@ delete from gamecore.projects;
 delete from gamecore.building_openings;
 delete from gamecore.community_days;
 delete from gamecore.community_snapshots;
-update gamecore.settings set value = 9 where key = 'visitor_help_limit';
 
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000000001' || lpad(n::text, 2, '0'))::uuid, 'r' || n || '@test.local'
@@ -161,34 +160,45 @@ select is(pg_temp.help(7, 'AUB', 10) ->> 'visitor', 'true', 'a Visitor''s action
 select is((select bool_and(visitor and not pending) from gamecore.actions where user_id = pg_temp.u(7)), true, 'stored as Visitor help, nothing pending');
 select is(gamecore.applied_progress(pg_temp.sign('AUB'), pg_temp.d(10)), 0, 'not on the bar the same day');
 select is(gamecore.applied_progress(pg_temp.sign('AUB'), pg_temp.d(11)), 1, 'on the bar the next day, like a resident''s');
-select is(gamecore.me_at(pg_temp.u(7), pg_temp.noon(10)) ->> 'visitor_help_left', '8', 'the visitor help left today in my community');
+select is(gamecore.me_at(pg_temp.u(7), pg_temp.noon(10)) ->> 'tutorial_left', '2', 'a first help on my Welcome sign is a tutorial help (v1.55 §7.6d)');
 select gamecore.ensure_tree(pg_temp.c('BLN'), pg_temp.d(10));
-select is(pg_temp.help(7, 'BLN', 10) -> 'results' -> 0 ->> 'reason', 'other_community', 'only in my community');
+select is(pg_temp.reasons(pg_temp.help(7, 'BLN', 10)), 'accepted', 'another community''s Welcome sign takes anyone''s help too (v1.55 §6.3)');
 select pg_temp.check(7, 'AUB', 10); select pg_temp.check(7, 'AUB', 11);
 select is(pg_temp.res(7, 'AUB', 12), 'verified', 'verified in Auburn Bay on day 12');
 select is(pg_temp.help(7, 'AUB', 12) ->> 'visitor', 'false', 'after verification it is a resident''s help');
 select is(gamecore.applied_progress(pg_temp.sign('AUB'), pg_temp.d(13)), 2, 'both count; nothing waited for the verification');
 
--- Daily visitor help limit: 9 per community per Calgary day, energy kept when refused
+-- Who helps where (v1.55 §6.3, §7.6, §7.6d): no daily visitor help limit -------------------
 select pg_temp.pick(n, 'BEL', 20) from generate_series(21, 24) n;
 select gamecore.ensure_tree(pg_temp.c('BEL'), pg_temp.d(20));
-update gamecore.projects set required_actions = 100 where id = pg_temp.sign('BEL'); -- room for two days of help
-select pg_temp.help(21, 'BEL', 20, 3);
-select pg_temp.help(22, 'BEL', 20, 3);
-select is(pg_temp.reasons(pg_temp.help(23, 'BEL', 20, 3)), 'accepted,accepted,accepted', 'the 7th to 9th visitor actions are accepted');
-select is(gamecore.visitor_help_used(pg_temp.c('BEL'), pg_temp.d(20)), 9, '9 visitor actions today');
-select is(pg_temp.reasons(pg_temp.help(24, 'BEL', 20)), 'visitor_limit', 'the 10th is refused');
-select is(gamecore.me_at(pg_temp.u(24), pg_temp.noon(20)) ->> 'energy_left', '3', 'and uses no energy');
-select is(gamecore.community_state_at(pg_temp.c('BEL'), pg_temp.noon(20), pg_temp.u(24)) -> 'me' ->> 'visitor_help_left', '0', 'the island knows the visitor help is full');
+update gamecore.projects set required_actions = 100 where id = pg_temp.sign('BEL'); -- room for many helps
+select is(pg_temp.reasons(pg_temp.help(21, 'BEL', 20, 3)), 'accepted,accepted,accepted', 'the first three helps on my Welcome sign are the tutorial');
+select is(gamecore.me_at(pg_temp.u(21), pg_temp.noon(20)) ->> 'energy_left', '3', 'tutorial helps use no daily energy (a first day has 6)');
+select is(pg_temp.reasons(pg_temp.help(21, 'BEL', 20, 4)), 'accepted,accepted,accepted,no_energy', 'then the 3 daily energy, and no more');
+-- the Welcome sign stands at once with the helps it has; the starter steps open the same day
+update gamecore.projects set required_actions = 6 where id = pg_temp.sign('BEL');
+select gamecore.ensure_tree(pg_temp.c('BEL'), pg_temp.d(20));
+create function pg_temp.proj(code text, pattern text) returns uuid language sql as $$
+  select id from gamecore.projects where community_id = pg_temp.c(code) and building_key like pattern order by building_key limit 1
+$$;
+create function pg_temp.help_on(who integer, project uuid, n integer, k integer default 1) returns text language sql as $$
+  select pg_temp.reasons(gamecore.submit_actions_at(pg_temp.u(who),
+    (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'project_id', project)) from generate_series(1, k)), pg_temp.noon(n)))
+$$;
+select is(pg_temp.help_on(22, pg_temp.proj('BEL', 'touch.%@BEL'), 20, 3), 'accepted,accepted,accepted', 'anyone helps a starter step, a Visitor too');
+select is(pg_temp.help_on(23, pg_temp.proj('BEL', 'touch.%@BEL'), 20), 'full_today', 'a construction already full today takes no more help');
+select is(gamecore.me_at(pg_temp.u(23), pg_temp.noon(20)) ->> 'energy_left', '3', 'and the energy is kept');
+select is(pg_temp.help_on(22, pg_temp.proj('BEL', 'place.%'), 20), 'residents_only', 'a persona step is for Verified Residents of that community');
 select residency.add_verified_resident_at(pg_temp.u(25), pg_temp.c('BEL'), pg_temp.noon(19));
-select is(pg_temp.reasons(pg_temp.help(25, 'BEL', 20)), 'accepted', 'a Verified Resident can always help');
-select is(pg_temp.reasons(pg_temp.help(24, 'BEL', 21)), 'accepted', 'the limit resets at Calgary midnight');
-select pg_temp.pick(26, 'BLN', 20);
-select gamecore.ensure_tree(pg_temp.c('BLN'), pg_temp.d(20));
-select is(pg_temp.reasons(pg_temp.help(26, 'BLN', 20)), 'accepted', 'each community has its own limit');
-update gamecore.settings set value = 1 where key = 'visitor_help_limit';
-select is(pg_temp.reasons(pg_temp.help(26, 'BLN', 20)), 'visitor_limit', 'the limit is an operator setting');
-update gamecore.settings set value = 9 where key = 'visitor_help_limit';
+select is(pg_temp.help_on(25, pg_temp.proj('BEL', 'place.%'), 20), 'accepted', 'a Verified Resident builds it');
+-- the Community Hall: Verified Residents of that community with a linked account (Google or email)
+insert into gamecore.projects (community_id, building_key, level, required_actions, started_on) values (pg_temp.c('BEL'), 'community-hall', 1, 20, pg_temp.d(20));
+update auth.users set is_anonymous = true where id = pg_temp.u(25);
+select is(pg_temp.help_on(25, pg_temp.proj('BEL', 'community-hall'), 20), 'link_account', 'the Hall needs a linked account');
+update auth.users set is_anonymous = false where id = pg_temp.u(25);
+select is(pg_temp.help_on(25, pg_temp.proj('BEL', 'community-hall'), 20), 'accepted', 'a linked Verified Resident builds the Hall');
+select is(pg_temp.help_on(24, pg_temp.proj('BEL', 'community-hall'), 20), 'residents_only', 'a Visitor cannot help the Hall');
+select pg_temp.help(24, 'BEL', 21); -- a Visitor's tutorial help on day 21 (the sign rises for them)
 
 -- Visitor help never counts for the streak (§7.5)
 select is((select s.acted from gamecore.day_stats(pg_temp.c('BEL'), pg_temp.d(21)) s), 0, 'day 21: only a Visitor helped Bel-Aire');

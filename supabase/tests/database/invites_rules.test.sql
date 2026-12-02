@@ -99,17 +99,22 @@ select is(invites.rewarded(pg_temp.u(6)), false, 'an inviter with no community g
 select 'accept: ' || pg_temp.accept(7, pg_temp.code(3), 1);
 select pg_temp.verify(7, 'ACA', 6);
 select is(pg_temp.badge(3, 'pioneer_sponsor') ->> 'count', '1', 'inviting the first resident of an empty community: Pioneer Sponsor');
-select is(pg_temp.badge(7, 'founding_resident') ->> 'community', 'Acadia', 'the first resident is the Founding Resident');
+select is(pg_temp.badge(7, 'founding_resident'), null, 'the first Verified Resident is no Founding Resident by itself (v1.55 §7.6)');
 select is(pg_temp.badge(6, 'pioneer_sponsor'), null, 'joining a settled community is not pioneering');
-select is(pg_temp.badge(1, 'founding_resident') ->> 'community', 'Mahogany', 'Founding Resident of Mahogany (first verified there)');
-select is((select count(*)::int from jsonb_array_elements(pg_temp.mine(1) -> 'badges') b where b ->> 'key' = 'founding_resident'), 1,
-  'founding is kept after moving, and moving into an already settled community founds nothing');
-select is(pg_temp.badge(2, 'founding_resident'), null, 'later residents are not founders');
--- Same day: the earlier verification wins
-select pg_temp.verify(9, 'DNC', 10);
-select pg_temp.verify(10, 'DNC', 10);
-select ok(pg_temp.badge(9, 'founding_resident') is not null and pg_temp.badge(10, 'founding_resident') is null,
-  'same day: the one verified first founds the community');
+-- Founding Resident: everyone who helped build the community's Community Hall (v1.55 §7.6)
+insert into gamecore.projects (community_id, building_key, level, required_actions, started_on)
+values (pg_temp.c('ACA'), 'community-hall', 1, 2, common.calgary_day(pg_temp.noon(6)));
+create function pg_temp.hall_help(who integer, n integer) returns void language sql as $$
+  insert into gamecore.actions (id, user_id, community_id, project_id, calgary_day, energy_slot)
+  select gen_random_uuid(), pg_temp.u(who), pg_temp.c('ACA'), p.id, common.calgary_day(pg_temp.noon(n)), 1
+  from gamecore.projects p where p.community_id = pg_temp.c('ACA') and p.building_key = 'community-hall'
+$$;
+select pg_temp.hall_help(7, 7);
+select is(pg_temp.badge(7, 'founding_resident'), null, 'helping an unfinished Hall founds nothing yet');
+select pg_temp.hall_help(2, 8);
+select is(pg_temp.badge(7, 'founding_resident') ->> 'community', 'Acadia', 'the Hall is built: everyone who helped build it is a Founding Resident');
+select is(pg_temp.badge(2, 'founding_resident') ->> 'community', 'Acadia', 'not only the last help');
+select is(pg_temp.badge(1, 'founding_resident'), null, 'a resident who did not help the Hall is not a founder');
 
 -- Permissions --------------------------------------------------------------------------------
 set local role anon;
