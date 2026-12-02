@@ -13,7 +13,7 @@ import { NewspaperPanel, newsBuildingKeys, opensNews, useNews, useTodayPostBubbl
 import { MoveSection, ResidencyChip, useResidency } from '../modules/residency';
 import { useRanking, weeklyAnnouncement, weeklyCardTitle } from '../modules/ranking';
 import { ShareCardDialog, type ShareCard } from '../modules/share-cards';
-import { WorldMap } from '../modules/world-map';
+import { WorldMap, WorldMapDraft } from '../modules/world-map';
 import { StartScreen } from './StartScreen';
 import { GuideButton } from './Guide';
 import { guideDone } from './guideDone';
@@ -42,6 +42,8 @@ const adminMode = params.has('admin');
 
 /** `?gallery` shows the Art Pass style samples (M19), no sign-in needed. */
 const galleryMode = params.has('gallery');
+/** Dev only: the draft World Map look (2026-12-02). */
+const mapDraftMode = import.meta.env.DEV && params.has('mapdraft');
 /** `?pictures` (dev server only) prints the build map's static pictures. */
 const picturesMode = import.meta.env.DEV && params.has('pictures');
 
@@ -49,6 +51,7 @@ export function App() {
   // sound starts on the first tap and pauses while the page is hidden (§10.5)
   useEffect(() => installSound(), []);
   if (galleryMode) return <AssetGallery />;
+  if (mapDraftMode) return <WorldMapDraft />;
   if (picturesMode) return <PicturePrinter />;
   return mockMode ? <MockApp /> : <IdentityGate />;
 }
