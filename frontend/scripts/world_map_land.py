@@ -1,6 +1,8 @@
 """The whole city's land and water for the World Map diorama (draft, 2026-12-02), in the World
 Map's metres (same projection and origin as scripts/world_map.py).
 
+City: the city boundary (erra-cqp9), the ground under everything. Runways: YYC's open runways
+(ends from OurAirports, as in scripts/flight_paths.py) for the airport and its planes.
 Land: every non-residential community district of the City (Community District Boundaries,
 surr-xmvs: industrial areas, major parks, the airport, residual areas), so the map has ground
 between the residential communities. Water: every Hydrology piece (47bt-eefd) of 20 000 m² or more
@@ -69,6 +71,19 @@ def main() -> None:
             for r in rings:
                 xs += r[0::2]
                 ys += r[1::2]
+    city = []
+    for b in fetch('erra-cqp9', 'multipolygon'):
+        for poly in b['multipolygon']['coordinates']:
+            r = flat(poly[0])
+            if r:
+                city.append(r)
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    from flight_paths import RUNWAYS  # noqa: E402
+    runways = []
+    for name, ((a_lat, a_lon), (b_lat, b_lon)) in RUNWAYS.items():
+        ax, ay = proj((a_lon, a_lat))
+        bx, by = proj((b_lon, b_lat))
+        runways.append({'name': name, 'a': [round(ax - minx), round(ay - miny)], 'b': [round(bx - minx), round(by - miny)]})
     water = []
     for f in fetch('47bt-eefd'):
         g = f.get('multipolygon')
@@ -82,8 +97,8 @@ def main() -> None:
             r = flat(ring)
             if r:
                 water.append({'type': f.get('feature_type'), 'ring': r})
-    OUT.write_text(json.dumps({'about': 'Non-residential community districts and water of Calgary, World Map metres. City of Calgary Open Data (surr-xmvs, 47bt-eefd), Open Government Licence - City of Calgary.', 'land': land, 'water': water}, separators=(',', ':')) + '\n')
-    print(f'{len(land)} land areas, {len(water)} water pieces -> {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB)')
+    OUT.write_text(json.dumps({'about': 'City boundary, non-residential community districts and water of Calgary, World Map metres. City of Calgary Open Data (erra-cqp9, surr-xmvs, 47bt-eefd), Open Government Licence - City of Calgary. Runway ends: OurAirports (public domain).', 'city': city, 'runways': runways, 'land': land, 'water': water}, separators=(',', ':')) + '\n')
+    print(f'{len(city)} city rings, {len(runways)} runways, {len(land)} land areas, {len(water)} water pieces -> {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB)')
 
 
 if __name__ == '__main__':

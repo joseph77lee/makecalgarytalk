@@ -55,6 +55,9 @@ interface Extra {
 }
 type LandKind = 'airport' | 'industrial' | 'park' | 'open';
 interface Land {
+  /** the city boundary: the ground under everything */
+  city: number[][];
+  runways: { name: string; a: [number, number]; b: [number, number] }[];
   land: { name: string; kind: LandKind; rings: number[][] }[];
   water: { ring: number[] }[];
 }
@@ -96,6 +99,10 @@ const SOIL_DARK = new Color('#8a6040');
 const WATER = '#4fa9e8';
 const ROOFS = ['#f4978e', '#b8a9e8', '#8ec5ea', '#f6d37a', '#f2a6c8'];
 const BEVEL = 0.06;
+/** Top of the city's ground (under the community and land pieces). */
+const BASE_TOP = 0.18;
+/** Owner value of the city ground's triangles. */
+const CITY_OWNER = -100000;
 
 function hash(s: string, salt = 0): number {
   let h = 2166136261 ^ salt;
@@ -231,6 +238,9 @@ function buildWorld(shapes: Shapes, land: Land): World {
     const shades = LAND_TOP[l.kind].map((s) => new Color(s));
     for (const r of l.rings) if (ringArea(r) > 20000) add(piece(r, landTops[j]!, -1.2, shades, 0), -(j + 1));
   });
+  // the ground under everything, from the city boundary: no holes between the pieces
+  const ground = [new Color('#b6d98c'), new Color('#aed283')];
+  for (const r of land.city) add(piece(r, BASE_TOP, -1.5, ground, 0), CITY_OWNER);
   const pieces = mergeGeometries(geos)!;
   pieces.computeBoundingSphere();
 
@@ -239,7 +249,8 @@ function buildWorld(shapes: Shapes, land: Land): World {
     const k = shapes.communities.findIndex((c) => c.rings.some((r) => inRing(r, x, y)));
     if (k >= 0) return tops[k]!;
     const j = land.land.findIndex((l) => l.rings.some((r) => inRing(r, x, y)));
-    return j >= 0 ? landTops[j]! : null;
+    if (j >= 0) return landTops[j]!;
+    return land.city.some((r) => inRing(r, x, y)) ? BASE_TOP : null;
   };
   const waterGeos: BufferGeometry[] = [];
   for (const w of land.water) {
@@ -267,13 +278,19 @@ function buildWorld(shapes: Shapes, land: Land): World {
   return { pieces, triOwner: Int32Array.from(owner), water, mineEdge, tops, landTops };
 }
 
-/** Random points inside a ring's piece, away from its edge. */
+/** Water pieces with their bounds, to keep trees and houses off lakes and rivers. */
+let WET: { ring: number[]; b: [number, number, number, number] }[] = [];
+function onWater(x: number, y: number, margin = 40): boolean {
+  return WET.some(({ ring, b }) => x > b[0] - margin && x < b[2] + margin && y > b[1] - margin && y < b[3] + margin && (inRing(ring, x, y) || inRing(ring, x + margin, y) || inRing(ring, x - margin, y) || inRing(ring, x, y + margin) || inRing(ring, x, y - margin)));
+}
+
+/** Random points inside a ring's piece, away from its edge and off the water. */
 function pointsInRing(r: number[], n: number, salt: number, margin = 110): [number, number][] {
   const out: [number, number][] = [];
   const [minX, minY, maxX, maxY] = bounds(r);
-  for (let t = 0; t < n * 10 && out.length < n; t++) {
+  for (let t = 0; t < n * 12 && out.length < n; t++) {
     const x = minX + rnd(salt, t) * (maxX - minX), y = minY + rnd(salt + 17, t) * (maxY - minY);
-    if (inRing(r, x, y) && inRing(r, x + margin, y) && inRing(r, x - margin, y) && inRing(r, x, y + margin) && inRing(r, x, y - margin)) out.push([x / U, y / U]);
+    if (inRing(r, x, y) && inRing(r, x + margin, y) && inRing(r, x - margin, y) && inRing(r, x, y + margin) && inRing(r, x, y - margin) && !onWater(x, y)) out.push([x / U, y / U]);
   }
   return out;
 }
@@ -333,6 +350,7 @@ interface Decor {
 }
 
 function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): Decor {
+  WET = land.water.map((w) => ({ ring: w.ring, b: bounds(w.ring) }));
   const d: Decor = { trunks: [], crowns: [], pines: [], walls: [], roofs: [], peaks: [], puffs: [], boxes: [] };
   const GREENS = ['#5fb34e', '#4fa25a', '#6cc05a', '#58ad4c'];
   const tree = (x: number, z: number, y: number, n: number, big = 1) => {
@@ -372,21 +390,57 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
         d.boxes.push(box('solid', x, h, z, w, 0.32, w * 0.7, ['#d9dde2', '#c9ced6', '#e3e6ea'][i % 3]!), box('solid', x, h + 0.32, z, w * 0.92, 0.04, w * 0.62, '#9aa3ae'));
       });
     if (l.kind === 'airport') {
-      // apron and terminal near the runways (runway ends from OurAirports, see scripts/flight_paths.py)
-      const ap = extra.landmarks.find((m) => m.key === 'airport');
-      if (ap) {
-        const [x, z] = [ap.at[0] / U, ap.at[1] / U];
-        const y = h + 0.01;
-        d.boxes.push(box('solid', x - 0.8, y, z, 0.8, 0.03, 16, '#5d6672'), box('solid', x + 2.6, y, z - 1, 0.8, 0.03, 18, '#5d6672'), box('solid', x - 2.5, y, z - 2.6, 10, 0.03, 0.7, '#5d6672'));
-        for (let k = -7; k <= 7; k += 2) d.boxes.push(box('solid', x - 0.8, y + 0.03, z + k, 0.08, 0.01, 0.7, '#f3f6fa'), box('solid', x + 2.6, y + 0.03, z - 1 + k, 0.08, 0.01, 0.7, '#f3f6fa'));
-        d.boxes.push(box('solid', x - 3.6, y, z + 1.2, 3.2, 0.03, 3.4, '#8a929c'));
-        d.boxes.push(box('solid', x - 3.8, y, z + 2.3, 2.8, 0.5, 1.0, '#eef1f5'), box('glow', x - 3.8, y + 0.25, z + 2.81, 2.6, 0.16, 0.01, '#bfe3ff'));
-        d.boxes.push(box('solid', x - 2.0, y, z + 0.4, 0.3, 1.9, 0.3, '#eef1f5'), box('solid', x - 2.0, y + 1.9, z + 0.4, 0.62, 0.36, 0.62, '#8fc1e3'));
-        for (const [px, pz, turn] of [[-4.4, 1.2, 0], [-3.2, 1.2, 0], [-2.4, 0.4, 0], [2.6, -5, 1]] as const) {
-          const along = turn ? 0.18 : 0.95;
-          const across = turn ? 0.95 : 0.18;
-          d.boxes.push(box('solid', x + px, y + 0.05, z + pz, along, 0.16, across, '#f6f8fb'), box('solid', x + px, y + 0.1, z + pz, across * 5, 0.05, along / 5, '#f6f8fb'));
+      const y = h + 0.01;
+      const strip = (ax: number, az: number, bx: number, bz: number, yy: number, w: number, t: number, c: string, layer: 'solid' | 'glow' = 'solid') =>
+        d.boxes.push({ layer, p: [(ax + bx) / 2, yy + t / 2, (az + bz) / 2], s: [Math.hypot(bx - ax, bz - az), t, w], c, r: [0, -Math.atan2(bz - az, bx - ax), 0] });
+      for (const rw of land.runways) {
+        const [ax, az, bx, bz] = [rw.a[0] / U, rw.a[1] / U, rw.b[0] / U, rw.b[1] / U];
+        const len = Math.hypot(bx - ax, bz - az);
+        const [ux, uz] = [(bx - ax) / len, (bz - az) / len];
+        const [nx, nz] = [-uz, ux];
+        // grass verge, asphalt, centre dashes, threshold bars, edge lights
+        strip(ax, az, bx, bz, y, 1.1, 0.02, '#9fc77a');
+        strip(ax, az, bx, bz, y + 0.02, 0.55, 0.03, '#4f5864');
+        for (let t = 1.2; t < len - 1.2; t += 0.9) strip(ax + ux * t, az + uz * t, ax + ux * (t + 0.45), az + uz * (t + 0.45), y + 0.05, 0.04, 0.008, '#f3f6fa');
+        for (const end of [0, len]) {
+          const dirIn = end === 0 ? 1 : -1;
+          for (let k = -2; k <= 2; k++) {
+            const [cx, cz] = [ax + ux * (end + dirIn * 0.35) + nx * k * 0.09, az + uz * (end + dirIn * 0.35) + nz * k * 0.09];
+            strip(cx - ux * 0.22, cz - uz * 0.22, cx + ux * 0.22, cz + uz * 0.22, y + 0.05, 0.05, 0.008, '#f3f6fa');
+          }
         }
+        for (let t = 0; t <= len; t += 1.4) for (const side of [-0.3, 0.3]) d.boxes.push(box('glow', ax + ux * t + nx * side, y + 0.05, az + uz * t + nz * side, 0.05, 0.04, 0.05, '#ffd98a'));
+        // a parallel taxiway with links
+        const off = 1.1;
+        strip(ax + nx * off, az + nz * off, bx + nx * off, bz + nz * off, y + 0.02, 0.28, 0.025, '#69727e');
+        for (let t = 2; t < len; t += 4) strip(ax + ux * t, az + uz * t, ax + ux * t + nx * off, az + uz * t + nz * off, y + 0.02, 0.24, 0.025, '#69727e');
+      }
+      // the terminal between the two long runways: a curved front with concourses and jet bridges
+      const r17L = land.runways.find((r) => r.name === '17L/35R');
+      const r17R = land.runways.find((r) => r.name === '17R/35L');
+      if (r17L && r17R) {
+        const tx = ((r17L.a[0] + r17R.a[0]) / 2) / U - 0.4;
+        const tz = ((r17R.a[1] + r17R.b[1]) / 2) / U + 1.5;
+        d.boxes.push(box('solid', tx, y, tz, 4.6, 0.03, 4.2, '#7f8893')); // apron
+        d.boxes.push(box('solid', tx - 0.6, y, tz + 2.6, 3.2, 0.03, 1.4, '#9aa2ab')); // landside road
+        for (let k = -3; k <= 3; k++) d.boxes.push(box('solid', tx + k * 0.42, y, tz + 1.6 - Math.abs(k) * 0.12, 0.44, 0.5, 0.8, '#eef1f5'));
+        d.boxes.push(box('glow', tx, y + 0.28, tz + 2.01, 2.9, 0.16, 0.01, '#bfe3ff'));
+        d.boxes.push(box('solid', tx, y + 0.5, tz + 1.4, 3.0, 0.08, 1.0, '#c9d2dc'));
+        // concourses reaching onto the apron, with jet bridges and parked planes
+        for (const [cx, turn] of [[-1.4, 0], [0, 0], [1.4, 0]] as const) {
+          d.boxes.push(box('solid', tx + cx, y, tz - 0.2, 0.36, 0.32, 2.6, '#e6eaef'));
+          for (const side of [-1, 1]) for (const along of [-0.9, 0.1]) {
+            const [gx, gz] = [tx + cx + side * 0.18, tz + along];
+            d.boxes.push(box('solid', gx + side * 0.25, y + 0.18, gz, 0.5, 0.08, 0.1, '#c3cad3'));
+            const px = gx + side * 0.95;
+            d.boxes.push(box('solid', px, y + 0.06, gz, 0.9, 0.14, 0.14, '#f7f9fb'), box('solid', px, y + 0.1, gz, 0.2, 0.03, 0.9, '#f7f9fb'), box('solid', px + side * 0.38, y + 0.14, gz, 0.1, 0.22, 0.03, ['#2f6db5', '#c8102e', '#1f8a70'][(turn + Math.abs(cx * 10)) % 3 | 0]!));
+          }
+          void turn;
+        }
+        // control tower, parking garage, hangars
+        d.boxes.push(box('solid', tx + 2.7, y, tz + 0.6, 0.3, 2.2, 0.3, '#eef1f5'), box('solid', tx + 2.7, y + 2.2, tz + 0.6, 0.7, 0.4, 0.7, '#7fb6dd'), box('solid', tx + 2.7, y + 2.6, tz + 0.6, 0.76, 0.06, 0.76, '#5d6672'));
+        d.boxes.push(box('solid', tx - 2.6, y, tz + 2.5, 1.4, 0.45, 1.1, '#cfd5dc'));
+        for (let k = 0; k < 3; k++) d.boxes.push(box('solid', tx - 3.4 + k * 1.1, y, tz - 3.6, 0.9, 0.55, 0.8, '#d7dce2'), box('solid', tx - 3.4 + k * 1.1, y + 0.55, tz - 3.6, 0.9, 0.08, 0.8, '#8f99a5'));
       }
     }
   });
@@ -605,6 +659,104 @@ function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z:
   );
 }
 
+/** A small airliner: fuselage, wings, tail (nose towards +x). */
+function Airliner({ tail }: { tail: string }) {
+  return (
+    <group>
+      <mesh castShadow>
+        <boxGeometry args={[1.0, 0.14, 0.14]} />
+        <meshStandardMaterial color="#f7f9fb" />
+      </mesh>
+      <mesh position={[0.05, -0.02, 0]} castShadow>
+        <boxGeometry args={[0.22, 0.03, 1.0]} />
+        <meshStandardMaterial color="#e9edf2" />
+      </mesh>
+      <mesh position={[-0.42, 0.02, 0]}>
+        <boxGeometry args={[0.12, 0.02, 0.38]} />
+        <meshStandardMaterial color="#e9edf2" />
+      </mesh>
+      <mesh position={[-0.42, 0.14, 0]}>
+        <boxGeometry args={[0.16, 0.22, 0.03]} />
+        <meshStandardMaterial color={tail} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * Planes at YYC: one comes in from the south and lands on 35L, rolling out and turning off; one
+ * runs down 35R and takes off to the north. They take turns, so the airport always looks busy.
+ */
+function AirportTraffic({ runways, y }: { runways: Land['runways']; y: number }) {
+  const lander = useRef<Group>(null);
+  const landerPitch = useRef<Group>(null);
+  const leaver = useRef<Group>(null);
+  const leaverPitch = useRef<Group>(null);
+  const r35L = runways.find((r) => r.name === '17R/35L');
+  const r35R = runways.find((r) => r.name === '17L/35R');
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    // runway "a" is the north end, "b" the south end; both planes fly north
+    const fly = (g: Group | null, pitch: Group | null, rw: typeof r35L, phase: number, landing: boolean) => {
+      if (!g || !pitch || !rw) return;
+      const [ax, az, bx, bz] = [rw.a[0] / U, rw.a[1] / U, rw.b[0] / U, rw.b[1] / U];
+      const len = Math.hypot(ax - bx, az - bz);
+      const [ux, uz] = [(ax - bx) / len, (az - bz) / len];
+      const period = 28;
+      const k = ((t + phase) % period) / period;
+      let along = 0, height = 0, nose = 0;
+      let visible = true;
+      if (landing) {
+        if (k < 0.4) {
+          // the approach: down the glide path from 14 units out
+          const f = k / 0.4;
+          along = -14 * (1 - f) + 0.8 * f;
+          height = 3 * (1 - f) + 0.08;
+          nose = -0.08;
+        } else if (k < 0.65) {
+          // the roll-out, slowing down
+          const f = (k - 0.4) / 0.25;
+          along = 0.8 + (len * 0.6 - 0.8) * (1 - (1 - f) * (1 - f));
+          height = 0.08;
+        } else visible = false;
+      } else {
+        if (k < 0.3) {
+          // the take-off run, speeding up
+          const f = k / 0.3;
+          along = 0.5 + len * 0.55 * f * f;
+          height = 0.08;
+        } else if (k < 0.55) {
+          // lift-off and climb out to the north
+          const f = (k - 0.3) / 0.25;
+          along = 0.5 + len * 0.55 + 16 * f;
+          height = 0.08 + 4 * f * f;
+          nose = 0.18;
+        } else visible = false;
+      }
+      g.visible = visible;
+      g.position.set(bx + ux * along, y + 0.05 + height, bz + uz * along);
+      g.rotation.y = -Math.atan2(uz, ux);
+      pitch.rotation.z = nose;
+    };
+    fly(lander.current, landerPitch.current, r35L, 0, true);
+    fly(leaver.current, leaverPitch.current, r35R, 14, false);
+  });
+  return (
+    <>
+      <group ref={lander}>
+        <group ref={landerPitch}>
+          <Airliner tail="#c8102e" />
+        </group>
+      </group>
+      <group ref={leaver}>
+        <group ref={leaverPitch}>
+          <Airliner tail="#2f6db5" />
+        </group>
+      </group>
+    </>
+  );
+}
+
 /** A long name on two lines (split at the space nearest the middle). */
 function nameLines(name: string): string[] {
   if (name.length <= 14) return [name];
@@ -649,7 +801,7 @@ function fittingNames(shapes: Shapes, tops: number[], areas: number[], zoom: num
  * Community names at the middle of their land, one size at every zoom; only the names that fit
  * show (fittingNames), fading in and out. My community's tag and the picked community's pin.
  */
-function Pins({ shapes, tops, zoom, picked, onPick }: { shapes: Shapes; tops: number[]; zoom: number; picked: number | null; onPick: (k: number) => void }) {
+function Pins({ shapes, tops, zoom, picked, names, onPick }: { shapes: Shapes; tops: number[]; zoom: number; picked: number | null; names: boolean; onPick: (k: number) => void }) {
   const portal = useHtmlPortal();
   const nameStyle = 'whitespace-nowrap text-center font-extrabold leading-[14px] text-slate-800 [text-shadow:0_0_2px_#fff,0_0_3px_#fff,0_1px_3px_rgba(255,255,255,0.9)]';
   const areas = useMemo(() => shapes.communities.map((c) => c.rings.reduce((a, r) => a + ringArea(r), 0)), [shapes]);
@@ -664,7 +816,7 @@ function Pins({ shapes, tops, zoom, picked, onPick }: { shapes: Shapes; tops: nu
     <>
       {named.map(({ c, k }) => (
         <Html key={`n-${c.code}`} portal={portal} position={[c.label[0] / U, tops[k]! + 0.35, c.label[1] / U]} center zIndexRange={[16, 10]} style={{ pointerEvents: 'none' }}>
-          <span className={`block text-[12px] transition-opacity duration-200 ${nameStyle}`} style={{ opacity: shown.has(k) ? 1 : 0 }}>
+          <span className={`block text-[12px] transition-opacity duration-200 ${nameStyle}`} style={{ opacity: names && shown.has(k) ? 1 : 0 }}>
             {nameLines(c.name).map((line) => (
               <span key={line} className="block">
                 {line}
@@ -815,6 +967,7 @@ export function WorldMap3dDraft() {
   const [land, setLand] = useState<Land | null>(null);
   const [picked, setPicked] = useState<{ name: string; detail: string } | null>(null);
   const [pickedK, setPickedK] = useState<number | null>(null);
+  const [namesOn, setNamesOn] = useState(true);
   useEffect(() => {
     void fetch('/worldmap/calgary.json').then((r) => r.json()).then(setShapes);
     void fetch('/worldmap/water.json').then((r) => r.json()).then(setExtra);
@@ -841,6 +994,7 @@ export function WorldMap3dDraft() {
   const api = useRef<CameraApi | null>(null);
   const startView = useMemo(() => ({ x: sx, z: sz, zoom: W / 30 }), [sx, sz, W]);
   const dnc = shapes ? shapes.communities.findIndex((c) => c.code === 'DNC') : -1;
+  const airportJ = land ? land.land.findIndex((l) => l.kind === 'airport') : -1;
   const nose = extra?.landmarks.find((l) => l.key === 'nose-hill');
   const pickCommunity = (k: number) => {
     const c = shapes!.communities[k]!;
@@ -878,7 +1032,10 @@ export function WorldMap3dDraft() {
               const who = world.triOwner[e.faceIndex];
               if (who === undefined) return;
               if (who >= 0) pickCommunity(who);
-              else {
+              else if (who === CITY_OWNER) {
+                setPickedK(null);
+                setPicked({ name: 'Calgary', detail: 'Open land' });
+              } else {
                 setPickedK(null);
                 const l = land.land[-who - 1]!;
                 setPicked({ name: l.name, detail: { airport: 'Calgary International Airport', industrial: 'Industrial area', park: 'Park', open: 'Open land' }[l.kind] });
@@ -906,7 +1063,8 @@ export function WorldMap3dDraft() {
             </group>
           )}
           <Ctrain shapes={shapes} heightAt={heightAt} />
-          <Pins shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
+          {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
+          <Pins names={namesOn} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
           <CameraRig apiRef={api} onView={setView} start={startView} />
           <Fps />
         </Canvas>
@@ -919,6 +1077,15 @@ export function WorldMap3dDraft() {
         …
       </span>
       <div className="absolute right-3 top-1/2 flex -translate-y-1/2 flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => setNamesOn(!namesOn)}
+          aria-pressed={namesOn}
+          aria-label={namesOn ? 'Hide community names' : 'Show community names'}
+          className={`h-11 w-11 rounded-2xl text-sm font-extrabold shadow-md ${namesOn ? 'bg-white/95 text-slate-700' : 'bg-slate-700/80 text-white'}`}
+        >
+          Aa
+        </button>
         <button type="button" onClick={() => api.current?.zoomBy(1.4)} aria-label="Zoom in" className="h-11 w-11 rounded-2xl bg-white/95 text-2xl font-bold text-slate-700 shadow-md">
           +
         </button>
