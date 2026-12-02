@@ -589,11 +589,12 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
   return d;
 }
 
-/** Nose Hill: a big terraced hill, on its park. */
-function NoseHill({ at, y }: { at: [number, number]; y: number }) {
+/** Nose Hill: a big terraced hill on its park, in the season's grass colours (green, golden, brown or snowy). */
+function NoseHill({ at, y, grass }: { at: [number, number]; y: number; grass: string[] }) {
   const geo = useMemo(() => new CylinderGeometry(1, 1.04, 1, 30, 1), []);
   const steps = 6;
-  const colours = ['#9fd072', '#96c869', '#a8d67c', '#8fc263', '#a3d376', '#b6df8a'];
+  // six terraces, alternating a little darker and lighter than the season's open-grass colour
+  const colours = useMemo(() => [0, 1, 2, 3, 4, 5].map((i) => new Color(grass[i % grass.length]!).multiplyScalar(i % 2 ? 0.95 : 1.03).getStyle()), [grass]);
   return (
     <group position={[at[0] / U, y, at[1] / U]}>
       {colours.slice(0, steps).map((colour, i) => (
@@ -1244,7 +1245,7 @@ export function WorldMap3dDraft() {
           <Instances geometry={GEO.roof} items={decor.roofs} />
           <CloudLayer clouds={decor.clouds} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
           <WeatherFall weather={env.weather} wind={wind} />
-          {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} />}
+          {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} grass={pal.land.open} />}
           {/* the Calgary Tower is downtown's signature landmark: it stands at level 4 (as on the island) */}
           {dnc >= 0 && (LIVED['DNC']?.[0] ?? 0) >= 4 && (
             <group position={[shapes.communities[dnc]!.label[0] / U + 1.2, world.tops[dnc]!, shapes.communities[dnc]!.label[1] / U + 0.6]} scale={1.6}>
