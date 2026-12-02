@@ -187,7 +187,7 @@ function LiveApp() {
               plan={plan}
               state={view}
               communityId={server.community.id}
-              showAvatar={server.me?.member === true}
+              showAvatar={!!server.me}
               newsBuildings={newsBuildingKeys(view.buildings.filter((b) => b.status === 'built' || b.level > 1).map((b) => b.key))}
               onBuildingTap={(key) => {
                 // The newspaper lives on the Welcome sign's lot, later the Community hall (§7.6, §11),

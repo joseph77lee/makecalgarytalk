@@ -4,4 +4,5 @@ export { SessionScreen } from './SessionScreen';
 export { Toast } from './Toast';
 export { useDailyActions } from './liveStore';
 export { projectIcon } from './projectIcons';
+export { helpState, type HelpState } from './helpRule';
 export type { ServerChanges, ServerCommunityState, ServerStreak } from './api';

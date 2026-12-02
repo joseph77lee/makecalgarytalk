@@ -18,6 +18,7 @@ import {
 } from './actionQueue';
 import { ApiError, assertCommunityState, type ServerCommunityState, type ServerSubmitResult } from './api';
 import { filterCommunities } from './filterCommunities';
+import { helpState } from './helpRule';
 import { ARRIVAL_TIMEOUT_MS, MIDNIGHT_GRACE_MS, RETRY_DELAYS, createDailyActionsStore, type DailyActionsDeps } from './store';
 import { toViewState } from './toViewState';
 
@@ -289,20 +290,25 @@ describe('daily actions store', () => {
     expect(t.timers.at(-1)?.ms).toBe(10 * 3600_000 + MIDNIGHT_GRACE_MS);
   });
 
-  it('without a community it waits for Residency, and can look around view-only', async () => {
+  it('without a community it waits for Residency; visiting, it helps the starter steps only', async () => {
     const t = setup({ me: { community_id: null } });
     await t.useStore.getState().init();
     expect(t.useStore.getState().status).toBe('no-community');
     await t.useStore.getState().openLookAround();
     expect(t.useStore.getState().pickerOpen).toBe(true);
-    t.setState({ ...serverState(), me: { member: false, visitor: false, energy_max: 3, energy_left: 3, house_slot: null } });
+    const visiting = serverState({ me: { member: false, visitor: true, energy_max: 3, energy_left: 3, house_slot: null } });
+    visiting.buildings[3] = { ...visiting.buildings[3], track: 'nature', step: 2 }; // the Gateway arch: a residents' step here
+    t.setState(visiting);
     await t.useStore.getState().viewCommunity('c1');
     expect(t.useStore.getState().status).toBe('ready');
     expect(t.useStore.getState().pickerOpen).toBe(false);
-    // looking around: tapping a project does not spend energy
-    t.useStore.getState().act(0);
+    // visiting: a residents' step is refused without spending energy (v1.55 §6.3)
+    t.useStore.getState().act(2);
     expect(energyShown(t.useStore.getState().queue!)).toBe(3);
-    expect(t.useStore.getState().toast?.text).toMatch(/help build your own community/);
+    expect(t.useStore.getState().toast?.text).toMatch(/Verified Residents of this community/);
+    // but a starter step of another community takes my help
+    t.useStore.getState().act(0);
+    expect(energyShown(t.useStore.getState().queue!)).toBe(2);
     expect(t.rpc.mock.calls.some(([fn]) => fn === 'gamecore_choose_community')).toBe(false);
   });
 
@@ -493,5 +499,20 @@ describe('the Welcome sign tutorial (v1.55 §7.6d)', () => {
     await settle();
     expect(t.useStore.getState().tutorialDone).toBe(1);
     expect(t.rpc.mock.calls.filter((c) => c[0] === 'gamecore_get_community_state').length).toBe(before + 1);
+  });
+});
+
+describe('who can help which construction (v1.55 §6.3, §7.6)', () => {
+  it('the Welcome sign and starter steps for anyone; the rest for residents; the Hall with a linked account; full today is done', () => {
+    const s = serverState({ me: { member: true, visitor: true, energy_max: 3, energy_left: 3, house_slot: null, linked: false } });
+    s.buildings.push({ ...s.buildings[1], key: 'community-hall', name: 'Community hall', step: 6 }, { ...s.buildings[1], key: 'nature-x', name: 'Sledding hill', track: 'nature', step: 2 });
+    const p = (key: string, extra: Partial<ServerCommunityState['projects'][number]> = {}) => ({ id: key, building_key: key, title: key, level: 1, required: 5, progress: 0, stage: 'scaffolding' as const, ...extra });
+    expect(helpState(s, p('fire-pit'))).toBe('open');
+    expect(helpState(s, p('nature-x'))).toBe('residents');
+    expect(helpState(s, p('community-hall'))).toBe('residents');
+    const resident = { ...s, me: { ...s.me!, visitor: false } };
+    expect(helpState(resident, p('community-hall'))).toBe('link');
+    expect(helpState({ ...resident, me: { ...resident.me, linked: true } }, p('community-hall'))).toBe('open');
+    expect(helpState(s, p('fire-pit', { progress: 3, today: 2 }))).toBe('done_today');
   });
 });

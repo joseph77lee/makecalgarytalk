@@ -3,7 +3,7 @@
 -- Times are fixed instants so the Calgary day is known (Alberta is UTC-6 year-round
 -- since 2026-11-01): day D = 2026-12-01 runs from 2026-12-01T06:00Z to 2026-12-02T06:00Z.
 begin;
-select plan(67);
+select plan(68);
 
 -- Start from an empty game (local seed data such as the dev users must not affect results;
 -- everything is rolled back at the end).
@@ -213,6 +213,10 @@ select is(
     pg_temp.act(pg_temp.project('mah', 'touch.little-free-library@MAH')), pg_temp.act(pg_temp.project('mah', 'touch.little-free-library@MAH')), pg_temp.act(pg_temp.project('mah', 'touch.little-free-library@MAH'))
   ), pg_temp.at('d1'))),
   array['accepted', 'accepted', 'accepted'], 'the Little Free Library gets its 3 actions'
+);
+select is(
+  (select (x ->> 'today')::int from jsonb_array_elements(pg_temp.state('mah', 'd1') -> 'projects') x where x ->> 'building_key' = 'touch.little-free-library@MAH'),
+  3, 'the state shows today''s helps on each construction (full today: Done for today)'
 );
 select is(
   pg_temp.statuses(gamecore.submit_actions_at(pg_temp.uid('c'), jsonb_build_array(

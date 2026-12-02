@@ -4,6 +4,7 @@
  * Dependencies are injected so the whole flow can be tested with fakes.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { HELP_MESSAGES, helpState, type HelpState } from './helpRule';
 import { create } from 'zustand';
 import { formatCountdown, msUntil } from '../common';
 import type { CommunityViewState, IslandPlan, Tile } from '../island-view';
@@ -242,8 +243,11 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
         const { server, queue, plan, view } = get();
         const project = server?.projects[projectIndex];
         if (!server || !queue || !project) return;
-        if (!server.me?.member) {
-          get().showToast('You are looking around. You can help build your own community.');
+        // Help reaches any community's Welcome sign and starter steps (v1.55 §6.3); the rest is
+        // for its Verified Residents, the Hall also needs a linked account.
+        const state = helpState(server, project);
+        if (state !== 'open' || !server.me) {
+          get().showToast(server.me ? HELP_MESSAGES[state as Exclude<HelpState, 'open'>] : 'Sign in to help build.');
           deps.feedback?.('refused');
           return;
         }

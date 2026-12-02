@@ -21,6 +21,8 @@ export interface ServerProject {
   required: number;
   progress: number;
   stage: 'scaffolding' | 'frame';
+  /** Today's helps so far (live; they show on the bar tomorrow, v1.55 §7.6). */
+  today?: number;
 }
 
 export const SERVER_BUILDING_STATUSES = ['locked', 'opened', 'building', 'built'] as const;

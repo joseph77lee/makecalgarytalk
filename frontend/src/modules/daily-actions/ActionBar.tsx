@@ -1,6 +1,7 @@
 import { formatCountdown, msUntil, useNow } from '../common';
 import { energyShown } from './actionQueue';
 import { useDailyActions } from './liveStore';
+import { helpState } from './helpRule';
 import { projectIcon } from './projectIcons';
 
 /**
@@ -69,40 +70,50 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
             ))}
           </div>
           <span className="text-[11px] text-slate-500">
-            {viewOnly ? 'Looking around (view only)' : energy > 0 ? 'Tap a project to help' : `New energy in ${resetIn}`}
+            {energy > 0 ? (viewOnly ? `Help ${server.community.name}` : 'Tap a project to help') : `New energy in ${resetIn}`}
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {server.projects.slice(0, 3).map((p, i) => {
+        {/* up to 5 constructions (3 starter steps + one per other track): swipe sideways for more */}
+        <div className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label="Constructions">
+          {server.projects.map((p, i) => {
             const mine = queue.today[p.id] ?? 0;
             const waiting = queue.pending.filter((x) => x.projectId === p.id).length;
             const pct = Math.round((Math.min(p.progress, p.required) / p.required) * 100);
+            const state = helpState(server, { ...p, today: Math.max(p.today ?? 0, mine + waiting) });
+            const off = energy === 0 || state !== 'open';
             return (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => act(i)}
-                aria-disabled={energy === 0 || viewOnly}
+                aria-disabled={off}
                 data-highlight={highlightKey === p.building_key || undefined}
-                className={`group flex min-w-0 flex-col gap-1 rounded-2xl bg-slate-50 p-2 text-left transition active:scale-95 ${
-                  energy === 0 || viewOnly ? 'opacity-60' : ''
+                className={`group flex w-[31.5%] min-w-[6.5rem] shrink-0 snap-start flex-col gap-1 rounded-2xl bg-slate-50 p-2 text-left transition active:scale-95 ${
+                  off ? 'opacity-60' : ''
                 } ${highlightKey === p.building_key ? 'animate-pulse ring-2 ring-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.8)]' : ''}`}
               >
                 <span className="flex min-w-0 items-center gap-1 text-xs font-semibold text-slate-700">
                   <span aria-hidden>{projectIcon(p.building_key)}</span>
                   <span className="truncate">{p.title}</span>
-                  {p.level > 1 && <span className="shrink-0 text-[10px] text-amber-600">Lv {p.level}</span>}
                 </span>
                 <span className="h-1.5 overflow-hidden rounded-full bg-slate-200">
                   <span className="block h-full rounded-full bg-emerald-400 transition-[width] duration-700" style={{ width: `${pct}%` }} />
                 </span>
-                <span className="flex items-center justify-between text-[10px] text-slate-500">
-                  <span>
-                    {p.progress}/{p.required}
-                  </span>
-                  {mine + waiting > 0 && (
+                <span className="flex items-center justify-between gap-1 text-[10px] text-slate-500">
+                  {state === 'done_today' ? (
+                    <span className="font-semibold text-emerald-700">✓ Done for today ☀️</span>
+                  ) : state === 'residents' ? (
+                    <span>🏠 Residents</span>
+                  ) : state === 'link' ? (
+                    <span>🔗 Link account</span>
+                  ) : (
+                    <span>
+                      {p.progress}/{p.required}
+                    </span>
+                  )}
+                  {state === 'open' && mine + waiting > 0 && (
                     <span className="rounded-full bg-emerald-100 px-1.5 font-semibold text-emerald-700" title="Shows on the bar tomorrow">
-                      +{mine + waiting} today
+                      +{mine + waiting}
                     </span>
                   )}
                 </span>
