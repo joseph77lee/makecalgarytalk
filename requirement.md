@@ -240,7 +240,7 @@ The Gateway arch and Lit hockey rink models stay in the library for later steps.
 
 - **Who helps where** (operator decision 2026-12-01): the Welcome sign and the community track's 5 starter steps: **anyone, in any community** (Visitors too, 6.3); the **Community Hall**: Verified Residents of that community **with a linked account** (Google or email, 6.1); the Neighbourhood park, the persona track and the nature track: Verified Residents of that community
 - **Founding Resident:** when the Community Hall is built, everyone who helped build it gets the **Founding Resident** badge (one per player; it follows them across moves, 6.4)
-- **A place appears at most once on a community's build map:** a persona track never repeats a community or nature place (e.g. the mature-suburb persona gets a curling rink, not a second skating rink or garden), and a persona place a community already has on its community track (7.6c) is skipped for the persona's next place
+- **A place appears at most once on a community's build map:** a persona track never repeats a community or nature place (e.g. the mature-suburb persona gets a curling rink, not a second skating rink or garden), and a community's starter steps (7.6c) never repeat a place its persona track already has (e.g. a mature suburb's starter steps skip tennis courts, a curling club and a ball diamond)
 - The **Community hall** and **Neighbourhood park** take a **design matching the persona** (e.g. a lakeside pavilion hall on a lake island, a plaza park downtown); the other community and nature places use the shared designs
 
 **Community track** (after the Welcome sign; operator decision 2026-12-01: quick steps first so a new player always has something to build):

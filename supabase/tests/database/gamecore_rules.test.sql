@@ -1,9 +1,9 @@
--- Module: gamecore — build map, energy, next-day progress, idempotency, security.
+-- Module: gamecore — build map (v1.55 starter steps), energy, next-day progress, idempotency, security.
 --
 -- Times are fixed instants so the Calgary day is known (Alberta is UTC-6 year-round
 -- since 2026-11-01): day D = 2026-12-01 runs from 2026-12-01T06:00Z to 2026-12-02T06:00Z.
 begin;
-select plan(64);
+select plan(67);
 
 -- Start from an empty game (local seed data such as the dev users must not affect results;
 -- everything is rolled back at the end).
@@ -64,7 +64,9 @@ create function pg_temp.act(project uuid) returns jsonb language sql as $$
 $$;
 
 -- Build map data -----------------------------------------------------------------
-select is((select count(*)::int from gamecore.building_types), 95, 'the build map has 95 steps (seeded from build_map.json)');
+select is((select count(*)::int from gamecore.building_types), 1207, 'the build map has 92 shared steps and 5 starter steps for each of 223 communities');
+select is((select count(*)::int from gamecore.building_types where key like '%@%' and gamecore.is_starter(track, step) and fixed_actions is not null), 1115,
+  'every starter step has fixed required actions');
 select is((select array_agg(key) from gamecore.building_types where track = 'root'), array['welcome-sign'], 'one root: the Welcome sign');
 select is((select count(*)::int from gamecore.community_personas), 223, 'every community has a persona');
 select is(
@@ -87,7 +89,12 @@ select is(
 );
 select is(
   (select array_agg(s.key order by s.step) from gamecore.community_steps(pg_temp.uid('mah')) s where s.track = 'community'),
-  array['fire-pit', 'warming-hut', 'skating-rink', 'community-hall', 'neighbourhood-park'], 'the community track starts after the root'
+  array['real.splash-park@MAH', 'touch.little-free-library@MAH', 'real.outdoor-rink@MAH', 'touch.community-mailbox@MAH', 'real.soccer-field@MAH', 'community-hall', 'neighbourhood-park'],
+  'Mahogany''s community track: its real places mixed with small touches, then the Community Hall and the park (v1.55 §7.6c)'
+);
+select is(
+  (select array_agg(s.fixed_actions order by s.step) from gamecore.community_steps(pg_temp.uid('mah')) s where gamecore.is_starter(s.track, s.step)),
+  array[5, 3, 8, 3, 10]::smallint[], 'starter steps need fixed actions: a small touch 3, the real places 5, 8 and 10'
 );
 
 -- Fixed values ----------------------------------------------------------------------
@@ -107,15 +114,19 @@ select is(jsonb_path_query_array(pg_temp.state('mah', 'd0'), '$.projects[*].buil
 select is(jsonb_path_query_array(pg_temp.state('mah', 'd0'), '$.projects[*].required'), '[3]'::jsonb, 'it needs 3 actions');
 select is((pg_temp.state('mah', 'd0') -> 'community' ->> 'settled')::boolean, false, 'not settled before the Welcome sign is built');
 select is(
-  pg_temp.building(pg_temp.state('mah', 'd0'), 'fire-pit'),
-  '{"key": "fire-pit", "name": "Fire pit", "track": "community", "step": 1, "stage": 1, "landmark_order": null, "tiles": [3, 3], "site": "plaza",
+  pg_temp.building(pg_temp.state('mah', 'd0'), 'real.splash-park@MAH'),
+  '{"key": "real.splash-park@MAH", "name": "Splash park", "track": "community", "step": 1, "stage": 1, "landmark_order": null, "tiles": [2, 2], "site": "park",
     "level": 1, "status": "locked", "progress": 0,
     "remaining": {"requires": ["welcome-sign"], "residents": 0, "streak_days": 0, "land_residents": 0}}'::jsonb,
-  'a first step waits for the root and says so'
+  'a starter step waits for the root and says so'
 );
 select is(
-  pg_temp.building(pg_temp.state('mah', 'd0'), 'skating-rink') -> 'remaining',
-  '{"requires": ["warming-hut"], "residents": 3, "streak_days": 0, "land_residents": 0}'::jsonb, 'resident conditions count what is missing'
+  pg_temp.building(pg_temp.state('mah', 'd0'), 'touch.community-mailbox@MAH') -> 'remaining',
+  '{"requires": ["welcome-sign"], "residents": 0, "streak_days": 0, "land_residents": 0}'::jsonb, 'the 4th starter step needs no neighbours (it opens when a starter step is built)'
+);
+select is(
+  pg_temp.building(pg_temp.state('mah', 'd0'), 'neighbourhood-park') -> 'remaining',
+  '{"requires": ["community-hall"], "residents": 10, "streak_days": 14, "land_residents": 0}'::jsonb, 'the park after the Hall: 10 neighbours and a 14-day streak'
 );
 select is((select count(*)::int from gamecore.projects where community_id = pg_temp.uid('mah')), 1,
   'reading the state again does not start more projects');
@@ -157,21 +168,18 @@ select is(
   array['id_conflict'], 'another player cannot reuse an action id'
 );
 
--- Next day: the root is built and opens the three tracks -------------------------------
+-- The Welcome sign stands at once and opens the three tracks (v1.55 §7.6) ----------------
+select is((pg_temp.state('mah', 'd0_last') -> 'community' ->> 'settled')::boolean, true, 'the same day: the Welcome sign stands and the community is settled');
 select is(
-  (pg_temp.state('mah', 'd0_last') -> 'projects' -> 0 ->> 'progress')::int, 0,
-  'same day: the Welcome sign still shows 0 progress'
+  jsonb_path_query_array(pg_temp.state('mah', 'd0_last'), '$.projects[*].building_key'),
+  '["real.splash-park@MAH", "touch.little-free-library@MAH", "real.outdoor-rink@MAH", "place.lake.sailing-dock", "playground"]'::jsonb,
+  'it opens 3 starter steps at once and the first step of the other two tracks'
 );
-select is((pg_temp.state('mah', 'd1') -> 'community' ->> 'settled')::boolean, true, 'the next day the Welcome sign is built and the community is settled');
-select is(
-  jsonb_path_query_array(pg_temp.state('mah', 'd1'), '$.projects[*].building_key'),
-  '["fire-pit", "place.lake.sailing-dock", "playground"]'::jsonb, 'the root opens the three tracks: each first step starts'
-);
-select is(jsonb_path_query_array(pg_temp.state('mah', 'd1'), '$.projects[*].required'), '[3, 3, 3]'::jsonb, 'a single resident can finish a first step in a day');
+select is(jsonb_path_query_array(pg_temp.state('mah', 'd1'), '$.projects[*].required'), '[5, 3, 8, 3, 3]'::jsonb, 'starter steps keep their fixed actions');
 select is((pg_temp.state('mah', 'd1') -> 'community' ->> 'level')::int, 1, 'development level 1: the Welcome sign');
 select is(
-  pg_temp.building(pg_temp.state('mah', 'd1'), 'warming-hut') -> 'remaining',
-  '{"requires": ["fire-pit"], "residents": 0, "streak_days": 2, "land_residents": 0}'::jsonb, 'a second step waits for the first and the streak; yesterday counted'
+  pg_temp.building(pg_temp.state('mah', 'd1'), 'place.lake.boardwalk') -> 'remaining',
+  '{"requires": ["place.lake.sailing-dock"], "residents": 0, "streak_days": 2, "land_residents": 0}'::jsonb, 'a second persona step waits for the first and the streak; yesterday counted'
 );
 select ok(not exists (select 1 from gamecore.projects where level > 1), 'no upgrades in place any more');
 select is(
@@ -181,11 +189,11 @@ select is(
   array['project_not_active'], 'a finished place takes no more actions'
 );
 
--- Residents, land and at most 3 constructions -------------------------------------------
+-- Residents, land and at most 5 constructions (3 starter steps, one per other track) ------
 select residency.add_verified_resident_at(pg_temp.uid(k), pg_temp.uid('mah'), pg_temp.at('d1')) from unnest(array['b', 'c']) k;
 select is((pg_temp.state('mah', 'd1') -> 'community' ->> 'residents')::int, 3, 'three residents');
 select is((pg_temp.state('mah', 'd1') -> 'community' ->> 'land_stage')::int, 1, 'three residents → land stage 1');
-select is(jsonb_array_length(pg_temp.state('mah', 'd1') -> 'projects'), 3, 'three constructions at most');
+select is(jsonb_array_length(pg_temp.state('mah', 'd1') -> 'projects'), 5, 'five constructions: three starter steps and one per other track');
 -- the island plan puts the beach house on land that rises at 6 residents (stage 2)
 insert into gamecore.place_lots (community_id, building_key, land_stage) values (pg_temp.uid('mah'), 'place.lake.beach-house', 2);
 select is(
@@ -203,9 +211,9 @@ select is(
 );
 select is(
   pg_temp.statuses(gamecore.submit_actions_at(pg_temp.uid('b'), jsonb_build_array(
-    pg_temp.act(pg_temp.project('mah', 'fire-pit')), pg_temp.act(pg_temp.project('mah', 'fire-pit')), pg_temp.act(pg_temp.project('mah', 'fire-pit'))
+    pg_temp.act(pg_temp.project('mah', 'touch.little-free-library@MAH')), pg_temp.act(pg_temp.project('mah', 'touch.little-free-library@MAH')), pg_temp.act(pg_temp.project('mah', 'touch.little-free-library@MAH'))
   ), pg_temp.at('d1'))),
-  array['accepted', 'accepted', 'accepted'], 'the Fire pit gets its 3 actions'
+  array['accepted', 'accepted', 'accepted'], 'the Little Free Library gets its 3 actions'
 );
 select is(
   pg_temp.statuses(gamecore.submit_actions_at(pg_temp.uid('c'), jsonb_build_array(
@@ -216,16 +224,20 @@ select is(
 select is(pg_temp.building(pg_temp.state('mah', 'd2'), 'place.lake.sailing-dock') ->> 'status', 'built', 'next day: the Sailing dock is built');
 select is((pg_temp.state('mah', 'd2') -> 'community' ->> 'level')::int, 2, 'development level 2: the first persona place');
 select is(
-  jsonb_path_query_array(pg_temp.state('mah', 'd2'), '$.projects[*].building_key'), '["playground"]'::jsonb,
-  'the next steps wait for the 3-day streak; nothing is upgraded in their place'
+  jsonb_path_query_array(pg_temp.state('mah', 'd2'), '$.projects[*].building_key'),
+  '["real.splash-park@MAH", "real.outdoor-rink@MAH", "touch.community-mailbox@MAH", "playground"]'::jsonb,
+  'a built starter step opens the next one (still 3 at a time); the next persona step waits for the 3-day streak'
+);
+select is(
+  pg_temp.building(pg_temp.state('mah', 'd2'), 'community-hall') ->> 'status', 'locked', 'the Community Hall waits until every starter step is built'
 );
 
 -- Nothing re-locks -------------------------------------------------------------------
 select residency.add_verified_resident_at(pg_temp.uid('c'), pg_temp.uid('aub'), pg_temp.at('d2'));
 select is((pg_temp.state('mah', 'd2') -> 'community' ->> 'residents')::int, 3, 'cumulative residents do not shrink when a resident moves away');
 select is(
-  (select count(*)::int from gamecore.building_openings where community_id = pg_temp.uid('mah')), 4,
-  'openings are kept: root and the three first steps stay open'
+  (select count(*)::int from gamecore.building_openings where community_id = pg_temp.uid('mah')), 7,
+  'openings are kept: root, four starter steps and the first persona and nature steps stay open'
 );
 
 -- Own community only -------------------------------------------------------------------
@@ -238,8 +250,8 @@ select is(
 );
 select is(
   pg_temp.statuses(gamecore.submit_actions_at(pg_temp.uid('a'), jsonb_build_array(
-    jsonb_build_object('project_id', pg_temp.project('mah', 'fire-pit')),
-    jsonb_build_object('id', 'not-a-uuid', 'project_id', pg_temp.project('mah', 'fire-pit')),
+    jsonb_build_object('project_id', pg_temp.project('mah', 'real.splash-park@MAH')),
+    jsonb_build_object('id', 'not-a-uuid', 'project_id', pg_temp.project('mah', 'real.splash-park@MAH')),
     jsonb_build_object('id', gen_random_uuid(), 'project_id', gen_random_uuid())
   ), pg_temp.at('d3'))),
   array['invalid', 'invalid', 'project_not_found'], 'malformed entries are rejected one by one'
@@ -252,13 +264,13 @@ select throws_ok(
 -- Database-level guarantees -------------------------------------------------------------
 select throws_ok(
   format($$ insert into gamecore.actions (id, user_id, community_id, project_id, calgary_day, energy_slot)
-            values (gen_random_uuid(), %L, %L, %L, '2026-12-01', 1) $$, pg_temp.v('a'), pg_temp.v('mah'), pg_temp.project('mah', 'fire-pit')),
+            values (gen_random_uuid(), %L, %L, %L, '2026-12-01', 1) $$, pg_temp.v('a'), pg_temp.v('mah'), pg_temp.project('mah', 'real.splash-park@MAH')),
   '23505', null, 'an energy slot can be used only once per day'
 );
 select throws_ok($$ update gamecore.actions set calgary_day = calgary_day + 1 $$, '42501', 'gamecore.actions is append-only', 'actions cannot be updated');
 select throws_ok(
   format($$ insert into gamecore.projects (community_id, building_key, level, required_actions, started_on)
-            values (%L, 'fire-pit', 1, 3, '2026-12-01') $$, pg_temp.v('mah')),
+            values (%L, 'real.splash-park@MAH', 1, 3, '2026-12-01') $$, pg_temp.v('mah')),
   '23505', null, 'a building level is started only once per community'
 );
 
@@ -266,7 +278,7 @@ select throws_ok(
 set local role anon;
 select throws_ok($$ select count(*) from gamecore.building_openings $$, '42501', null, 'anon cannot read gamecore tables');
 select throws_ok($$ select public.gamecore_submit_actions('[]'::jsonb) $$, '42501', null, 'anon cannot submit actions');
-select is(jsonb_array_length(public.gamecore_get_community_state((select v from t where k = 'mah')::uuid) -> 'buildings'), 27, 'anon can view a community''s build map (root, 5 community, 6 persona, 15 nature)');
+select is(jsonb_array_length(public.gamecore_get_community_state((select v from t where k = 'mah')::uuid) -> 'buildings'), 29, 'anon can view a community''s build map (root, 7 community, 6 persona, 15 nature)');
 reset role;
 
 set local role authenticated;

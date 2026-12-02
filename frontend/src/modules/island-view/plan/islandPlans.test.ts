@@ -42,8 +42,8 @@ describe('stored island plans', () => {
     // next to central water); every stage's dry land is one connected island.
     const waterKeys = new Set(p.water.map(tileKey));
     const standard = BUILDING_TREE.landTiers.map((t) => t.tiles);
-    expect([64, 80, 96, 112]).toContain(p.tiers[0]);
-    expect([144, 160, 176]).toContain(p.tiers[1]);
+    expect([120, 132, 144]).toContain(p.tiers[0]);
+    expect([176, 196]).toContain(p.tiers[1]);
     expect(p.tiers.slice(2, 5)).toEqual(standard.slice(2, 5));
     for (const w of p.water) expect(stages.has(tileKey(w)), 'water on the island').toBe(true);
     for (const b of p.bridges) {
@@ -233,6 +233,9 @@ describe('places by meaning (requirement v1.48 §7.6b, §7.8)', () => {
       return st !== undefined && lotStage(p, st.key) === 0;
     }).length;
     expect(first('community')).toBeGreaterThanOrEqual(220);
+    // the 5 starter steps and the Community Hall open with no neighbours (v1.55 §7.6, §7.8)
+    const early = plans.filter((p) => communitySteps(p.code, p.persona).filter((x) => x.track === 'community' && x.step <= 6).every((x) => lotStage(p, x.key) === 0)).length;
+    expect(early).toBeGreaterThanOrEqual(210);
     expect(first('nature')).toBeGreaterThanOrEqual(210);
     expect(first('persona')).toBeGreaterThanOrEqual(200);
   });

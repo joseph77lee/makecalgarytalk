@@ -149,26 +149,26 @@ select is((pg_temp.state('GLA', 11) -> 'changes') - 'opened',
   jsonb_build_object(
     'actions', 3,
     'progress', jsonb_build_array(jsonb_build_object('building_key', 'welcome-sign', 'title', 'Welcome sign', 'level', 1, 'added', 3)),
-    'built', jsonb_build_array(jsonb_build_object('building_key', 'welcome-sign', 'title', 'Welcome sign', 'level', 1)),
+    'built', '[]'::jsonb,
     'new_residents', 1,
     'land_grew', false,
     'vitality_before', null
-  ), 'next day: what changed since yesterday');
-select is(jsonb_array_length(pg_temp.state('GLA', 11) -> 'changes' -> 'opened'), 3, 'the built root opened the first step of each track');
+  ), 'next day: what changed since yesterday (the Welcome sign stood the same day, v1.55 §7.6, so it is not news)');
+select is(jsonb_array_length(pg_temp.state('GLA', 11) -> 'changes' -> 'opened'), 5, 'the built root opened 3 starter steps and the first step of the other tracks');
 select gamecore.submit_actions_at(pg_temp.u(1), (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'project_id', p.id))
-  from gamecore.projects p, generate_series(1, 3) where p.community_id = pg_temp.c('GLA') and p.building_key = 'fire-pit'), pg_temp.noon(11));
+  from gamecore.projects p, generate_series(1, 3) where p.community_id = pg_temp.c('GLA') and p.building_key = 'playground'), pg_temp.noon(11));
 select is((pg_temp.state('GLA', 11) -> 'streak' ->> 'days')::int, 2, 'the live streak counts today''s action at once (snapshot not rebuilt)');
 select is(pg_temp.state('GLA', 11) -> 'streak' -> 'today', '{"acted": 1, "needed": 1, "attended": true, "active_residents": 1}'::jsonb, 'today''s progress');
-select ok(not exists (select 1 from gamecore.building_openings where community_id = pg_temp.c('GLA') and building_key = 'warming-hut'), 'the Warming hut still locked at a 2-day streak');
+select ok(not exists (select 1 from gamecore.building_openings where community_id = pg_temp.c('GLA') and building_key = 'sledding-hill'), 'the Sledding hill still locked at a 2-day streak');
 select gamecore.submit_actions_at(pg_temp.u(1), jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'project_id',
-  (select id from gamecore.projects where community_id = pg_temp.c('GLA') and building_key = 'playground'))), pg_temp.noon(12));
+  (select id from gamecore.projects where community_id = pg_temp.c('GLA') and building_key = 'touch.community-mailbox@GLA'))), pg_temp.noon(12));
 
 -- Snapshots (§20.3) --------------------------------------------------------------------------
 select is((select calgary_day from gamecore.community_snapshots where community_id = pg_temp.c('GLA')), pg_temp.d(11), 'a snapshot is kept per community and day');
-select is(pg_temp.building(pg_temp.state('GLA', 12), 'warming-hut') ->> 'status', 'building', 'a new day rebuilds the snapshot: the Fire pit built and the third streak day opened the Warming hut (started at once)');
-select is((select opened_on from gamecore.building_openings where community_id = pg_temp.c('GLA') and building_key = 'warming-hut'),
+select is(pg_temp.building(pg_temp.state('GLA', 12), 'sledding-hill') ->> 'status', 'building', 'a new day rebuilds the snapshot: the Playground built and the third streak day opened the Sledding hill (started at once)');
+select is((select opened_on from gamecore.building_openings where community_id = pg_temp.c('GLA') and building_key = 'sledding-hill'),
           pg_temp.d(12), 'opened on the day the streak reached 3');
-select is(pg_temp.state('GLA', 13) -> 'changes' -> 'opened', '[{"title": "Warming hut", "building_key": "warming-hut"}]'::jsonb,
+select is(pg_temp.state('GLA', 13) -> 'changes' -> 'opened', '[{"title": "Sledding hill", "building_key": "sledding-hill"}]'::jsonb,
           'the next day lists it as unlocked, even once its construction started');
 select is(gamecore.refresh_snapshots(pg_temp.noon(12)), 8, 'the 5-minute job rebuilds every community with residents');
 select pg_temp.join_(2, 'GLA', 12);

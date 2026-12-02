@@ -11,6 +11,6 @@ export function developmentLevel(buildings: Pick<BuildingView, 'key' | 'status' 
   if (!built('welcome-sign')) return 0;
   if (built('neighbourhood-park')) return 4;
   if (built('community-hall')) return 3;
-  if (built('playground') || built('skating-rink')) return 2;
+  if (built('playground') || buildings.some((b) => b.key.startsWith('skating-rink') && (b.status === 'built' || b.level > 1))) return 2;
   return 1;
 }

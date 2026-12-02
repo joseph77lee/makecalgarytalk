@@ -21,11 +21,14 @@ const b = (key: string, track: ServerBuilding['track'], step: number, status: Se
 function lakeMap(): ServerBuilding[] {
   return [
     b('welcome-sign', 'root', 0, 'built'),
-    b('fire-pit', 'community', 1, 'built'),
-    b('warming-hut', 'community', 2, 'building', { progress: 0.4 }),
-    b('skating-rink', 'community', 3, 'locked', { remaining: { residents: 1, streak_days: 0, land_residents: 0, requires: ['warming-hut'] } }),
-    b('community-hall', 'community', 4, 'locked'),
-    b('neighbourhood-park', 'community', 5, 'locked'),
+    // Mahogany's starter steps (v1.55 §7.6c): 3 open at a time, then the Hall and the park
+    b('real.splash-park@MAH', 'community', 1, 'built'),
+    b('touch.little-free-library@MAH', 'community', 2, 'building', { progress: 0.4 }),
+    b('real.outdoor-rink@MAH', 'community', 3, 'building'),
+    b('touch.community-mailbox@MAH', 'community', 4, 'locked', { remaining: { residents: 0, streak_days: 0, land_residents: 0, requires: [] } }),
+    b('real.soccer-field@MAH', 'community', 5, 'locked'),
+    b('community-hall', 'community', 6, 'locked'),
+    b('neighbourhood-park', 'community', 7, 'locked'),
     b('place.lake.sailing-dock', 'persona', 1, 'opened'),
     b('place.lake.boardwalk', 'persona', 2, 'locked'),
     b('place.lake.beach-house', 'persona', 3, 'locked'),
@@ -57,10 +60,9 @@ describe('skill tree bands (requirement.md v1.48 §7.6a)', () => {
     const t = buildSkillTree(lakeMap(), 2);
     expect(t.root?.key).toBe('welcome-sign');
     const where = (key: string) => t.bands.find((band) => Object.values(band.lanes).some((l) => l.some((n) => n.key === key)))?.residents;
-    expect(where('fire-pit')).toBe(1);
-    expect(where('warming-hut')).toBe(1); // streak only
-    expect(where('skating-rink')).toBe(3);
-    expect(where('community-hall')).toBe(6);
+    expect(where('real.splash-park@MAH')).toBe(1);
+    expect(where('real.soccer-field@MAH')).toBe(1); // starter steps need no neighbours
+    expect(where('community-hall')).toBe(1); // nor does the Hall (Verified Residents with a linked account build it)
     expect(where('neighbourhood-park')).toBe(6); // 10 neighbours
     expect(where('place.lake.lighthouse')).toBe(11); // the persona landmark
     expect(where('landmark-2')).toBe(26);
@@ -90,11 +92,11 @@ describe('skill tree nodes', () => {
     const t = buildSkillTree(lakeMap(), 2);
     const all = t.bands.flatMap((x) => Object.values(x.lanes).flat());
     const byKey = Object.fromEntries(all.map((n) => [n.key, n]));
-    expect(byKey['fire-pit']!.state).toBe('built');
-    expect(byKey['warming-hut']!.state).toBe('building');
-    expect(byKey['warming-hut']!.progress).toBe(0.4);
+    expect(byKey['real.splash-park@MAH']!.state).toBe('built');
+    expect(byKey['touch.little-free-library@MAH']!.state).toBe('building');
+    expect(byKey['touch.little-free-library@MAH']!.progress).toBe(0.4);
     expect(byKey['place.lake.sailing-dock']!.state).toBe('ready');
-    expect(byKey['skating-rink']!.state).toBe('locked');
+    expect(byKey['touch.community-mailbox@MAH']!.state).toBe('locked');
   });
 
   it('makes the persona landmarks gold, and nothing else', () => {
@@ -126,14 +128,14 @@ describe('skill tree nodes', () => {
   });
 
   it('names the next band\'s places for the banner', () => {
-    expect(nextBandPlaces(buildSkillTree(lakeMap(), 2))).toEqual({ residents: 3, names: ['skating-rink', 'place.lake.beach-house', 'dog-park'] });
+    expect(nextBandPlaces(buildSkillTree(lakeMap(), 2))).toEqual({ residents: 3, names: ['place.lake.beach-house', 'dog-park'] });
     const all = lakeMap().map((x) => ({ ...x, status: 'built' as const, remaining: null }));
     expect(nextBandPlaces(buildSkillTree(all, 60))).toBeNull();
   });
 
   it('counts completion without the endless decorations; an empty map is 0%', () => {
-    // built: welcome-sign, fire-pit, playground = 3 of 17
-    expect(buildSkillTree(lakeMap(), 2).percent).toBe(Math.round((3 / 17) * 100));
+    // built: welcome-sign, the splash park, playground = 3 of 19
+    expect(buildSkillTree(lakeMap(), 2).percent).toBe(Math.round((3 / 19) * 100));
     expect(buildSkillTree([], 0).percent).toBe(0);
     const allBuilt = lakeMap().map((x) => ({ ...x, status: 'built' as const, remaining: null }));
     expect(buildSkillTree(allBuilt, 60).percent).toBe(100);
@@ -151,15 +153,15 @@ describe('skill tree nodes', () => {
 
   it('writes each condition with its progress for the node detail', () => {
     const t = buildSkillTree(
-      [b('community-hall', 'community', 4, 'locked', { remaining: { residents: 2, streak_days: 0, land_residents: 1, requires: ['skating-rink'] } })],
+      [b('neighbourhood-park', 'community', 7, 'locked', { remaining: { residents: 6, streak_days: 5, land_residents: 1, requires: ['community-hall'] } })],
       4,
     );
     const n = t.bands[0]!.lanes.community[0]!;
-    const lines = conditionLines(n, { residents: 4, streakDays: 9 }, (k) => (k === 'skating-rink' ? 'Skating rink' : k));
+    const lines = conditionLines(n, { residents: 4, streakDays: 9 }, (k) => (k === 'community-hall' ? 'Community hall' : k));
     expect(lines).toEqual([
-      { icon: '🔒', text: 'Build the Skating rink first', met: false },
-      { icon: '👥', text: '4 / 6 neighbours', met: false },
-      { icon: '🔥', text: '7 / 7 streak days', met: true },
+      { icon: '🔒', text: 'Build the Community hall first', met: false },
+      { icon: '👥', text: '4 / 10 neighbours', met: false },
+      { icon: '🔥', text: '9 / 14 streak days', met: false },
       { icon: '🗺️', text: 'Its land rises with 1 more neighbour', met: false },
     ]);
     // a built step shows every condition as met
@@ -174,5 +176,6 @@ describe('node pictures', () => {
     expect(nodePicture('neighbourhood-park', 'lake')).toBe('/places/neighbourhood-park.lake.png');
     expect(nodePicture('community-hall', null)).toBe('/places/community-hall.png');
     expect(nodePicture('fire-pit', 'lake')).toBe('/places/fire-pit.png');
+    expect(nodePicture('real.soccer-field@MAH', 'lake')).toBe('/places/real.soccer-field.png'); // one picture per model (v1.55 §7.6c)
   });
 });

@@ -18,7 +18,7 @@ export { developmentLevel } from './development';
 export { buildIslandLayout, buildingSiteTile, tileKey, type IslandLayout, type Tile } from './layout';
 export { loadIslandPlan } from './plan/loadPlan';
 export { decodePlan, walkableTiles, type IslandPlan } from './plan/islandPlan';
-export { BUILDING_TREE, buildingSpec, communitySteps, landStageForResidents, type BuildingSpec } from './plan/buildingTree';
+export { BUILDING_TREE, buildingSpec, communitySteps, landStageForResidents, modelKey, type BuildingSpec } from './plan/buildingTree';
 export { MAX_MINI_VILLAGERS, NOON_CLEAR } from './types';
 export { finishedExampleState } from './example';
 export { upcomingIdentity, type UpcomingIdentity } from './plan/upcoming';

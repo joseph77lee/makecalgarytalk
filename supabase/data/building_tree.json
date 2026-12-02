@@ -11,11 +11,11 @@
   "landTiers": [
     {
       "minResidents": 0,
-      "tiles": 64
+      "tiles": 120
     },
     {
       "minResidents": 3,
-      "tiles": 144
+      "tiles": 176
     },
     {
       "minResidents": 6,

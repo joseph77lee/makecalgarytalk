@@ -11,6 +11,9 @@ import { asGhost, box, translate, type BoxPart } from './boxes';
 import { BUILDING_VOXELS, placeholderModel } from './voxel/buildings';
 import { LANDMARK_LIBRARY, type LandmarkKey } from './voxel/landmarkLibrary';
 import { PLACE_LIBRARY, type PlaceKey } from './voxel/placeLibrary';
+import { STARTER_PLACES } from './voxel/placesStarter';
+import { curlingClub, tennisCourts } from './voxel/placesSuburb';
+import { modelKey } from '../plan/buildingTree';
 import { finishAllSides } from './allSides';
 import { decorationGarden } from './voxel/placeParts';
 import { FEATURE_VOXELS, catenaryPole, crossingSign, railEndSignParts, stationPlatformParts } from './voxel/features';
@@ -260,7 +263,17 @@ function upgradeScaffold(w: number, d: number): BoxPart[] {
  * Models are written for the lot's canonical size; a turned lot (e.g. 2×3 instead of 3×2) comes
  * with an odd facing from the layout, so the turn also fits the model to the lot.
  */
-function treeModel(key: string, w: number, d: number, level: number, variant: number, facing: number, ctx: BuildCtx, persona: string | null = null): BoxPart[] {
+/** Starter places drawn with an existing model (requirement v1.55 §7.6c). */
+const REUSED_STARTERS: Record<string, string> = { 'real.outdoor-rink': 'skating-rink' };
+const REUSED_LIBRARY: Record<string, (seed: number) => BoxPart[]> = { 'real.tennis-courts': tennisCourts, 'real.curling-club': curlingClub };
+
+function treeModel(stepKey: string, w: number, d: number, level: number, variant: number, facing: number, ctx: BuildCtx, persona: string | null = null): BoxPart[] {
+  // A community's starter step is drawn with the model named before the `@` (v1.55 §7.6c).
+  const key = REUSED_STARTERS[modelKey(stepKey)] ?? modelKey(stepKey);
+  const starter = STARTER_PLACES[key];
+  if (starter) return vturn(finishAllSides(starter.build(variant)), facing);
+  const reused = REUSED_LIBRARY[key];
+  if (reused) return vturn(finishAllSides(reused(variant)), facing);
   // Persona places and landmarks (requirement v1.48 §7.6): written for their own footprint, front +z.
   const library = PLACE_LIBRARY[key as PlaceKey] ?? LANDMARK_LIBRARY[key as LandmarkKey];
   if (library) return vturn(finishAllSides(library.build(variant)), facing);

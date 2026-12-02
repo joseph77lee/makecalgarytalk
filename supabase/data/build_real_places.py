@@ -19,6 +19,8 @@ Rules:
                   otherwise a third distinctive kind. Shown in order of size (small first)
   fallback        fewer than 3 real places: Fire pit, Warming hut, Skating rink (skipped when the
                   community already has an outdoor rink)
+  persona places  a kind the community's persona track already has (mature suburb: tennis courts,
+                  curling club, ball diamond) is not a starter step, so no place appears twice
   small touches   2 per community, chosen so that neighbouring communities differ where possible;
                   no backyard rink where a rink is already a starter step
   footprints      every starter place is a compact little scene (at most 3 x 3 tiles), so all 5 fit
@@ -39,6 +41,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / 'community_real_places.json'
+FOUND = HERE / 'community_real_places_found.json'
 OVERRIDE = HERE / 'community_real_places_override.csv'
 BBOX = '50.84,-114.32,51.22,-113.85'  # south, west, north, east (Calgary)
 
@@ -67,6 +70,9 @@ TOUCHES = {
 }
 FALLBACK = ['fire-pit', 'warming-hut', 'skating-rink']  # existing models (§7.6c)
 FIELDS = ('real.soccer-field', 'real.ball-diamond')
+# Places a persona track already has (supabase/data/build_map.json): a starter step never repeats
+# them, so no place appears twice on one build map (§7.6c).
+PERSONA_PLACES = {'mature_suburb': {'real.tennis-courts', 'real.curling-club', 'real.ball-diamond'}}
 
 QUERY = f"""
 [out:json][timeout:180];
@@ -189,14 +195,17 @@ def main():
             elif r['action'].strip() == 'remove':
                 found[code].pop(key, None)
 
+    personas = {r['code']: r['persona'] for r in csv.DictReader((HERE / 'community_personas.csv').open())}
     have = Counter(k for v in found.values() for k in v)
     order = list(REAL)
     near = neighbours(bounds)
     pairs = sorted(((a, b) for i, a in enumerate(TOUCHES) for b in list(TOUCHES)[i + 1:]))
     touch_of = {}
     out = {}
+    found_out = {}
     for code in sorted(bounds):
-        places = found[code]
+        skip = PERSONA_PLACES.get(personas.get(code, ''), set())
+        places = {k: v for k, v in found[code].items() if k not in skip}
         fields = sorted((k for k in FIELDS if k in places), key=lambda k: (-count[code][k], order.index(k)))
         rest = sorted((k for k in places if k not in FIELDS), key=lambda k: (have[k], order.index(k)))
         chosen = rest[:2] + fields[:1]
@@ -212,21 +221,22 @@ def main():
         pair = next((p for p in ok if p not in taken), ok[0])
         touch_of[code] = pair
         starter = [reals[0], pair[0], reals[1], pair[1], reals[2]]
-        out[code] = {
-            'real': [{'key': k, 'name': places[k]} if places[k] else {'key': k} for k in sorted(places, key=order.index)],
-            'starter': starter,
-            'names': {k: places[k] for k in chosen if places[k]},
-        }
+        out[code] = {'starter': starter}
+        names = {k: places[k] for k in chosen if places[k]}
+        if names:
+            out[code]['names'] = names
+        found_out[code] = [{'key': k, 'name': v} if v else {'key': k} for k, v in sorted(found[code].items(), key=lambda kv: order.index(kv[0]))]
 
     data = {
-        'about': 'Community track starter steps (requirement.md v1.55 §7.6c), built by supabase/data/build_real_places.py from OpenStreetMap (ODbL) and community_real_places_override.csv. real = every real place found; starter = the 5 steps in order (real, touch, real, touch, real); names = public names shown on labels.',
+        'about': 'Community track starter steps (requirement.md v1.55 §7.6c), built by supabase/data/build_real_places.py from OpenStreetMap (ODbL) and community_real_places_override.csv. starter = the 5 steps in order (real, touch, real, touch, real); names = public names shown on labels. Every real place found is in community_real_places_found.json (for review).',
         'kinds': {k: {'label': v[0], 'tiles': v[1]} for k, v in {**REAL, **TOUCHES}.items()},
         'communities': out,
     }
-    OUT.write_text(json.dumps(data, indent=1, ensure_ascii=False) + '\n')
+    OUT.write_text(json.dumps(data, separators=(',', ':'), ensure_ascii=False) + '\n')
+    FOUND.write_text(json.dumps({'about': 'Every real place found per community (OpenStreetMap, ODbL, after the operator override), for review. Built by build_real_places.py.', 'communities': found_out}, indent=1, ensure_ascii=False) + '\n')
     n_real = Counter(sum(1 for k in v['starter'] if k.startswith('real.')) for v in out.values())
     print(f'{len(out)} communities; real places in the starter steps: {dict(sorted(n_real.items()))}')
-    print('no real place found:', ' '.join(c for c, v in out.items() if not v['real']))
+    print('no real place found:', ' '.join(c for c, v in found_out.items() if not v))
 
 
 if __name__ == '__main__':

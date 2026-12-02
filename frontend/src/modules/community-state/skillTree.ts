@@ -5,7 +5,7 @@
  * missing condition comes from the server unchanged; the bands only place nodes on the screen.
  */
 import type { ServerCommunityState } from '../daily-actions';
-import { buildingSpec } from '../island-view';
+import { buildingSpec, modelKey } from '../island-view';
 
 export type ServerBuilding = ServerCommunityState['buildings'][number];
 export type Lane = 'community' | 'persona' | 'nature';
@@ -220,7 +220,7 @@ const PERSONA_PICTURES = new Set(['community-hall', 'neighbourhood-park']);
 
 /** Static picture of a place (pre-rendered, §7.6a); the hall and park in the community's persona design. */
 export const nodePicture = (key: string, persona: string | null = null): string =>
-  persona && PERSONA_PICTURES.has(key) ? `/places/${key}.${persona.replaceAll('_', '-')}.png` : `/places/${key}.png`;
+  persona && PERSONA_PICTURES.has(key) ? `/places/${key}.${persona.replaceAll('_', '-')}.png` : `/places/${modelKey(key)}.png`;
 
 /** The next band's places by name for the banner ("Next at 3 neighbours: …"); null when every band is reached. */
 export function nextBandPlaces(tree: SkillTree): { residents: number; names: string[] } | null {

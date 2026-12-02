@@ -77,7 +77,7 @@ select is(pg_temp.paper(2) -> 'announcements' -> 0 ->> 'title', 'Maintenance Sun
 
 -- Day 3: many helpers, a new neighbour, a streak
 select pg_temp.verify(n, 'MAH', 2) from generate_series(4, 9) n;
-select pg_temp.act(n, 2, 'fire-pit') from generate_series(4, 9) n;
+select pg_temp.act(n, 2, 'real.splash-park@MAH') from generate_series(4, 9) n;
 select is(pg_temp.text(3), '6 new neighbours joined yesterday: Neighbour 4, Neighbour 5, Neighbour 6, Neighbour 7, Neighbour 8 and Neighbour 9. Welcome!',
   'how many new neighbours joined yesterday, with their names');
 select ok(pg_temp.text(3) !~ 'Neighbour 3', 'yesterday''s arrivals only (Neighbour 3 arrived the day before)');

@@ -695,7 +695,7 @@ function FlashOverlay({ channel }: { channel: AngleChannel }) {
  * time of day and what is on the island. Ambience stops when the island closes; music carries on.
  */
 function IslandSound({ env, look, layout, hasWater }: { env: IslandEnvironment; look: SkyLook; layout: IslandLayout; hasWater: boolean }) {
-  const campfire = layout.objects.some((o) => o.assetKey === 'building.fire-pit');
+  const campfire = layout.objects.some((o) => o.assetKey === 'building.fire-pit' || o.assetKey.startsWith('building.fire-pit@'));
   const construction = layout.objects.some((o) => o.assetKey === 'construction-site');
   const night = look.nightness > 0.5 ? 1 : 0;
   useEffect(() => {

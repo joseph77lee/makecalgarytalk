@@ -21,11 +21,11 @@
       "remaining": null
     },
     {
-      "key": "fire-pit",
+      "key": "real.splash-park@MAH",
       "status": "built",
       "level": 1,
       "progress": 1,
-      "title": "Fire pit",
+      "title": "Splash park",
       "remaining": null
     },
     {
@@ -45,11 +45,11 @@
       "remaining": null
     },
     {
-      "key": "warming-hut",
+      "key": "touch.little-free-library@MAH",
       "status": "locked",
       "level": 1,
       "progress": 0,
-      "title": "Warming hut",
+      "title": "Little Free Library",
       "remaining": {
         "residents": 0,
         "streakDays": 2,
@@ -85,16 +85,16 @@
       }
     },
     {
-      "key": "skating-rink",
+      "key": "real.outdoor-rink@MAH",
       "status": "locked",
       "level": 1,
       "progress": 0,
-      "title": "Skating rink",
+      "title": "Outdoor rink",
       "remaining": {
         "residents": 0,
         "streakDays": 0,
         "requires": [
-          "warming-hut"
+          "touch.little-free-library@MAH"
         ]
       }
     },

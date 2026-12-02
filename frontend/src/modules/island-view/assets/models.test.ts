@@ -233,7 +233,7 @@ describe('remainingText (requirement.md §7.6)', () => {
   it.each([
     [{ streakDays: 1, residents: 0, requires: [] }, '1 more streak day'],
     [{ streakDays: 4, residents: 1, requires: [] }, '1 more neighbour · 4 more streak days'],
-    [{ streakDays: 0, residents: 2, requires: ['warming-hut'] }, 'Build the Warming hut first · 2 more neighbours'],
+    [{ streakDays: 0, residents: 2, requires: ['sledding-hill'] }, 'Build the Sledding hill first · 2 more neighbours'],
     [{ streakDays: 0, residents: 0, requires: [] }, 'Opens tomorrow'],
   ])('%o → %s', (remaining, text) => {
     expect(remainingText(remaining)).toBe(text);
