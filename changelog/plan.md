@@ -12,6 +12,19 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-02 — v2.15
+**Changed:** New module **M30 Starter Guide** 🟦 before M16 (table row, section with scope and Definition of Done); M16 now depends on M30. Header: version, last updated, based on `requirement.md` v1.57, current module M30. The "Before M16" note names M30 instead of the open starter checklist.
+
+**Why:** Starter checklist review with the operator after M29 (2026-12-02): the checklist becomes ✓ marks in the "?" guide plus three starter hints (requirement v1.57), built as a small module before deploying.
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.14 |`
+- `| Last updated | 2026-12-01 |`
+- `| Based on | `requirement.md` v1.56 |`
+- `| Current module | M16 Deploy & Playtest (M29 ✅; the starter checklist is revisited first) |`
+- `| M16 | Deploy & Playtest | All + operator accounts | | M29 | ⬜ |`
+- `> **Before M16:** M29 Neighbourhood Start (`requirement.md` v1.55, decided 2026-12-01 after the first-visit playtests). The **starter checklist** is revisited after M29 (hint bubbles and the starter steps may already cover the first days). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).`
+
 ### 2026-12-01 — v2.14
 **Changed:** New module **M29 Neighbourhood Start** 🟦 before M16 (table row, section with scope and Definition of Done); M16 now depends on M29. Header: version, based on `requirement.md` v1.55, current module M29. The "Before M16" note now points to M29 and says the starter checklist is revisited after it. Same day, before any code: M29's goal, scope and Definition of Done gained the Welcome sign tutorial, attendance with a monthly leaderboard, 3 starter steps open at once and the full-today rule (requirement v1.55 amended). Later the same day: the verify button wording "I'm in <my community> now". Then: the first land stage (120 / 176 tiles) and seasonal looks added to M29's scope. Then: the community track ends with the Community Hall; the Neighbourhood park moves to the nature track (step 5).
 

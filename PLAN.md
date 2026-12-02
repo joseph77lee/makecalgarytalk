@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.14 |
+| Plan version | v2.15 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-01 |
-| Based on | `requirement.md` v1.56 |
-| Current module | M16 Deploy & Playtest (M29 ✅; the starter checklist is revisited first) |
+| Last updated | 2026-12-02 |
+| Based on | `requirement.md` v1.57 |
+| Current module | M30 Starter Guide 🟦, then M16 Deploy & Playtest |
 
 ---
 
@@ -65,7 +65,8 @@
 | M27 | Avatar Look | BE + FE (R3F) | | M26 | ✅ |
 | M28 | First Visit & Open Residency | BE + FE | | M27 | ✅ |
 | M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | ✅ |
-| M16 | Deploy & Playtest | All + operator accounts | | M29 | ⬜ |
+| M30 | Starter Guide | BE + FE | | M29 | 🟦 |
+| M16 | Deploy & Playtest | All + operator accounts | | M30 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
 
@@ -765,7 +766,22 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Done:** the operator played M29 and confirmed on 2026-12-02; next is the starter checklist review, then M16.
 
 ### M16 — Deploy & Playtest ⬜
-> **Before M16:** M29 Neighbourhood Start (`requirement.md` v1.55, decided 2026-12-01 after the first-visit playtests). The **starter checklist** is revisited after M29 (hint bubbles and the starter steps may already cover the first days). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
+### M30 — Starter Guide 🟦
+**Goal:** The first days have a quiet checklist (`requirement.md` v1.57 §5.3, §7.3): the "?" guide shows ✓ on what the player has done, and three more hint bubbles prompt the things nothing else asked for (making the villager, the daily Welcome sign check-in, helping another neighbourhood). No new screen, no pop-up, no reward. Built after M29, **before M16**.
+- **In scope**
+  - [ ] server, `identity`: the profile tells whether the look form was ever saved (`customized`)
+  - [ ] server, `gamecore`: the community state's `me` tells whether I checked in at the Welcome sign today (`attended_today`) and whether I ever helped a community other than my own (`helped_elsewhere`)
+  - [ ] guide (frontend): cards in play order (neighbourhood, villager, help, Welcome sign, 3 days, another neighbourhood, invite, link, Hall, news) with ✓ for done ones (invite: somebody joined with my link)
+  - [ ] hint bubbles (frontend): the three starter hints, each only while not done
+  - [ ] docs/api.md
+- **Out of scope:** a checklist screen, rewards or badges for finishing, counting a share of the invite link (sharing is not recorded)
+- **Definition of Done**
+  - [ ] DB tests: `customized` false after the first automatic profile and true after a later save; `attended_today` before and after the check-in and on the next Calgary day; `helped_elsewhere` false with help only at home (and in the tutorial), true after help in another community, unchanged after moving there
+  - [ ] frontend tests: guide ticks per state; starter hints only while not done, never in the tutorial or while visiting
+  - [ ] screen check on a phone-sized viewport: the guide before and after each step, the three hints; console clean
+  - [ ] user has played it
+
+> **Before M16:** M30 Starter Guide (`requirement.md` v1.57, decided 2026-12-02 in the starter checklist review: the checklist lives in the "?" guide). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
 **Goal:** The game runs on makecalgarytalk.com and family/friends have played it.
 - **In scope** (`docs/launch.md` has every step; most need the operator's accounts)
   - [ ] production deploy: Supabase project (Canada Central, Free plan) linked and migrated; Cloudflare Pages with env vars; Turnstile; custom domain; email routing; operator added
