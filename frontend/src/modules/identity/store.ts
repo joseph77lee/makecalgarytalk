@@ -62,7 +62,21 @@ export interface IdentityState {
   markChangesSeen: () => void;
   linkGoogle: () => Promise<string | null>;
   signInWithGoogle: () => Promise<string | null>;
+  /**
+   * Links this account to an email (v1.55 §6.1): Supabase Auth sends a confirmation link; opening
+   * it makes the account permanent (same progress). Returns an error message, or null when sent.
+   */
+  linkEmail: (email: string) => Promise<string | null>;
+  /** Signs in on this device with an email already linked elsewhere (a sign-in link). Message or null. */
+  signInWithEmail: (email: string) => Promise<string | null>;
 }
+
+/** Messages for emails that cannot link an account (v1.55 §6.1). */
+export const LINK_EMAIL_MESSAGES = {
+  format: 'Please enter an email address like name@example.com.',
+  disposable: 'Please use an email you keep (throwaway addresses cannot link an account).',
+  taken: 'This email is already linked to a villager. Use "Sign in with email" to continue with it.',
+} as const;
 
 const SAVE_MESSAGES = { ...NICKNAME_MESSAGES, shirt: 'Please pick a shirt colour.', look: 'Please choose how your villager looks.' } as const;
 
@@ -178,6 +192,28 @@ export function createIdentityStore(deps: IdentityDeps) {
       async signInWithGoogle() {
         const { error } = await client().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: deps.redirectTo() } });
         return error ? error.message : null;
+      },
+
+      async linkEmail(email) {
+        try {
+          const c = client();
+          const address = email.trim();
+          const check = await identityApi.checkLinkEmail(c, address);
+          if (!check.ok) return LINK_EMAIL_MESSAGES[check.problem];
+          const { error } = await c.auth.updateUser({ email: address }, { emailRedirectTo: deps.redirectTo() });
+          if (!error) return null;
+          return /already|registered|exists/i.test(error.message) ? LINK_EMAIL_MESSAGES.taken : error.message;
+        } catch (e) {
+          return e instanceof Error ? e.message : String(e);
+        }
+      },
+
+      async signInWithEmail(email) {
+        const address = email.trim();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return LINK_EMAIL_MESSAGES.format;
+        const { error } = await client().auth.signInWithOtp({ email: address, options: { shouldCreateUser: false, emailRedirectTo: deps.redirectTo() } });
+        if (!error) return null;
+        return /signups? not allowed|not found|invalid/i.test(error.message) ? 'No villager is linked to this email yet.' : error.message;
       },
     };
   });

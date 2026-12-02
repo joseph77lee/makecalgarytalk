@@ -18,6 +18,7 @@ client never computes time zones; it only counts down to `next_day_start`.
 | `gamecore_get_me()` | authenticated | My community, visitor flag and visitor help left, energy |
 | `identity_get_profile()` | authenticated | My nickname, shirt, villager look, account type |
 | `identity_save_profile(p_nickname, p_shirt, p_look)` | authenticated | First-visit setup and later changes |
+| `identity_check_link_email(p_email)` | authenticated | Whether an email can link the account (format, disposable domains) before asking Auth to send the link |
 | `identity_mark_changes_seen()` | authenticated | "What changed since yesterday" seen today |
 | `residency_get_status()` | authenticated | My residency: my community, verifying, verified, moving |
 | `residency_check_location(p_lat, p_lon, p_accuracy)` | authenticated | "Near me" suggestion or verification check (coordinates never stored) |
@@ -249,6 +250,15 @@ Creates or updates my profile. Returns `{ "ok": true, ...identity_get_profile }`
   language), digits, spaces and `- _ . '`, with at least one letter or digit; not a blocked
   word (`identity.blocked_words`: equal to one of its words, or contained in it with symbols
   removed for words of 5+ letters).
+
+## `identity_check_link_email(p_email text)`
+`{ "ok": true }` or `{ "ok": false, "problem": "format" | "disposable" }` (requirement v1.55 §6.1).
+The app calls it before `supabase.auth.updateUser({ email }, { emailRedirectTo })`; Auth then
+emails a confirmation link (Confirm email must be on), and opening it makes the anonymous account
+permanent with the same user id. A player already linked elsewhere signs in with
+`signInWithOtp({ email, options: { shouldCreateUser: false } })`. Server side, an account counts as
+linked (the Community Hall rule) only with a Google identity or a **confirmed** email whose domain
+is not in `identity.disposable_domains` (add domains with SQL).
 
 ## `identity_mark_changes_seen()`
 Records today's Calgary day as seen; returns the same shape as `identity_get_profile()`.

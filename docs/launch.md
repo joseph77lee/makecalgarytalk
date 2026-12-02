@@ -32,13 +32,18 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
   `https://makecalgarytalk.com/**`, `https://*.makecalgarytalk.pages.dev/**`, `http://localhost:5173/**`.
 - **Attack Protection**: CAPTCHA **Turnstile**, secret key from step 5.
 - **Rate limits**: keep anonymous sign-ins at 30 per hour per IP (same as local).
+- **Email (v1.55 §6.1, email links)**: Sign In / Providers → Email **on**, **Confirm email on**
+  (required: without it Auth links any typed address at once, unverified), "Secure email change"
+  on. **SMTP**: Authentication → Emails → SMTP settings with the mail provider (e.g. Resend),
+  sender `hello@makecalgarytalk.com`; Supabase's built-in mailer only sends a few test emails per
+  hour. Then set `VITE_EMAIL_LINKING=true` in Cloudflare Pages (step 4).
 
 ## 4. Cloudflare Pages (operator)
 1. Workers & Pages → Create → Pages → connect GitHub repo `makecalgarytalk`.
 2. Build: root directory `frontend`, command `npm run build`, output `dist`, production branch `main`.
 3. Environment variables (Production and Preview):
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TURNSTILE_SITE_KEY`,
-   `VITE_GOOGLE_LINKING=true` (after step 6), `NODE_VERSION=20`.
+   `VITE_GOOGLE_LINKING=true` (after step 6), `VITE_EMAIL_LINKING=true` (after SMTP, step 3), `NODE_VERSION=20`.
 4. Custom domains: add `makecalgarytalk.com` (and `www` → redirect).
 5. Web Analytics: enable for the site (no cookies, no code change).
 6. `frontend/public/_headers` sets security and cache headers automatically.

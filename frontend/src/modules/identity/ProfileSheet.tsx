@@ -4,10 +4,11 @@ import { EmailUpdatesSection } from './EmailUpdatesSection';
 import { AvatarFace, currentLook } from '../avatar';
 import { ProfileForm } from './ProfileForm';
 import { LegalLinks } from './LegalLinks';
-import { GOOGLE_LINKING, useIdentity } from './liveStore';
+import { LinkAccountSection } from './LinkAccountSection';
+import { useIdentity } from './liveStore';
 import { shirtColor } from './shirts';
 
-/** Top-left chip with my nickname; opens a sheet to change it and to link Google. `children` adds sections (e.g. my community). */
+/** Top-left chip with my nickname; opens a sheet to change it and to link an account (Google or email). `children` adds sections (e.g. my community). */
 export function ProfileButton({ children }: { children?: ReactNode }) {
   const profile = useIdentity((s) => s.profile);
   const [open, setOpen] = useState(false);
@@ -31,11 +32,7 @@ export function ProfileButton({ children }: { children?: ReactNode }) {
 
 function ProfileSheet({ onClose, children }: { onClose: () => void; children?: ReactNode }) {
   const profile = useIdentity((s) => s.profile);
-  const isAnonymous = useIdentity((s) => s.isAnonymous);
   const saveProfile = useIdentity((s) => s.saveProfile);
-  const linkGoogle = useIdentity((s) => s.linkGoogle);
-  const signInWithGoogle = useIdentity((s) => s.signInWithGoogle);
-  const [googleError, setGoogleError] = useState<string | null>(null);
   if (!profile) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/25 p-4 sm:items-center" onClick={onClose}>
@@ -58,28 +55,7 @@ function ProfileSheet({ onClose, children }: { onClose: () => void; children?: R
           }}
         />
         {children}
-        {GOOGLE_LINKING && (
-          <div className="mt-4 border-t border-slate-100 pt-4">
-            {isAnonymous ? (
-              <>
-                <p className="mb-2 text-xs text-slate-500">This device keeps your progress. Link Google to keep it on any device.</p>
-                <button
-                  type="button"
-                  onClick={async () => setGoogleError(await linkGoogle())}
-                  className="w-full rounded-2xl border border-slate-200 py-2 text-sm font-semibold text-slate-700"
-                >
-                  Link Google to keep your progress
-                </button>
-                <button type="button" onClick={async () => setGoogleError(await signInWithGoogle())} className="mt-2 w-full text-xs text-indigo-600">
-                  Already linked on another device? Sign in with Google
-                </button>
-              </>
-            ) : (
-              <p className="text-xs text-emerald-700">✓ Your progress is linked to Google.</p>
-            )}
-            {googleError && <p className="mt-2 text-xs text-rose-600">{googleError}</p>}
-          </div>
-        )}
+        <LinkAccountSection />
         <EmailUpdatesSection />
         <LegalLinks className="mt-4" />
       </div>

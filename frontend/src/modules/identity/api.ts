@@ -63,7 +63,18 @@ export const isEmail = (text: string): boolean => {
   return t.length <= 254 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t);
 };
 
+/** Why an email cannot link the account (v1.55 §6.1), from `identity_check_link_email`. */
+export type LinkEmailProblem = 'format' | 'disposable';
+
 export const identityApi = {
+  async checkLinkEmail(c: SupabaseClient, email: string): Promise<{ ok: true } | { ok: false; problem: LinkEmailProblem }> {
+    const { data, error } = await c.rpc('identity_check_link_email', { p_email: email });
+    if (error) throw new Error(error.message);
+    const o = data as Record<string, unknown> | null;
+    if (o?.ok === true) return { ok: true };
+    if (o?.ok === false && (o.problem === 'format' || o.problem === 'disposable')) return { ok: false, problem: o.problem };
+    throw new Error('identity_check_link_email: unexpected response');
+  },
   async getEmailUpdates(c: SupabaseClient): Promise<EmailUpdates> {
     const data = await call(c, 'identity_get_email_updates');
     if (!isEmailUpdates(data)) throw new Error('Unexpected server response: email updates');

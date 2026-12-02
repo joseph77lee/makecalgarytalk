@@ -195,7 +195,7 @@ select is(pg_temp.help_on(25, pg_temp.proj('BEL', 'place.%'), 20), 'accepted', '
 insert into gamecore.projects (community_id, building_key, level, required_actions, started_on) values (pg_temp.c('BEL'), 'community-hall', 1, 20, pg_temp.d(20));
 update auth.users set is_anonymous = true where id = pg_temp.u(25);
 select is(pg_temp.help_on(25, pg_temp.proj('BEL', 'community-hall'), 20), 'link_account', 'the Hall needs a linked account');
-update auth.users set is_anonymous = false where id = pg_temp.u(25);
+update auth.users set is_anonymous = false, email_confirmed_at = now() where id = pg_temp.u(25); -- a confirmed email: linked
 select is(pg_temp.help_on(25, pg_temp.proj('BEL', 'community-hall'), 20), 'accepted', 'a linked Verified Resident builds the Hall');
 select is(pg_temp.help_on(24, pg_temp.proj('BEL', 'community-hall'), 20), 'residents_only', 'a Visitor cannot help the Hall');
 select pg_temp.help(24, 'BEL', 21); -- a Visitor's tutorial help on day 21 (the sign rises for them)

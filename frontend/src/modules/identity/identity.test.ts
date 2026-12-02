@@ -15,7 +15,7 @@ const me = (patch: Partial<ServerIdentity> = {}): ServerIdentity => ({
   ...patch,
 });
 
-function setup(opts: { session?: { user: { email?: string } } | null; identity?: ServerIdentity; save?: unknown; devUser?: IdentityDeps['devUser']; linkError?: string; userError?: { status: number; message: string } } = {}) {
+function setup(opts: { session?: { user: { email?: string } } | null; identity?: ServerIdentity; save?: unknown; devUser?: IdentityDeps['devUser']; linkError?: string; otpError?: string; userError?: { status: number; message: string } } = {}) {
   let userError = opts.userError ?? null;
   let session = opts.session ?? null;
   let identity = opts.identity ?? me();
@@ -37,6 +37,14 @@ function setup(opts: { session?: { user: { email?: string } } | null; identity?:
       return { error: null };
     }),
     linkIdentity: vi.fn(async () => ({ error: opts.linkError ? { message: opts.linkError } : null })),
+    updateUser: vi.fn(async (...args: unknown[]) => {
+      void args;
+      return { error: opts.linkError ? { message: opts.linkError } : null };
+    }),
+    signInWithOtp: vi.fn(async (...args: unknown[]) => {
+      void args;
+      return { error: opts.otpError ? { message: opts.otpError } : null };
+    }),
     signInWithOAuth: vi.fn(async () => ({ error: null })),
   };
   const rpc = vi.fn(async (fn: string, args: Record<string, unknown>) => {
@@ -47,6 +55,10 @@ function setup(opts: { session?: { user: { email?: string } } | null; identity?:
       return { data: { ok: true, ...identity }, error: null };
     }
     if (fn === 'identity_mark_changes_seen') return { data: me({ ...identity, changes_seen_today: true }), error: null };
+    if (fn === 'identity_check_link_email') {
+      const e = String(args.p_email);
+      return { data: e.endsWith('@mailinator.com') ? { ok: false, problem: 'disposable' } : e.includes('@') ? { ok: true } : { ok: false, problem: 'format' }, error: null };
+    }
     throw new Error(`unexpected rpc ${fn}`);
   });
   const captcha = vi.fn(async () => 'token-1');
@@ -227,5 +239,34 @@ describe('nickname and shirt helpers', () => {
     expect(shirtColor(3)).toBe(SHIRT_COLORS[3]);
     expect(shirtColor(null)).toBe(SHIRT_COLORS[0]);
     expect(shirtColor(42)).toBe(SHIRT_COLORS[0]);
+  });
+});
+
+describe('linking an account by email (v1.55 §6.1)', () => {
+  it('checks the email, then asks Auth to send the confirmation link back to the app', async () => {
+    const t = setup({ session: { user: {} } });
+    expect(await t.useStore.getState().linkEmail('  jo@example.org ')).toBeNull();
+    expect(t.rpc).toHaveBeenCalledWith('identity_check_link_email', { p_email: 'jo@example.org' });
+    expect(t.auth.updateUser).toHaveBeenCalledWith({ email: 'jo@example.org' }, { emailRedirectTo: 'http://localhost:5180/' });
+  });
+
+  it('refuses throwaway addresses before anything is sent', async () => {
+    const t = setup({ session: { user: {} } });
+    expect(await t.useStore.getState().linkEmail('jo@mailinator.com')).toMatch(/throwaway/);
+    expect(t.auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('an email already linked to another villager points to signing in', async () => {
+    const t = setup({ session: { user: {} }, linkError: 'A user with this email address has already been registered' });
+    expect(await t.useStore.getState().linkEmail('jo@example.org')).toMatch(/Sign in with email/);
+  });
+
+  it('signing in on another device sends a link without creating a new account', async () => {
+    const t = setup({ session: { user: {} } });
+    expect(await t.useStore.getState().signInWithEmail('jo@example.org')).toBeNull();
+    expect(t.auth.signInWithOtp).toHaveBeenCalledWith({ email: 'jo@example.org', options: { shouldCreateUser: false, emailRedirectTo: 'http://localhost:5180/' } });
+    expect(await t.useStore.getState().signInWithEmail('nope')).toMatch(/email address/);
+    const u = setup({ session: { user: {} }, otpError: 'Signups not allowed for otp' });
+    expect(await u.useStore.getState().signInWithEmail('new@example.org')).toBe('No villager is linked to this email yet.');
   });
 });

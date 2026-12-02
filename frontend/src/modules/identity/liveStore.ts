@@ -6,6 +6,8 @@ import { getTurnstileToken } from './turnstile';
 
 export const TURNSTILE_SITE_KEY: string = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '';
 export const GOOGLE_LINKING = import.meta.env.VITE_GOOGLE_LINKING === 'true';
+/** Email links (v1.55 §6.1): on in development (local Mailpit), in production only with VITE_EMAIL_LINKING=true (needs SMTP, M16). */
+export const EMAIL_LINKING = import.meta.env.VITE_EMAIL_LINKING === 'true' || (import.meta.env.DEV && import.meta.env.VITE_EMAIL_LINKING !== 'false');
 
 export const useIdentity = createIdentityStore({
   getClient: () => {
