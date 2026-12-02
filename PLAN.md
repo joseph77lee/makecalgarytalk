@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-02 |
 | Based on | `requirement.md` v1.57 |
-| Current module | M30 Starter Guide 🟨 Ready for playtest, then M16 Deploy & Playtest |
+| Current module | M16 Deploy & Playtest (M30 ✅) |
 
 ---
 
@@ -65,7 +65,7 @@
 | M27 | Avatar Look | BE + FE (R3F) | | M26 | ✅ |
 | M28 | First Visit & Open Residency | BE + FE | | M27 | ✅ |
 | M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | ✅ |
-| M30 | Starter Guide | BE + FE | | M29 | 🟨 |
+| M30 | Starter Guide | BE + FE | | M29 | ✅ |
 | M16 | Deploy & Playtest | All + operator accounts | | M30 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
@@ -766,7 +766,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Done:** the operator played M29 and confirmed on 2026-12-02; next is the starter checklist review, then M16.
 
 ### M16 — Deploy & Playtest ⬜
-### M30 — Starter Guide 🟨
+### M30 — Starter Guide ✅
 **Goal:** The first days have a quiet checklist (`requirement.md` v1.57 §5.3, §7.3): the "?" guide shows ✓ on what the player has done, and three more hint bubbles prompt the things nothing else asked for (making the villager, the daily Welcome sign check-in, helping another neighbourhood). No new screen, no pop-up, no reward. Built after M29, **before M16**.
 - **In scope**
   - [x] server, `identity`: the profile tells whether the look form was ever saved (`customized`) — `identity.profile_at` (`updated_at > created_at`), migration 20261202120000
@@ -779,11 +779,12 @@ M0 ─┬─ M1 ── M2 ─┐
   - [x] DB tests: `customized` false after the first automatic profile and true after a later save; `attended_today` before and after the check-in and on the next Calgary day; `helped_elsewhere` false with help only at home (and in the tutorial), true after help in another community, unchanged after moving there — `gamecore_starter_guide.test.sql` (11); 708 DB tests pass
   - [x] frontend tests: guide ticks per state; starter hints only while not done, never in the tutorial or while visiting — `guideDone.test.ts`, `hints.test.ts`; 1358 tests pass
   - [x] screen check on a phone-sized viewport: the guide before and after each step, the three hints; console clean — 390×844, local server, a player on their tutorial day in Mahogany: the guide with ✓ on neighbourhood and help, then ✓ on the villager after saving the look form; the hint "Open the map to help other neighbourhoods too!" among the villagers' hints, no customize hint after saving, no check-in hint on the tutorial day. Console: no errors. The check-in and help-elsewhere ticks were checked in DB tests only (no second settled community on the local server)
-  - [ ] user has played it
+  - [x] user has played it (2026-12-02, phone)
 - **Handoff (2026-12-02)**
   - **Decisions:** "made my villager" = the profile was saved after it was created (the first automatic profile has `created_at = updated_at`), so a nickname-only save counts too. "Helped elsewhere" compares each help with the community the player played in that day, so moving there later keeps the ✓. The invite card ticks when somebody joined with my link (`invites_get_mine().invited`); sharing itself is not recorded. The news card has no tick. On another community's island the help and Hall cards only tick from what is known there.
   - **Deviations:** the help-elsewhere hint reads "Open the map to help other neighbourhoods too!" (one sentence, as every hint; v1.57 text updated the same day).
-  - **Not tested:** the check-in and help-elsewhere ticks on screen; real phone.
+  - **Not tested:** the check-in and help-elsewhere ticks on screen (DB tests only).
+  - **Done:** the operator checked M30 on the phone and confirmed on 2026-12-02; next is M16.
 
 > **Before M16:** M30 Starter Guide (`requirement.md` v1.57, decided 2026-12-02 in the starter checklist review: the checklist lives in the "?" guide). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
 **Goal:** The game runs on makecalgarytalk.com and family/friends have played it.
