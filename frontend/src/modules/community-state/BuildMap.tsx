@@ -2,6 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { projectIcon, type ServerCommunityState } from '../daily-actions';
 import { InviteChip } from './InviteChip';
 import {
+  BANDS,
   LANES,
   SITE_TEXT,
   buildSkillTree,
@@ -155,7 +156,7 @@ function BandRow({ band, next, onInvite, onTap }: { band: Band; next: number | n
     <div className={band.reached ? '' : 'bg-slate-50/70'}>
       <div className="flex items-center gap-2 px-3 py-1.5">
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${band.reached ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}`}>
-          👥 {band.residents} {band.residents === 1 ? 'neighbour' : 'neighbours'}
+          {band.residents === BANDS[0] ? '🌱 Start' : `👥 ${band.residents} neighbours`}
         </span>
         <span className="h-px flex-1 bg-slate-200" aria-hidden />
         {band.reached ? (

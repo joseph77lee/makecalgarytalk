@@ -83,7 +83,8 @@ describe('skill tree bands (requirement.md v1.48 §7.6a)', () => {
     expect(t.bands.filter((x) => x.reached).map((x) => x.residents)).toEqual([1, 3]);
     expect(t.nextBand).toEqual({ residents: 6, more: 2 });
     expect(buildSkillTree(lakeMap(), 51).nextBand).toBeNull();
-    expect(buildSkillTree(lakeMap(), 0).nextBand).toEqual({ residents: 1, more: 1 });
+    expect(buildSkillTree(lakeMap(), 0).nextBand).toEqual({ residents: 3, more: 3 }); // the first band needs no neighbours (v1.55 §7.6)
+    expect(buildSkillTree(lakeMap(), 0).bands[0].reached).toBe(true);
   });
 });
 
@@ -177,5 +178,20 @@ describe('node pictures', () => {
     expect(nodePicture('community-hall', null)).toBe('/places/community-hall.png');
     expect(nodePicture('fire-pit', 'lake')).toBe('/places/fire-pit.png');
     expect(nodePicture('real.soccer-field@MAH', 'lake')).toBe('/places/real.soccer-field.png'); // one picture per model (v1.55 §7.6c)
+  });
+});
+
+describe('v1.55 conditions: starter steps and the Community Hall', () => {
+  it('a waiting starter step opens when an open one is built, not after the Welcome sign', () => {
+    const t = buildSkillTree([b('touch.community-mailbox@MAH', 'community', 4, 'locked', { remaining: { residents: 0, streak_days: 0, land_residents: 0, requires: ['welcome-sign'] } })], 1);
+    const n = t.bands[0]!.lanes.community[0]!;
+    expect(conditionLines(n, { residents: 1, streakDays: 0 }, (k) => k)).toEqual([{ icon: '🔒', text: 'Opens when one of the open places is built', met: false }]);
+    expect(missingChips(n)).toEqual(['⏳ next']);
+  });
+
+  it('the Hall says residents with a linked account build it', () => {
+    const t = buildSkillTree([b('community-hall', 'community', 6, 'locked', { remaining: { residents: 0, streak_days: 0, land_residents: 0, requires: ['real.soccer-field@MAH'] } })], 1);
+    const lines = conditionLines(t.bands[0]!.lanes.community[0]!, { residents: 1, streakDays: 0 }, () => 'Soccer field');
+    expect(lines.map((l) => l.text)).toEqual(['Build the Soccer field first', 'Built by residents with a linked account (Google or email)']);
   });
 });

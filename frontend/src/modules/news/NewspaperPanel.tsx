@@ -40,7 +40,17 @@ export function NewspaperPanel() {
         <div className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {loading && <p className="text-sm text-slate-500">Fetching today's paper…</p>}
           {error && <p className="text-sm text-amber-700">Could not load the newspaper: {error}</p>}
-          {paper && !loading && (
+          {paper && !loading && paper.locked === 'community_hall' && (
+            // before the Community Hall the newspaper is closed (v1.55 §11)
+            <div className="rounded-2xl bg-white p-5 text-center ring-1 ring-slate-200" data-testid="news-locked">
+              <p className="text-3xl" aria-hidden>
+                🏛️
+              </p>
+              <p className="mt-1 text-sm font-semibold text-slate-700">{paper.community}'s local news opens with its Community Hall.</p>
+              <p className="mt-1 text-xs text-slate-500">Build the starter places, then the Hall together. Residents with a linked account build the Hall.</p>
+            </div>
+          )}
+          {paper && !loading && paper.locked !== 'community_hall' && (
             <>
               {paper.announcements.length > 0 && (
                 <div className="mb-4 space-y-2">

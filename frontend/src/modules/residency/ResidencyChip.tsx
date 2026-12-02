@@ -7,7 +7,7 @@ import { VERIFY_EXPLAINER, chipLabel, formatDay, progressText } from './text';
 /**
  * "🏠 Verify I live here (N/3)" chip while a Visitor of my community or moving (requirement.md
  * v1.54 §5.1, §6.3). It never pops up by itself; it opens the verify sheet. The switch question
- * ("You are in X. Make it your community?") shows after a check from another community.
+ * ("This isn't <my community>. Your location shows X.") shows after a check from another community (v1.55 §6.3).
  */
 export function ResidencyChip() {
   const status = useResidency((s) => s.status);
@@ -109,7 +109,7 @@ function VerifySheet({ onClose, onDone }: { onClose: () => void; onDone: () => v
           disabled={checking || !!c?.checked_today}
           className="w-full rounded-2xl bg-emerald-500 py-2.5 text-sm font-semibold text-white active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-500"
         >
-          {checking ? 'Checking your location…' : c?.checked_today ? '✓ Today is counted' : `🏠 I'm at home in ${c?.name ?? 'my community'}`}
+          {checking ? 'Checking your location…' : c?.checked_today ? '✓ Today is counted' : `🏠 I'm in ${c?.name ?? 'my community'} now`}
         </button>
         <MessageLine message={message} />
         {moving && (
@@ -135,16 +135,14 @@ function SwitchQuestion() {
         <p className="text-3xl" aria-hidden>
           📍
         </p>
-        <h2 className="mt-1 text-lg font-bold text-slate-800">You are in {offer.name}</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Make it your community? {mine ? `Your help already given to ${mine} stays there.` : ''} Today counts as your first day here.
-        </p>
+        <h2 className="mt-1 text-lg font-bold text-slate-800">This isn't {mine ?? 'your community'}</h2>
+        <p className="mt-1 text-sm text-slate-600">Your location shows {offer.name}.</p>
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={declineSwitch} className="flex-1 rounded-2xl bg-slate-100 py-2.5 text-sm text-slate-600">
-            No, keep {mine ?? 'mine'}
+            Keep {mine ?? 'mine'}
           </button>
           <button type="button" onClick={() => void acceptSwitch()} className="flex-1 rounded-2xl bg-emerald-500 py-2.5 text-sm font-semibold text-white">
-            Yes, I live here
+            I live in {offer.name}
           </button>
         </div>
       </div>
