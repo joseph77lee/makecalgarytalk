@@ -48,9 +48,9 @@ function MiniVillager({ index, startTile, colorIndex }: { index: number; startTi
   const body = useRef<Group>(null);
   const sim = useRef({ from: startTile, to: startTile, t: 1, pause: 0, rng: mulberry32(index * 7919 + 17) });
   const me = useRef(villagerPersonality(index)).current;
-  const showLabels = useIslandUi((u) => u.showLabels);
+  const showBubbles = useIslandUi((u) => u.showBubbles);
   const portal = useHtmlPortal();
-  const bubble = showLabels ? villagerBubbles.get(index) : undefined;
+  const bubble = showBubbles ? villagerBubbles.get(index) : undefined;
   const onBubbleTap = bubble ? villagerBubbleTaps.get(index) : undefined;
 
   useFrame(({ clock }, rawDt) => {

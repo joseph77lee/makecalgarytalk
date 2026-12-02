@@ -125,11 +125,12 @@ function HouseInfo({ nickname, activeToday, founding, mine }: { nickname: string
 
 export function IslandLabels({ objects, houseBubbles, communityName, selectedHouseId, newsBuildingKeys, onNewsTap }: Props) {
   const detailed = useDetailedLabels();
-  const showLabels = useIslandUi((u) => u.showLabels);
-  // House names float only when labels are on and the player zoomed in (no clutter, §7.2).
-  const showNames = detailed;
+  const showLabels = useIslandUi((u) => u.showBuildingLabels);
+  const showBubbles = useIslandUi((u) => u.showBubbles);
+  // House names float only when bubbles are on and the player zoomed in (no clutter, §7.2).
+  const showNames = detailed && showBubbles;
   const marks = <HouseMarks objects={objects} selectedHouseId={selectedHouseId} newsBuildingKeys={newsBuildingKeys} onNewsTap={onNewsTap} />;
-  if (!showLabels) return marks;
+  if (!showLabels && !showBubbles) return marks;
   return (
     <>
       {marks}
@@ -139,7 +140,7 @@ export function IslandLabels({ objects, houseBubbles, communityName, selectedHou
             const bubble = houseBubbles.get(o.houseId);
             if (o.houseId === selectedHouseId) return null;
             return [
-              bubble && (
+              showBubbles && bubble && (
                 <Overlay key={`${o.id}:bubble`} x={o.x} y={o.height + 0.75} z={o.z} front>
                   <SpeechBubbleLabel text={bubble} />
                 </Overlay>
@@ -154,6 +155,12 @@ export function IslandLabels({ objects, houseBubbles, communityName, selectedHou
               ),
             ];
           }
+          default:
+            break;
+        }
+        // Everything below is a building label (the "Building labels" switch).
+        if (!showLabels) return null;
+        switch (o.assetKey) {
           case 'silhouette':
             return (
               <Overlay key={o.id} x={o.x} y={1.35} z={o.z}>
