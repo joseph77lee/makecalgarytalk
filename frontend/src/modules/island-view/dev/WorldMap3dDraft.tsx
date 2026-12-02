@@ -25,6 +25,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { box, type BoxPart } from '../assets/boxes';
 import { observationTower } from '../assets/voxel/uniqueLandmarksThree';
 import { BoxBatch } from '../scene/BoxBatch';
+import { Precipitation } from '../scene/Precipitation';
+import { precipitation, skyLook, windVector } from '../scene/sky';
+import type { IslandEnvironment } from '../types';
+import { useLiveWeather } from '../../weather';
 import { useHtmlPortal } from '../scene/htmlPortal';
 
 /**
@@ -83,20 +87,85 @@ const LIVED: Record<string, [number, number]> = LATER ? LIVED_LATER : {};
 /** My community ("later" only); the camera starts over Mahogany either way. */
 const MINE = LATER ? 'MAH' : '';
 const START = 'MAH';
-/** Share of far-off empty communities under a cloud (fewer on launch day, when nearly all are empty). */
-const CLOUD_SHARE = LATER ? 0.55 : 0.28;
 
-const TOP_LIVED = ['#93d36b', '#88cb62', '#9fda78'];
-const TOP_EMPTY = ['#f0e2b6', '#eddcae', '#f3e6bf'];
-const LAND_TOP: Record<LandKind, string[]> = {
-  airport: ['#c9d1c4', '#c4ccbf'],
-  industrial: ['#e8e2d3', '#e2dccc', '#ece7da'],
-  park: ['#7cc062', '#74b95b', '#83c66a'],
-  open: ['#b9dc8f', '#b2d688', '#c0e096'],
-};
+export type Season = 'spring' | 'summer' | 'fall' | 'winter';
+/** Colours of the land, water and trees for a season; `snow` = snow lies (real weather). */
+interface Palette {
+  lived: string[];
+  empty: string[];
+  land: Record<LandKind, string[]>;
+  ground: string[];
+  water: string;
+  crowns: string[];
+  pines: string[];
+  /** snow caps on trees and roofs */
+  snow: boolean;
+}
+function paletteFor(season: Season, snow: boolean): Palette {
+  if (snow)
+    return {
+      lived: ['#eef4f8', '#e7eef4'],
+      empty: ['#f4f7fa', '#eef2f6'],
+      land: { airport: ['#e3e8ec', '#dde3e8'], industrial: ['#eceff2', '#e6eaee'], park: ['#e4ece8', '#dde7e2'], open: ['#eef3f6', '#e8eef2'] },
+      ground: ['#e9eff3', '#e3eaef'],
+      water: '#b9d6e8',
+      crowns: ['#9a8a7a', '#8f8070', '#a59585'],
+      pines: ['#2f6b4a', '#376f50', '#2a6245'],
+      snow: true,
+    };
+  if (season === 'winter')
+    // a brown Calgary winter between snowfalls (chinooks)
+    return {
+      lived: ['#b9b98a', '#b2b383'],
+      empty: ['#e2d3a8', '#ddcd9f'],
+      land: { airport: ['#c9c9b6', '#c3c3b0'], industrial: ['#e1dccd', '#dbd6c6'], park: ['#a9ad7c', '#a2a675'], open: ['#c9c391', '#c3bd8a'] },
+      ground: ['#c6c08e', '#bfba87'],
+      water: '#8fbfdc',
+      crowns: ['#9a8a7a', '#8f8070', '#a59585'],
+      pines: ['#2f6b4a', '#376f50', '#2a6245'],
+      snow: false,
+    };
+  if (season === 'fall')
+    return {
+      lived: ['#b8c96a', '#adc062'],
+      empty: ['#ecd8a4', '#e7d29b'],
+      land: { airport: ['#cdcfb7', '#c7c9b1'], industrial: ['#e6e0cf', '#e0dac9'], park: ['#a9b85e', '#a1b158'], open: ['#d2c983', '#ccc37c'] },
+      ground: ['#ccc47e', '#c6be78'],
+      water: '#4f9fd8',
+      crowns: ['#e8a33d', '#d9692b', '#f2c94c', '#c94f2d', '#e5b84a'],
+      pines: ['#3f7f55', '#467f58', '#357550'],
+      snow: false,
+    };
+  if (season === 'spring')
+    return {
+      lived: ['#a7de7f', '#9cd876'],
+      empty: ['#ece3b8', '#e8deb0'],
+      land: { airport: ['#cbd4c3', '#c5cebd'], industrial: ['#e7e2d3', '#e1dccd'], park: ['#8ccd6c', '#84c665'], open: ['#c2e39a', '#bbde92'] },
+      ground: ['#bde096', '#b5da8e'],
+      water: '#58b0ea',
+      crowns: ['#7fcf62', '#93d870', '#f4b6c8', '#6cc05a', '#fbe3ea'],
+      pines: ['#3f8f5a', '#4a9a60', '#367f50'],
+      snow: false,
+    };
+  return {
+    lived: ['#93d36b', '#88cb62', '#9fda78'],
+    empty: ['#f0e2b6', '#eddcae', '#f3e6bf'],
+    land: { airport: ['#c9d1c4', '#c4ccbf'], industrial: ['#e8e2d3', '#e2dccc', '#ece7da'], park: ['#7cc062', '#74b95b', '#83c66a'], open: ['#b9dc8f', '#b2d688', '#c0e096'] },
+    ground: ['#b6d98c', '#aed283'],
+    water: '#4fa9e8',
+    crowns: ['#5fb34e', '#4fa25a', '#6cc05a', '#58ad4c'],
+    pines: ['#3f8f5a', '#4a9a60', '#367f50'],
+    snow: false,
+  };
+}
+/** The palette the world is being built with (set by buildWorld). */
+let PAL: Palette = paletteFor('summer', false);
+/** The season of a month (draft: the device's month; the real map takes the server's Calgary day). */
+function seasonOfMonth(m: number): Season {
+  return m <= 2 || m === 12 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'fall';
+}
 const SOIL = new Color('#c0905f');
 const SOIL_DARK = new Color('#8a6040');
-const WATER = '#4fa9e8';
 const ROOFS = ['#f4978e', '#b8a9e8', '#8ec5ea', '#f6d37a', '#f2a6c8'];
 const BEVEL = 0.06;
 /** Top of the city's ground (under the community and land pieces). */
@@ -199,7 +268,8 @@ interface World {
   landTops: number[];
 }
 
-function buildWorld(shapes: Shapes, land: Land): World {
+function buildWorld(shapes: Shapes, land: Land, pal: Palette): World {
+  PAL = pal;
   const tops = shapes.communities.map(topOf);
   const landTops = land.land.map((l) => landTop(l.kind, l.name));
   const geos: BufferGeometry[] = [];
@@ -213,7 +283,7 @@ function buildWorld(shapes: Shapes, land: Land): World {
   const mineEdge: BoxPart[] = [];
   shapes.communities.forEach((c, k) => {
     const lived = !!LIVED[c.code];
-    const shades = (lived ? TOP_LIVED : TOP_EMPTY).map((s) => new Color(s));
+    const shades = (lived ? PAL.lived : PAL.empty).map((s) => new Color(s));
     const i = Math.floor(hash(c.code, 3) * shades.length);
     const top = [shades[i]!, shades[(i + 1) % shades.length]!];
     for (const r of c.rings) {
@@ -235,11 +305,11 @@ function buildWorld(shapes: Shapes, land: Land): World {
     }
   });
   land.land.forEach((l, j) => {
-    const shades = LAND_TOP[l.kind].map((s) => new Color(s));
+    const shades = PAL.land[l.kind].map((s) => new Color(s));
     for (const r of l.rings) if (ringArea(r) > 20000) add(piece(r, landTops[j]!, -1.2, shades, 0), -(j + 1));
   });
   // the ground under everything, from the city boundary: no holes between the pieces
-  const ground = [new Color('#b6d98c'), new Color('#aed283')];
+  const ground = PAL.ground.map((c) => new Color(c));
   for (const r of land.city) add(piece(r, BASE_TOP, -1.5, ground, 0), CITY_OWNER);
   const pieces = mergeGeometries(geos)!;
   pieces.computeBoundingSphere();
@@ -345,26 +415,30 @@ interface Decor {
   walls: Item[];
   roofs: Item[];
   peaks: Item[];
-  puffs: Item[];
+  clouds: { x: number; z: number; y: number; s: number; n: number }[];
   boxes: BoxPart[];
 }
 
 function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): Decor {
   WET = land.water.map((w) => ({ ring: w.ring, b: bounds(w.ring) }));
-  const d: Decor = { trunks: [], crowns: [], pines: [], walls: [], roofs: [], peaks: [], puffs: [], boxes: [] };
-  const GREENS = ['#5fb34e', '#4fa25a', '#6cc05a', '#58ad4c'];
+  const d: Decor = { trunks: [], crowns: [], pines: [], walls: [], roofs: [], peaks: [], clouds: [], boxes: [] };
+  const GREENS = PAL.crowns;
   const tree = (x: number, z: number, y: number, n: number, big = 1) => {
     d.trunks.push({ p: [x, y, z], s: [0.09 * big, 0.25 * big, 0.09 * big], c: '#8b6a4b' });
-    d.crowns.push({ p: [x, y + 0.42 * big, z], s: [0.3 * big, 0.32 * big, 0.3 * big], c: GREENS[n % GREENS.length]!, r: n });
+    // bare branches in winter: a smaller, see-through-looking crown
+    const bare = PAL.crowns[0] === '#9a8a7a';
+    d.crowns.push({ p: [x, y + 0.42 * big, z], s: [0.3 * big * (bare ? 0.75 : 1), 0.32 * big * (bare ? 0.8 : 1), 0.3 * big * (bare ? 0.75 : 1)], c: GREENS[n % GREENS.length]!, r: n });
   };
   const pine = (x: number, z: number, y: number, n: number, big = 1) => {
     d.trunks.push({ p: [x, y, z], s: [0.07 * big, 0.15 * big, 0.07 * big], c: '#7a5a3e' });
-    d.pines.push({ p: [x, y + 0.12 * big, z], s: [0.26 * big, 0.75 * big, 0.26 * big], c: ['#3f8f5a', '#4a9a60', '#367f50'][n % 3]!, r: n });
+    d.pines.push({ p: [x, y + 0.12 * big, z], s: [0.26 * big, 0.75 * big, 0.26 * big], c: PAL.pines[n % PAL.pines.length]!, r: n });
+    // snow on the branches
+    if (PAL.snow) d.pines.push({ p: [x, y + 0.5 * big, z], s: [0.16 * big, 0.3 * big, 0.16 * big], c: '#f7fafc', r: n });
   };
   const house = (x: number, z: number, y: number, n: number) => {
     const turn = (n % 4) * (Math.PI / 2);
     d.walls.push({ p: [x, y, z], s: [0.46, 0.34, 0.4], c: '#fbf3e4', r: turn });
-    d.roofs.push({ p: [x, y + 0.34 + 0.11, z], s: [0.29, 0.5, 0.24], c: ROOFS[n % ROOFS.length]!, r: turn });
+    d.roofs.push({ p: [x, y + 0.34 + 0.11, z], s: [0.29, 0.5, 0.24], c: PAL.snow ? '#f4f7fa' : ROOFS[n % ROOFS.length]!, r: turn });
   };
   shapes.communities.forEach((c, k) => {
     const s = LIVED[c.code];
@@ -415,32 +489,74 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
         strip(ax + nx * off, az + nz * off, bx + nx * off, bz + nz * off, y + 0.02, 0.28, 0.025, '#69727e');
         for (let t = 2; t < len; t += 4) strip(ax + ux * t, az + uz * t, ax + ux * t + nx * off, az + uz * t + nz * off, y + 0.02, 0.24, 0.025, '#69727e');
       }
-      // the terminal between the two long runways: a curved front with concourses and jet bridges
-      const r17L = land.runways.find((r) => r.name === '17L/35R');
+      // buildings where they stand at YYC (placed from the air photo, measured from where runway
+      // 11/29 crosses 17R/35L): the terminal north-east of the crossing with its piers and gates,
+      // the parkade and car parks north of it, the tower south of it, cargo and hangars to the west
       const r17R = land.runways.find((r) => r.name === '17R/35L');
-      if (r17L && r17R) {
-        const tx = ((r17L.a[0] + r17R.a[0]) / 2) / U - 0.4;
-        const tz = ((r17R.a[1] + r17R.b[1]) / 2) / U + 1.5;
-        d.boxes.push(box('solid', tx, y, tz, 4.6, 0.03, 4.2, '#7f8893')); // apron
-        d.boxes.push(box('solid', tx - 0.6, y, tz + 2.6, 3.2, 0.03, 1.4, '#9aa2ab')); // landside road
-        for (let k = -3; k <= 3; k++) d.boxes.push(box('solid', tx + k * 0.42, y, tz + 1.6 - Math.abs(k) * 0.12, 0.44, 0.5, 0.8, '#eef1f5'));
-        d.boxes.push(box('glow', tx, y + 0.28, tz + 2.01, 2.9, 0.16, 0.01, '#bfe3ff'));
-        d.boxes.push(box('solid', tx, y + 0.5, tz + 1.4, 3.0, 0.08, 1.0, '#c9d2dc'));
-        // concourses reaching onto the apron, with jet bridges and parked planes
-        for (const [cx, turn] of [[-1.4, 0], [0, 0], [1.4, 0]] as const) {
-          d.boxes.push(box('solid', tx + cx, y, tz - 0.2, 0.36, 0.32, 2.6, '#e6eaef'));
-          for (const side of [-1, 1]) for (const along of [-0.9, 0.1]) {
-            const [gx, gz] = [tx + cx + side * 0.18, tz + along];
-            d.boxes.push(box('solid', gx + side * 0.25, y + 0.18, gz, 0.5, 0.08, 0.1, '#c3cad3'));
-            const px = gx + side * 0.95;
-            d.boxes.push(box('solid', px, y + 0.06, gz, 0.9, 0.14, 0.14, '#f7f9fb'), box('solid', px, y + 0.1, gz, 0.2, 0.03, 0.9, '#f7f9fb'), box('solid', px + side * 0.38, y + 0.14, gz, 0.1, 0.22, 0.03, ['#2f6db5', '#c8102e', '#1f8a70'][(turn + Math.abs(cx * 10)) % 3 | 0]!));
-          }
-          void turn;
+      const r11 = land.runways.find((r) => r.name === '11/29');
+      if (r17R && r11) {
+        const [ax, az, bx, bz] = [r17R.a[0] / U, r17R.a[1] / U, r17R.b[0] / U, r17R.b[1] / U];
+        const [cx1, cz1, dx1, dz1] = [r11.a[0] / U, r11.a[1] / U, r11.b[0] / U, r11.b[1] / U];
+        // where the two runways cross
+        const den = (ax - bx) * (cz1 - dz1) - (az - bz) * (cx1 - dx1);
+        const tt = ((ax - cx1) * (cz1 - dz1) - (az - cz1) * (cx1 - dx1)) / den;
+        const [ix, iz] = [ax + tt * (bx - ax), az + tt * (bz - az)];
+        const at = (east: number, north: number): [number, number] => [ix + east, iz - north];
+        const B = (east: number, north: number, w: number, hh: number, dd: number, c: string, yy = y) => {
+          const [x, z] = at(east, north);
+          d.boxes.push(box('solid', x, yy, z, w, hh, dd, c));
+        };
+        // apron around the terminal
+        B(3.6, 3.4, 5.4, 0.03, 3.6, '#8b939d');
+        // the curved terminal front with its white roof and glass
+        for (let k = -4; k <= 4; k++) {
+          const [x, z] = at(3.5 + k * 0.38, 4.2 - Math.abs(k) * 0.1);
+          d.boxes.push(box('solid', x, y, z, 0.4, 0.42, 0.9, '#e8ecf1'), box('solid', x, y + 0.42, z, 0.42, 0.06, 0.92, '#f7f9fb'), box('glow', x, y + 0.22, z + 0.46, 0.36, 0.14, 0.01, '#bfe3ff'));
         }
-        // control tower, parking garage, hangars
-        d.boxes.push(box('solid', tx + 2.7, y, tz + 0.6, 0.3, 2.2, 0.3, '#eef1f5'), box('solid', tx + 2.7, y + 2.2, tz + 0.6, 0.7, 0.4, 0.7, '#7fb6dd'), box('solid', tx + 2.7, y + 2.6, tz + 0.6, 0.76, 0.06, 0.76, '#5d6672'));
-        d.boxes.push(box('solid', tx - 2.6, y, tz + 2.5, 1.4, 0.45, 1.1, '#cfd5dc'));
-        for (let k = 0; k < 3; k++) d.boxes.push(box('solid', tx - 3.4 + k * 1.1, y, tz - 3.6, 0.9, 0.55, 0.8, '#d7dce2'), box('solid', tx - 3.4 + k * 1.1, y + 0.55, tz - 3.6, 0.9, 0.08, 0.8, '#8f99a5'));
+        // the domestic piers (west) and the international pier (east), with jet bridges and planes
+        const pier = (east: number, north: number, len: number, alongEast: boolean) => {
+          const w = alongEast ? len : 0.34;
+          const dd = alongEast ? 0.34 : len;
+          B(east, north, w, 0.3, dd, '#e3e8ee');
+          B(east, north, w * 1.02, 0.04, dd * 1.02, '#f5f7fa', y + 0.3);
+          for (let g = 0; g < 4; g++) {
+            const f = (g + 0.5) / 4 - 0.5;
+            for (const side of [-1, 1]) {
+              const [pe, pn] = alongEast ? [east + f * len, north + side * 0.75] : [east + side * 0.75, north + f * len];
+              const [x, z] = at(pe, pn);
+              const nose = alongEast ? side : 0;
+              d.boxes.push(box('solid', x, y + 0.06, z, alongEast ? 0.16 : 0.85, 0.13, alongEast ? 0.85 : 0.16, '#f7f9fb'));
+              d.boxes.push(box('solid', x, y + 0.1, z, alongEast ? 0.85 : 0.16, 0.03, alongEast ? 0.16 : 0.85, '#f7f9fb'));
+              d.boxes.push(box('solid', x + (alongEast ? 0 : -side * 0.36), y + 0.14, z + (alongEast ? side * 0.36 : 0), 0.06, 0.2, 0.06, ['#2f6db5', '#c8102e', '#1f8a70', '#f2a33a'][(g + (side > 0 ? 1 : 0)) % 4]!));
+              void nose;
+            }
+          }
+        };
+        pier(2.0, 2.8, 2.4, false);
+        pier(3.3, 2.5, 2.6, false);
+        pier(5.6, 3.3, 2.6, true);
+        // parkade and car parks to the north, the hotel
+        B(3.2, 5.4, 1.6, 0.55, 0.8, '#d4d9df');
+        B(3.2, 5.4, 1.62, 0.04, 0.82, '#aeb6bf', y + 0.55);
+        B(5.0, 5.6, 1.8, 0.03, 1.2, '#9aa2ab');
+        B(1.6, 5.8, 1.4, 0.03, 1.0, '#9aa2ab');
+        B(4.6, 4.7, 0.5, 0.9, 0.4, '#b9c6d3');
+        // the control tower south of the terminal
+        {
+          const [x, z] = at(3.1, 0.6);
+          d.boxes.push(box('solid', x, y, z, 0.28, 2.3, 0.28, '#eef1f5'), box('solid', x, y + 2.3, z, 0.66, 0.38, 0.66, '#7fb6dd'), box('solid', x, y + 2.68, z, 0.72, 0.06, 0.72, '#5d6672'));
+        }
+        // cargo and hangars west of 17R/35L, north of 11/29, and a row to the south-west
+        for (let k = 0; k < 4; k++) {
+          B(-1.9 - (k % 2) * 1.3, 3.2 + Math.floor(k / 2) * 1.4, 1.1, 0.6, 0.9, '#d7dce2');
+          B(-1.9 - (k % 2) * 1.3, 3.2 + Math.floor(k / 2) * 1.4, 1.12, 0.07, 0.92, '#8f99a5', y + 0.6);
+        }
+        for (let k = 0; k < 3; k++) {
+          B(-1.8 - k * 1.1, -0.9, 0.9, 0.5, 0.7, '#d0d6dd');
+          B(-1.8 - k * 1.1, -0.9, 0.92, 0.06, 0.72, '#8f99a5', y + 0.5);
+        }
+        // fuel tanks
+        for (let k = 0; k < 3; k++) B(-1.0 + k * 0.3, 6.0, 0.24, 0.3, 0.24, '#f1f3f5');
       }
     }
   });
@@ -465,16 +581,10 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
     for (let j = -4; j <= 4; j++) d.boxes.push(box('solid', x + j * 0.23, h + 0.55 + j * j * 0.025, z, 0.23, 0.14, 1.9, '#bfc8d5'));
     d.boxes.push(box('solid', x, h + 0.22, z + 1.01, 2.0, 0.1, 0.02, '#c0392b'));
   }
-  // puffy clouds over communities with nobody nearby
-  const lived = shapes.communities.filter((c) => LIVED[c.code]);
+  // clouds: one for every few communities, spread over the city (they drift with the wind)
   shapes.communities.forEach((c, k) => {
-    if (LIVED[c.code] || lived.some((l) => Math.hypot(l.label[0] - c.label[0], l.label[1] - c.label[1]) < 2600)) return;
-    if (hash(c.code, 21) > CLOUD_SHARE) return; // not every one: a few clouds, not a blanket
-    const [x, z] = [c.label[0] / U, c.label[1] / U];
-    const y = world.tops[k]! + 1.8 + hash(c.code, 5);
-    const s = 0.8 + hash(c.code, 9) * 0.6;
-    for (const [dx, dy, dz, r] of [[-0.9, 0, 0, 0.75], [0, 0.25, -0.1, 1.0], [0.9, 0.05, 0.1, 0.7], [0.3, -0.1, 0.5, 0.6], [-0.4, 0.45, 0.2, 0.55]] as const)
-      d.puffs.push({ p: [x + dx * s * 1.4, y + dy * s, z + dz * s * 1.4], s: [r * s * 1.3, r * s * 0.9, r * s * 1.2], c: dy > 0.2 ? '#ffffff' : '#eef2f8' });
+    if (hash(c.code, 21) > 0.4) return;
+    d.clouds.push({ x: c.label[0] / U, z: c.label[1] / U, y: 2.6 + hash(c.code, 5) * 1.2, s: 0.8 + hash(c.code, 9) * 0.7, n: k });
   });
   return d;
 }
@@ -591,12 +701,18 @@ function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z:
         const [ax, az, bx, bz] = [line.points[i - 2]! / U, line.points[i - 1]! / U, line.points[i]! / U, line.points[i + 1]! / U];
         const len = Math.hypot(bx - ax, bz - az);
         const ang = Math.atan2(bz - az, bx - ax);
-        const [mx, mz] = [(ax + bx) / 2, (az + bz) / 2];
-        const y = heightAt(mx, mz) + 0.02;
         const rot: [number, number, number] = [0, -ang, 0];
         const [nx, nz] = [-Math.sin(ang), Math.cos(ang)];
-        out.push({ layer: 'solid', p: [mx, y, mz], s: [len + 0.1, 0.04, 0.34], c: '#a39d92', r: rot });
-        for (const side of [-0.075, 0.075]) out.push({ layer: 'solid', p: [mx + nx * side, y + 0.04, mz + nz * side], s: [len + 0.1, 0.025, 0.03], c: '#5b6068', r: rot });
+        // short pieces, each on the ground where it lies, overlapping a little: no gaps at steps
+        const n = Math.max(1, Math.ceil(len / 0.35));
+        for (let k = 0; k < n; k++) {
+          const f = (k + 0.5) / n;
+          const [mx, mz] = [ax + (bx - ax) * f, az + (bz - az) * f];
+          const y = heightAt(mx, mz) + 0.02;
+          const pl = len / n + 0.06;
+          out.push({ layer: 'solid', p: [mx, y, mz], s: [pl, 0.06, 0.34], c: '#a39d92', r: rot });
+          for (const side of [-0.075, 0.075]) out.push({ layer: 'solid', p: [mx + nx * side, y + 0.045, mz + nz * side], s: [pl, 0.025, 0.03], c: '#5b6068', r: rot });
+        }
       }
       for (const d of stops.slice(1, -1)) {
         const [x, z, ang] = path.at(d);
@@ -949,14 +1065,69 @@ function Fps() {
   return null;
 }
 
-function DriftingClouds({ puffs }: { puffs: Item[] }) {
-  const g = useRef<Group>(null);
+/** The five puffs of one cloud (offsets and sizes), relative to its middle. */
+const PUFFS: [number, number, number, number][] = [[-0.9, 0, 0, 0.75], [0, 0.25, -0.1, 1.0], [0.9, 0.05, 0.1, 0.7], [0.3, -0.1, 0.5, 0.6], [-0.4, 0.45, 0.2, 0.55]];
+
+/**
+ * Clouds drifting with the real wind and wrapping round the city; more and greyer when it is
+ * cloudy (`cloudiness` 0–1), whiter on clear days.
+ */
+function CloudLayer({ clouds, width, height, wind, cloudiness }: { clouds: Decor['clouds']; width: number; height: number; wind: { x: number; z: number; strength: number }; cloudiness: number }) {
+  const ref = useRef<InstancedMesh>(null);
+  const shown = Math.max(4, Math.round(clouds.length * (0.35 + 0.65 * cloudiness)));
+  const grey = new Color('#ffffff').lerp(new Color('#9aa3b2'), cloudiness * 0.8);
+  const shade = grey.clone().multiplyScalar(0.92);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    for (let i = 0; i < shown * PUFFS.length; i++) mesh.setColorAt(i, PUFFS[i % PUFFS.length]![1] > 0.2 ? grey : shade);
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  });
+  const m = useMemo(() => new Matrix4(), []);
+  const q = useMemo(() => new Quaternion(), []);
+  const v = useMemo(() => new Vector3(), []);
+  const sc = useMemo(() => new Vector3(), []);
   useFrame(({ clock }) => {
-    if (g.current) g.current.position.x = Math.sin(clock.elapsedTime * 0.08) * 0.6;
+    const mesh = ref.current;
+    if (!mesh) return;
+    // about 0.35 units (90 m) a second in a strong wind, a slow drift when calm
+    const t = clock.elapsedTime * (0.12 + wind.strength * 0.35);
+    const dirLen = Math.hypot(wind.x, wind.z) || 1;
+    const [dx, dz] = [wind.x / dirLen, wind.z / dirLen];
+    const wrap = (a: number, span: number) => ((a % span) + span) % span;
+    let i = 0;
+    for (let c = 0; c < shown; c++) {
+      const cl = clouds[c]!;
+      const cx = wrap(cl.x + dx * t * (0.8 + (cl.n % 5) * 0.08) + 10, width + 20) - 10;
+      const cz = wrap(cl.z + dz * t * (0.8 + (cl.n % 5) * 0.08) + 10, height + 20) - 10;
+      const bob = Math.sin(clock.elapsedTime * 0.3 + cl.n) * 0.08;
+      for (const [ox, oy, oz, r] of PUFFS) {
+        m.compose(v.set(cx + ox * cl.s * 1.4, cl.y + oy * cl.s + bob, cz + oz * cl.s * 1.4), q, sc.set(r * cl.s * 1.3, r * cl.s * 0.9, r * cl.s * 1.2));
+        mesh.setMatrixAt(i++, m);
+      }
+    }
+    mesh.count = i;
+    mesh.instanceMatrix.needsUpdate = true;
   });
   return (
+    <instancedMesh ref={ref} args={[GEO.puff, undefined, clouds.length * PUFFS.length]} frustumCulled={false}>
+      <meshStandardMaterial flatShading roughness={1} transparent opacity={0.94} />
+    </instancedMesh>
+  );
+}
+
+/** Rain or snow falling around the middle of the view. */
+function WeatherFall({ weather, wind }: { weather: IslandEnvironment['weather']; wind: { x: number; z: number } }) {
+  const g = useRef<Group>(null);
+  const controls = useThree((s) => s.controls) as unknown as { target: { x: number; z: number } } | null;
+  useFrame(() => {
+    if (g.current && controls) g.current.position.set(controls.target.x, 0, controls.target.z);
+  });
+  const p = precipitation(weather, false);
+  if (!p) return null;
+  return (
     <group ref={g}>
-      <Instances geometry={GEO.puff} items={puffs} shadow={false} />
+      <Precipitation kind={p.kind} count={p.count} radius={18} wind={wind} />
     </group>
   );
 }
@@ -973,8 +1144,24 @@ export function WorldMap3dDraft() {
     void fetch('/worldmap/water.json').then((r) => r.json()).then(setExtra);
     void fetch('/worldmap/land.json').then((r) => r.json()).then(setLand);
   }, []);
-  const world = useMemo(() => (shapes && land ? buildWorld(shapes, land) : null), [shapes, land]);
+  // weather: Calgary's live weather and sun, or a preview picked with the buttons (draft)
+  const live = useLiveWeather();
+  const [weatherPick, setWeatherPick] = useState<'live' | 'clear' | 'overcast' | 'rain' | 'snow'>('live');
+  const [seasonPick, setSeasonPick] = useState<'auto' | Season>('auto');
+  const env: IslandEnvironment = useMemo(() => {
+    const base: IslandEnvironment = { sun: live.sun, weather: live.weather.state, wind: live.weather.wind, windFromDeg: live.weather.windFromDeg, snowCover: live.weather.snowCover };
+    if (weatherPick === 'live') return base;
+    return { ...base, sun: { azimuthDeg: 180, elevationDeg: 30 }, weather: weatherPick, snowCover: weatherPick === 'snow', wind: weatherPick === 'clear' ? 'calm' : 'breezy' };
+  }, [live, weatherPick]);
+  const [deviceMonth] = useState(() => new Date().getMonth() + 1);
+  const season: Season = seasonPick === 'auto' ? seasonOfMonth(deviceMonth) : seasonPick;
+  const snowLies = env.snowCover || (seasonPick === 'winter' && weatherPick === 'snow');
+  const pal = useMemo(() => paletteFor(season, snowLies), [season, snowLies]);
+  const look = useMemo(() => skyLook(env), [env]);
+  const wind = useMemo(() => windVector(env), [env]);
+  const world = useMemo(() => (shapes && land ? buildWorld(shapes, land, pal) : null), [shapes, land, pal]);
   const decor = useMemo(() => (shapes && land && extra && world ? decorations(shapes, land, extra, world) : null), [shapes, land, extra, world]);
+  void pal;
   const tower = useMemo(() => observationTower(1), []);
   const heightAt = useMemo(
     () => (x: number, z: number) => {
@@ -1004,15 +1191,16 @@ export function WorldMap3dDraft() {
   };
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-gradient-to-b from-sky-300 via-sky-100 to-sky-50">
+    <div className="relative h-dvh w-full overflow-hidden" style={{ background: `linear-gradient(to bottom, ${look.bg[0]}, ${look.bg[1]}, ${look.bg[2]})` }}>
       {world && decor && shapes && extra && land && mine && (
         <Canvas dpr={[1, 1.5]} shadows gl={{ antialias: true }}>
           <OrthographicCamera makeDefault position={[sx, 70, sz + 90]} zoom={W / 30} near={-200} far={600} />
           <MapControls makeDefault target={[sx, 0, sz]} enableRotate={false} minZoom={2} maxZoom={60} zoomSpeed={1.6} screenSpacePanning />
-          <hemisphereLight args={['#f6faff', '#dccbaa', 1.55]} />
+          <hemisphereLight args={[look.hemiSky, look.hemiGround, look.ambientIntensity * 1.15]} />
           <directionalLight
-            position={[sx - 40, 90, sz + 40]}
-            intensity={1.7}
+            position={[sx + look.lightDir[0] * 100, Math.max(20, look.lightDir[1] * 100), sz + look.lightDir[2] * 100]}
+            color={look.sunColor}
+            intensity={look.sunIntensity * 1.1}
             castShadow
             shadow-mapSize={[2048, 2048]}
             shadow-camera-left={-130}
@@ -1045,7 +1233,7 @@ export function WorldMap3dDraft() {
             <meshStandardMaterial vertexColors roughness={0.92} />
           </mesh>
           <mesh geometry={world.water} receiveShadow>
-            <meshStandardMaterial color={WATER} roughness={0.25} metalness={0.1} side={DoubleSide} />
+            <meshStandardMaterial color={pal.water} roughness={pal.snow ? 0.6 : 0.25} metalness={0.1} side={DoubleSide} />
           </mesh>
           <BoxBatch parts={world.mineEdge} castShadow={false} receiveShadow={false} />
           <BoxBatch parts={decor.boxes} />
@@ -1054,7 +1242,8 @@ export function WorldMap3dDraft() {
           <Instances geometry={GEO.pine} items={decor.pines} />
           <Instances geometry={GEO.cube} items={decor.walls} />
           <Instances geometry={GEO.roof} items={decor.roofs} />
-          <DriftingClouds puffs={decor.puffs} />
+          <CloudLayer clouds={decor.clouds} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
+          <WeatherFall weather={env.weather} wind={wind} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} />}
           {/* the Calgary Tower is downtown's signature landmark: it stands at level 4 (as on the island) */}
           {dnc >= 0 && (LIVED['DNC']?.[0] ?? 0) >= 4 && (
@@ -1072,6 +1261,22 @@ export function WorldMap3dDraft() {
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-3">
         <div className="pointer-events-auto flex-1 rounded-full bg-white/95 px-4 py-2.5 text-sm text-slate-400 shadow-md">🔎 Find a community</div>
         <span className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full bg-white/95 shadow-md">🏆</span>
+      </div>
+      <div className="absolute left-3 top-24 flex flex-col gap-1 text-[10px] font-semibold">
+        <div className="flex flex-wrap gap-1">
+          {(['auto', 'spring', 'summer', 'fall', 'winter'] as const).map((k) => (
+            <button key={k} type="button" onClick={() => setSeasonPick(k)} className={`rounded-full px-2 py-0.5 shadow ${seasonPick === k ? 'bg-slate-800 text-white' : 'bg-white/90 text-slate-700'}`}>
+              {k === 'auto' ? `🗓 ${season}` : k}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {(['live', 'clear', 'overcast', 'rain', 'snow'] as const).map((k) => (
+            <button key={k} type="button" onClick={() => setWeatherPick(k)} className={`rounded-full px-2 py-0.5 shadow ${weatherPick === k ? 'bg-slate-800 text-white' : 'bg-white/90 text-slate-700'}`}>
+              {k === 'live' ? `🌤 live: ${live.weather.state}` : k}
+            </button>
+          ))}
+        </div>
       </div>
       <span id="map3d-fps" className="absolute left-3 top-16 rounded-full bg-slate-800/60 px-2 py-0.5 text-[10px] font-semibold text-white">
         …
