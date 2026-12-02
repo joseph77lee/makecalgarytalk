@@ -1,6 +1,7 @@
 /**
- * Life over and on the island (M19 Art Pass, "busier communities"): drifting clouds, a circling
- * flock, Canada geese passing in a V, planes (more often over NE communities, near the airport),
+ * Life over and on the island (M19 Art Pass, "busier communities"): drifting clouds, now and then
+ * a few birds passing (magpies, gulls over big water, geese in a V in the migration months; at most
+ * one kind per visit and often none, v1.58 §7.3), planes (more often over NE communities, near the airport),
  * sometimes a hot-air balloon, and wildlife that sometimes visits: jackrabbits anywhere, deer where
  * there is a park, hill, creek or water, rarely a cougar near parks and hills, geese by the water.
  * Pure decoration; positions change in useFrame through refs only.
@@ -12,10 +13,10 @@ import type { BoxPart } from '../assets/boxes';
 import { VoxelAnimal, type AnimalMotion } from '../assets/VoxelAnimal';
 import { ANIMAL_STYLE } from '../assets/voxel/gaits';
 import type { AnimalKind } from '../assets/voxel/rigs';
-import { airplane, birdBody, birdWing, cloud, gooseFlyingBody, gooseWing, hotAirBalloon } from '../assets/voxel/samples';
+import { airplane, cloud, gooseFlyingBody, gooseWing, gullBody, gullWing, hotAirBalloon, magpieBody, magpieWing } from '../assets/voxel/samples';
 import type { FeatureKey } from '../plan/features';
 import type { LandExtent } from './camera';
-import { lifePlan } from './lifePlan';
+import { lifePlan, SKY_BIRDS_EVERY, type SkyBirds, type SkyContext } from './lifePlan';
 import { claimedTiles, freeSteps } from './steps';
 import { BoxBatch } from './BoxBatch';
 import { mixHex } from './sky';
@@ -95,14 +96,15 @@ function Wanderer({ kind, speed, seed }: { kind: AnimalKind; speed: number; seed
 
 /**
  * Sounds of island life (§10.5), in step with the movers below: geese honk as their V starts to
- * cross (every 45 s), a plane hums as it comes over, and at night an owl hoots every 40–90 s.
+ * cross (only on visits with geese), a plane hums as it comes over, and at night an owl hoots every 40–90 s.
  */
 function LifeSounds({ planeEvery, geese, night }: { planeEvery: number; geese: boolean; night: boolean }) {
   const last = useRef({ geese: -1, plane: -1, owlAt: 30 + Math.floor(planeEvery % 7) * 5 });
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     const l = last.current;
-    const g = Math.floor((t - 2) / 45);
+    // in step with SkyPass: the first pass comes 8 s after opening, then every SKY_BIRDS_EVERY.geese
+    const g = Math.floor((t + SKY_BIRDS_EVERY.geese - 8) / SKY_BIRDS_EVERY.geese);
     if (g !== l.geese) {
       if (l.geese >= 0 && geese) playSound('geese-honk');
       l.geese = g;
@@ -138,31 +140,34 @@ interface Props {
   quiet?: boolean;
   /** Night: an owl hoots now and then (§10.5). */
   night?: boolean;
+  /** What the sky can hold here today (big water, migration months). */
+  sky?: SkyContext;
 }
 
-export function IslandLife({ code, features, hasWater, landTiles, radius, extent, azimuth, cloudSpeed = 1, cloudGrey = 0, quiet = false, night = false }: Props) {
+export function IslandLife({ code, features, hasWater, landTiles, radius, extent, azimuth, cloudSpeed = 1, cloudGrey = 0, quiet = false, night = false, sky }: Props) {
   // screen right and towards-the-camera directions on the ground
   const rx = Math.cos(azimuth);
   const rz = -Math.sin(azimuth);
   const fx = Math.sin(azimuth);
   const fz = Math.cos(azimuth);
   // Visitors are picked once per visit (a new chance every time the island is opened).
-  const [plan] = useState(() => lifePlan(code, features, hasWater, landTiles, Math.random));
+  const [plan] = useState(() => {
+    const p = lifePlan(code, features, hasWater, landTiles, Math.random, sky);
+    // dev builds: `?sky=magpies|gulls|geese|none` fixes this visit's birds for screen checks
+    const forced = import.meta.env.DEV && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('sky') : null;
+    return forced && ['none', 'magpies', 'gulls', 'geese'].includes(forced) ? { ...p, skyBirds: forced as SkyBirds } : p;
+  });
   const clouds = useMemo(
     () => [cloud(1), cloud(2), cloud(3)].map((parts) => (cloudGrey > 0 ? parts.map((b) => ({ ...b, c: mixHex(b.c, '#aeb5c3', cloudGrey * 0.75) })) : parts)),
     [cloudGrey],
   );
-  const body = useMemo(() => birdBody(), []);
-  const wing = useMemo(() => birdWing(), []);
-  const gBody = useMemo(() => gooseFlyingBody(), []);
-  const gWing = useMemo(() => gooseWing(), []);
   const plane = useMemo(() => airplane(), []);
   const balloon = useMemo(() => hotAirBalloon(code.charCodeAt(0)), [code]);
   const span = radius * 2 + 16;
 
   return (
     <>
-      <LifeSounds planeEvery={plan.planeEvery} geese={!quiet} night={night} />
+      <LifeSounds planeEvery={plan.planeEvery} geese={!quiet && plan.skyBirds === 'geese'} night={night} />
       {clouds.map((c, i) => (
         // Clouds hug the island like it floats on them: tucked against the real left and right
         // edges just below the ground, and one under the front cliff. They drift a little along
@@ -190,66 +195,7 @@ export function IslandLife({ code, features, hasWater, landTiles, radius, extent
         </Mover>
       ))}
 
-      {!quiet && [0, 1, 2, 3, 4].map((i) => (
-        <Mover
-          key={`b${i}`}
-          move={(t, g) => {
-            const a = t * 0.4 + i * 0.35;
-            const r = radius * 0.45 + (i % 2) * 0.8;
-            g.position.set(Math.cos(a) * r, 6.5 + Math.sin(t * 1.3 + i) * 0.3, Math.sin(a) * r);
-            g.rotation.y = -a - Math.PI / 2;
-            const flap = Math.sin(t * 9 + i) * 0.7;
-            const [l, w] = g.children[1].children as Group[];
-            if (l && w) {
-              l.rotation.x = flap;
-              w.rotation.x = -flap;
-            }
-          }}
-        >
-          <Batch parts={body} shadow={false} />
-          <group>
-            <group>
-              <Batch parts={wing} shadow={false} />
-            </group>
-            <group scale={[1, 1, -1]}>
-              <Batch parts={wing} shadow={false} />
-            </group>
-          </group>
-        </Mover>
-      ))}
-
-      {/* Canada geese crossing in a V every 45 s */}
-      {!quiet && [0, 1, 2, 3, 4, 5, 6].map((i) => {
-        const rank = Math.ceil(i / 2);
-        const side = i === 0 ? 0 : i % 2 ? 1 : -1;
-        return (
-          <Mover
-            key={`g${i}`}
-            move={(t, g) => {
-              const k = (t % 45) / 45;
-              g.visible = k < 0.4;
-              const p = k / 0.4;
-              g.position.set(-span / 2 + p * span - rank * 1.1, 9 + rank * 0.1, radius * 0.3 + side * rank * 0.9);
-              const flap = Math.sin(t * 4 + i * 0.6) * 0.5;
-              const [l, w] = g.children[1].children as Group[];
-              if (l && w) {
-                l.rotation.x = flap;
-                w.rotation.x = -flap;
-              }
-            }}
-          >
-            <Batch parts={gBody} shadow={false} />
-            <group>
-              <group>
-                <Batch parts={gWing} shadow={false} />
-              </group>
-              <group scale={[1, 1, -1]}>
-                <Batch parts={gWing} shadow={false} />
-              </group>
-            </group>
-          </Mover>
-        );
-      })}
+      {!quiet && plan.skyBirds !== 'none' && <SkyPass kind={plan.skyBirds} span={span} radius={radius} />}
 
       {/* A plane high up; NE communities (near the airport) see one far more often */}
       <Mover
@@ -286,6 +232,70 @@ export function IslandLife({ code, features, hasWater, landTiles, radius, extent
       {Array.from({ length: plan.geeseOnGround }, (_, i) => (
         <Wanderer key={`gs${i}`} kind="goose" speed={0.3} seed={41 + i} />
       ))}
+    </>
+  );
+}
+
+/** The birds of one pass: model, formation and flight (v1.58 §7.3). */
+const SKY_PASS: Record<Exclude<SkyBirds, 'none'>, { body: () => BoxPart[]; wing: () => BoxPart[]; count: number; height: number; flap: number; scale: number }> = {
+  // a few magpies, low, with quick wingbeats and a bounding flight
+  magpies: { body: magpieBody, wing: magpieWing, count: 3, height: 4.5, flap: 11, scale: 1 },
+  // a pair of gulls gliding, now and then a slow wingbeat
+  gulls: { body: gullBody, wing: gullWing, count: 2, height: 7.5, flap: 2.5, scale: 1.1 },
+  // Canada geese in a V, high up
+  geese: { body: gooseFlyingBody, wing: gooseWing, count: 7, height: 9, flap: 4, scale: 1 },
+};
+/** One pass takes this long; the rest of the period the sky is empty. */
+const PASS_SECONDS = 12;
+
+/** Birds crossing the island now and then: one kind per visit, a pass every SKY_BIRDS_EVERY seconds. */
+function SkyPass({ kind, span, radius }: { kind: Exclude<SkyBirds, 'none'>; span: number; radius: number }) {
+  const look = SKY_PASS[kind];
+  const body = useMemo(() => look.body(), [look]);
+  const wing = useMemo(() => look.wing(), [look]);
+  const every = SKY_BIRDS_EVERY[kind];
+  // the first pass comes a little after the island opens
+  const offset = every - 8;
+  return (
+    <>
+      {Array.from({ length: look.count }, (_, i) => {
+        // formation: geese in a V, the others in a loose line
+        const rank = kind === 'geese' ? Math.ceil(i / 2) : i;
+        const side = kind === 'geese' ? (i === 0 ? 0 : i % 2 ? 1 : -1) : (i % 2 ? 0.6 : -0.4);
+        return (
+          <Mover
+            key={`${kind}${i}`}
+            move={(t, g) => {
+              const k = ((t + offset) % every) / PASS_SECONDS;
+              g.visible = k < 1;
+              if (!g.visible) return;
+              const lag = kind === 'geese' ? rank * 1.1 : rank * 1.6;
+              const bob = kind === 'magpies' ? Math.abs(Math.sin(t * 3 + i)) * 0.5 : Math.sin(t * 0.8 + i) * 0.2;
+              g.position.set(-span / 2 + k * span - lag, look.height + bob + rank * 0.1, radius * 0.3 + side * (kind === 'geese' ? rank * 0.9 : 1.2));
+              // gulls glide most of the time
+              const beating = kind !== 'gulls' || Math.sin(t * 0.7 + i) > 0.4;
+              const flap = beating ? Math.sin(t * look.flap + i * 0.6) * 0.6 : 0.12;
+              const [l, w] = g.children[1].children as Group[];
+              if (l && w) {
+                l.rotation.x = flap;
+                w.rotation.x = -flap;
+              }
+            }}
+          >
+            <group scale={look.scale}>
+              <Batch parts={body} shadow={false} />
+            </group>
+            <group scale={look.scale}>
+              <group>
+                <Batch parts={wing} shadow={false} />
+              </group>
+              <group scale={[1, 1, -1]}>
+                <Batch parts={wing} shadow={false} />
+              </group>
+            </group>
+          </Mover>
+        );
+      })}
     </>
   );
 }

@@ -16,7 +16,8 @@ import { MeterProbe, MeterReadout } from '../dev/RenderMeter';
 import { METER_ON } from '../dev/meterFlag';
 import { initialSnowMemo, nextSnowMemo, snowVisible } from './snowCover';
 import { ambienceMix, musicFor, playSound, setAmbience, setMusic } from '../../sound';
-import { pickPostBubbles, seededRandom, villagerCount, villagersOutside } from './villagers';
+import { seededRandom, villagerCount, villagersOutside } from './villagers';
+import { BUBBLE_FIRST_MS, BUBBLE_REST_MS, BUBBLE_SHOW_MS, bubbleTurn } from './bubbleQueue';
 import { BloomBurst } from './BloomBurst';
 import { BoxBatch } from './BoxBatch';
 import { ISLAND_AZIMUTH, landExtent, northScreenAngle, viewFrame, zoomForFrame, type ViewFrame } from './camera';
@@ -31,15 +32,10 @@ import { Crowd, walkerOnRay } from './crowd';
 import { featuresFor } from '../plan/features';
 
 const GROWTH_SECONDS = 1.4;
+/** Water tiles from which gulls may fly over (lakes and the rivers: 59 of 223 islands). */
+const BIG_WATER_TILES = 30;
 /** A tapped house's bubble closes by itself after this. */
 const HOUSE_INFO_MS = 5000;
-/** Each of today's actions is replayed by a villager for this long (requirement.md §7.3). */
-const REPLAY_MS = 6000;
-/** Post bubbles take turns this often; at most MAX_POST_BUBBLES show at once (§7.3). */
-const POST_TURN_MS = 9000;
-const MAX_POST_BUBBLES = 2;
-/** A hint bubble shows for one turn, then rests for one turn (v1.55 §7.3: now and then, one at a time). */
-const HINT_TURN_MS = 8000;
 const NO_HINTS: string[] = [];
 const CHEER_MS = 2500;
 /** Max pointer travel (px) for a press to count as a tap rather than a camera drag. */
@@ -74,6 +70,8 @@ interface IslandViewProps {
   hints?: string[];
   /** Rinks frozen (`iceSeason` of the server's Calgary day, v1.55 §7.6c); unset shows the winter look. */
   ice?: boolean;
+  /** Spring or fall migration (`migrationSeason` of the server's Calgary day): geese may fly over (v1.58 §7.3). */
+  migration?: boolean;
 }
 
 function liveEnvironment(live: LiveWeather): IslandEnvironment {
@@ -107,7 +105,7 @@ function useShownSnow(cover: boolean, snowing: boolean): boolean {
 }
 
 /** The 3D voxel island for one community, rendered purely from its plan and `state`. */
-export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuildingKeys = [], children, environment, postBubbles = NO_POSTS, onPostTap, hints = NO_HINTS, ice }: IslandViewProps) {
+export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuildingKeys = [], children, environment, postBubbles = NO_POSTS, onPostTap, hints = NO_HINTS, ice, migration = false }: IslandViewProps) {
   // Mini villagers: a random number for this visit, by island size (§7.3); one at least when
   // there is something real to replay.
   const [villagerSeed] = useState(() => Math.random());
@@ -145,6 +143,7 @@ export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuilding
           palette={palette}
           snow={snow}
           ice={ice}
+          migration={migration}
           look={look}
           env={env}
           lowQuality={lowQuality}
@@ -176,6 +175,7 @@ function IslandScene({
   palette,
   snow,
   ice,
+  migration,
   look,
   env,
   lowQuality,
@@ -194,6 +194,7 @@ function IslandScene({
   palette: MoodPalette;
   snow: boolean;
   ice?: boolean;
+  migration: boolean;
   look: SkyLook;
   env: IslandEnvironment;
   lowQuality: boolean;
@@ -225,28 +226,34 @@ function IslandScene({
   const villagersTotal = layout.objects.filter((o) => o.assetKey === 'mini-villager').length;
   const outside = villagersOutside(villagersTotal, { weather: env.weather, nightness: look.nightness }, (replay.length > 0 ? 1 : 0) + (postBubbles.length > 0 ? 1 : 0) + (hints.length > 0 ? 1 : 0));
   const villagerCount = outside;
-  const [replayTick, setReplayTick] = useState(0);
+  // One bubble at a time on the whole island (v1.58 §7.3): posts, today's helps and hints take
+  // turns, each up for a few seconds with a quiet gap before the next.
+  const [bubbleTurnNo, setBubbleTurnNo] = useState(0);
+  const [bubbleUp, setBubbleUp] = useState(false);
+  const hasBubbles = replay.length + postBubbles.length + hints.length > 0 && villagerCount > 0;
   useEffect(() => {
-    if (replay.length === 0 || villagerCount === 0) return;
-    const t = setInterval(() => setReplayTick((n) => n + 1), REPLAY_MS);
-    return () => clearInterval(t);
-  }, [replay.length, villagerCount]);
-  const replayIndex = replay.length > 0 && villagerCount > 0 ? replayTick % villagerCount : -1;
-  const [postTick, setPostTick] = useState(0);
-  useEffect(() => {
-    if (postBubbles.length === 0) return;
-    const t = setInterval(() => setPostTick((n) => n + 1), POST_TURN_MS);
-    return () => clearInterval(t);
-  }, [postBubbles.length]);
-  const replayText = replayIndex >= 0 ? `${replay[replayTick % replay.length].nickname} helped the ${replay[replayTick % replay.length].title}` : '';
-  const [hintTick, setHintTick] = useState(0);
-  useEffect(() => {
-    if (hints.length === 0) return;
-    const t = setInterval(() => setHintTick((n) => n + 1), HINT_TURN_MS);
-    return () => clearInterval(t);
-  }, [hints.length]);
-  // shown on even turns, resting on odd ones; a different sentence each time
-  const hintText = hints.length > 0 && hintTick % 2 === 0 ? hints[(hintTick / 2) % hints.length] : null;
+    if (!hasBubbles) return;
+    let t = setTimeout(function show() {
+      setBubbleUp(true);
+      t = setTimeout(() => {
+        setBubbleUp(false);
+        t = setTimeout(() => {
+          setBubbleTurnNo((n) => n + 1);
+          show();
+        }, BUBBLE_REST_MS);
+      }, BUBBLE_SHOW_MS);
+    }, BUBBLE_FIRST_MS);
+    return () => clearTimeout(t);
+  }, [hasBubbles]);
+  const bubble = bubbleUp ? bubbleTurn(bubbleTurnNo, { posts: postBubbles.length, replays: replay.length, hints: hints.length }) : null;
+  // the villager who says it changes every turn
+  const bubbleVillager = villagerCount > 0 ? (bubbleTurnNo * 3) % villagerCount : -1;
+  const bubbleText =
+    !bubble ? null
+    : bubble.kind === 'post' ? (postBubbles[bubble.index]?.text ?? null)
+    : bubble.kind === 'replay' ? (replay[bubble.index] ? `${replay[bubble.index].nickname} helped the ${replay[bubble.index].title}` : null)
+    : (hints[bubble.index] ?? null);
+  const bubblePostId = bubble?.kind === 'post' ? (postBubbles[bubble.index]?.id ?? null) : null;
 
   // Tapping a house shows whose it is (§7.2).
   const [selectedHouse, setSelectedHouse] = useState<string | null>(null);
@@ -264,34 +271,20 @@ function IslandScene({
   // a soft pop the first time each of today's posts appears on a villager (§10.5)
   const poppedPosts = useRef(new Set<string>());
   useEffect(() => {
-    for (const { post } of pickPostBubbles(postBubbles, villagerCount, new Set(replayIndex >= 0 ? [replayIndex] : []), postTick, MAX_POST_BUBBLES)) {
-      if (poppedPosts.current.has(post.id)) continue;
-      poppedPosts.current.add(post.id);
-      playSound('bubble-pop');
-    }
-  }, [postBubbles, villagerCount, replayIndex, postTick]);
+    if (!bubblePostId || poppedPosts.current.has(bubblePostId)) return;
+    poppedPosts.current.add(bubblePostId);
+    playSound('bubble-pop');
+  }, [bubblePostId]);
 
   // one crowd per island view: walkers claim tiles in it every frame
   const [crowd] = useState(() => new Crowd());
   const ctx: IslandCtx = useMemo(() => {
     const villagerBubbles = new Map<number, string>();
     for (const b of state.speechBubbles) if (b.anchor.kind === 'villager') villagerBubbles.set(b.anchor.index, b.text);
-    if (replayIndex >= 0 && !villagerBubbles.has(replayIndex)) villagerBubbles.set(replayIndex, replayText);
-    // Today's posts ride on other villagers, taking turns (§7.3).
     const villagerBubbleTaps = new Map<number, () => void>();
-    for (const { villager, post } of pickPostBubbles(postBubbles, villagerCount, new Set(villagerBubbles.keys()), postTick, MAX_POST_BUBBLES)) {
-      villagerBubbles.set(villager, post.text);
-      if (onPostTap) villagerBubbleTaps.set(villager, () => onPostTap(post.id));
-    }
-    // One hint at a time on a villager with nothing else to say (§7.3).
-    if (hintText && villagerCount > 0) {
-      for (let k = 0; k < villagerCount; k++) {
-        const v = (hintTick + k) % villagerCount;
-        if (!villagerBubbles.has(v)) {
-          villagerBubbles.set(v, hintText);
-          break;
-        }
-      }
+    if (bubbleText && bubbleVillager >= 0 && !villagerBubbles.has(bubbleVillager)) {
+      villagerBubbles.set(bubbleVillager, bubbleText);
+      if (bubblePostId && onPostTap) villagerBubbleTaps.set(bubbleVillager, () => onPostTap(bubblePostId));
     }
     const walkable = layout.walkable.filter((t) => (stages.get(tileKey(t)) ?? 99) <= settled);
     return {
@@ -308,7 +301,7 @@ function IslandScene({
       villagerBubbleTaps,
       crowd,
     };
-  }, [palette, snow, ice, look.lightsOn, villagerMood, layout, state.speechBubbles, settled, stages, replayIndex, replayText, crowd, postBubbles, postTick, villagerCount, onPostTap, hintText, hintTick]);
+  }, [palette, snow, ice, look.lightsOn, villagerMood, layout, state.speechBubbles, settled, stages, crowd, bubbleText, bubbleVillager, bubblePostId, onPostTap]);
 
   const houseBubbles = useMemo(() => {
     const m = new Map<string, string>();
@@ -428,6 +421,7 @@ function IslandScene({
         code={plan.code}
         features={featuresFor(plan.code).map((f) => f.key)}
         hasWater={plan.water.length > 0}
+        sky={{ bigWater: plan.water.length >= BIG_WATER_TILES, migration }}
         landTiles={layout.walkable.length}
         radius={layout.landRadius}
         extent={extent}
