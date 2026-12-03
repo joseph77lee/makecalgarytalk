@@ -1,6 +1,6 @@
 -- Module: gamecore — World Map levels from the build map and the level-4 landmark (requirement.md v1.49 §7.4, §9).
 begin;
-select plan(10);
+select plan(13);
 
 delete from gamecore.community_snapshots;
 delete from gamecore.place_lots;  -- seeded from the island plans; each test adds what it needs
@@ -16,8 +16,8 @@ $$;
 -- persona steps 1 and 4 as the snapshot lists them
 create function pg_temp.persona(landmark text) returns jsonb language sql as $$
   select jsonb_build_array(
-    jsonb_build_object('key', 'place.lake.sailing-dock', 'track', 'persona', 'step', 1),
-    jsonb_build_object('key', landmark, 'track', 'persona', 'step', 4))
+    jsonb_build_object('key', 'place.lake.sailing-dock', 'track', 'persona', 'step', 1, 'status', 'built'),
+    jsonb_build_object('key', landmark, 'track', 'persona', 'step', 4, 'status', 'locked'))
 $$;
 create function pg_temp.level(code text) returns integer language sql as $$
   select (r ->> 'level')::integer from jsonb_array_elements(gamecore.world_map()) r where r ->> 'code' = code
@@ -28,7 +28,14 @@ select pg_temp.snap('BEL', 4, 80, 60, pg_temp.persona('place.lake.lighthouse'));
 select is(pg_temp.level('BOW'), 0, 'no snapshot yet: unsettled');
 select is(pg_temp.level('MAH'), 2, 'the map shows the level stored in the snapshot');
 select is((select r from jsonb_array_elements(gamecore.world_map()) r where r ->> 'code' = 'BEL') - 'id',
-  '{"code": "BEL", "level": 4, "vitality": 80, "residents": 60, "landmark": "place.lake.lighthouse"}'::jsonb, 'level, Vitality, residents and the level-4 landmark');
+  '{"code": "BEL", "level": 4, "vitality": 80, "residents": 60, "landmark": "place.lake.lighthouse", "built": ["place.lake.sailing-dock"], "building": []}'::jsonb, 'level, Vitality, residents, the level-4 landmark and the places built');
+select is((select r -> 'built' from jsonb_array_elements(gamecore.world_map()) r where r ->> 'code' = 'BOW'), '[]'::jsonb, 'no snapshot yet: nothing built');
+-- the snapshot's buildings by status
+update gamecore.community_snapshots set state = jsonb_build_object('community', jsonb_build_object('level', 2, 'vitality', 50, 'residents', 4),
+  'buildings', jsonb_build_array(jsonb_build_object('key', 'welcome-sign', 'status', 'built'), jsonb_build_object('key', 'playground', 'status', 'building'), jsonb_build_object('key', 'community-hall', 'status', 'locked')))
+where community_id = pg_temp.c('MAH');
+select is((select r -> 'built' from jsonb_array_elements(gamecore.world_map()) r where r ->> 'code' = 'MAH'), '["welcome-sign"]'::jsonb, 'built places only (not locked ones)');
+select is((select r -> 'building' from jsonb_array_elements(gamecore.world_map()) r where r ->> 'code' = 'MAH'), '["playground"]'::jsonb, 'and the ones under construction');
 select is((select r ->> 'landmark' from jsonb_array_elements(gamecore.world_map()) r where r ->> 'code' = 'MAH'), null,
   'below level 4 no landmark is named, even when its step is listed');
 

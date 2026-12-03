@@ -27,6 +27,16 @@ API = 'https://data.calgary.ca/resource/{id}.json?$limit=50000'
 TOLERANCE_M = 25
 MIN_WATER_M2 = 20000
 MIN_PARK_M2 = 30000
+PARK_TOLERANCE_M = 40
+# Well-known places the map builds on (public locations, about 100 m accurate is enough)
+LANDMARKS = [
+    ('calgary-tower', 'Calgary Tower', 51.0443, -114.0631),
+    ('saddledome', 'Saddledome', 51.0374, -114.0519),
+    ('airport', 'YYC Airport', 51.1215, -114.0076),
+    ('nose-hill', 'Nose Hill Park', 51.1110, -114.1120),
+    ('fish-creek', 'Fish Creek Park', 50.9120, -114.0420),
+]
+
 
 
 def fetch(dataset: str, select: str = '') -> list:
@@ -56,11 +66,11 @@ def main() -> None:
     minx = min(x for x, _ in proj_all)
     miny = min(y for _, y in proj_all)
 
-    def flat(ring):
+    def flat(ring, tol=TOLERANCE_M):
         pts = [proj(p) for p in ring]
         if pts[0] == pts[-1]:
             pts = pts[:-1]
-        pts = simplify(pts + [pts[0]], TOLERANCE_M)[:-1]
+        pts = simplify(pts + [pts[0]], tol)[:-1]
         return [v for x, y in pts for v in (round(x - minx), round(y - miny))] if len(pts) >= 3 else None
 
     land = []
@@ -96,7 +106,7 @@ def main() -> None:
             pts = [proj(p) for p in poly[0]]
             if area(pts) < MIN_PARK_M2:
                 continue
-            r = flat(poly[0])
+            r = flat(poly[0], PARK_TOLERANCE_M)
             if r:
                 parks.append({'name': (f.get('site_name') or '').title(), 'kind': (f.get('planning_category') or '').lower(), 'ring': r})
     water = []
@@ -112,7 +122,7 @@ def main() -> None:
             r = flat(ring)
             if r:
                 water.append({'type': f.get('feature_type'), 'ring': r})
-    OUT.write_text(json.dumps({'about': 'City boundary, non-residential community districts and water of Calgary, World Map metres. City of Calgary Open Data (erra-cqp9, surr-xmvs, kami-qbfh, 47bt-eefd), Open Government Licence - City of Calgary. Runway ends: OurAirports (public domain).', 'city': city, 'runways': runways, 'land': land, 'parks': parks, 'water': water}, separators=(',', ':')) + '\n')
+    OUT.write_text(json.dumps({'about': 'City boundary, non-residential community districts and water of Calgary, World Map metres. City of Calgary Open Data (erra-cqp9, surr-xmvs, kami-qbfh, 47bt-eefd), Open Government Licence - City of Calgary. Runway ends: OurAirports (public domain).', 'city': city, 'runways': runways, 'land': land, 'parks': parks, 'water': water, 'landmarks': [{'key': k, 'name': n, 'at': [round(proj((lon, lat))[0] - minx), round(proj((lon, lat))[1] - miny)]} for k, n, lat, lon in LANDMARKS]}, separators=(',', ':')) + '\n')
     print(f'{len(city)} city rings, {len(runways)} runways, {len(land)} land areas, {len(parks)} parks, {len(water)} water pieces -> {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB)')
 
 
