@@ -30,7 +30,9 @@ import { houseStyleFor, houseTypeFor } from '../../assets/voxel/houses';
 import type { BuildingObject, ObjectOf } from '../../layout';
 import { scenePalette } from '../../mood';
 import { communitySteps } from '../../plan/buildingTree';
-import { decodePlan, type IslandPlan } from '../../plan/islandPlan';
+import { bandRing, inBandedRing, type BandedRing } from './bandedRing';
+import { decodeTowns, type MapTown } from './towns';
+import { detailedChunks } from './townLod';
 import { BoxBatch } from '../BoxBatch';
 import { skyLook, STARS, STARS_TILE, windVector } from '../sky';
 import type { IslandEnvironment } from '../../types';
@@ -38,6 +40,9 @@ import { useLiveWeather } from '../../../weather';
 import { playSound } from '../../../sound';
 import { useHtmlPortal } from '../htmlPortal';
 import { fittingNames, nameLines, PIN_LIFT, seasonOf, type Season } from './cityRules';
+import { FirstFrame } from '../FirstFrame';
+import { MeterProbe, MeterReadout } from '../../dev/RenderMeter';
+import { METER_ON } from '../../dev/meterFlag';
 
 /**
  * The World Map's diorama of Calgary (requirement.md v1.59 §9): the whole city as soft low-poly
@@ -356,9 +361,12 @@ function buildWorld(shapes: Shapes, land: Land, pal: Palette): World {
 }
 
 /** Water pieces with their bounds, to keep trees and houses off lakes and rivers. */
-let WET: { ring: number[]; b: [number, number, number, number] }[] = [];
+let WET: BandedRing[] = [];
 function onWater(x: number, y: number, margin = 40): boolean {
-  return WET.some(({ ring, b }) => x > b[0] - margin && x < b[2] + margin && y > b[1] - margin && y < b[3] + margin && (inRing(ring, x, y) || inRing(ring, x + margin, y) || inRing(ring, x - margin, y) || inRing(ring, x, y + margin) || inRing(ring, x, y - margin)));
+  return WET.some((g) => {
+    const b = g.b;
+    return x > b[0] - margin && x < b[2] + margin && y > b[1] - margin && y < b[3] + margin && (inBandedRing(g, x, y) || inBandedRing(g, x + margin, y) || inBandedRing(g, x - margin, y) || inBandedRing(g, x, y + margin) || inBandedRing(g, x, y - margin));
+  });
 }
 
 /** Random points inside a ring's piece, away from its edge and off the water. */
@@ -435,7 +443,7 @@ function decorations(shapes: Shapes, land: Land, world: World): Decor {
     const j = land.land.findIndex((l) => l.rings.some((r) => inRing(r, x, y)));
     return j >= 0 ? world.landTops[j]! : BASE_TOP;
   };
-  WET = land.water.map((w) => ({ ring: w.ring, b: bounds(w.ring) }));
+  WET = land.water.map((w) => bandRing(w.ring));
   const d: Decor = { trunks: [], crowns: [], pines: [], walls: [], roofs: [], peaks: [], clouds: [], boxes: [], lights: [] };
   const GREENS = PAL.crowns;
   const tree = (x: number, z: number, y: number, n: number, big = 1) => {
@@ -608,12 +616,15 @@ function builtSteps(code: string, persona: string | null, level: number): { key:
  * The lived-in communities' towns, built from the island models (requirement §7.6, §20.4: the same
  * asset keys): their built places in the middle, houses around them, shrunk to the map's scale.
  * `simple` is a light version (one coloured block per building) for when the map is zoomed out.
+ * Towns are grouped into square chunks of the map (M32), so only the chunks on screen are drawn
+ * with the full models when zoomed in.
  */
-function buildTowns(shapes: Shapes, world: World, plans: Record<string, IslandPlan>, snow: boolean, lightsOn: boolean) {
+function buildTowns(shapes: Shapes, world: World, plans: Record<string, MapTown>, snow: boolean, lightsOn: boolean) {
   const personas: Record<string, string | null> = Object.fromEntries(Object.entries(plans).map(([c, pl]) => [c, pl.persona]));
   const palette = scenePalette(snow);
-  const detail: BoxPart[] = [];
-  const simple: BoxPart[] = [];
+  let detail: BoxPart[] = [];
+  let simple: BoxPart[] = [];
+  const chunks = new Map<string, TownChunk>();
   /** island trees to draw with the map's shared tree shapes: x, y, z, tile size */
   const treeAt: [number, number, number, number][] = [];
   const put = (parts: BoxPart[], x: number, y: number, z: number, w: number, d: number, colour: string) => {
@@ -621,7 +632,7 @@ function buildTowns(shapes: Shapes, world: World, plans: Record<string, IslandPl
     const top = Math.max(...parts.map((b) => b.p[1] + b.s[1] / 2)) * TILE;
     simple.push(box('solid', x, y, z, w * TILE * 0.85, Math.max(0.04, top), d * TILE * 0.85, colour));
   };
-  shapes.communities.forEach((c, k) => {
+  const layTown = (c: Community, k: number) => {
     const st = LIVED[c.code];
     if (!st) return;
     const [level, residents] = st;
@@ -630,13 +641,7 @@ function buildTowns(shapes: Shapes, world: World, plans: Record<string, IslandPl
     if (plan) {
       // the island's own layout, laid over the community: the plan's tiles are the community's
       // shape scaled (x east, z south), so its bounds map onto the community's bounds
-      let tx0 = Infinity, tz0 = Infinity, tx1 = -Infinity, tz1 = -Infinity;
-      for (const t of plan.tiles) {
-        tx0 = Math.min(tx0, t.x);
-        tz0 = Math.min(tz0, t.z);
-        tx1 = Math.max(tx1, t.x + 1);
-        tz1 = Math.max(tz1, t.z + 1);
-      }
+      const [tx0, tz0, tx1, tz1] = plan.bounds;
       let mx0 = Infinity, mz0 = Infinity, mx1 = -Infinity, mz1 = -Infinity;
       for (const r of c.rings) {
         const [a, b, e, f] = bounds(r);
@@ -719,8 +724,34 @@ function buildTowns(shapes: Shapes, world: World, plans: Record<string, IslandPl
       const item = { houseType: houseTypeFor(style, k * 97 + h), colorIndex: (k + h) % 6, facing: (k + h) % 4 } as unknown as ObjectOf<'house'>;
       put(house(item), at[0], y, at[1], 1, 1, ROOFS[(k + h) % ROOFS.length]!);
     }
+  };
+  shapes.communities.forEach((c, k) => {
+    detail = [];
+    simple = [];
+    layTown(c, k);
+    if (detail.length === 0 && simple.length === 0) return;
+    const [cx, cz] = [c.label[0] / U, c.label[1] / U];
+    const key = chunkKey(cx, cz);
+    const chunk = chunks.get(key) ?? { key, cx: (Math.floor(cx / CHUNK) + 0.5) * CHUNK, cz: (Math.floor(cz / CHUNK) + 0.5) * CHUNK, detail: [], simple: [] };
+    chunk.detail.push(...detail);
+    chunk.simple.push(...simple);
+    chunks.set(key, chunk);
   });
-  return { detail: withLights(withSnow(detail, snow), lightsOn), simple, treeAt };
+  for (const ch of chunks.values()) ch.detail = withLights(withSnow(ch.detail, snow), lightsOn);
+  return { chunks: [...chunks.values()], treeAt };
+}
+
+/** Side of one square chunk of towns, in map units (M32). */
+const CHUNK = 18;
+const chunkKey = (x: number, z: number) => `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
+/** One chunk of the map's towns: full models and the light version. */
+interface TownChunk {
+  key: string;
+  /** Middle of the chunk. */
+  cx: number;
+  cz: number;
+  detail: BoxPart[];
+  simple: BoxPart[];
 }
 
 /** Nose Hill: a big terraced hill on its park, in the season's grass colours (green, golden, brown or snowy). */
@@ -1586,16 +1617,19 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
 
   const [land, setLand] = useState<Land | null>(null);
   const [sections, setSections] = useState<{ kind: string; points: number[] }[]>([]);
-  const [plans, setPlans] = useState<Record<string, IslandPlan>>({});
+  // every community's town plan in one file (M32); null until it has loaded
+  const [plans, setPlans] = useState<Record<string, MapTown> | null>(null);
   useEffect(() => {
     void fetch('/worldmap/land.json').then((r) => r.json()).then(setLand);
     void fetch('/worldmap/ctrain_sections.json').then((r) => r.json()).then((d: { sections: { kind: string; points: number[] }[] }) => setSections(d.sections));
   }, []);
   useEffect(() => {
-    const need = livedKey ? livedKey.split(',') : [];
-    void Promise.all(need.map((code) => fetch(`/islands/${code}.json`).then((r) => r.json()).then((d: unknown) => [code, decodePlan(d)] as const).catch(() => null))).then((rows) =>
-      setPlans(Object.fromEntries(rows.filter((r): r is readonly [string, IslandPlan] => r !== null))),
-    );
+    if (!livedKey) return;
+    void fetch('/worldmap/towns.json')
+      .then((r) => r.json())
+      .then((d: unknown) => setPlans(decodeTowns(d)))
+      // without the file, towns are laid on the community's own shape
+      .catch(() => setPlans({}));
   }, [livedKey]);
 
   // Calgary's live weather and sun; the season from the server's Calgary day
@@ -1609,7 +1643,7 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
   const world = useMemo(() => (land ? buildWorld(shapes, land, pal) : null), [shapes, land, pal, livedKey, myCode]);
   const decor = useMemo(() => (land && world ? decorations(shapes, land, world) : null), [shapes, land, world]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const towns = useMemo(() => (world && decor ? buildTowns(shapes, world, plans, pal.snow, look.lightsOn) : null), [shapes, world, decor, plans, pal.snow, look.lightsOn, builtKey]);
+  const towns = useMemo(() => (world && decor && plans ? buildTowns(shapes, world, plans, pal.snow, look.lightsOn) : null), [shapes, world, decor, plans, pal.snow, look.lightsOn, builtKey]);
   const townTrees = useMemo(() => {
     if (!towns) return null;
     const trunks: Item[] = [], crowns: Item[] = [];
@@ -1644,7 +1678,12 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
       },
     };
   }, [cameraRef, shapes]);
-  const showDetail = view.zoom > 7;
+  // full models only for the chunks on screen when zoomed in; light blocks for the rest (M32)
+  const H = typeof window !== 'undefined' ? window.innerHeight : 844;
+  const detailKeys = useMemo(() => (towns ? detailedChunks(towns.chunks, view, { w: W, h: H }, CHUNK) : new Set<string>()), [towns, view, W, H]);
+  const detailKey = [...detailKeys].sort().join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lightTowns = useMemo(() => (towns ? towns.chunks.filter((c) => !detailKeys.has(c.key)).flatMap((c) => c.simple) : []), [towns, detailKey]);
   const startView = useMemo(() => ({ x: sx, z: sz, zoom: W / 30 }), [sx, sz, W]);
   const airportJ = land ? land.land.findIndex((l) => l.kind === 'airport') : -1;
   const nose = land?.landmarks.find((l) => l.key === 'nose-hill');
@@ -1654,8 +1693,11 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
     <div className="relative isolate h-full w-full overflow-hidden" style={{ background: `linear-gradient(to bottom, ${look.bg[0]}, ${look.bg[1]}, ${look.bg[2]})` }}>
       {/* stars behind the map at night */}
       <div className="pointer-events-none absolute inset-0 transition-opacity duration-700" style={{ backgroundImage: STARS, backgroundSize: STARS_TILE, opacity: look.starsOpacity }} />
+      {METER_ON && <MeterReadout lowQuality={false} />}
       {world && decor && land && (
         <Canvas dpr={[1, 1.5]} shadows gl={{ antialias: true }} aria-label="Calgary World Map">
+          <FirstFrame />
+          {METER_ON && <MeterProbe />}
           <OrthographicCamera makeDefault position={[sx, 70, sz + 90]} zoom={W / 30} near={-200} far={600} />
           <MapControls makeDefault target={[sx, 0, sz]} enableRotate={false} minZoom={2} maxZoom={60} zoomSpeed={1.6} screenSpacePanning />
           <hemisphereLight args={[look.hemiSky, look.hemiGround, look.ambientIntensity * 1.15]} />
@@ -1706,7 +1748,8 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
           <Instances geometry={GEO.pine} items={decor.pines} />
           <CloudLayer clouds={decor.clouds} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} grass={pal.land.open} />}
-          {towns && <BoxBatch parts={showDetail ? towns.detail : towns.simple} castShadow={showDetail} />}
+          {towns && <BoxBatch parts={lightTowns} castShadow={false} />}
+          {towns?.chunks.filter((c) => detailKeys.has(c.key)).map((c) => <BoxBatch key={c.key} parts={c.detail} castShadow={false} />)}
           <Ctrain shapes={shapes} heightAt={heightAt} sections={sections} lit={look.lightsOn} />
           {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
           <Pins names={names} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK >= 0 ? pickedK : null} onPick={(k) => onPick(shapes.communities[k]!.code)} />

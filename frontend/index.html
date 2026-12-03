@@ -16,8 +16,31 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- First-load splash (M32): shows before any JS; the app removes it once the first island or
+         map frame is drawn (common/splash.ts). Inline so it needs no extra request. -->
+    <style>
+      html, body { margin: 0; background: linear-gradient(#e0f2fe, #eef2ff); min-height: 100%; }
+      #splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        background: linear-gradient(#e0f2fe, #eef2ff); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #334155; transition: opacity .45s ease; }
+      #splash.gone { opacity: 0; pointer-events: none; }
+      #splash .isle { width: 64px; height: 64px; position: relative; animation: splash-bob 1.6s ease-in-out infinite; }
+      #splash .isle i { position: absolute; left: 8px; width: 48px; border-radius: 6px; }
+      #splash .isle .grass { top: 14px; height: 18px; background: #86c46d; }
+      #splash .isle .soil { top: 30px; height: 22px; background: #a9805a; border-radius: 0 0 14px 14px; }
+      #splash .isle .tree { left: 30px; top: 0; width: 12px; height: 16px; background: #4f9d4a; border-radius: 6px 6px 3px 3px; }
+      #splash .spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #c7d2fe; border-top-color: #6366f1; animation: splash-spin .8s linear infinite; }
+      #splash p { margin: 0; font-size: 14px; font-weight: 600; }
+      @keyframes splash-spin { to { transform: rotate(360deg); } }
+      @keyframes splash-bob { 50% { transform: translateY(-6px); } }
+      @media (prefers-reduced-motion: reduce) { #splash .isle, #splash .spin { animation-duration: 3s; } }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Loading">
+      <div class="isle" aria-hidden="true"><i class="tree"></i><i class="grass"></i><i class="soil"></i></div>
+      <div class="spin" aria-hidden="true"></div>
+      <p>MakeCalgaryTalk</p>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

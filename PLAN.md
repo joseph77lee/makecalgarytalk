@@ -67,7 +67,7 @@
 | M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | ✅ |
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
-| M32 | Loading & Performance | FE + data | | M31 | ⬜ |
+| M32 | Loading & Performance | FE + data | | M31 | 🟦 |
 | M16 | Deploy & Playtest | All + operator accounts | | M32 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
@@ -820,7 +820,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Reopened handoff (2026-12-03):** today's count on the bars = the server's `today` at load + my helps confirmed or waiting since then (no extra request; the once-a-day refresh after the first help stays). Any place that appears while the island is open rises (not only after the tutorial: e.g. a newly opened step or places on newly risen land); a place that only changed form keeps its key and does not. The action bar's number now includes today's helps (e.g. 3/5) and its footer reads "Striped = today's help, built in tomorrow ☀️". **Done:** the operator checked it on the phone and confirmed on 2026-12-03. **Not tested:** confetti fps measured on a real phone, the confetti after the "Since yesterday" panel (same function, dev button only), a slow phone where two places finish rising in the same frame (handled by functional updates, not seen).
   - **Follow-ups (M16):** the bundle grew to 574 KB gzip (was 540, budget 500): code-split the World Map / island views; the local test player was made an operator in the local DB only.
 
-### M32 — Loading & Performance ⬜
+### M32 — Loading & Performance 🟦
 **Goal:** The first screen never looks blank, and the game loads and runs well on a phone even when every Calgary community is fully lived in (operator request 2026-12-03, before M16). Measure first, then optimise only what the numbers point to (`requirement.md` §20.3, §20.3a; the 500 KB initial bundle budget).
 - **In scope**
   - [ ] a loading spinner in `index.html` (shows before any JS) and an in-app loading state until the first island or map frame

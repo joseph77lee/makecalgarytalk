@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { hideSplash } from '../modules/common';
 import { Avatar, moveTo } from '../modules/avatar';
 import { BuildMap, ChangesPanel, StreakBar, changesPanelOpen, isLandmarkKey, type ChangeCard, type ChangeItem } from '../modules/community-state';
 import { ActionBar, AttendanceSheet, SessionScreen, Toast, useDailyActions, type ServerCommunityState } from '../modules/daily-actions';
@@ -48,6 +49,10 @@ const picturesMode = import.meta.env.DEV && params.has('pictures');
 export function App() {
   // sound starts on the first tap and pauses while the page is hidden (§10.5)
   useEffect(() => installSound(), []);
+  // screens without a first 3D frame take the first-load splash away themselves (M32)
+  useEffect(() => {
+    if (galleryMode || picturesMode || adminMode) hideSplash();
+  }, []);
   if (galleryMode) return <AssetGallery />;
   if (picturesMode) return <PicturePrinter />;
   return mockMode ? <MockApp /> : <IdentityGate />;

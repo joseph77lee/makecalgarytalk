@@ -18,6 +18,7 @@ import { initialSnowMemo, nextSnowMemo, snowVisible } from './snowCover';
 import { ambienceMix, musicFor, playSound, setAmbience, setMusic } from '../../sound';
 import { seededRandom, villagerCount, villagersOutside } from './villagers';
 import { BUBBLE_FIRST_MS, BUBBLE_REST_MS, BUBBLE_SHOW_MS, bubbleTurn } from './bubbleQueue';
+import { FirstFrame } from './FirstFrame';
 import { PetalConfetti } from './PetalConfetti';
 import { RISE_S, placeKey, placeKeys, risingPlaces, sameKeys } from './risingPlaces';
 import { BoxBatch } from './BoxBatch';
@@ -138,6 +139,7 @@ export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuilding
       {look.starsOpacity > 0 && <div className="pointer-events-none absolute inset-0" style={{ backgroundImage: STARS, backgroundSize: STARS_TILE, opacity: look.starsOpacity, maskImage: 'linear-gradient(to bottom, #000 0%, #000 45%, transparent 85%)' }} />}
       <Canvas flat shadows={!lowQuality} dpr={lowQuality ? 1 : [1, 2]} gl={{ antialias: true, alpha: true }}>
         <PerformanceMonitor flipflops={2} onDecline={() => setLowQuality(true)} onFallback={() => setLowQuality(true)} />
+        <FirstFrame />
         {/* A new community (plan) starts a fresh scene: camera angle, growth state. */}
         <IslandScene
           key={plan.code}

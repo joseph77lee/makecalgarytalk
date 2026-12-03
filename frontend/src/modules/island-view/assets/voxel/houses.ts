@@ -103,9 +103,18 @@ const WINDOWS = new Set<string>([ART.glass, ART.glassDark]);
  * light up at night (requirement v1.48 §7.2: houses are scenery, lights do not follow activity).
  */
 export function houseParts(type: HouseType, seed: number, facing: number): BoxPart[] {
-  const parts = houseModel(type, seed).map((b): BoxPart => (!WINDOWS.has(b.c) ? b : { ...b, tag: 'village-window' }));
-  return vturn(finishAllSides(parts), facing);
+  // the same house is asked for many times (every island and the World Map's towns, M32); the
+  // parts are never changed in place, so one shared copy per type, seed and facing is enough
+  const key = `${type}|${seed}|${facing}`;
+  let parts = houseCache.get(key);
+  if (!parts) {
+    const raw = houseModel(type, seed).map((b): BoxPart => (!WINDOWS.has(b.c) ? b : { ...b, tag: 'village-window' }));
+    parts = vturn(finishAllSides(raw), facing);
+    houseCache.set(key, parts);
+  }
+  return parts;
 }
+const houseCache = new Map<string, BoxPart[]>();
 
 const top = (parts: BoxPart[]) => parts.reduce((h, b) => Math.max(h, b.p[1] + b.s[1] / 2), 0);
 
