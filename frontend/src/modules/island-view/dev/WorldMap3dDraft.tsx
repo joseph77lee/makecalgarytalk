@@ -763,19 +763,21 @@ function sideNormals(pts: [number, number][]): [number, number][] {
  * A box-section ribbon along a polyline (top, bottom and both sides), skipping segments where
  * `skip` is true: one smooth mesh, so curves never zigzag.
  */
-function ribbon(pts: [number, number][], offset: number, half: number, yTop: number, thick: number, skip?: boolean[]): BufferGeometry {
+function ribbon(pts: [number, number][], offset: number, half: number, yTopAt: number | number[], thick: number, skip?: boolean[]): BufferGeometry {
   const nrm = sideNormals(pts);
   const L = (i: number, side: number): [number, number] => [pts[i]![0] + nrm[i]![0] * (offset + side * half), pts[i]![1] + nrm[i]![1] * (offset + side * half)];
   const pos: number[] = [];
   const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-  const yB = yTop - thick;
+  const yAt = (i: number) => (typeof yTopAt === 'number' ? yTopAt : yTopAt[i]!);
   for (let i = 0; i < pts.length - 1; i++) {
     if (skip?.[i] && skip?.[i + 1]) continue;
     const [l0, r0, l1, r1] = [L(i, 1), L(i, -1), L(i + 1, 1), L(i + 1, -1)];
-    quad([l0[0], yTop, l0[1]], [l1[0], yTop, l1[1]], [r1[0], yTop, r1[1]], [r0[0], yTop, r0[1]]);
-    quad([r0[0], yB, r0[1]], [r1[0], yB, r1[1]], [l1[0], yB, l1[1]], [l0[0], yB, l0[1]]);
-    quad([l0[0], yB, l0[1]], [l1[0], yB, l1[1]], [l1[0], yTop, l1[1]], [l0[0], yTop, l0[1]]);
-    quad([r0[0], yTop, r0[1]], [r1[0], yTop, r1[1]], [r1[0], yB, r1[1]], [r0[0], yB, r0[1]]);
+    const [t0, t1] = [yAt(i), yAt(i + 1)];
+    const [b0, b1] = [t0 - thick, t1 - thick];
+    quad([l0[0], t0, l0[1]], [l1[0], t1, l1[1]], [r1[0], t1, r1[1]], [r0[0], t0, r0[1]]);
+    quad([r0[0], b0, r0[1]], [r1[0], b1, r1[1]], [l1[0], b1, l1[1]], [l0[0], b0, l0[1]]);
+    quad([l0[0], b0, l0[1]], [l1[0], b1, l1[1]], [l1[0], t1, l1[1]], [l0[0], t0, l0[1]]);
+    quad([r0[0], t0, r0[1]], [r1[0], t1, r1[1]], [r1[0], b1, r1[1]], [r0[0], b0, r0[1]]);
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
@@ -791,7 +793,7 @@ function ribbon(pts: [number, number][], offset: number, half: number, yTop: num
  * Red Line's track and the shared stations are one platform with both line colours. Three-car
  * trains stop at every station.
  */
-function Ctrain({ shapes, heightAt, trackY }: { shapes: Shapes; heightAt: (x: number, z: number) => number; trackY: number }) {
+function Ctrain({ shapes, heightAt, trackY, sections }: { shapes: Shapes; heightAt: (x: number, z: number) => number; trackY: number; sections: { kind: string; points: number[] }[] }) {
   const lines = useMemo(() => {
     const raw = (shapes.ctrain?.lines ?? []).map((l) => {
       const pts: [number, number][] = [];
@@ -816,6 +818,65 @@ function Ctrain({ shapes, heightAt, trackY }: { shapes: Shapes; heightAt: (x: nu
       return { line: r.line, pts, shared, path };
     });
   }, [shapes]);
+
+  /**
+   * Tunnels (OpenStreetMap track ways tagged tunnel; runs under 180 m are road underpasses and stay
+   * on the guideway): no deck there, the track ramps down to a portal at the ground on each side,
+   * and trains disappear inside. `y` is the track height at every point.
+   */
+  const profiles = useMemo(() => {
+    const tun = sections.filter((x) => x.kind === 'tunnel').map((x) => {
+      const pts: [number, number][] = [];
+      for (let i = 0; i < x.points.length; i += 2) pts.push([x.points[i]! / U, x.points[i + 1]! / U]);
+      return pts;
+    });
+    const nearTunnel = (x: number, z: number) =>
+      tun.some((pts) => {
+        for (let i = 1; i < pts.length; i++) {
+          const [a, b] = [pts[i - 1]!, pts[i]!];
+          const dx = b[0] - a[0], dz = b[1] - a[1];
+          const l2 = dx * dx + dz * dz || 1e-9;
+          const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
+          if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < 0.12) return true;
+        }
+        return false;
+      });
+    const RAMP = 9;
+    return lines.map((l) => {
+      const n = l.pts.length;
+      const under = l.pts.map(([x, z]) => nearTunnel(x, z));
+      // drop short runs (underpasses)
+      for (let i = 0; i < n; ) {
+        if (!under[i]) {
+          i++;
+          continue;
+        }
+        let j = i;
+        while (j < n && under[j]) j++;
+        if (j - i < 6) for (let k = i; k < j; k++) under[k] = false;
+        i = j;
+      }
+      const ground = l.pts.map(([x, z]) => heightAt(x, z));
+      // distance (in points) to the nearest tunnel point, and the ground at that portal
+      const y = l.pts.map((_, i) => {
+        if (under[i]) return ground[i]! - 0.3;
+        let best = Infinity, portal = i;
+        for (let k = Math.max(0, i - RAMP); k <= Math.min(n - 1, i + RAMP); k++)
+          if (under[k] && Math.abs(k - i) < best) {
+            best = Math.abs(k - i);
+            portal = k;
+          }
+        if (best > RAMP) return trackY;
+        const f = best / RAMP;
+        const e = f * f * (3 - 2 * f);
+        const low = ground[portal]! + 0.06;
+        return low + (trackY - low) * e;
+      });
+      const portals: { i: number; outward: number }[] = [];
+      for (let i = 1; i < n; i++) if (under[i] !== under[i - 1]) portals.push({ i: under[i] ? i : i - 1, outward: under[i] ? -1 : 1 });
+      return { under, y, portals };
+    });
+  }, [lines, sections, heightAt, trackY]);
 
   /** Stations: projected onto their line; stations of both lines close together become one. */
   const stations = useMemo(() => {
@@ -855,32 +916,63 @@ function Ctrain({ shapes, heightAt, trackY }: { shapes: Shapes; heightAt: (x: nu
   const geos = useMemo(() => {
     const deck: BufferGeometry[] = [];
     const rails: BufferGeometry[] = [];
-    for (const l of lines) {
-      const skip = l.line.line === 'Red' ? undefined : l.shared;
-      deck.push(ribbon(l.pts, 0, 0.24, trackY, 0.14, skip));
-      for (const side of [-0.08, 0.08]) rails.push(ribbon(l.pts, side, 0.018, trackY + 0.035, 0.035, skip));
-    }
+    lines.forEach((l, li) => {
+      const pr = profiles[li]!;
+      const skip = l.pts.map((_, i) => pr.under[i]! || (l.line.line !== 'Red' && l.shared[i]!));
+      deck.push(ribbon(l.pts, 0, 0.24, pr.y, 0.14, skip));
+      for (const side of [-0.08, 0.08]) rails.push(ribbon(l.pts, side, 0.018, pr.y.map((v) => v + 0.035), 0.035, skip));
+    });
     return { deck: mergeGeometries(deck)!, rails: mergeGeometries(rails)! };
-  }, [lines, trackY]);
+  }, [lines, profiles]);
 
   const parts = useMemo(() => {
     const out: BoxPart[] = [];
     // piers every ~300 m down to the ground (Y-shaped: a column and a wider cap)
-    for (const l of lines) {
+    lines.forEach((l, li) => {
+      const pr = profiles[li]!;
       const step = 1.2;
       for (let d = 0.6; d < l.path.total; d += step) {
         const [x, z, ang] = l.path.at(d);
-        const k = Math.round(d / 0.12);
-        if (l.line.line !== 'Red' && l.shared[Math.min(l.shared.length - 1, k)]) continue;
+        const k = Math.min(l.pts.length - 1, Math.round(d / 0.12));
+        if (pr.under[k] || (l.line.line !== 'Red' && l.shared[k])) continue;
         const g = heightAt(x, z);
-        const top = trackY - 0.14;
+        const top = pr.y[k]! - 0.14;
         if (top - g < 0.05) continue;
         out.push({ layer: 'solid', p: [x, (g + top - 0.06) / 2, z], s: [0.12, top - 0.06 - g, 0.12], c: '#b8bcc3' });
         out.push({ layer: 'solid', p: [x, top - 0.03, z], s: [0.14, 0.06, 0.4], c: '#aeb3bb', r: [0, -ang, 0] });
       }
-    }
+      // tunnel portals: a concrete frame round a dark mouth, facing out along the track
+      for (const pt of pr.portals) {
+        const [x, z] = l.pts[pt.i]!;
+        const a = l.pts[Math.max(0, pt.i - 1)]!, b = l.pts[Math.min(l.pts.length - 1, pt.i + 1)]!;
+        const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const rot: [number, number, number] = [0, -ang, 0];
+        const [nx, nz] = [-Math.sin(ang), Math.cos(ang)];
+        const g = heightAt(x, z);
+        const [cx, cz] = [x - Math.cos(ang) * pt.outward * 0.15, z - Math.sin(ang) * pt.outward * 0.15];
+        out.push({ layer: 'solid', p: [cx, g + 0.18, cz], s: [0.32, 0.36, 0.42], c: '#2b2f36', r: rot });
+        for (const side of [-0.26, 0.26]) out.push({ layer: 'solid', p: [cx + nx * side, g + 0.2, cz + nz * side], s: [0.36, 0.42, 0.1], c: '#b9bcc2', r: rot });
+        out.push({ layer: 'solid', p: [cx, g + 0.45, cz], s: [0.38, 0.1, 0.64], c: '#c4c7cc', r: rot });
+        // a grassy mound over the start of the tunnel
+        const [mx, mz] = [x - Math.cos(ang) * pt.outward * 0.55, z - Math.sin(ang) * pt.outward * 0.55];
+        out.push({ layer: 'solid', p: [mx, g + 0.12, mz], s: [0.7, 0.24, 0.9], c: PAL.land.open[0]!, r: rot });
+      }
+    });
     // stations: an elevated platform beside the track with a curved-looking white roof and the line colours
     for (const st of stations) {
+      const underground = lines.some((l, li) => {
+        const d = st.d[l.line.line];
+        return d !== undefined && profiles[li]!.under[Math.min(l.pts.length - 1, Math.round(d / 0.12))];
+      });
+      if (underground) {
+        // an underground station: a glass entrance pavilion at street level
+        const g = heightAt(st.x, st.z);
+        const rot: [number, number, number] = [0, -st.ang, 0];
+        out.push({ layer: 'solid', p: [st.x, g + 0.14, st.z], s: [0.5, 0.28, 0.34], c: '#cfe3f2', r: rot });
+        out.push({ layer: 'solid', p: [st.x, g + 0.3, st.z], s: [0.56, 0.05, 0.4], c: '#f4f6f8', r: rot });
+        st.colours.forEach((c, ci) => out.push({ layer: 'solid', p: [st.x, g + 0.34 + ci * 0.04, st.z], s: [0.5, 0.035, 0.34], c, r: rot }));
+        continue;
+      }
       const [nx, nz] = [-Math.sin(st.ang), Math.cos(st.ang)];
       const rot: [number, number, number] = [0, -st.ang, 0];
       for (const side of [-1, 1]) {
@@ -896,7 +988,7 @@ function Ctrain({ shapes, heightAt, trackY }: { shapes: Shapes; heightAt: (x: nu
       }
     }
     return out;
-  }, [lines, stations, heightAt, trackY]);
+  }, [lines, stations, heightAt, trackY, profiles]);
 
   // three trains on the Red Line and two on the Blue, spread over the timetable
   const trains = useMemo(() => lines.flatMap((l, li) => Array.from({ length: l.line.line === 'Red' ? 3 : 2 }, (_, n) => ({ li, offset: (schedules[li]!.cycle * n) / (l.line.line === 'Red' ? 3 : 2) }))), [lines, schedules]);
@@ -910,7 +1002,10 @@ function Ctrain({ shapes, heightAt, trackY }: { shapes: Shapes; heightAt: (x: nu
         if (!g) continue;
         const cd = d - dir * (c * (CAR + CAR_GAP) + CAR / 2);
         const [x, z, ang] = path.at(cd);
-        g.position.set(x, trackY + 0.05, z);
+        const pr = profiles[tr.li]!;
+        const k = Math.min(pr.y.length - 1, Math.max(0, Math.round(cd / 0.12)));
+        g.visible = !pr.under[k];
+        g.position.set(x, pr.y[k]! + 0.05, z);
         g.rotation.y = -ang;
       }
     });
@@ -1405,6 +1500,7 @@ export function WorldMap3dDraft() {
   const [shapes, setShapes] = useState<Shapes | null>(null);
   const [extra, setExtra] = useState<Extra | null>(null);
   const [land, setLand] = useState<Land | null>(null);
+  const [sections, setSections] = useState<{ kind: string; points: number[] }[]>([]);
   const [picked, setPicked] = useState<{ name: string; detail: string } | null>(null);
   const [pickedK, setPickedK] = useState<number | null>(null);
   const [namesOn, setNamesOn] = useState(true);
@@ -1412,6 +1508,7 @@ export function WorldMap3dDraft() {
     void fetch('/worldmap/calgary.json').then((r) => r.json()).then(setShapes);
     void fetch('/worldmap/water.json').then((r) => r.json()).then(setExtra);
     void fetch('/worldmap/land.json').then((r) => r.json()).then(setLand);
+    void fetch('/worldmap/ctrain_sections.json').then((r) => r.json()).then((d: { sections: { kind: string; points: number[] }[] }) => setSections(d.sections));
   }, []);
   // weather: Calgary's live weather and sun, or a preview picked with the buttons (draft)
   const live = useLiveWeather();
@@ -1522,7 +1619,7 @@ export function WorldMap3dDraft() {
               <BoxBatch parts={tower} />
             </group>
           )}
-          <Ctrain shapes={shapes} heightAt={heightAt} trackY={Math.max(...world.tops, ...world.landTops) + 0.35} />
+          <Ctrain shapes={shapes} heightAt={heightAt} trackY={Math.max(...world.tops, ...world.landTops) + 0.35} sections={sections} />
           {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
           <Pins names={namesOn} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
           <CameraRig apiRef={api} onView={setView} start={startView} />
