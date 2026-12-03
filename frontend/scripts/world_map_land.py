@@ -3,6 +3,8 @@ Map's metres (same projection and origin as scripts/world_map.py).
 
 City: the city boundary (erra-cqp9), the ground under everything. Runways: YYC's open runways
 (ends from OurAirports, as in scripts/flight_paths.py) for the airport and its planes.
+Parks: every park site of 30 000 m² or more (Parks Sites, kami-qbfh): river valley parks,
+district and neighbourhood parks, so the city's green shows.
 Land: every non-residential community district of the City (Community District Boundaries,
 surr-xmvs: industrial areas, major parks, the airport, residual areas), so the map has ground
 between the residential communities. Water: every Hydrology piece (47bt-eefd) of 20 000 m² or more
@@ -24,6 +26,7 @@ OUT = ROOT / 'public' / 'worldmap' / 'land.json'
 API = 'https://data.calgary.ca/resource/{id}.json?$limit=50000'
 TOLERANCE_M = 25
 MIN_WATER_M2 = 20000
+MIN_PARK_M2 = 30000
 
 
 def fetch(dataset: str, select: str = '') -> list:
@@ -84,6 +87,18 @@ def main() -> None:
         ax, ay = proj((a_lon, a_lat))
         bx, by = proj((b_lon, b_lat))
         runways.append({'name': name, 'a': [round(ax - minx), round(ay - miny)], 'b': [round(bx - minx), round(by - miny)]})
+    parks = []
+    for f in fetch('kami-qbfh', 'site_name,planning_category,the_geom'):
+        g = f.get('the_geom')
+        if not g or g.get('type') != 'MultiPolygon':
+            continue
+        for poly in g['coordinates']:
+            pts = [proj(p) for p in poly[0]]
+            if area(pts) < MIN_PARK_M2:
+                continue
+            r = flat(poly[0])
+            if r:
+                parks.append({'name': (f.get('site_name') or '').title(), 'kind': (f.get('planning_category') or '').lower(), 'ring': r})
     water = []
     for f in fetch('47bt-eefd'):
         g = f.get('multipolygon')
@@ -97,8 +112,8 @@ def main() -> None:
             r = flat(ring)
             if r:
                 water.append({'type': f.get('feature_type'), 'ring': r})
-    OUT.write_text(json.dumps({'about': 'City boundary, non-residential community districts and water of Calgary, World Map metres. City of Calgary Open Data (erra-cqp9, surr-xmvs, 47bt-eefd), Open Government Licence - City of Calgary. Runway ends: OurAirports (public domain).', 'city': city, 'runways': runways, 'land': land, 'water': water}, separators=(',', ':')) + '\n')
-    print(f'{len(city)} city rings, {len(runways)} runways, {len(land)} land areas, {len(water)} water pieces -> {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB)')
+    OUT.write_text(json.dumps({'about': 'City boundary, non-residential community districts and water of Calgary, World Map metres. City of Calgary Open Data (erra-cqp9, surr-xmvs, kami-qbfh, 47bt-eefd), Open Government Licence - City of Calgary. Runway ends: OurAirports (public domain).', 'city': city, 'runways': runways, 'land': land, 'parks': parks, 'water': water}, separators=(',', ':')) + '\n')
+    print(f'{len(city)} city rings, {len(runways)} runways, {len(land)} land areas, {len(parks)} parks, {len(water)} water pieces -> {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB)')
 
 
 if __name__ == '__main__':

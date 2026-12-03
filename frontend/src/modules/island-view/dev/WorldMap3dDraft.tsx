@@ -62,6 +62,8 @@ interface Land {
   city: number[][];
   runways: { name: string; a: [number, number]; b: [number, number] }[];
   land: { name: string; kind: LandKind; rings: number[][] }[];
+  /** park sites of 3 ha or more (river valley, district and neighbourhood parks) */
+  parks: { name: string; kind: string; ring: number[] }[];
   water: { ring: number[] }[];
 }
 type View = { zoom: number; x: number; z: number };
@@ -262,6 +264,7 @@ interface World {
   /** owner of every triangle of `pieces`: community index, or −(land index + 1) */
   triOwner: Int32Array;
   water: BufferGeometry;
+  parks: BufferGeometry;
   mineEdge: BoxPart[];
   tops: number[];
   landTops: number[];
@@ -321,30 +324,39 @@ function buildWorld(shapes: Shapes, land: Land, pal: Palette): World {
     if (j >= 0) return landTops[j]!;
     return land.city.some((r) => inRing(r, x, y)) ? BASE_TOP : null;
   };
-  const waterGeos: BufferGeometry[] = [];
-  for (const w of land.water) {
-    // the height where most of the piece lies (rivers cross several pieces; take the lowest seen)
+  /**
+   * A flat shape laid on the land: at the height of the highest piece it crosses, so it is never
+   * buried under a neighbour (rivers and parks often straddle community lines). Null when it lies
+   * mostly outside the city.
+   */
+  const laid = (ring: number[], lift: number): BufferGeometry | null => {
     let y: number | null = null;
     let inside = 0, seen = 0;
-    for (let i = 0; i < w.ring.length; i += Math.max(2, (w.ring.length / 12) | 0) * 2) {
+    const step = Math.max(2, (ring.length / 24) | 0) * 2;
+    for (let i = 0; i < ring.length; i += step) {
       seen++;
-      const h = heightAt(w.ring[i]!, w.ring[i + 1]!);
+      const h = heightAt(ring[i]!, ring[i + 1]!);
       if (h === null) continue;
       inside++;
-      y = y === null ? h : Math.min(y, h);
+      y = y === null ? h : Math.max(y, h);
     }
-    // mostly outside the city (the rivers running on): leave it out
-    if (y === null || inside < seen * 0.6) continue;
+    const [cx, cy] = centre(ring);
+    const hc = heightAt(cx, cy);
+    if (hc !== null) y = y === null ? hc : Math.max(y, hc);
+    if (y === null || inside < seen * 0.6) return null;
     const pts: Vector2[] = [];
-    for (let i = 0; i < w.ring.length; i += 2) pts.push(new Vector2(w.ring[i]! / U, w.ring[i + 1]! / U));
+    for (let i = 0; i < ring.length; i += 2) pts.push(new Vector2(ring[i]! / U, ring[i + 1]! / U));
     const g = new ShapeGeometry(new Shape(pts), 1);
     g.rotateX(Math.PI / 2);
-    g.translate(0, y + 0.03, 0);
+    g.translate(0, y + lift, 0);
     g.deleteAttribute('uv');
-    waterGeos.push(g);
-  }
+    return g;
+  };
+  const waterGeos = land.water.map((w) => laid(w.ring, 0.04)).filter((g): g is BufferGeometry => g !== null);
   const water = mergeGeometries(waterGeos)!;
-  return { pieces, triOwner: Int32Array.from(owner), water, mineEdge, tops, landTops };
+  const parkGeos = land.parks.map((pk) => laid(pk.ring, 0.02)).filter((g): g is BufferGeometry => g !== null);
+  const parks = mergeGeometries(parkGeos)!;
+  return { pieces, triOwner: Int32Array.from(owner), water, parks, mineEdge, tops, landTops };
 }
 
 /** Water pieces with their bounds, to keep trees and houses off lakes and rivers. */
@@ -419,6 +431,12 @@ interface Decor {
 }
 
 function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): Decor {
+  const heightOfPoint = (x: number, y: number): number => {
+    const k = shapes.communities.findIndex((c) => c.rings.some((r) => inRing(r, x, y)));
+    if (k >= 0) return world.tops[k]!;
+    const j = land.land.findIndex((l) => l.rings.some((r) => inRing(r, x, y)));
+    return j >= 0 ? world.landTops[j]! : BASE_TOP;
+  };
   WET = land.water.map((w) => ({ ring: w.ring, b: bounds(w.ring) }));
   const d: Decor = { trunks: [], crowns: [], pines: [], walls: [], roofs: [], peaks: [], clouds: [], boxes: [] };
   const GREENS = PAL.crowns;
@@ -558,6 +576,16 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
         for (let k = 0; k < 3; k++) B(-1.0 + k * 0.3, 6.0, 0.24, 0.3, 0.24, '#f1f3f5');
       }
     }
+  });
+  // trees in the city's parks (more in bigger ones), on whichever piece they stand
+  land.parks.forEach((pk, j) => {
+    const area = ringArea(pk.ring);
+    const n = Math.min(40, Math.round(area / 60000));
+    pointsInRing(pk.ring, n, j * 53 + 11, 30).forEach(([x, z], i) => {
+      const y = heightOfPoint(x * U, z * U) + 0.02;
+      if (i % 3 === 0) pine(x, z, y, i + j, 0.9);
+      else tree(x, z, y, i + j, 0.95);
+    });
   });
   // downtown: towers only as it develops (none while it is bare land), more with each level
   const dncK = shapes.communities.findIndex((c) => c.code === 'DNC');
@@ -1324,6 +1352,9 @@ export function WorldMap3dDraft() {
             }}
           >
             <meshStandardMaterial vertexColors roughness={0.92} />
+          </mesh>
+          <mesh geometry={world.parks} receiveShadow>
+            <meshStandardMaterial color={pal.land.park[0]} roughness={0.95} side={DoubleSide} polygonOffset polygonOffsetFactor={-1} />
           </mesh>
           <mesh geometry={world.water} receiveShadow>
             <meshStandardMaterial color={pal.water} roughness={pal.snow ? 0.6 : 0.25} metalness={0.1} side={DoubleSide} />
