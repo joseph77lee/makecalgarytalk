@@ -37,6 +37,7 @@ import type { IslandEnvironment } from '../../types';
 import { useLiveWeather } from '../../../weather';
 import { playSound } from '../../../sound';
 import { useHtmlPortal } from '../htmlPortal';
+import { fittingNames, nameLines, seasonOf, type Season } from './cityRules';
 
 /**
  * The World Map's diorama of Calgary (requirement.md v1.59 §9): the whole city as soft low-poly
@@ -89,7 +90,6 @@ let BUILT: Record<string, string[]> = {};
 /** My community's code ('' before I have one). */
 let MINE = '';
 
-export type Season = 'spring' | 'summer' | 'fall' | 'winter';
 /** Colours of the land, water and trees for a season; `snow` = snow lies (real weather). */
 interface Palette {
   lived: string[];
@@ -1285,45 +1285,6 @@ function AirportTraffic({ runways, y }: { runways: Land['runways']; y: number })
   );
 }
 
-/** A long name on two lines (split at the space nearest the middle). */
-function nameLines(name: string): string[] {
-  if (name.length <= 14) return [name];
-  const mid = name.length / 2;
-  let best = -1;
-  for (let i = 0; i < name.length; i++) if ((name[i] === ' ' || name[i] === '/') && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
-  return best < 0 ? [name] : [name.slice(0, best + (name[best] === '/' ? 1 : 0)), name.slice(best + 1)];
-}
-
-/**
- * Which names fit at this zoom, as map apps do: names keep one size; they are placed in order of
- * priority (the picked community, then bigger communities first) and a name that would overlap
- * one already placed is left out. Zooming in makes room, so smaller communities' names appear;
- * zooming out hides them first. Panning changes nothing (only the zoom matters).
- */
-function fittingNames(shapes: Shapes, tops: number[], areas: number[], zoom: number, first: number | null): Set<number> {
-  // screen offsets (px) on this camera: across = x · zoom; down = (70 z − 90 y) / 114 · zoom
-  const order = shapes.communities.map((_, k) => k).filter((k) => shapes.communities[k]!.code !== MINE);
-  order.sort((a, b) => (a === first ? -1 : b === first ? 1 : areas[b]! - areas[a]!));
-  const placed: [number, number, number, number][] = [];
-  const shown = new Set<number>();
-  // my community's tag takes its own room first
-  const mineK = shapes.communities.findIndex((c) => c.code === MINE);
-  const rectOf = (k: number, w: number, h: number): [number, number, number, number] => {
-    const c = shapes.communities[k]!;
-    const x = (c.label[0] / U) * zoom;
-    const y = ((70 * (c.label[1] / U) - 90 * (tops[k]! + 0.35)) / 114) * zoom;
-    return [x - w / 2 - 4, y - h / 2 - 3, x + w / 2 + 4, y + h / 2 + 3];
-  };
-  if (mineK >= 0) placed.push(rectOf(mineK, shapes.communities[mineK]!.name.length * 7 + 30, 20));
-  for (const k of order) {
-    const lines = nameLines(shapes.communities[k]!.name);
-    const r = rectOf(k, Math.max(...lines.map((l) => l.length)) * 7, lines.length * 14);
-    if (placed.some((p) => r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1])) continue;
-    placed.push(r);
-    shown.add(k);
-  }
-  return shown;
-}
 
 /**
  * Community names at the middle of their land, one size at every zoom; only the names that fit
@@ -1335,7 +1296,7 @@ function Pins({ shapes, tops, zoom, picked, names, onPick }: { shapes: Shapes; t
   const areas = useMemo(() => shapes.communities.map((c) => c.rings.reduce((a, r) => a + ringArea(r), 0)), [shapes]);
   // recomputed only in steps of zoom (about 12 %), never while panning
   const step = Math.round(Math.log(zoom) / Math.log(1.12));
-  const shown = useMemo(() => fittingNames(shapes, tops, areas, Math.pow(1.12, step), picked), [shapes, tops, areas, step, picked]);
+  const shown = useMemo(() => fittingNames(shapes, tops, areas, Math.pow(1.12, step), picked, MINE), [shapes, tops, areas, step, picked]);
   const named = shapes.communities.map((c, k) => ({ c, k })).filter(({ c }) => c.code !== MINE);
   const pickedC = picked !== null ? shapes.communities[picked] : undefined;
   const status = pickedC ? LIVED[pickedC.code] : undefined;
@@ -1611,7 +1572,6 @@ interface CityDioramaProps {
   cameraRef: React.RefObject<CityCamera | null>;
 }
 
-const SEASON_BY_MONTH: Season[] = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'fall', 'fall', 'fall', 'winter'];
 
 export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, calgaryDay, startCode, cameraRef }: CityDioramaProps) {
   // module state the builders read (set before the memos below run)
@@ -1640,8 +1600,7 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
   // Calgary's live weather and sun; the season from the server's Calgary day
   const live = useLiveWeather();
   const env: IslandEnvironment = useMemo(() => ({ sun: live.sun, weather: live.weather.state, wind: live.weather.wind, windFromDeg: live.weather.windFromDeg, snowCover: live.weather.snowCover }), [live]);
-  const month = Number(calgaryDay.slice(5, 7));
-  const season: Season = month ? SEASON_BY_MONTH[month - 1]! : 'winter';
+  const season = seasonOf(calgaryDay);
   const pal = useMemo(() => paletteFor(season, env.snowCover), [season, env.snowCover]);
   const look = useMemo(() => skyLook(env), [env]);
   const wind = useMemo(() => windVector(env), [env]);
