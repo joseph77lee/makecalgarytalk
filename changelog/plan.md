@@ -12,6 +12,21 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-03 — v2.18
+**Changed:** M31 World Map Diorama ✅ → 🔁 Reopened (table row, heading, a "Reopened" checklist: today's helps on the bars, petal confetti for a new place, neighbours' places rising after the tutorial). New module **M32 Loading & Performance** ⬜ before M16 (table row, section); M16 depends on M32. Header: version, based on `requirement.md` v1.60, current module M31 🔁. The "Before M16" note names M32.
+
+**Why:** Operator playtest on the phone (2026-12-03) found three play-feedback issues and a blank screen during the first load; the operator asked to measure loading with every community fully lived in and optimise it as its own step before M16.
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.17 |`
+- `| Based on | `requirement.md` v1.59 |`
+- `| Current module | M16 Deploy & Playtest (M31 ✅) |`
+- `| M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |`
+- `| M16 | Deploy & Playtest | All + operator accounts | | M31 | ⬜ |`
+- `    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── M16 ── M17 ── M18`
+- `### M31 — World Map Diorama ✅`
+- `> **Before M16:** M31 World Map Diorama (`requirement.md` v1.59, decided 2026-12-03 after the World Map drafts). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).`
+
 ### 2026-12-03 — v2.17
 **Changed:** New module **M31 World Map Diorama** 🟦 before M16 (table row, section); M16 depends on M31. Header: version, last updated, based on `requirement.md` v1.59, current module M31. The "Before M16" note names M31.
 

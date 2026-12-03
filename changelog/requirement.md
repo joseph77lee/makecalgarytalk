@@ -12,6 +12,15 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-03 — v1.60
+**Changed:** 7.6 today's helps show at once as a **lighter part of each construction's bar** (island site, action bar, build map) and become real progress the next day; a newly finished place is celebrated with **petal confetti** falling over the island (with the villagers' cheer and the fanfare). 7.6d while a player is in the Welcome sign tutorial the island is shown as before a Welcome sign (no later places, no replays of others' helps); when their sign rises, the places neighbours have already built or are building **rise from the ground one after another**.
+
+**Why:** Operator playtest on the phone (2026-12-03): bars stayed at 0% although neighbours had helped that day (it looked broken); the flowers that popped up and folded away did not read as a celebration; the neighbours' places just appeared after the tutorial.
+
+**Previous (verbatim):**
+- `- Construction progress is **applied the next day**, except the **Welcome sign**, which stands as soon as its helps are in (operator decision 2026-12-01: the first visit ends with something built); a place finished today shows "☀️" (ready tomorrow) on its site and on the build map; visuals: scaffolding → frame → complete`
+- `  - The tutorial runs in my community, once per account (a move does not repeat it)` (no line after it about the island during the tutorial)
+
 ### 2026-12-03 — v1.59
 **Changed:** 9 the World Map becomes **a 3D diorama of the whole city** (was a top-down 2D map of polygons with icons, "not 3D"): raised community pieces from real boundaries with no gaps, the other districts, parks, water and the city boundary as land, bare land until lived in, then each community's own island (its built places at their island lots, houses, trees) shrunk to fit; city features (rivers, parks, the airport with planes, the CTrain at grade / on bridges / in tunnels with stopping trains); seasons, live weather, day and night; fixed names that hide when they would overlap with an "Aa" toggle; pins only for my community and the picked one; no minimap, no mountains, no landmark labels; the **Calgary Board** for operator announcements. 11 operator announcements also show on the Calgary Board and are written in the admin screen (kinds: notice, event, maintenance; text only). 20.1 the World Map uses react-three-fiber. 19 the World Map look line follows.
 

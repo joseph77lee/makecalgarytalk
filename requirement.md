@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v1.59 |
+| Document version | v1.60 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-03 |
 | Status | Initial draft for starting MVP development |
@@ -272,6 +272,8 @@ The Gateway arch and Lit hockey rink models stay in the library for later steps.
 - **Constructions at a time:** the community track's starter steps are open **3 at a time** (the next one, in order, opens when one is built), and the persona and nature tracks build one step at a time each, so an island has at most 5 constructions; the Community Hall takes one slot (operator decision 2026-12-01)
 - **A construction already full today takes no more help:** the action bar shows it as "✓ Done for today ☀️" and the energy stays for another construction (in this or another community); help is never carried over to another step, and unused energy is lost at midnight (8)
 - Construction progress is **applied the next day**, except the **Welcome sign**, which stands as soon as its helps are in (operator decision 2026-12-01: the first visit ends with something built); a place finished today shows "☀️" (ready tomorrow) on its site and on the build map; visuals: scaffolding → frame → complete
+  - **Today's helps show at once** (operator playtest 2026-12-03): every construction bar (the site on the island, the action bar, the build map) shows the applied progress plus today's helps from everyone as a lighter part, so a help is visible right away; the lighter part becomes real progress the next day
+  - A newly finished place is celebrated with **petal confetti** falling over the island, the villagers' cheer and a fanfare
 - The newspaper (with the community board) opens with the **Community Hall** (11); tapping the Hall opens it, tapping the **Welcome sign** opens attendance and its leaderboard (7.6d)
 - **Locked steps are not drawn on the island** (their lot is plain, walkable land, so the island stays tidy and new places are a surprise); the build map screen (7.6a) shows them with what is missing (e.g. "2 more neighbours", "1 more streak day", "Build the Warming hut first"). A step whose conditions are met appears on its lot as a faded silhouette marked ✨ "Ready to build"
 - Names are generic (no trademarks); landmark rules in 7.9
@@ -311,6 +313,7 @@ Operator decision 2026-12-01: the Welcome sign teaches every new player how ener
 - **Tutorial:** until a player has put their own 3 helps into it, the Welcome sign shows to them as a construction site and is the first project on their action bar, like any construction; the third help makes it rise **at once** with a sound and a short celebration. These 3 tutorial helps are the player's first energy; afterwards they get **3 new energy** for that day (so a first day has 6), and the action bar shows the 3 open starter places (7.6c)
   - The first player of a community to finish it settles the community (7.1) and opens the three tracks; for later players it is their own tutorial (no community progress)
   - The tutorial runs in my community, once per account (a move does not repeat it)
+  - During the tutorial the island is shown as it was before a Welcome sign (later places hidden, no replays of others' helps); when my sign rises, the places my neighbours have already built or are building **rise from the ground one after another** (operator playtest 2026-12-03)
 - **Attendance:** from the day after the tutorial, tapping the Welcome sign of my community checks in for the day: once per Calgary day, no energy, a small effect and the month's attendance count. The tutorial's banner adds "From tomorrow, tap your Welcome sign once a day to check in."; on days I can still check in, a small "✋ Check in" chip floats over my Welcome sign until I do (operator playtest 2026-12-03)
 - **Attendance leaderboard** (opened from the Welcome sign once it stands): the top 10 by **attendance days in the current Calgary month**, plus my own rank and count
   - Resets on the 1st of every month (Calgary time, computed on the server); during the first 7 days of a month it also shows **last month's top 3**
