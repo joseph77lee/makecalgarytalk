@@ -25,7 +25,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { box, type BoxPart } from '../assets/boxes';
 import { observationTower } from '../assets/voxel/uniqueLandmarksThree';
 import { BoxBatch } from '../scene/BoxBatch';
-import { skyLook, windVector } from '../scene/sky';
+import { skyLook, STARS, STARS_TILE, windVector } from '../scene/sky';
 import type { IslandEnvironment } from '../types';
 import { useLiveWeather } from '../../weather';
 import { useHtmlPortal } from '../scene/htmlPortal';
@@ -428,6 +428,8 @@ interface Decor {
   peaks: Item[];
   clouds: { x: number; z: number; y: number; s: number; n: number }[];
   boxes: BoxPart[];
+  /** house windows and street lamps, lit at night */
+  lights: BoxPart[];
 }
 
 function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): Decor {
@@ -438,7 +440,7 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
     return j >= 0 ? world.landTops[j]! : BASE_TOP;
   };
   WET = land.water.map((w) => ({ ring: w.ring, b: bounds(w.ring) }));
-  const d: Decor = { trunks: [], crowns: [], pines: [], walls: [], roofs: [], peaks: [], clouds: [], boxes: [] };
+  const d: Decor = { trunks: [], crowns: [], pines: [], walls: [], roofs: [], peaks: [], clouds: [], boxes: [], lights: [] };
   const GREENS = PAL.crowns;
   const tree = (x: number, z: number, y: number, n: number, big = 1) => {
     d.trunks.push({ p: [x, y, z], s: [0.09 * big, 0.25 * big, 0.09 * big], c: '#8b6a4b' });
@@ -455,6 +457,14 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
   const house = (x: number, z: number, y: number, n: number) => {
     const turn = (n % 4) * (Math.PI / 2);
     d.walls.push({ p: [x, y, z], s: [0.46, 0.34, 0.4], c: '#fbf3e4', r: turn });
+    // two front windows (lit at night) and now and then a street lamp
+    const [fx, fz] = [Math.sin(turn), Math.cos(turn)];
+    const [sx, sz] = [Math.cos(turn), -Math.sin(turn)];
+    for (const side of [-0.11, 0.11]) d.lights.push({ layer: 'glow', p: [x + fx * 0.205 + sx * side, y + 0.16, z + fz * 0.205 + sz * side], s: [0.08, 0.08, 0.08], c: n % 3 ? '#ffd98a' : '#ffe6b3' });
+    if (n % 4 === 0) {
+      d.lights.push({ layer: 'solid', p: [x + fx * 0.45, y + 0.2, z + fz * 0.45], s: [0.03, 0.4, 0.03], c: '#5d6672' });
+      d.lights.push({ layer: 'glow', p: [x + fx * 0.45, y + 0.42, z + fz * 0.45], s: [0.08, 0.06, 0.08], c: '#ffe2a0' });
+    }
     d.roofs.push({ p: [x, y + 0.34 + 0.11, z], s: [0.29, 0.5, 0.24], c: PAL.snow ? '#f4f7fa' : ROOFS[n % ROOFS.length]!, r: turn });
   };
   shapes.communities.forEach((c, k) => {
@@ -799,7 +809,7 @@ function ribbon(pts: [number, number][], offset: number, half: number, yTopAt: n
  * Red Line's track and the shared stations are one platform with both line colours. Three-car
  * trains stop at every station.
  */
-function Ctrain({ shapes, heightAt, sections }: { shapes: Shapes; heightAt: (x: number, z: number) => number; sections: { kind: string; points: number[] }[] }) {
+function Ctrain({ shapes, heightAt, sections, lit }: { shapes: Shapes; heightAt: (x: number, z: number) => number; sections: { kind: string; points: number[] }[]; lit: boolean }) {
   const lines = useMemo(() => {
     const raw = (shapes.ctrain?.lines ?? []).map((l) => {
       const pts: [number, number][] = [];
@@ -1071,7 +1081,7 @@ function Ctrain({ shapes, heightAt, sections }: { shapes: Shapes; heightAt: (x: 
             </mesh>
             <mesh position={[0, 0.055, 0]}>
               <boxGeometry args={[CAR - 0.03, 0.02, 0.068]} />
-              <meshStandardMaterial color="#2c3440" roughness={0.3} />
+              {lit ? <meshBasicMaterial color="#ffe2a0" toneMapped={false} /> : <meshStandardMaterial color="#2c3440" roughness={0.3} />}
             </mesh>
           </group>
         )),
@@ -1548,11 +1558,14 @@ export function WorldMap3dDraft() {
   const live = useLiveWeather();
   const [weatherPick, setWeatherPick] = useState<'live' | 'clear' | 'overcast' | 'rain' | 'snow'>('live');
   const [seasonPick, setSeasonPick] = useState<'auto' | Season>('auto');
+  const [timePick, setTimePick] = useState<'live' | 'morning' | 'noon' | 'evening' | 'night'>('live');
   const env: IslandEnvironment = useMemo(() => {
     const base: IslandEnvironment = { sun: live.sun, weather: live.weather.state, wind: live.weather.wind, windFromDeg: live.weather.windFromDeg, snowCover: live.weather.snowCover };
-    if (weatherPick === 'live') return base;
-    return { ...base, sun: { azimuthDeg: 180, elevationDeg: 30 }, weather: weatherPick, snowCover: weatherPick === 'snow', wind: weatherPick === 'clear' ? 'calm' : 'breezy' };
-  }, [live, weatherPick]);
+    const SUN = { morning: { azimuthDeg: 110, elevationDeg: 12 }, noon: { azimuthDeg: 180, elevationDeg: 45 }, evening: { azimuthDeg: 255, elevationDeg: 3 }, night: { azimuthDeg: 0, elevationDeg: -25 } };
+    const sun = timePick === 'live' ? base.sun : SUN[timePick];
+    if (weatherPick === 'live') return { ...base, sun };
+    return { ...base, sun, weather: weatherPick, snowCover: weatherPick === 'snow', wind: weatherPick === 'clear' ? 'calm' : 'breezy' };
+  }, [live, weatherPick, timePick]);
   const [deviceMonth] = useState(() => new Date().getMonth() + 1);
   const season: Season = seasonPick === 'auto' ? seasonOfMonth(deviceMonth) : seasonPick;
   const snowLies = env.snowCover || (seasonPick === 'winter' && weatherPick === 'snow');
@@ -1592,6 +1605,8 @@ export function WorldMap3dDraft() {
 
   return (
     <div className="relative h-dvh w-full overflow-hidden" style={{ background: `linear-gradient(to bottom, ${look.bg[0]}, ${look.bg[1]}, ${look.bg[2]})` }}>
+      {/* stars behind the map at night */}
+      <div className="pointer-events-none absolute inset-0 transition-opacity duration-700" style={{ backgroundImage: STARS, backgroundSize: STARS_TILE, opacity: look.starsOpacity }} />
       {world && decor && shapes && extra && land && mine && (
         <Canvas dpr={[1, 1.5]} shadows gl={{ antialias: true }}>
           <OrthographicCamera makeDefault position={[sx, 70, sz + 90]} zoom={W / 30} near={-200} far={600} />
@@ -1640,6 +1655,7 @@ export function WorldMap3dDraft() {
           </mesh>
           <BoxBatch parts={world.mineEdge} castShadow={false} receiveShadow={false} />
           <BoxBatch parts={decor.boxes} />
+          {look.lightsOn && <BoxBatch parts={decor.lights} castShadow={false} receiveShadow={false} />}
           <Instances geometry={GEO.trunk} items={decor.trunks} />
           <Instances geometry={GEO.crown} items={decor.crowns} />
           <Instances geometry={GEO.pine} items={decor.pines} />
@@ -1653,7 +1669,7 @@ export function WorldMap3dDraft() {
               <BoxBatch parts={tower} />
             </group>
           )}
-          <Ctrain shapes={shapes} heightAt={heightAt} sections={sections} />
+          <Ctrain shapes={shapes} heightAt={heightAt} sections={sections} lit={look.lightsOn} />
           {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
           <Pins names={namesOn} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
           <CameraRig apiRef={api} onView={setView} start={startView} />
@@ -1670,6 +1686,13 @@ export function WorldMap3dDraft() {
           {(['auto', 'spring', 'summer', 'fall', 'winter'] as const).map((k) => (
             <button key={k} type="button" onClick={() => setSeasonPick(k)} className={`rounded-full px-2 py-0.5 shadow ${seasonPick === k ? 'bg-slate-800 text-white' : 'bg-white/90 text-slate-700'}`}>
               {k === 'auto' ? `🗓 ${season}` : k}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {(['live', 'morning', 'noon', 'evening', 'night'] as const).map((k) => (
+            <button key={`t-${k}`} type="button" onClick={() => setTimePick(k)} className={`rounded-full px-2 py-0.5 shadow ${timePick === k ? 'bg-slate-800 text-white' : 'bg-white/90 text-slate-700'}`}>
+              {k === 'live' ? '🕒 now' : k}
             </button>
           ))}
         </div>
