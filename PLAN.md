@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-03 |
 | Based on | `requirement.md` v1.59 |
-| Current module | M31 World Map Diorama 🟨 Ready for playtest, then M16 Deploy & Playtest |
+| Current module | M16 Deploy & Playtest (M31 ✅) |
 
 ---
 
@@ -66,7 +66,7 @@
 | M28 | First Visit & Open Residency | BE + FE | | M27 | ✅ |
 | M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | ✅ |
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
-| M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | 🟨 |
+| M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
 | M16 | Deploy & Playtest | All + operator accounts | | M31 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
@@ -791,7 +791,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Not tested:** the check-in and help-elsewhere ticks on screen (DB tests only).
   - **Done:** the operator checked M30 on the phone and confirmed on 2026-12-02; next is M16.
 
-### M31 — World Map Diorama 🟨
+### M31 — World Map Diorama ✅
 **Goal:** The World Map becomes a 3D diorama of Calgary that grows with its communities, and a Calgary Board brings the operator's notices to everyone (`requirement.md` v1.59 §9, §11, §20.1, §21). Built from the approved draft (`?map3d`, `frontend/src/modules/island-view/dev/WorldMap3dDraft.tsx`, branch `module/m31-world-map-look`). Before M16.
 - **In scope**
   - [x] data: city boundary, other districts, parks, water, runways (`scripts/world_map_land.py`), CTrain tunnels and bridges (`scripts/world_map_ctrain_tunnels.py`); sizes checked (gzip) — land.json 197 KB (73 KB gzip) with the landmark points, calgary.json 24 KB gzip, ctrain_sections.json 2 KB gzip; water.json and its script removed
@@ -804,12 +804,13 @@ M0 ─┬─ M1 ── M2 ─┐
   - [x] DB tests: built places in the map request, announcement kinds and dates (not before start, gone after end), only operators write them — `gamecore_world_map.test.sql` (13), `news_calgary_board.test.sql` (12); 723 DB tests pass
   - [x] frontend tests: name placement (no overlaps, panning never changes it), the town layout from a plan, season by day, board unseen dot — `cityRules.test.ts`, `board.test.ts`; 1367 tests pass. The town layout from a plan is checked on screen only
   - [x] screen check on a phone-sized viewport: first visit (search and tap), launch-day bare city, a lived-in community, night, rain/snow, the board, the admin form; fps on the operator's phone at least 30; console clean — 390×844, local server: first visit (search Bowness → card with Start above the names), the in-game map (Mahogany with its orange rim, December brown winter), the board with an event posted from `?admin`, the red dot; console clean. Phone fps not measured on the real map yet
-  - [ ] user has played it
+  - [x] user has played it (2026-12-03, phone)
 - **Handoff (2026-12-03)**
   - **Decisions:** the renderer lives in `island-view` (it owns the 3D models) and is exported as `CityDiorama`; `world-map` keeps the search, card, ranking, board and buttons. The diorama reads its statuses through module-level variables set at the top of the component before its memos run (the draft's builders read them); fine for one map at a time, refactor to parameters if a second map is ever mounted. Towns: built keys from the server laid on the community's island plan lots (plan bounds mapped onto the community's bounds), houses on the plan's house lots (8 + 4 per resident), the plan's trees. The season is the server's Calgary day (`news_calgary_board` returns it for the first screen).
   - **Deviations:** the screen check (`?map3d` drafts) became the real map; the dev pickers for season, weather and time were dropped with the draft (the real map follows the server day and live weather only).
   - **Fixed on the way:** the operator dashboard had not loaded since M29 (it still required the removed visitor-limit section) — Mistake Log.
   - **Not tested:** fps on a low-end phone with many lived-in communities (only one is lived in locally); summer/fall looks on the real map (it is December); a construction site on the map (`building` keys are returned but not drawn yet); invite links pre-picking a community on the new map.
+  - **Playtest fixes (2026-12-03):** the picked pin keeps its room free of names and stays on top; a "✋ Check in" chip on my Welcome sign and a tutorial banner line about check-ins; the guide's goal card, highlighted Hall card (news merged into it) and "⌄ More"; during a newcomer's tutorial in a settled community the island is shown as before a sign (what follows hidden, no replays) and the neighbours' places appear when it rises.
   - **Follow-ups (M16):** the bundle grew to 574 KB gzip (was 540, budget 500): code-split the World Map / island views; the local test player was made an operator in the local DB only.
 
 > **Before M16:** M31 World Map Diorama (`requirement.md` v1.59, decided 2026-12-03 after the World Map drafts). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
