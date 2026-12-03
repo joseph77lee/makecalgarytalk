@@ -82,9 +82,9 @@ revoke all on function news.admin_end_at(uuid, bigint, timestamptz) from public,
 create function public.news_calgary_board()
 returns jsonb
 language sql stable security definer set search_path = ''
-as $$ select news.board_at(now()) $$;
+as $$ select jsonb_build_object('calgary_day', common.calgary_day(now()), 'posts', news.board_at(now())) $$;
 comment on function public.news_calgary_board() is
-  'Calgary Board (World Map): [{id, kind notice|event|maintenance, title, body, starts_on, ends_on}] showing today, newest first. Anyone.';
+  'Calgary Board (World Map): {calgary_day (for the map''s season), posts: [{id, kind notice|event|maintenance, title, body, starts_on, ends_on}] showing today, newest first}. Anyone.';
 revoke all on function public.news_calgary_board() from public;
 grant execute on function public.news_calgary_board() to anon, authenticated;
 

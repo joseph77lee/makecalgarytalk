@@ -11,6 +11,35 @@ export interface CommunityStatus {
   residents: number;
   /** The signature landmark's build map key at level 4 (drawn on the map, §9); null below. */
   landmark: string | null;
+  /** Build-map keys built and under construction (v1.59 §9: the diorama shows the community's island). */
+  built: string[];
+  building: string[];
+}
+
+/** A Calgary Board announcement (v1.59 §9, §11). */
+export interface BoardPost {
+  id: number;
+  kind: 'notice' | 'event' | 'maintenance';
+  title: string;
+  body: string;
+  starts_on: string;
+  ends_on: string | null;
+}
+
+export function isBoard(v: unknown): v is BoardPost[] {
+  return (
+    Array.isArray(v) &&
+    v.every((p) => Number.isInteger(p?.id) && ['notice', 'event', 'maintenance'].includes(p?.kind) && typeof p?.title === 'string' && typeof p?.body === 'string' && typeof p?.starts_on === 'string' && (p?.ends_on === null || typeof p?.ends_on === 'string'))
+  );
+}
+
+/** The board's posts and the server's Calgary day (the map's season before anyone signs in). */
+export async function fetchBoard(c: SupabaseClient): Promise<{ calgaryDay: string; posts: BoardPost[] }> {
+  const { data, error } = await c.rpc('news_calgary_board');
+  if (error) throw new Error(error.message);
+  const o = data as { calgary_day?: unknown; posts?: unknown } | null;
+  if (!o || typeof o.calgary_day !== 'string' || !isBoard(o.posts)) throw new Error('Unexpected server response: Calgary Board');
+  return { calgaryDay: o.calgary_day, posts: o.posts };
 }
 
 export async function loadShapes(fetchFn: typeof fetch = fetch): Promise<MapShapes> {
@@ -33,7 +62,8 @@ export function isStatusList(v: unknown): v is CommunityStatus[] {
         s.level <= 4 &&
         (s?.vitality === null || typeof s?.vitality === 'number') &&
         Number.isInteger(s?.residents) &&
-        (s?.landmark === undefined || s.landmark === null || typeof s.landmark === 'string'),
+        (s?.landmark === undefined || s.landmark === null || typeof s.landmark === 'string') &&
+        (s?.built === undefined || (Array.isArray(s.built) && s.built.every((k: unknown) => typeof k === 'string'))),
     )
   );
 }
@@ -42,5 +72,5 @@ export async function fetchStatuses(c: SupabaseClient): Promise<CommunityStatus[
   const { data, error } = await c.rpc('gamecore_world_map');
   if (error) throw new Error(error.message);
   if (!isStatusList(data)) throw new Error('Unexpected server response: world map');
-  return data.map((s) => ({ ...s, landmark: s.landmark ?? null }));
+  return data.map((s) => ({ ...s, landmark: s.landmark ?? null, built: s.built ?? [], building: s.building ?? [] }));
 }

@@ -407,6 +407,7 @@ function LiveApp() {
       {worldOpen && (
         <WorldMap
           myCommunityId={myCommunityId}
+          calgaryDay={server?.calgary_day}
           onClose={() => setWorldOpen(false)}
           onShareLastWeek={(e) => e.rank !== null && openCard({ kind: 'weekly', title: weeklyCardTitle(e.rank) }, e.name)}
           onEnter={(id) => {
