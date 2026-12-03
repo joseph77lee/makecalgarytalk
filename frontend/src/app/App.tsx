@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { hideSplash } from '../modules/common';
+import { hideSplash, splashProgress } from '../modules/common';
 import { Avatar, moveTo } from '../modules/avatar';
 import { BuildMap, ChangesPanel, StreakBar, changesPanelOpen, isLandmarkKey, type ChangeCard, type ChangeItem } from '../modules/community-state';
 import { ActionBar, AttendanceSheet, SessionScreen, Toast, useDailyActions, type ServerCommunityState } from '../modules/daily-actions';
@@ -68,6 +68,11 @@ function IdentityGate() {
   useEffect(() => {
     void init();
   }, [init]);
+  // the account is ready (or the first visit starts): next the map or the island loads
+  const accountReady = status !== 'loading';
+  useEffect(() => {
+    if (accountReady) splashProgress('account');
+  }, [accountReady]);
   if (status === 'ready') return adminMode ? <AdminDashboard /> : <LiveApp />;
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-gradient-to-b from-sky-100 to-indigo-50">

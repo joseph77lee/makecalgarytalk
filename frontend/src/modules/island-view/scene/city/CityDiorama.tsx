@@ -32,7 +32,7 @@ import { scenePalette } from '../../mood';
 import { communitySteps } from '../../plan/buildingTree';
 import { bandRing, inBandedRing, type BandedRing } from './bandedRing';
 import { decodeTowns, type MapTown } from './towns';
-import { detailedChunks } from './townLod';
+import { MAX_ZOOM, detailedChunks } from './townLod';
 import { BoxBatch } from '../BoxBatch';
 import { skyLook, STARS, STARS_TILE, windVector } from '../sky';
 import type { IslandEnvironment } from '../../types';
@@ -41,6 +41,7 @@ import { playSound } from '../../../sound';
 import { useHtmlPortal } from '../htmlPortal';
 import { fittingNames, nameLines, PIN_LIFT, seasonOf, type Season } from './cityRules';
 import { FirstFrame } from '../FirstFrame';
+import { splashProgress } from '../../../common';
 import { MeterProbe, MeterReadout } from '../../dev/RenderMeter';
 import { METER_ON } from '../../dev/meterFlag';
 
@@ -616,8 +617,8 @@ function builtSteps(code: string, persona: string | null, level: number): { key:
  * The lived-in communities' towns, built from the island models (requirement §7.6, §20.4: the same
  * asset keys): their built places in the middle, houses around them, shrunk to the map's scale.
  * `simple` is a light version (one coloured block per building) for when the map is zoomed out.
- * Towns are grouped into square chunks of the map (M32), so only the chunks on screen are drawn
- * with the full models when zoomed in.
+ * Each town is kept apart (M32), so only the towns on screen are drawn with the full models at
+ * the closest zoom.
  */
 function buildTowns(shapes: Shapes, world: World, plans: Record<string, MapTown>, snow: boolean, lightsOn: boolean) {
   const personas: Record<string, string | null> = Object.fromEntries(Object.entries(plans).map(([c, pl]) => [c, pl.persona]));
@@ -730,26 +731,26 @@ function buildTowns(shapes: Shapes, world: World, plans: Record<string, MapTown>
     simple = [];
     layTown(c, k);
     if (detail.length === 0 && simple.length === 0) return;
-    const [cx, cz] = [c.label[0] / U, c.label[1] / U];
-    const key = chunkKey(cx, cz);
-    const chunk = chunks.get(key) ?? { key, cx: (Math.floor(cx / CHUNK) + 0.5) * CHUNK, cz: (Math.floor(cz / CHUNK) + 0.5) * CHUNK, detail: [], simple: [] };
-    chunk.detail.push(...detail);
-    chunk.simple.push(...simple);
-    chunks.set(key, chunk);
+    // the town's ground area: every part's footprint
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const b of simple.length > 0 ? simple : detail) {
+      x0 = Math.min(x0, b.p[0] - b.s[0] / 2);
+      x1 = Math.max(x1, b.p[0] + b.s[0] / 2);
+      z0 = Math.min(z0, b.p[2] - b.s[2] / 2);
+      z1 = Math.max(z1, b.p[2] + b.s[2] / 2);
+    }
+    chunks.set(c.code, { key: c.code, bounds: [x0, z0, x1, z1], detail, simple });
   });
   for (const ch of chunks.values()) ch.detail = withLights(withSnow(ch.detail, snow), lightsOn);
   return { chunks: [...chunks.values()], treeAt };
 }
 
-/** Side of one square chunk of towns, in map units (M32). */
-const CHUNK = 18;
-const chunkKey = (x: number, z: number) => `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
-/** One chunk of the map's towns: full models and the light version. */
+/** One community's town on the map: full models and the light version (M32). */
 interface TownChunk {
+  /** The community's code. */
   key: string;
-  /** Middle of the chunk. */
-  cx: number;
-  cz: number;
+  /** Its ground area: x0, z0, x1, z1 in map units. */
+  bounds: [number, number, number, number];
   detail: BoxPart[];
   simple: BoxPart[];
 }
@@ -1388,7 +1389,7 @@ function CameraRig({ apiRef, onView, start }: { apiRef: React.RefObject<CameraAp
   useEffect(() => {
     apiRef.current = {
       zoomBy: (f) => {
-        camera.zoom = Math.min(60, Math.max(2, camera.zoom * f));
+        camera.zoom = Math.min(MAX_ZOOM, Math.max(2, camera.zoom * f));
         camera.updateProjectionMatrix();
       },
       goTo: (x, z) => {
@@ -1620,6 +1621,9 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
   // every community's town plan in one file (M32); null until it has loaded
   const [plans, setPlans] = useState<Record<string, MapTown> | null>(null);
   useEffect(() => {
+    if (land) splashProgress('data'); // first-load bar (M32)
+  }, [land]);
+  useEffect(() => {
     void fetch('/worldmap/land.json').then((r) => r.json()).then(setLand);
     void fetch('/worldmap/ctrain_sections.json').then((r) => r.json()).then((d: { sections: { kind: string; points: number[] }[] }) => setSections(d.sections));
   }, []);
@@ -1680,7 +1684,7 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
   }, [cameraRef, shapes]);
   // full models only for the chunks on screen when zoomed in; light blocks for the rest (M32)
   const H = typeof window !== 'undefined' ? window.innerHeight : 844;
-  const detailKeys = useMemo(() => (towns ? detailedChunks(towns.chunks, view, { w: W, h: H }, CHUNK) : new Set<string>()), [towns, view, W, H]);
+  const detailKeys = useMemo(() => (towns ? detailedChunks(towns.chunks, view, { w: W, h: H }) : new Set<string>()), [towns, view, W, H]);
   const detailKey = [...detailKeys].sort().join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const lightTowns = useMemo(() => (towns ? towns.chunks.filter((c) => !detailKeys.has(c.key)).flatMap((c) => c.simple) : []), [towns, detailKey]);
@@ -1699,7 +1703,7 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
           <FirstFrame />
           {METER_ON && <MeterProbe />}
           <OrthographicCamera makeDefault position={[sx, 70, sz + 90]} zoom={W / 30} near={-200} far={600} />
-          <MapControls makeDefault target={[sx, 0, sz]} enableRotate={false} minZoom={2} maxZoom={60} zoomSpeed={1.6} screenSpacePanning />
+          <MapControls makeDefault target={[sx, 0, sz]} enableRotate={false} minZoom={2} maxZoom={MAX_ZOOM} zoomSpeed={1.6} screenSpacePanning />
           <hemisphereLight args={[look.hemiSky, look.hemiGround, look.ambientIntensity * 1.15]} />
           <directionalLight
             position={[sx + look.lightDir[0] * 100, Math.max(20, look.lightDir[1] * 100), sz + look.lightDir[2] * 100]}
@@ -1749,7 +1753,7 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
           <CloudLayer clouds={decor.clouds} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} grass={pal.land.open} />}
           {towns && <BoxBatch parts={lightTowns} castShadow={false} />}
-          {towns?.chunks.filter((c) => detailKeys.has(c.key)).map((c) => <BoxBatch key={c.key} parts={c.detail} castShadow={false} />)}
+          {towns?.chunks.filter((c) => detailKeys.has(c.key)).map((c) => <BoxBatch key={c.key} parts={c.detail} />)}
           <Ctrain shapes={shapes} heightAt={heightAt} sections={sections} lit={look.lightsOn} />
           {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
           <Pins names={names} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK >= 0 ? pickedK : null} onPick={(k) => onPick(shapes.communities[k]!.code)} />
