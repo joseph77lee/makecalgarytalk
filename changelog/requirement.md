@@ -12,6 +12,56 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-03 — v1.59
+**Changed:** 9 the World Map becomes **a 3D diorama of the whole city** (was a top-down 2D map of polygons with icons, "not 3D"): raised community pieces from real boundaries with no gaps, the other districts, parks, water and the city boundary as land, bare land until lived in, then each community's own island (its built places at their island lots, houses, trees) shrunk to fit; city features (rivers, parks, the airport with planes, the CTrain at grade / on bridges / in tunnels with stopping trains); seasons, live weather, day and night; fixed names that hide when they would overlap with an "Aa" toggle; pins only for my community and the picked one; no minimap, no mountains, no landmark labels; the **Calgary Board** for operator announcements. 11 operator announcements also show on the Calgary Board and are written in the admin screen (kinds: notice, event, maintenance; text only). 20.1 the World Map uses react-three-fiber. 19 the World Map look line follows.
+
+**Why:** Operator review of the World Map before deploying (2026-12-02/03): the 2D map gave no "wow" moment; after three 2D and 3D drafts on the phone (60 fps) the operator chose a soft low-poly diorama built from real data, then asked for a city-wide board for operator notices and events, as one module, text only first.
+
+**Previous (verbatim):**
+- §9 in full:
+```
+## 9. Calgary World Map (city view)
+
+- A **top-down, stylized 2D map of Calgary** drawn from the **real community boundary polygons** (City of Calgary Open Data), so users instantly recognise where their community is. The 3D island (Section 10) is the playable view.
+- Not 3D: rendering ~200 islands at once is too heavy for phones. Keeps the first screen light.
+- **Each community polygon shows its development with small illustrations inside it**, not just a colour (prototype demo built 2026-11-16):
+
+| Development level | Build map (7.4, 7.6) | Shown inside the polygon |
+|---|---|---|
+| Unsettled | no Welcome sign | Grey dashed boundary, a cloud, empty ground |
+| 1 | Welcome sign | A couple of small houses + welcome sign |
+| 2 | + first persona place | More houses + that persona place |
+| 3 | + Community hall | Houses + community hall with flag |
+| 4 | + signature landmark | Houses + community hall + the community's **landmark icon** |
+
+  - Level comes from the community's built places (same data as the island; 7.6, 7.8); the map loads the shapes as a static file and the levels and resident counts in one request
+  - Shown for the 223 residential communities
+  - **Colour tone follows the level** (more developed = richer green); grey = unsettled. No mood tones (7.4)
+  - Crown on this week's #1 community
+  - **CTrain Red and Blue lines** drawn over the communities with their stations (names when zoomed in), so the map shows how the communities are connected (7.9)
+  - Illustrations use the **same designs as the island buildings** so the map and islands feel like one world
+- **Layout rules**
+  - Icons are placed inside the polygon (point-in-polygon), away from edges, without overlapping
+  - **Icon count scales with polygon area** so large and small communities at the same level look equally developed
+  - **Zoom-dependent detail**: at city zoom show a few representative icons per community; when zoomed in show more
+  - Render with **Canvas** (thousands of small icons) for phone performance; SVG is acceptable for prototypes
+- **Interaction**: tap a community → smooth zoom to it + info card (name, level, residents) → "Enter island"; tap an unsettled community → **"Invite a friend from this community"** (pre-filled message). Before the player has a community, the info card offers **"Start with this community"** instead (5.1)
+  - **Any community can be visited** (view only), settled or not, including its Community News (reading and reports; Thanks, today's question and posting only for Verified Residents of their own community, 6.3). A "Visiting <community> · Back home" bar returns to your own community; the "What changed since yesterday" panel only shows in your own community
+- **Art Pass / later enhancements** (target design):
+  - **Animated Bow and Elbow rivers** (flowing water), Glenmore Reservoir, major parks (Nose Hill, Fish Creek)
+  - **CTrain lines with moving trains** along the real Red and Blue line routes (decorative animation, not a live schedule)
+  - **Calgary landmarks** as special voxel-style buildings (e.g. Calgary Tower, Peace Bridge and other city symbols); no official logos or trademarks
+  - Rocky Mountains on the western horizon, day/night tint and snow from real Calgary time/weather
+  - Tapping a community plays a short transition into its diorama island
+- Generated programmatically from data (community boundaries, OSM rivers/parks/major roads, CTrain routes/stations) → replicable to other cities
+
+```
+- `  - Always at the top of the newspaper. The **community board** section (events and roadmap) is always part of the newspaper. MVP: the operator adds announcements with SQL in the Supabase dashboard (an admin screen comes later)`
+- `| World Map (2D) | **Canvas** rendered in a React component (community boundary polygons + thousands of small development icons); SVG acceptable for prototypes |`
+- `  - World Map: flat pastel 2D polygons of community boundaries (level tone; grey = unsettled)`
+- `| Document version | v1.58 |`
+- `| Last updated | 2026-12-02 |`
+
 ### 2026-12-02 — v1.58
 **Changed:** 7.3 **one speech bubble at a time on the whole island**: local posts, today's action replay (the newest 3) and hints take turns, about 5 seconds each with a quiet gap of about 12 seconds (was: up to 2 post bubbles plus a replay and a hint, each on its own clock). 7.3 **birds over the island**: at most one kind per visit and often none (magpies anywhere, gulls only over big water, geese in a V only in the migration months), each passing every one to three minutes (was: the same circling flock over every island and a V of geese every 45 seconds); geese on the ground are rarer.
 

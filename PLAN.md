@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.16 |
+| Plan version | v2.17 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-02 |
-| Based on | `requirement.md` v1.58 |
-| Current module | M16 Deploy & Playtest (M19 fix ✅) |
+| Last updated | 2026-12-03 |
+| Based on | `requirement.md` v1.59 |
+| Current module | M31 World Map Diorama 🟦, then M16 Deploy & Playtest |
 
 ---
 
@@ -66,7 +66,8 @@
 | M28 | First Visit & Open Residency | BE + FE | | M27 | ✅ |
 | M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | ✅ |
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
-| M16 | Deploy & Playtest | All + operator accounts | | M30 | ⬜ |
+| M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | 🟦 |
+| M16 | Deploy & Playtest | All + operator accounts | | M31 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
 
@@ -790,7 +791,22 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Not tested:** the check-in and help-elsewhere ticks on screen (DB tests only).
   - **Done:** the operator checked M30 on the phone and confirmed on 2026-12-02; next is M16.
 
-> **Before M16:** M30 Starter Guide (`requirement.md` v1.57, decided 2026-12-02 in the starter checklist review: the checklist lives in the "?" guide). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
+### M31 — World Map Diorama 🟦
+**Goal:** The World Map becomes a 3D diorama of Calgary that grows with its communities, and a Calgary Board brings the operator's notices to everyone (`requirement.md` v1.59 §9, §11, §20.1, §21). Built from the approved draft (`?map3d`, `frontend/src/modules/island-view/dev/WorldMap3dDraft.tsx`, branch `module/m31-world-map-look`). Before M16.
+- **In scope**
+  - [ ] data: city boundary, other districts, parks, water, runways (`scripts/world_map_land.py`), CTrain tunnels and bridges (`scripts/world_map_ctrain_tunnels.py`); sizes checked (gzip)
+  - [ ] server, `gamecore`: the World Map request also returns each settled community's built places (keys) and residents; `news`: announcement kind (notice, event, maintenance), a public RPC for the current announcements; admin RPCs to add, edit and end announcements (operators only)
+  - [ ] frontend `world-map`: the diorama replaces the 2D map (land pieces, parks, water, airport and planes, CTrain, clouds, seasons by the server's Calgary day, live weather, day and night, names with the overlap rule and "Aa", tap → card with Enter / Invite / Start, search, 🏆, 🏠, zoom buttons); towns from each community's island plan and built places; light blocks when zoomed out
+  - [ ] frontend: the Calgary Board sheet (📌, red dot per device), the admin screen's announcement form
+  - [ ] the draft and the old 2D map code removed; docs/api.md
+- **Out of scope:** pictures in announcements, push notifications for announcements, mountains, landmark labels
+- **Definition of Done**
+  - [ ] DB tests: built places in the map request, announcement kinds and dates (not before start, gone after end), only operators write them
+  - [ ] frontend tests: name placement (no overlaps, panning never changes it), the town layout from a plan, season by day, board unseen dot
+  - [ ] screen check on a phone-sized viewport: first visit (search and tap), launch-day bare city, a lived-in community, night, rain/snow, the board, the admin form; fps on the operator's phone at least 30; console clean
+  - [ ] user has played it
+
+> **Before M16:** M31 World Map Diorama (`requirement.md` v1.59, decided 2026-12-03 after the World Map drafts). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
 **Goal:** The game runs on makecalgarytalk.com and family/friends have played it.
 - **In scope** (`docs/launch.md` has every step; most need the operator's accounts)
   - [ ] production deploy: Supabase project (Canada Central, Free plan) linked and migrated; Cloudflare Pages with env vars; Turnstile; custom domain; email routing; operator added

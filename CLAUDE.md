@@ -76,7 +76,7 @@ These rules apply to every task in this repository. Read this file and `requirem
 - Match the visual reference in `docs/references/` (pastel voxel floating island, isometric orthographic camera, soft light). If unsure about a visual choice, ask.
 - Follow the 3D performance principles (`requirement.md` §20.3a): InstancedMesh for repeated blocks, modest shadows, device pixel ratio ≤ 2, capped character counts. Mention phone performance in reports.
 - Speech bubbles and name labels are **HTML overlays** (drei `Html`), not 3D text.
-- The World Map is **2D** (Canvas in a React component; SVG only for prototypes). Do not render all communities in 3D.
+- The World Map is **one 3D diorama of the city** (`requirement.md` §9, v1.59): merged meshes for land and water, instanced trees and buildings, the island models only when zoomed in (light blocks when zoomed out). Never render 223 full islands at once; check phone fps.
 
 ### Avatar & multiplayer
 - Avatar movement is expressed as **destination events** ("move to tile x,y") and computed on the client. Do not send per-frame positions to the server.
