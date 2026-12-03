@@ -16,7 +16,7 @@ import {
   Vector2,
   Vector3,
   Euler,
-  type BufferGeometry,
+  BufferGeometry,
   type Group,
   type InstancedMesh,
   type OrthographicCamera as OrthoCam,
@@ -708,123 +708,222 @@ function trainSchedule(stops: number[]) {
 }
 
 /** CTrain: ballast and rails, platforms with canopies in the line colour, and three-car trains that stop at every station. */
-/** Sample spacing of a track's height profile (units). */
-const TRACK_STEP = 0.2;
+/** Chaikin corner cutting: rounds a polyline's corners (units, [x, z] pairs). */
+function smoothLine(pts: [number, number][], rounds = 3): [number, number][] {
+  let out = pts;
+  for (let r = 0; r < rounds; r++) {
+    const next: [number, number][] = [out[0]!];
+    for (let i = 0; i < out.length - 1; i++) {
+      const [a, b] = [out[i]!, out[i + 1]!];
+      next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    next.push(out[out.length - 1]!);
+    out = next;
+  }
+  return out;
+}
+
+/** Points every `step` units along a polyline. */
+function resample(pts: [number, number][], step: number): [number, number][] {
+  const out: [number, number][] = [pts[0]!];
+  let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1]!, pts[i]!];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let t = step - carry;
+    while (t <= len) {
+      out.push([a[0] + ((b[0] - a[0]) * t) / len, a[1] + ((b[1] - a[1]) * t) / len]);
+      t += step;
+    }
+    carry = len - (t - step);
+  }
+  const last = pts[pts.length - 1]!;
+  if (Math.hypot(last[0] - out[out.length - 1]![0], last[1] - out[out.length - 1]![1]) > 0.01) out.push(last);
+  return out;
+}
+
+/** A polyline (units) as a path: running distance, sampler, nearest point. */
+function unitPath(pts: [number, number][]) {
+  const flat: number[] = [];
+  for (const [x, z] of pts) flat.push(x * U, z * U);
+  return linePath(flat);
+}
+
+/** Per-point side normals of a polyline (mitred, so ribbons stay even round curves). */
+function sideNormals(pts: [number, number][]): [number, number][] {
+  return pts.map((_, i) => {
+    const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!;
+    const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+    const l = Math.hypot(dx, dz) || 1;
+    return [-dz / l, dx / l];
+  });
+}
 
 /**
- * CTrain: ballast and rails laid along the line in short overlapping pieces (no gaps at corners),
- * on a smoothed height profile that ramps over steps between pieces of land instead of breaking,
- * bridges with railings and piers where the line crosses water, platforms with canopies in the
- * line colour, and three-car trains that stop at every station and ride the same profile.
+ * A box-section ribbon along a polyline (top, bottom and both sides), skipping segments where
+ * `skip` is true: one smooth mesh, so curves never zigzag.
  */
-function Ctrain({ shapes, heightAt, water }: { shapes: Shapes; heightAt: (x: number, z: number) => number; water: { ring: number[] }[] }) {
-  const wetAt = useMemo(() => {
-    const pieces = water.map((w) => ({ ring: w.ring, b: bounds(w.ring) }));
-    return (x: number, y: number) => pieces.some(({ ring, b }) => x > b[0] && x < b[2] && y > b[1] && y < b[3] && inRing(ring, x, y));
-  }, [water]);
-  const lines = useMemo(
-    () =>
-      (shapes.ctrain?.lines ?? []).map((l) => {
-        const path = linePath(l.points);
-        const stops = (shapes.ctrain as { stations?: { at: [number, number]; lines: string[] }[] } | undefined)?.stations
-          ?.filter((st) => st.lines.includes(l.line))
-          .map((st) => path.project(st.at[0] / U, st.at[1] / U))
-          .sort((a, b) => a - b) ?? [];
-        const ends = [0, ...stops.filter((d) => d > 0.5 && d < path.total - 0.5), path.total];
-        // height profile: the highest ground nearby, then smoothed into ramps; lifted over water
-        const n = Math.ceil(path.total / TRACK_STEP) + 1;
-        const ground: number[] = [], wet: boolean[] = [];
-        for (let i = 0; i < n; i++) {
-          const [x, z] = path.at(i * TRACK_STEP);
-          ground.push(heightAt(x, z));
-          wet.push(wetAt(x * U, z * U));
-        }
-        const win = (arr: number[], i: number, r: number, f: (a: number, b: number) => number) => {
-          let v = arr[i]!;
-          for (let k = Math.max(0, i - r); k <= Math.min(n - 1, i + r); k++) v = f(v, arr[k]!);
-          return v;
-        };
-        const high = ground.map((_, i) => win(ground, i, 5, Math.max));
-        const bridge = wet.map((_, i) => wet.slice(Math.max(0, i - 2), i + 3).some(Boolean));
-        const lift = bridge.map((b) => (b ? 0.18 : 0));
-        const raw = high.map((h, i) => h + lift[i]!);
-        const smooth = raw.map((_, i) => {
-          let sum = 0, cnt = 0;
-          for (let k = Math.max(0, i - 4); k <= Math.min(n - 1, i + 4); k++) {
-            sum += raw[k]!;
-            cnt++;
-          }
-          return Math.max(sum / cnt, ground[i]! + (bridge[i] ? 0.12 : 0));
+function ribbon(pts: [number, number][], offset: number, half: number, yTop: number, thick: number, skip?: boolean[]): BufferGeometry {
+  const nrm = sideNormals(pts);
+  const L = (i: number, side: number): [number, number] => [pts[i]![0] + nrm[i]![0] * (offset + side * half), pts[i]![1] + nrm[i]![1] * (offset + side * half)];
+  const pos: number[] = [];
+  const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const yB = yTop - thick;
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (skip?.[i] && skip?.[i + 1]) continue;
+    const [l0, r0, l1, r1] = [L(i, 1), L(i, -1), L(i + 1, 1), L(i + 1, -1)];
+    quad([l0[0], yTop, l0[1]], [l1[0], yTop, l1[1]], [r1[0], yTop, r1[1]], [r0[0], yTop, r0[1]]);
+    quad([r0[0], yB, r0[1]], [r1[0], yB, r1[1]], [l1[0], yB, l1[1]], [l0[0], yB, l0[1]]);
+    quad([l0[0], yB, l0[1]], [l1[0], yB, l1[1]], [l1[0], yTop, l1[1]], [l0[0], yTop, l0[1]]);
+    quad([r0[0], yTop, r0[1]], [r1[0], yTop, r1[1]], [r1[0], yB, r1[1]], [r0[0], yB, r0[1]]);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * CTrain as an elevated guideway (reference: docs/references/ctrain, BOW-01, VIA-02): one smooth
+ * concrete deck per line at one height above all the land, so it never sinks into a higher
+ * community or breaks at a step; piers down to the ground, and over the rivers the same deck is
+ * the bridge. Where the Blue Line shares the Red Line's track downtown (7 Avenue) it runs on the
+ * Red Line's track and the shared stations are one platform with both line colours. Three-car
+ * trains stop at every station.
+ */
+function Ctrain({ shapes, heightAt, trackY }: { shapes: Shapes; heightAt: (x: number, z: number) => number; trackY: number }) {
+  const lines = useMemo(() => {
+    const raw = (shapes.ctrain?.lines ?? []).map((l) => {
+      const pts: [number, number][] = [];
+      for (let i = 0; i < l.points.length; i += 2) pts.push([l.points[i]! / U, l.points[i + 1]! / U]);
+      return { line: l, pts: resample(smoothLine(pts), 0.12) };
+    });
+    const red = raw.find((r) => r.line.line === 'Red');
+    const redPath = red ? unitPath(red.pts) : null;
+    return raw.map((r) => {
+      // the Blue Line snaps onto the Red Line's track where they run side by side (within 90 m)
+      let pts = r.pts;
+      let shared = pts.map(() => false);
+      if (redPath && r !== red) {
+        const snapped = pts.map(([x, z]) => {
+          const [px, pz] = redPath.at(redPath.project(x, z));
+          return Math.hypot(px - x, pz - z) < 0.36 ? ([px, pz] as [number, number]) : null;
         });
-        const heightOn = (d: number) => {
-          const f = Math.min(n - 1, Math.max(0, d / TRACK_STEP));
-          const i = Math.floor(f);
-          const t = f - i;
-          return smooth[i]! * (1 - t) + smooth[Math.min(n - 1, i + 1)]! * t;
-        };
-        return { line: l, path, stops: ends, schedule: trainSchedule(ends), n, ground, bridge, heightOn };
+        shared = snapped.map((v) => v !== null);
+        pts = pts.map((p, i) => snapped[i] ?? p);
+      }
+      const path = unitPath(pts);
+      return { line: r.line, pts, shared, path };
+    });
+  }, [shapes]);
+
+  /** Stations: projected onto their line; stations of both lines close together become one. */
+  const stations = useMemo(() => {
+    const raw = (shapes.ctrain as { stations?: { name: string; at: [number, number]; lines: string[] }[] } | undefined)?.stations ?? [];
+    const out: { x: number; z: number; ang: number; colours: string[]; d: Record<string, number> }[] = [];
+    for (const st of raw) {
+      const main = lines.find((l) => st.lines.includes(l.line.line) && l.line.line === 'Red') ?? lines.find((l) => st.lines.includes(l.line.line));
+      if (!main) continue;
+      const dMain = main.path.project(st.at[0] / U, st.at[1] / U);
+      const [x, z, ang] = main.path.at(dMain);
+      const near = out.find((o) => Math.hypot(o.x - x, o.z - z) < 0.5);
+      const colours = st.lines.map((n) => lines.find((l) => l.line.line === n)?.line.colour).filter((c): c is string => !!c);
+      if (near) {
+        for (const c of colours) if (!near.colours.includes(c)) near.colours.push(c);
+        continue;
+      }
+      out.push({ x, z, ang, colours, d: {} });
+    }
+    // every line stops at every station on its track (shared ones included)
+    for (const st of out) for (const l of lines) {
+      const d = l.path.project(st.x, st.z);
+      const [px, pz] = l.path.at(d);
+      if (Math.hypot(px - st.x, pz - st.z) < 0.3) st.d[l.line.line] = d;
+    }
+    return out;
+  }, [shapes, lines]);
+
+  const schedules = useMemo(
+    () =>
+      lines.map((l) => {
+        const stops = stations.map((s) => s.d[l.line.line]).filter((d): d is number => d !== undefined && d > 0.5 && d < l.path.total - 0.5).sort((a, b) => a - b);
+        return trainSchedule([0, ...stops, l.path.total]);
       }),
-    [shapes, heightAt, wetAt],
+    [lines, stations],
   );
+
+  const geos = useMemo(() => {
+    const deck: BufferGeometry[] = [];
+    const rails: BufferGeometry[] = [];
+    for (const l of lines) {
+      const skip = l.line.line === 'Red' ? undefined : l.shared;
+      deck.push(ribbon(l.pts, 0, 0.24, trackY, 0.14, skip));
+      for (const side of [-0.08, 0.08]) rails.push(ribbon(l.pts, side, 0.018, trackY + 0.035, 0.035, skip));
+    }
+    return { deck: mergeGeometries(deck)!, rails: mergeGeometries(rails)! };
+  }, [lines, trackY]);
+
   const parts = useMemo(() => {
     const out: BoxPart[] = [];
-    for (const { line, path, stops, n, ground, bridge, heightOn } of lines) {
-      for (let i = 0; i < n; i++) {
-        const d = i * TRACK_STEP;
-        const [x, z, ang] = path.at(d);
-        const y = heightOn(d) + 0.02;
-        const rot: [number, number, number] = [0, -ang, 0];
-        const [nx, nz] = [-Math.sin(ang), Math.cos(ang)];
-        const pl = TRACK_STEP + 0.08;
-        if (bridge[i]) {
-          // bridge deck with railings, a pier every few steps down into the water
-          out.push({ layer: 'solid', p: [x, y - 0.04, z], s: [pl, 0.1, 0.46], c: '#c3c7ce', r: rot });
-          for (const side of [-0.22, 0.22]) out.push({ layer: 'solid', p: [x + nx * side, y + 0.1, z + nz * side], s: [pl, 0.08, 0.025], c: '#8b929c', r: rot });
-          if (i % 4 === 0) {
-            const bottom = ground[i]! - 0.05;
-            out.push({ layer: 'solid', p: [x, (bottom + y - 0.09) / 2, z], s: [0.1, Math.max(0.05, y - 0.09 - bottom), 0.34], c: '#a9aeb6', r: rot });
-          }
-        } else {
-          // ballast down to the ground so steps never show a gap under the track
-          const base = Math.min(ground[i]!, y - 0.06);
-          out.push({ layer: 'solid', p: [x, (base + y + 0.03) / 2, z], s: [pl, y + 0.03 - base, 0.34], c: '#a39d92', r: rot });
-        }
-        for (const side of [-0.075, 0.075]) out.push({ layer: 'solid', p: [x + nx * side, y + 0.045, z + nz * side], s: [pl, 0.025, 0.03], c: '#5b6068', r: rot });
+    // piers every ~300 m down to the ground (Y-shaped: a column and a wider cap)
+    for (const l of lines) {
+      const step = 1.2;
+      for (let d = 0.6; d < l.path.total; d += step) {
+        const [x, z, ang] = l.path.at(d);
+        const k = Math.round(d / 0.12);
+        if (l.line.line !== 'Red' && l.shared[Math.min(l.shared.length - 1, k)]) continue;
+        const g = heightAt(x, z);
+        const top = trackY - 0.14;
+        if (top - g < 0.05) continue;
+        out.push({ layer: 'solid', p: [x, (g + top - 0.06) / 2, z], s: [0.12, top - 0.06 - g, 0.12], c: '#b8bcc3' });
+        out.push({ layer: 'solid', p: [x, top - 0.03, z], s: [0.14, 0.06, 0.4], c: '#aeb3bb', r: [0, -ang, 0] });
       }
-      for (const d of stops.slice(1, -1)) {
-        const [x, z, ang] = path.at(d);
-        const y = heightOn(d) + 0.02;
-        const [nx, nz] = [-Math.sin(ang), Math.cos(ang)];
-        const rot: [number, number, number] = [0, -ang, 0];
-        const [px, pz] = [x + nx * 0.3, z + nz * 0.3];
-        out.push({ layer: 'solid', p: [px, y + 0.05, pz], s: [1.5, 0.1, 0.24], c: '#e4e6ea', r: rot });
-        out.push({ layer: 'solid', p: [px, y + 0.42, pz], s: [1.3, 0.05, 0.3], c: line.colour, r: rot });
-        for (const along of [-0.55, 0.55]) out.push({ layer: 'solid', p: [px + Math.cos(ang) * along, y + 0.1, pz + Math.sin(ang) * along], s: [0.04, 0.32, 0.04], c: '#9aa1ab' });
+    }
+    // stations: an elevated platform beside the track with a curved-looking white roof and the line colours
+    for (const st of stations) {
+      const [nx, nz] = [-Math.sin(st.ang), Math.cos(st.ang)];
+      const rot: [number, number, number] = [0, -st.ang, 0];
+      for (const side of [-1, 1]) {
+        const [px, pz] = [st.x + nx * side * 0.36, st.z + nz * side * 0.36];
+        out.push({ layer: 'solid', p: [px, trackY - 0.05, pz], s: [1.4, 0.12, 0.24], c: '#e4e6ea', r: rot });
+        out.push({ layer: 'solid', p: [px, trackY + 0.36, pz], s: [1.3, 0.04, 0.3], c: '#f4f6f8', r: rot });
+        out.push({ layer: 'solid', p: [px, trackY + 0.4, pz], s: [1.1, 0.04, 0.2], c: '#eef1f4', r: rot });
+        st.colours.forEach((c, ci) => {
+          const off = side * (0.15 + ci * 0.03);
+          out.push({ layer: 'solid', p: [st.x + nx * (side * 0.36 + off), trackY + 0.33, st.z + nz * (side * 0.36 + off)], s: [1.3, 0.04, 0.03], c, r: rot });
+        });
+        for (const along of [-0.55, 0.55]) out.push({ layer: 'solid', p: [px + Math.cos(st.ang) * along, trackY + 0.16, pz + Math.sin(st.ang) * along], s: [0.04, 0.32, 0.04], c: '#9aa1ab' });
       }
     }
     return out;
-  }, [lines]);
+  }, [lines, stations, heightAt, trackY]);
+
   // three trains on the Red Line and two on the Blue, spread over the timetable
-  const trains = useMemo(() => lines.flatMap((l, li) => Array.from({ length: l.line.line === 'Red' ? 3 : 2 }, (_, n) => ({ li, offset: (l.schedule.cycle * n) / (l.line.line === 'Red' ? 3 : 2) }))), [lines]);
+  const trains = useMemo(() => lines.flatMap((l, li) => Array.from({ length: l.line.line === 'Red' ? 3 : 2 }, (_, n) => ({ li, offset: (schedules[li]!.cycle * n) / (l.line.line === 'Red' ? 3 : 2) }))), [lines, schedules]);
   const refs = useRef<(Group | null)[]>([]);
   useFrame(({ clock }) => {
     trains.forEach((tr, ti) => {
-      const { path, schedule, heightOn } = lines[tr.li]!;
-      const { d, dir } = schedule.at(clock.elapsedTime + tr.offset);
+      const { path } = lines[tr.li]!;
+      const { d, dir } = schedules[tr.li]!.at(clock.elapsedTime + tr.offset);
       for (let c = 0; c < 3; c++) {
         const g = refs.current[ti * 3 + c];
         if (!g) continue;
-        // each car follows the track on its own, so the train bends round curves
         const cd = d - dir * (c * (CAR + CAR_GAP) + CAR / 2);
         const [x, z, ang] = path.at(cd);
-        g.position.set(x, heightOn(cd) + 0.08, z);
+        g.position.set(x, trackY + 0.05, z);
         g.rotation.y = -ang;
       }
     });
   });
   return (
     <>
-      <BoxBatch parts={parts} castShadow={false} />
+      <mesh geometry={geos.deck} castShadow receiveShadow>
+        <meshStandardMaterial color="#c9ccd2" roughness={0.85} />
+      </mesh>
+      <mesh geometry={geos.rails}>
+        <meshStandardMaterial color="#5b6068" roughness={0.5} />
+      </mesh>
+      <BoxBatch parts={parts} />
       {trains.flatMap((_, ti) =>
         [0, 1, 2].map((c) => (
           <group
@@ -1423,7 +1522,7 @@ export function WorldMap3dDraft() {
               <BoxBatch parts={tower} />
             </group>
           )}
-          <Ctrain shapes={shapes} heightAt={heightAt} water={land.water} />
+          <Ctrain shapes={shapes} heightAt={heightAt} trackY={Math.max(...world.tops, ...world.landTops) + 0.35} />
           {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
           <Pins names={namesOn} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
           <CameraRig apiRef={api} onView={setView} start={startView} />
