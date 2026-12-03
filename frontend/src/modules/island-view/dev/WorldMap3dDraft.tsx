@@ -30,6 +30,7 @@ import { houseStyleFor, houseTypeFor } from '../assets/voxel/houses';
 import type { BuildingObject, ObjectOf } from '../layout';
 import { scenePalette } from '../mood';
 import { communitySteps } from '../plan/buildingTree';
+import { decodePlan, type IslandPlan } from '../plan/islandPlan';
 import { BoxBatch } from '../scene/BoxBatch';
 import { skyLook, STARS, STARS_TILE, windVector } from '../scene/sky';
 import type { IslandEnvironment } from '../types';
@@ -466,9 +467,7 @@ function decorations(shapes: Shapes, land: Land, world: World): Decor {
     const h = world.tops[k]!;
     const r = biggest(c.rings);
     if (s) {
-      const [level] = s;
-      // a few street trees, to the town's scale (the island models are the houses and places)
-      pointsInRing(r, 6 + level * 4, k * 29 + 5).forEach(([x, z], i) => (i % 3 ? tree(x, z, h, i, 0.55) : pine(x, z, h, i, 0.55)));
+      // lived-in communities take the island's own trees (buildTowns)
     } else {
       pointsInRing(r, 2, k * 7 + 3).forEach(([x, z], i) => tree(x, z, h, k + i, 0.8));
     }
@@ -621,10 +620,13 @@ function builtSteps(code: string, persona: string | null, level: number): { key:
  * asset keys): their built places in the middle, houses around them, shrunk to the map's scale.
  * `simple` is a light version (one coloured block per building) for when the map is zoomed out.
  */
-function buildTowns(shapes: Shapes, world: World, personas: Record<string, string | null>, snow: boolean, lightsOn: boolean) {
+function buildTowns(shapes: Shapes, world: World, plans: Record<string, IslandPlan>, snow: boolean, lightsOn: boolean) {
+  const personas: Record<string, string | null> = Object.fromEntries(Object.entries(plans).map(([c, pl]) => [c, pl.persona]));
   const palette = scenePalette(snow);
   const detail: BoxPart[] = [];
   const simple: BoxPart[] = [];
+  /** island trees to draw with the map's shared tree shapes: x, y, z, tile size */
+  const treeAt: [number, number, number, number][] = [];
   const put = (parts: BoxPart[], x: number, y: number, z: number, w: number, d: number, colour: string) => {
     for (const b of parts) detail.push({ ...b, p: [x + b.p[0] * TILE, y + b.p[1] * TILE, z + b.p[2] * TILE], s: [b.s[0] * TILE, b.s[1] * TILE, b.s[2] * TILE] });
     const top = Math.max(...parts.map((b) => b.p[1] + b.s[1] / 2)) * TILE;
@@ -635,6 +637,58 @@ function buildTowns(shapes: Shapes, world: World, personas: Record<string, strin
     if (!st) return;
     const [level, residents] = st;
     const y = world.tops[k]!;
+    const plan = plans[c.code];
+    if (plan) {
+      // the island's own layout, laid over the community: the plan's tiles are the community's
+      // shape scaled (x east, z south), so its bounds map onto the community's bounds
+      let tx0 = Infinity, tz0 = Infinity, tx1 = -Infinity, tz1 = -Infinity;
+      for (const t of plan.tiles) {
+        tx0 = Math.min(tx0, t.x);
+        tz0 = Math.min(tz0, t.z);
+        tx1 = Math.max(tx1, t.x + 1);
+        tz1 = Math.max(tz1, t.z + 1);
+      }
+      let mx0 = Infinity, mz0 = Infinity, mx1 = -Infinity, mz1 = -Infinity;
+      for (const r of c.rings) {
+        const [a, b, e, f] = bounds(r);
+        mx0 = Math.min(mx0, a / U);
+        mz0 = Math.min(mz0, b / U);
+        mx1 = Math.max(mx1, e / U);
+        mz1 = Math.max(mz1, f / U);
+      }
+      const sx = (mx1 - mx0) / (tx1 - tx0), sz = (mz1 - mz0) / (tz1 - tz0);
+      const sc = (sx + sz) / 2;
+      const at = (tx: number, tz: number): [number, number] => [mx0 + (tx - tx0) * sx, mz0 + (tz - tz0) * sz];
+      const putScaled = (parts: BoxPart[], x: number, z: number, w: number, d: number, colour: string) => {
+        for (const b of parts) detail.push({ ...b, p: [x + b.p[0] * sc, y + b.p[1] * sc, z + b.p[2] * sc], s: [b.s[0] * sc, b.s[1] * sc, b.s[2] * sc] });
+        const top = Math.max(...parts.map((b) => b.p[1] + b.s[1] / 2)) * sc;
+        simple.push(box('solid', x, y, z, w * sc * 0.85, Math.max(0.04, top), d * sc * 0.85, colour));
+      };
+      const built = builtSteps(c.code, plan.persona, level);
+      built.forEach((it, n) => {
+        const lot = plan.lots[it.key];
+        if (!lot) return;
+        const [x, z] = at(lot.x + lot.w / 2, lot.z + lot.d / 2);
+        const item = { assetKey: `building.${it.key}`, buildingKey: it.key, id: it.key, x: 0, z: 0, stage: 0, w: lot.w, d: lot.d, facing: lot.face ?? 0, variant: (k + n) % 4, title: '', level: 1, next: null, upgrade: null, persona: plan.persona } as unknown as BuildingObject;
+        putScaled(building(item, { palette, snow }), x, z, lot.w, lot.d, '#e8e2d6');
+      });
+      // houses on the plan's own house lots, as many as the community has grown
+      const style = houseStyleFor(c.code);
+      const homes = Math.min(plan.houses.length, 8 + residents * 4);
+      for (let h = 0; h < homes; h++) {
+        const t = plan.houses[h]!;
+        const [x, z] = at(t.x + 0.5, t.z + 0.5);
+        const item = { houseType: houseTypeFor(style, k * 97 + h), colorIndex: (k + h) % 6, facing: (k + h) % 4 } as unknown as ObjectOf<'house'>;
+        putScaled(house(item), x, z, 1, 1, ROOFS[(k + h) % ROOFS.length]!);
+      }
+      // the island's trees
+      for (const t of plan.trees) {
+        const [x, z] = at(t.x + 0.5, t.z + 0.5);
+        if (onWater(x * U, z * U, 10)) continue;
+        treeAt.push([x, y, z, sc]);
+      }
+      return;
+    }
     const ring = c.rings.reduce((a, b) => (ringArea(b) > ringArea(a) ? b : a));
     // candidate spots on a 40 m grid, nearest the community's middle first, inside it and dry
     const [lx, lz] = [c.label[0] / U, c.label[1] / U];
@@ -676,7 +730,7 @@ function buildTowns(shapes: Shapes, world: World, personas: Record<string, strin
       put(house(item), at[0], y, at[1], 1, 1, ROOFS[(k + h) % ROOFS.length]!);
     }
   });
-  return { detail: withLights(withSnow(detail, snow), lightsOn), simple };
+  return { detail: withLights(withSnow(detail, snow), lightsOn), simple, treeAt };
 }
 
 /** Nose Hill: a big terraced hill on its park, in the season's grass colours (green, golden, brown or snowy). */
@@ -1598,7 +1652,7 @@ export function WorldMap3dDraft() {
   const [extra, setExtra] = useState<Extra | null>(null);
   const [land, setLand] = useState<Land | null>(null);
   const [sections, setSections] = useState<{ kind: string; points: number[] }[]>([]);
-  const [personas, setPersonas] = useState<Record<string, string | null>>({});
+  const [plans, setPlans] = useState<Record<string, IslandPlan>>({});
   const [picked, setPicked] = useState<{ name: string; detail: string } | null>(null);
   const [pickedK, setPickedK] = useState<number | null>(null);
   const [namesOn, setNamesOn] = useState(true);
@@ -1606,7 +1660,7 @@ export function WorldMap3dDraft() {
     void fetch('/worldmap/calgary.json').then((r) => r.json()).then(setShapes);
     void fetch('/worldmap/water.json').then((r) => r.json()).then(setExtra);
     void fetch('/worldmap/land.json').then((r) => r.json()).then(setLand);
-    void Promise.all(Object.keys(LIVED).map((code) => fetch(`/islands/${code}.json`).then((r) => r.json()).then((d: { persona?: string | null }) => [code, d.persona ?? null] as const).catch(() => [code, null] as const))).then((rows) => setPersonas(Object.fromEntries(rows)));
+    void Promise.all(Object.keys(LIVED).map((code) => fetch(`/islands/${code}.json`).then((r) => r.json()).then((d: unknown) => [code, decodePlan(d)] as const).catch(() => null))).then((rows) => setPlans(Object.fromEntries(rows.filter((r): r is readonly [string, IslandPlan] => r !== null))));
     void fetch('/worldmap/ctrain_sections.json').then((r) => r.json()).then((d: { sections: { kind: string; points: number[] }[] }) => setSections(d.sections));
   }, []);
   // weather: Calgary's live weather and sun, or a preview picked with the buttons (draft)
@@ -1629,7 +1683,16 @@ export function WorldMap3dDraft() {
   const wind = useMemo(() => windVector(env), [env]);
   const world = useMemo(() => (shapes && land ? buildWorld(shapes, land, pal) : null), [shapes, land, pal]);
   const decor = useMemo(() => (shapes && land && extra && world ? decorations(shapes, land, world) : null), [shapes, land, extra, world]);
-  const towns = useMemo(() => (shapes && world && decor ? buildTowns(shapes, world, personas, pal.snow, look.lightsOn) : null), [shapes, world, decor, personas, pal.snow, look.lightsOn]);
+  const townTreesFrom = (t: { treeAt: [number, number, number, number][] } | null) => {
+    if (!t) return null;
+    const trunks: Item[] = [], crowns: Item[] = [];
+    t.treeAt.forEach(([x, y, z, sc], i) => {
+      trunks.push({ p: [x, y, z], s: [0.08 * sc, 0.3 * sc, 0.08 * sc], c: '#8b6a4b' });
+      crowns.push({ p: [x, y + 0.5 * sc, z], s: [0.32 * sc, 0.34 * sc, 0.32 * sc], c: pal.crowns[i % pal.crowns.length]!, r: i });
+    });
+    return { trunks, crowns };
+  };
+  const towns = useMemo(() => (shapes && world && decor ? buildTowns(shapes, world, plans, pal.snow, look.lightsOn) : null), [shapes, world, decor, plans, pal.snow, look.lightsOn]);
   void pal;
   const heightAt = useMemo(
     () => (x: number, z: number) => {
@@ -1647,6 +1710,7 @@ export function WorldMap3dDraft() {
   const sz = mine ? mine.label[1] / U : 80;
   const [view, setView] = useState<View>({ zoom: 13, x: 0, z: 0 });
   const api = useRef<CameraApi | null>(null);
+  const townTrees = useMemo(() => townTreesFrom(towns), [towns, pal]); // eslint-disable-line react-hooks/exhaustive-deps
   // the island models when zoomed in; light blocks when the whole city is in view
   const showDetail = view.zoom > 7;
   const startView = useMemo(() => ({ x: sx, z: sz, zoom: W / 30 }), [sx, sz, W]);
@@ -1714,6 +1778,12 @@ export function WorldMap3dDraft() {
           {look.lightsOn && <BoxBatch parts={decor.lights} castShadow={false} receiveShadow={false} />}
           <Instances geometry={GEO.trunk} items={decor.trunks} />
           <Instances geometry={GEO.crown} items={decor.crowns} />
+          {townTrees && (
+            <>
+              <Instances geometry={GEO.trunk} items={townTrees.trunks} />
+              <Instances geometry={GEO.crown} items={townTrees.crowns} />
+            </>
+          )}
           <Instances geometry={GEO.pine} items={decor.pines} />
           <Instances geometry={GEO.cube} items={decor.walls} />
           <Instances geometry={GEO.roof} items={decor.roofs} />
