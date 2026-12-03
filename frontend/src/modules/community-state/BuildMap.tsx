@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
+import { ProgressBar } from '../common';
 import { projectIcon, type ServerCommunityState } from '../daily-actions';
 import { InviteChip } from './InviteChip';
 import {
@@ -25,6 +26,8 @@ interface Props {
   community: ServerCommunityState['community'];
   streakDays: number;
   buildings: ServerBuilding[];
+  /** Today's helps per building key as a share of the required (lighter part of the rings and bars). */
+  today?: Record<string, number>;
   onClose: () => void;
   /** Opens the invite where more neighbours are needed (residents only). */
   onInvite?: () => void;
@@ -39,8 +42,8 @@ interface Props {
  * the root, three lanes read top to bottom and bands for the neighbours that open steps.
  * Read-only: every state comes from the server.
  */
-export function BuildMap({ community, streakDays, buildings, onClose, onInvite, onHelp, onSeeOnIsland }: Props) {
-  const tree = buildSkillTree(buildings, community.residents);
+export function BuildMap({ community, streakDays, buildings, today, onClose, onInvite, onHelp, onSeeOnIsland }: Props) {
+  const tree = buildSkillTree(buildings, community.residents, today);
   const [selected, setSelected] = useState<TreeNode | null>(null);
   const titleOf = (key: string) => buildings.find((b) => b.key === key)?.name ?? key;
   const next = nextBandPlaces(tree);
@@ -231,7 +234,7 @@ function Node({ n, onTap }: { n: TreeNode; onTap: (n: TreeNode) => void }) {
     <button type="button" onClick={() => onTap(n)} className="relative flex w-full flex-col items-center px-0.5 active:scale-95" aria-label={`${n.title}: ${STATE_TEXT[n.state]}`} data-state={n.state}>
       <span className={`relative flex items-center justify-center rounded-full p-1 ${ring}`}>
         <Picture n={n} size={size} />
-        {n.state === 'building' && <ProgressRing progress={n.progress} size={size + 8} />}
+        {n.state === 'building' && <ProgressRing progress={n.progress} today={n.today} size={size + 8} />}
         <span className="absolute -right-1 -top-1 text-sm" aria-hidden>
           {STATE_BADGE[n.state]}
         </span>
@@ -254,13 +257,19 @@ function Node({ n, onTap }: { n: TreeNode; onTap: (n: TreeNode) => void }) {
   );
 }
 
-function ProgressRing({ progress, size }: { progress: number; size: number }) {
+function ProgressRing({ progress, today, size }: { progress: number; today: number; size: number }) {
   const r = size / 2 - 2;
   const c = 2 * Math.PI * r;
+  const done = Math.min(1, Math.max(0, progress));
+  const extra = Math.min(Math.max(0, today), 1 - done);
   return (
     <svg className="absolute -rotate-90" width={size} height={size} aria-hidden viewBox={`0 0 ${size} ${size}`}>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#fde68a" strokeWidth="4" />
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#f59e0b" strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, Math.max(0, progress)))} />
+      {extra > 0 && (
+        // today's helps: a lighter arc after the applied progress (v1.60 §7.6)
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#fbbf24" strokeOpacity={0.55} strokeWidth="4" strokeDasharray={`${c * extra} ${c}`} strokeDashoffset={-c * done} data-testid="today-ring" />
+      )}
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#f59e0b" strokeWidth="4" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - done)} />
     </svg>
   );
 }
@@ -299,6 +308,7 @@ function NodeDetail({
             <p className="text-xs text-slate-500">
               {STATE_BADGE[n.state]} {STATE_TEXT[n.state]}
               {n.state === 'building' && ` · ${Math.round(n.progress * 100)}%`}
+              {n.state === 'building' && n.today > 0 && (n.progress + n.today >= 0.999 ? ' · ☀️ ready tomorrow' : ` · +${Math.round(n.today * 100)}% today`)}
             </p>
             {where && !n.secret && !n.group && <p className="mt-0.5 text-xs text-slate-500">{n.landmark ? 'A landmark' : 'A place'} {where}</p>}
             {n.secret && <p className="mt-0.5 text-xs text-slate-500">Revealed when it is ready to build.</p>}
@@ -313,9 +323,7 @@ function NodeDetail({
           </button>
         </div>
         {n.state === 'building' && (
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-amber-400" style={{ width: `${Math.round(n.progress * 100)}%` }} />
-          </div>
+          <ProgressBar progress={n.progress} today={n.today} tone="amber" className="mt-3 h-2" />
         )}
         {n.state === 'ready' && <p className="mt-3 text-xs text-emerald-700">Starts when one of the 3 constructions finishes.</p>}
         {lines.length > 0 && (

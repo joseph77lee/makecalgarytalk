@@ -7,9 +7,10 @@ const MAX_LAND_STAGE = BUILDING_TREE.landTiers.length - 1;
  * Server community state → what the island draws. The server owns the building tree:
  * every status, level, progress and land stage comes from it unchanged (the client never
  * decides what is unlocked). `actedToday`: I helped today (my window lights up at once, before
- * the next snapshot).
+ * the next snapshot). `today`: today's helps per building key as a share of the required
+ * (`todayShares`), drawn lighter on the bars (v1.60 §7.6).
  */
-export function toViewState(s: ServerCommunityState, actedToday = false): CommunityViewState {
+export function toViewState(s: ServerCommunityState, actedToday = false, today: Record<string, number> = {}): CommunityViewState {
   const mySlot = s.me?.house_slot ?? null;
   // A player still in the Welcome sign tutorial sees the sign as a construction site of their own
   // 3 helps, even when it already stands for everyone else (v1.55 §7.6d), and the island as it is
@@ -22,7 +23,7 @@ export function toViewState(s: ServerCommunityState, actedToday = false): Commun
       ? { status: 'building' as const, level: 1, progress: tutorial.progress / tutorial.required }
       : tutorial
         ? { status: 'locked' as const, level: 1, progress: 0 }
-        : { status: b.status, level: b.level, progress: b.progress }),
+        : { status: b.status, level: b.level, progress: b.progress, today: b.status === 'building' ? (today[b.key] ?? 0) : 0 }),
     title: b.name,
     remaining: b.remaining && { residents: b.remaining.residents, streakDays: b.remaining.streak_days, landResidents: b.remaining.land_residents, requires: b.remaining.requires },
   }));

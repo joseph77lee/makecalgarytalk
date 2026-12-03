@@ -55,20 +55,21 @@ export function useIslandCtx(): IslandCtx {
 /**
  * Short-lived scene effects. Read with getState() inside useFrame (no re-render).
  * celebrateUntil: performance.now() timestamp until which villagers cheer.
+ * confettiAt: performance.now() timestamp when the latest petal confetti shower started (0 = none).
  */
-export const useSceneFx = create<{ celebrateUntil: number; bloomUntil: number }>(() => ({ celebrateUntil: 0, bloomUntil: 0 }));
+export const useSceneFx = create<{ celebrateUntil: number; confettiAt: number }>(() => ({ celebrateUntil: 0, confettiAt: 0 }));
 
 /** Make the mini villagers cheer for `ms` (e.g. after an action). */
 export function celebrateIsland(ms = 1500): void {
   useSceneFx.setState({ celebrateUntil: performance.now() + ms });
 }
 
-/** A new building (requirement.md v1.41 §7.4, §12.2): villagers cheer and flowers bloom for `ms`. */
+/** A new building (requirement.md v1.60 §7.6): villagers cheer for `ms` and petal confetti falls. */
 export function celebrateNewBuilding(ms = 7000): void {
   playSound('celebrate-built');
   playSound('crowd-cheer', { delay: 0.6 });
-  const until = performance.now() + ms;
-  useSceneFx.setState({ celebrateUntil: until, bloomUntil: until });
+  const now = performance.now();
+  useSceneFx.setState({ celebrateUntil: now + ms, confettiAt: now });
 }
 
 // Tapping a villager or an animal makes it hop (requirement.md v1.44 §10.5). Read in useFrame.

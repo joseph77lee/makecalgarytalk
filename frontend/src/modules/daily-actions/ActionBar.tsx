@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatCountdown, msUntil, useNow } from '../common';
+import { ProgressBar, formatCountdown, msUntil, useNow } from '../common';
 import { energyShown } from './actionQueue';
 import { useDailyActions } from './liveStore';
 import { helpState } from './helpRule';
@@ -13,6 +13,7 @@ import { projectIcon } from './projectIcons';
 export function ActionBar({ highlightKey = null }: { highlightKey?: string | null } = {}) {
   const server = useDailyActions((s) => s.server);
   const queue = useDailyActions((s) => s.queue);
+  const shares = useDailyActions((s) => s.todayShares);
   const act = useDailyActions((s) => s.act);
   const actTutorial = useDailyActions((s) => s.actTutorial);
   const now = useNow(30_000);
@@ -94,8 +95,9 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
           {server.projects.map((p, i) => {
             const mine = queue.today[p.id] ?? 0;
             const waiting = queue.pending.filter((x) => x.projectId === p.id).length;
-            const pct = Math.round((Math.min(p.progress, p.required) / p.required) * 100);
-            const state = helpState(server, { ...p, today: Math.max(p.today ?? 0, mine + waiting) });
+            const share = shares[p.building_key] ?? 0;
+            // today's helps from everyone (lighter part of the bar, v1.60 §7.6)
+            const state = helpState(server, { ...p, today: Math.max(p.today ?? 0, mine + waiting, Math.round(share * p.required)) });
             const off = energy === 0 || state !== 'open';
             return (
               <button
@@ -112,9 +114,7 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
                   <span aria-hidden>{projectIcon(p.building_key)}</span>
                   <span className="truncate">{p.title}</span>
                 </span>
-                <span className="h-1.5 overflow-hidden rounded-full bg-slate-200">
-                  <span className="block h-full rounded-full bg-emerald-400 transition-[width] duration-700" style={{ width: `${pct}%` }} />
-                </span>
+                <ProgressBar progress={Math.min(p.progress, p.required) / p.required} today={share} />
                 <span className="flex items-center justify-between gap-1 text-[10px] text-slate-500">
                   {state === 'done_today' ? (
                     <span className="font-semibold text-emerald-700">✓ Done for today ☀️</span>
@@ -124,7 +124,7 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
                     <span>🔗 Link account</span>
                   ) : (
                     <span>
-                      {p.progress}/{p.required}
+                      {Math.min(p.required, p.progress + Math.round(share * p.required))}/{p.required}
                     </span>
                   )}
                   {state === 'open' && mine + waiting > 0 && (
@@ -150,7 +150,7 @@ export function ActionBar({ highlightKey = null }: { highlightKey?: string | nul
             </div>
           )}
         </div>
-        <p className="mt-1.5 px-1 text-center text-[10px] text-slate-400">Today's help shows in the community tomorrow ☀️</p>
+        <p className="mt-1.5 px-1 text-center text-[10px] text-slate-400">Striped = today's help, built in tomorrow ☀️</p>
       </div>
     </div>
   );

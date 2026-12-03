@@ -172,6 +172,7 @@ function LiveApp() {
   // Welcome sign tutorial on the action bar; its end is celebrated below.
   const inTutorial = !!server?.me?.member && !!server.me.tutorial_project;
   const tutorialDone = useDailyActions((s) => s.tutorialDone);
+  const todayShares = useDailyActions((s) => s.todayShares);
   const [bannerGone, setBannerGone] = useState<number | null>(null);
   // Neighbours had already settled here during my tutorial (their Welcome sign stands): the banner
   // tells me I am joining them when my sign rises and their places appear.
@@ -358,6 +359,7 @@ function LiveApp() {
               community={server.community}
               streakDays={server.streak.days}
               buildings={server.buildings}
+              today={todayShares}
               onClose={() => {
                 playSound('ui-close');
                 setMapOpen(false);

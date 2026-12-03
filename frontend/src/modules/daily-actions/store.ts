@@ -21,6 +21,7 @@ import {
 } from './actionQueue';
 import { api, type CommunityListItem, type ServerCommunityState } from './api';
 import { toViewState } from './toViewState';
+import { todayShares } from './todayHelp';
 
 /** `no-community`: the player has no community yet (Residency finds it) and is not looking around. */
 export type SessionStatus = 'loading' | 'no-config' | 'signed-out' | 'no-community' | 'ready' | 'error';
@@ -58,6 +59,8 @@ export interface DailyActionsState {
   view: CommunityViewState | null;
   plan: IslandPlan | null;
   queue: QueueState | null;
+  /** Today's helps per building key as a share of the required (v1.60 §7.6), for the bars. */
+  todayShares: Record<string, number>;
   toast: { id: number; text: string } | null;
   init: () => Promise<void>;
   /** Reloads where the player plays (after a residency change). */
@@ -139,8 +142,17 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
   };
 
   return create<DailyActionsState>((set, get) => {
+    // My confirmed helps per project when the state was loaded (already in the server's `today`).
+    let mineAtLoad: Record<string, number> = {};
+    /** The view and today's shares for this server state and queue (my new helps show at once). */
+    const derive = (server: ServerCommunityState, queue: QueueState | null, actedToday: boolean) => {
+      const shares = todayShares(server, queue, mineAtLoad);
+      return { todayShares: shares, view: toViewState(server, actedToday, shares) };
+    };
     const setQueue = (q: QueueState) => {
-      set({ queue: q });
+      const { server } = get();
+      const actedToday = Object.values(q.today).some((n) => n > 0) || q.pending.length > 0;
+      set(server ? { queue: q, ...derive(server, q, actedToday) } : { queue: q });
       savePending(q);
     };
 
@@ -165,7 +177,8 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
         for (const p of loadPending()) queue = { ...queue, pending: [...queue.pending, { ...p, sending: false }] };
       }
       const actedToday = Object.values(queue.today).some((n) => n > 0);
-      set({ server, plan, view: toViewState(server, actedToday), queue, status: 'ready', error: null });
+      mineAtLoad = { ...queue.today };
+      set({ server, plan, queue, status: 'ready', error: null, ...derive(server, queue, actedToday) });
       scheduleDayRefresh(server.next_day_start);
       if (queue.pending.length > 0) void get().flush();
     };
@@ -179,6 +192,7 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
       view: null,
       plan: null,
       queue: null,
+      todayShares: {},
       toast: null,
       tutorialDone: null,
 
@@ -282,7 +296,7 @@ export function createDailyActionsStore(deps: DailyActionsDeps) {
           const s = get().server;
           if (!s?.me?.tutorial_project) return;
           const next = { ...s, me: { ...s.me, tutorial_project: { ...s.me.tutorial_project, progress } } };
-          set({ server: next, view: toViewState(next, true) });
+          set({ server: next, ...derive(next, get().queue, true) });
         };
         step(t.progress + 1);
         const site = (plan && view && deps.siteTile(plan, view, t.building_key)) || { x: 0, z: 0 };

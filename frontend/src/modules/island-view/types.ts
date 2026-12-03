@@ -72,6 +72,8 @@ export interface BuildingView {
   level: number;
   /** 0..1 while building (progress applied by the server, shows the next day). */
   progress: number;
+  /** Today's helps as a share of the required (0..1), drawn lighter after `progress` (v1.60 §7.6). */
+  today?: number;
   /** Display name (unknown buildings need one). */
   title: string;
   /** What is still missing while locked; null when unknown (shown without conditions). */
