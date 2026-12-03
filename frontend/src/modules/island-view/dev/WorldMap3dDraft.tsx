@@ -1430,47 +1430,6 @@ function CameraRig({ apiRef, onView, start }: { apiRef: React.RefObject<CameraAp
   return null;
 }
 
-/** Minimap: the city, lived-in communities, mine, and where the view is; tap to go there. */
-function Minimap({ shapes, land, view, onGo }: { shapes: Shapes; land: Land; view: View; onGo: (x: number, z: number) => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const W = 86;
-  const H = Math.round((W * shapes.height) / shapes.width);
-  useEffect(() => {
-    const ctx = ref.current?.getContext('2d');
-    if (!ctx) return;
-    const s = W / shapes.width;
-    ctx.clearRect(0, 0, W, H);
-    const fill = (r: number[], colour: string) => {
-      ctx.fillStyle = colour;
-      ctx.beginPath();
-      ctx.moveTo(r[0]! * s, r[1]! * s);
-      for (let i = 2; i < r.length; i += 2) ctx.lineTo(r[i]! * s, r[i + 1]! * s);
-      ctx.closePath();
-      ctx.fill();
-    };
-    for (const l of land.land) for (const r of l.rings) fill(r, l.kind === 'park' ? '#8fcb72' : l.kind === 'airport' ? '#b9c1b5' : '#cfe3b0');
-    for (const c of shapes.communities) for (const r of c.rings) fill(r, c.code === MINE ? '#f97316' : LIVED[c.code] ? '#6fbf4f' : '#eadcb0');
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(view.x * U * s, view.z * U * s, 5, 0, Math.PI * 2);
-    ctx.stroke();
-  }, [shapes, land, view, H]);
-  return (
-    <canvas
-      ref={ref}
-      width={W}
-      height={H}
-      onClick={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        onGo(((e.clientX - r.left) / r.width) * (shapes.width / U), ((e.clientY - r.top) / r.height) * (shapes.height / U));
-      }}
-      className="rounded-xl bg-white/80 p-1 shadow-md"
-      style={{ width: W + 8, height: H + 8 }}
-    />
-  );
-}
-
 function Fps() {
   const acc = useRef({ n: 0, t: 0 });
   useFrame((_, dt) => {
@@ -1848,11 +1807,6 @@ export function WorldMap3dDraft() {
           🏠
         </button>
       </div>
-      {shapes && land && (
-        <div className="absolute bottom-28 right-3">
-          <Minimap shapes={shapes} land={land} view={view} onGo={(x, z) => api.current?.goTo(x, z)} />
-        </div>
-      )}
       <div className="absolute inset-x-3 bottom-3 rounded-3xl bg-white/95 p-3 shadow-lg">
         {picked ? (
           <>
