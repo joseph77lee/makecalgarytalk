@@ -476,6 +476,24 @@ describe('the Welcome sign tutorial (v1.55 §7.6d)', () => {
     expect(v.buildings.find((b) => b.key === 'welcome-sign')).toMatchObject({ status: 'building', progress: 1 / 3 });
   });
 
+  it('shows the island as before a Welcome sign: nothing after it drawn, nobody\'s helps replayed', () => {
+    const settled = serverState({
+      buildings: [
+        { ...serverState().buildings[0], key: 'welcome-sign', name: 'Welcome sign', status: 'built', progress: 1 },
+        { ...serverState().buildings[0], key: 'real.splash-park@VAR', name: 'Splash park', status: 'building', progress: 0.4 },
+      ],
+      today_actions: [{ nickname: 'Frosty Beaver 55', building_key: 'touch.bus-stop@VAR', title: 'Bus stop' }],
+      me: tutorialState(0).me,
+    });
+    const v = toViewState(settled);
+    expect(v.buildings.find((b) => b.key === 'real.splash-park@VAR')?.status).toBe('locked');
+    expect(v.replay).toEqual([]);
+    // once the tutorial is done, the real island
+    const after = toViewState({ ...settled, me: { ...settled.me!, tutorial_project: null } });
+    expect(after.buildings.find((b) => b.key === 'real.splash-park@VAR')?.status).toBe('building');
+    expect(after.replay).toHaveLength(1);
+  });
+
   it('a tutorial help is shown at once, sent alone and uses no daily energy', async () => {
     const sent: unknown[] = [];
     const t = setup({ state: tutorialState(0), submit: async (a) => (sent.push(a), { ...result(3, (a as { id: string }[]).map((x) => ({ id: x.id, status: 'accepted' as const }))), tutorial_left: 2 }) });

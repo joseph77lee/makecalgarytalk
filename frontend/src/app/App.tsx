@@ -173,6 +173,11 @@ function LiveApp() {
   const inTutorial = !!server?.me?.member && !!server.me.tutorial_project;
   const tutorialDone = useDailyActions((s) => s.tutorialDone);
   const [bannerGone, setBannerGone] = useState<number | null>(null);
+  // Neighbours had already settled here during my tutorial (their Welcome sign stands): the banner
+  // tells me I am joining them when my sign rises and their places appear.
+  const othersHere = inTutorial && !!server?.buildings.some((b) => b.key === 'welcome-sign' && b.status === 'built');
+  const [joinedNeighbours, setJoinedNeighbours] = useState(false);
+  if (othersHere && !joinedNeighbours) setJoinedNeighbours(true);
   const [attendanceOpen, setAttendanceOpen] = useState(false);
   const builtBanner = tutorialDone !== null && bannerGone !== tutorialDone;
   useEffect(() => {
@@ -312,7 +317,7 @@ function LiveApp() {
               {builtBanner && (
                 <div role="status" className="pointer-events-none absolute inset-x-0 top-28 z-40 flex justify-center px-4">
                   <p className="rounded-3xl bg-white/95 px-5 py-3 text-center text-sm font-semibold text-slate-800 shadow-lg">
-                    🎉 You built it! Now help build your neighbourhood.
+                    🎉 You built it! {joinedNeighbours ? 'Your neighbours are already building here: join them!' : 'Now help build your neighbourhood.'}
                     <span className="mt-1 block text-xs font-normal text-slate-600">From tomorrow, tap your Welcome sign once a day to check in.</span>
                   </p>
                 </div>
