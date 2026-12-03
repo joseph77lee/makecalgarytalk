@@ -708,7 +708,20 @@ function trainSchedule(stops: number[]) {
 }
 
 /** CTrain: ballast and rails, platforms with canopies in the line colour, and three-car trains that stop at every station. */
-function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z: number) => number }) {
+/** Sample spacing of a track's height profile (units). */
+const TRACK_STEP = 0.2;
+
+/**
+ * CTrain: ballast and rails laid along the line in short overlapping pieces (no gaps at corners),
+ * on a smoothed height profile that ramps over steps between pieces of land instead of breaking,
+ * bridges with railings and piers where the line crosses water, platforms with canopies in the
+ * line colour, and three-car trains that stop at every station and ride the same profile.
+ */
+function Ctrain({ shapes, heightAt, water }: { shapes: Shapes; heightAt: (x: number, z: number) => number; water: { ring: number[] }[] }) {
+  const wetAt = useMemo(() => {
+    const pieces = water.map((w) => ({ ring: w.ring, b: bounds(w.ring) }));
+    return (x: number, y: number) => pieces.some(({ ring, b }) => x > b[0] && x < b[2] && y > b[1] && y < b[3] && inRing(ring, x, y));
+  }, [water]);
   const lines = useMemo(
     () =>
       (shapes.ctrain?.lines ?? []).map((l) => {
@@ -718,33 +731,69 @@ function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z:
           .map((st) => path.project(st.at[0] / U, st.at[1] / U))
           .sort((a, b) => a - b) ?? [];
         const ends = [0, ...stops.filter((d) => d > 0.5 && d < path.total - 0.5), path.total];
-        return { line: l, path, stops: ends, schedule: trainSchedule(ends) };
+        // height profile: the highest ground nearby, then smoothed into ramps; lifted over water
+        const n = Math.ceil(path.total / TRACK_STEP) + 1;
+        const ground: number[] = [], wet: boolean[] = [];
+        for (let i = 0; i < n; i++) {
+          const [x, z] = path.at(i * TRACK_STEP);
+          ground.push(heightAt(x, z));
+          wet.push(wetAt(x * U, z * U));
+        }
+        const win = (arr: number[], i: number, r: number, f: (a: number, b: number) => number) => {
+          let v = arr[i]!;
+          for (let k = Math.max(0, i - r); k <= Math.min(n - 1, i + r); k++) v = f(v, arr[k]!);
+          return v;
+        };
+        const high = ground.map((_, i) => win(ground, i, 5, Math.max));
+        const bridge = wet.map((_, i) => wet.slice(Math.max(0, i - 2), i + 3).some(Boolean));
+        const lift = bridge.map((b) => (b ? 0.18 : 0));
+        const raw = high.map((h, i) => h + lift[i]!);
+        const smooth = raw.map((_, i) => {
+          let sum = 0, cnt = 0;
+          for (let k = Math.max(0, i - 4); k <= Math.min(n - 1, i + 4); k++) {
+            sum += raw[k]!;
+            cnt++;
+          }
+          return Math.max(sum / cnt, ground[i]! + (bridge[i] ? 0.12 : 0));
+        });
+        const heightOn = (d: number) => {
+          const f = Math.min(n - 1, Math.max(0, d / TRACK_STEP));
+          const i = Math.floor(f);
+          const t = f - i;
+          return smooth[i]! * (1 - t) + smooth[Math.min(n - 1, i + 1)]! * t;
+        };
+        return { line: l, path, stops: ends, schedule: trainSchedule(ends), n, ground, bridge, heightOn };
       }),
-    [shapes],
+    [shapes, heightAt, wetAt],
   );
   const parts = useMemo(() => {
     const out: BoxPart[] = [];
-    for (const { line, path, stops } of lines) {
-      for (let i = 2; i < line.points.length; i += 2) {
-        const [ax, az, bx, bz] = [line.points[i - 2]! / U, line.points[i - 1]! / U, line.points[i]! / U, line.points[i + 1]! / U];
-        const len = Math.hypot(bx - ax, bz - az);
-        const ang = Math.atan2(bz - az, bx - ax);
+    for (const { line, path, stops, n, ground, bridge, heightOn } of lines) {
+      for (let i = 0; i < n; i++) {
+        const d = i * TRACK_STEP;
+        const [x, z, ang] = path.at(d);
+        const y = heightOn(d) + 0.02;
         const rot: [number, number, number] = [0, -ang, 0];
         const [nx, nz] = [-Math.sin(ang), Math.cos(ang)];
-        // short pieces, each on the ground where it lies, overlapping a little: no gaps at steps
-        const n = Math.max(1, Math.ceil(len / 0.35));
-        for (let k = 0; k < n; k++) {
-          const f = (k + 0.5) / n;
-          const [mx, mz] = [ax + (bx - ax) * f, az + (bz - az) * f];
-          const y = heightAt(mx, mz) + 0.02;
-          const pl = len / n + 0.06;
-          out.push({ layer: 'solid', p: [mx, y, mz], s: [pl, 0.06, 0.34], c: '#a39d92', r: rot });
-          for (const side of [-0.075, 0.075]) out.push({ layer: 'solid', p: [mx + nx * side, y + 0.045, mz + nz * side], s: [pl, 0.025, 0.03], c: '#5b6068', r: rot });
+        const pl = TRACK_STEP + 0.08;
+        if (bridge[i]) {
+          // bridge deck with railings, a pier every few steps down into the water
+          out.push({ layer: 'solid', p: [x, y - 0.04, z], s: [pl, 0.1, 0.46], c: '#c3c7ce', r: rot });
+          for (const side of [-0.22, 0.22]) out.push({ layer: 'solid', p: [x + nx * side, y + 0.1, z + nz * side], s: [pl, 0.08, 0.025], c: '#8b929c', r: rot });
+          if (i % 4 === 0) {
+            const bottom = ground[i]! - 0.05;
+            out.push({ layer: 'solid', p: [x, (bottom + y - 0.09) / 2, z], s: [0.1, Math.max(0.05, y - 0.09 - bottom), 0.34], c: '#a9aeb6', r: rot });
+          }
+        } else {
+          // ballast down to the ground so steps never show a gap under the track
+          const base = Math.min(ground[i]!, y - 0.06);
+          out.push({ layer: 'solid', p: [x, (base + y + 0.03) / 2, z], s: [pl, y + 0.03 - base, 0.34], c: '#a39d92', r: rot });
         }
+        for (const side of [-0.075, 0.075]) out.push({ layer: 'solid', p: [x + nx * side, y + 0.045, z + nz * side], s: [pl, 0.025, 0.03], c: '#5b6068', r: rot });
       }
       for (const d of stops.slice(1, -1)) {
         const [x, z, ang] = path.at(d);
-        const y = heightAt(x, z) + 0.02;
+        const y = heightOn(d) + 0.02;
         const [nx, nz] = [-Math.sin(ang), Math.cos(ang)];
         const rot: [number, number, number] = [0, -ang, 0];
         const [px, pz] = [x + nx * 0.3, z + nz * 0.3];
@@ -754,13 +803,13 @@ function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z:
       }
     }
     return out;
-  }, [lines, heightAt]);
+  }, [lines]);
   // three trains on the Red Line and two on the Blue, spread over the timetable
   const trains = useMemo(() => lines.flatMap((l, li) => Array.from({ length: l.line.line === 'Red' ? 3 : 2 }, (_, n) => ({ li, offset: (l.schedule.cycle * n) / (l.line.line === 'Red' ? 3 : 2) }))), [lines]);
   const refs = useRef<(Group | null)[]>([]);
   useFrame(({ clock }) => {
     trains.forEach((tr, ti) => {
-      const { path, schedule } = lines[tr.li]!;
+      const { path, schedule, heightOn } = lines[tr.li]!;
       const { d, dir } = schedule.at(clock.elapsedTime + tr.offset);
       for (let c = 0; c < 3; c++) {
         const g = refs.current[ti * 3 + c];
@@ -768,7 +817,7 @@ function Ctrain({ shapes, heightAt }: { shapes: Shapes; heightAt: (x: number, z:
         // each car follows the track on its own, so the train bends round curves
         const cd = d - dir * (c * (CAR + CAR_GAP) + CAR / 2);
         const [x, z, ang] = path.at(cd);
-        g.position.set(x, heightAt(x, z) + 0.08, z);
+        g.position.set(x, heightOn(cd) + 0.08, z);
         g.rotation.y = -ang;
       }
     });
@@ -1374,7 +1423,7 @@ export function WorldMap3dDraft() {
               <BoxBatch parts={tower} />
             </group>
           )}
-          <Ctrain shapes={shapes} heightAt={heightAt} />
+          <Ctrain shapes={shapes} heightAt={heightAt} water={land.water} />
           {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
           <Pins names={namesOn} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
           <CameraRig apiRef={api} onView={setView} start={startView} />
