@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { isStatusList } from './api';
-import { bbox, communityAt, fitView, frameBox, iconPlan, iconSpots, inCommunity, isShapes, mapCtrain, type MapCommunity } from './geometry';
+import { bbox, communityAt, inCommunity, isShapes, mapCtrain, type MapCommunity } from './geometry';
 import { levelText, searchCommunities } from './mapText';
 
 const FILE = join(dirname(fileURLToPath(import.meta.url)), '../../../public/worldmap/calgary.json');
@@ -35,32 +35,9 @@ describe('map geometry', () => {
     expect(inCommunity(square, -10, 10)).toBe(false);
     expect(communityAt([{ c: square, box: bbox(square) }], 2500, 100)).toBeNull();
   });
-  it('icon spots stay inside, away from the edge, label first, stable', () => {
-    const spots = iconSpots(square, 200, 100);
-    expect(spots[0]).toEqual([1000, 1000]);
-    for (const [x, y] of spots.slice(1)) {
-      expect(x).toBeGreaterThanOrEqual(100);
-      expect(y).toBeLessThanOrEqual(1900);
-    }
-    expect(iconSpots(square, 200, 100)).toEqual(spots);
-  });
-  it('icons: a cloud when unsettled, the main building first, more when zoomed in and with a higher level', () => {
-    expect(iconPlan(0, 4e6, 50, 1)).toEqual(['cloud']);
-    expect(iconPlan(1, 4e6, 1, 1)).toEqual(['sign']);
-    expect(iconPlan(3, 4e6, 2, 1)).toEqual(['hall', 'house']);
-    expect(iconPlan(4, 4e6, 3, 1)).toEqual(['landmark', 'hall', 'park']); // level 4: the community's landmark first (§9)
-    expect(iconPlan(2, 4e6, 1, 0)[0]).toBe('playground');
-    expect(iconPlan(2, 4e6, 1, 1)[0]).toBe('rink');
-    expect(iconPlan(1, 4e6, 100, 1).length).toBeLessThan(iconPlan(4, 4e6, 100, 1).length);
-    expect(iconPlan(4, 1e6, 100, 1).length).toBeLessThan(iconPlan(4, 8e6, 100, 1).length);
-  });
-  it('fit and frame views', () => {
-    const v = fitView(30000, 40000, 390, 700);
-    expect(30000 * v.scale).toBeLessThanOrEqual(390);
-    expect(40000 * v.scale).toBeLessThanOrEqual(700);
-    const f = frameBox(bbox(square), 390, 700, 1);
-    expect(1000 * f.scale + f.ox).toBeCloseTo(195);
-  });
+
+
+
 });
 
 describe('map texts and data', () => {

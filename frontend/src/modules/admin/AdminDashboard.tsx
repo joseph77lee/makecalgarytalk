@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getSupabaseClient, readSupabaseConfig } from '../common';
+import { AnnouncementsAdmin } from './AnnouncementsAdmin';
 import { fetchDashboard, pct, summary, type DashboardResult } from './api';
 
 /** Operator screen (`?admin`): analytics and verification spike flags (requirement.md v1.35 §17, §21). */
@@ -28,6 +29,7 @@ export function AdminDashboard() {
   return (
     <Page>
       <p className="mb-4 text-sm text-slate-500">Calgary day {d.today} · last {d.days.length} days · email opt-ins: {d.email_updates}</p>
+      <AnnouncementsAdmin today={d.today} />
       <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Stat label="New visitors" value={String(s.newVisitors)} />
         <Stat label="First action" value={pct(s.firstAction)} />
@@ -43,14 +45,6 @@ export function AdminDashboard() {
       ) : (
         <Table head={['Day', 'Community', 'New verifications', 'Usual per day']} rows={d.spikes.map((x) => [x.day, x.name, String(x.verifications), String(x.usual)])} />
       )}
-
-      <h2 className="mb-2 font-bold text-slate-800">👀 Visitor help limit reached (last 14 days, limit {d.visitor_help.limit} a day)</h2>
-      {d.visitor_help.reached.length === 0 ? (
-        <p className="mb-6 text-sm text-slate-500">None.</p>
-      ) : (
-        <Table head={['Day', 'Community', 'Visitor actions']} rows={d.visitor_help.reached.map((x) => [x.day, x.name, String(x.actions)])} />
-      )}
-      <p className="-mt-4 mb-6 text-xs text-slate-400">Change the limit with SQL: update gamecore.settings set value = N where key = 'visitor_help_limit'.</p>
 
       <h2 className="mb-2 font-bold text-slate-800">🚩 Posts reported by visitors only (not hidden)</h2>
       {d.visitor_reported.length === 0 ? (

@@ -76,7 +76,7 @@ These rules apply to every task in this repository. Read this file and `requirem
 - Match the visual reference in `docs/references/` (pastel voxel floating island, isometric orthographic camera, soft light). If unsure about a visual choice, ask.
 - Follow the 3D performance principles (`requirement.md` §20.3a): InstancedMesh for repeated blocks, modest shadows, device pixel ratio ≤ 2, capped character counts. Mention phone performance in reports.
 - Speech bubbles and name labels are **HTML overlays** (drei `Html`), not 3D text.
-- The World Map is **2D** (Canvas in a React component; SVG only for prototypes). Do not render all communities in 3D.
+- The World Map is **one 3D diorama of the city** (`requirement.md` §9, v1.59): merged meshes for land and water, instanced trees and buildings, the island models only when zoomed in (light blocks when zoomed out). Never render 223 full islands at once; check phone fps.
 
 ### Avatar & multiplayer
 - Avatar movement is expressed as **destination events** ("move to tile x,y") and computed on the client. Do not send per-frame positions to the server.
@@ -185,3 +185,4 @@ Each module is usually worked on in a **new session** with no memory of earlier 
 - 2026-12-01: writing requirement v1.55 I put the Neighbourhood park after the Community Hall with neighbour conditions, although we had agreed the Hall comes last, and did not say so → when writing agreed decisions into requirement.md, re-read the agreed list and point out every place where the text differs from it
 - 2026-12-01: local Auth had email confirmations off, so linking an email accepted any typed address at once (caught in the end-to-end check) → test sign-in and linking flows end to end against the local mail server, and keep local Auth settings the same as production for anything that verifies identity
 - 2026-12-02: ran Prettier with its defaults on App.tsx, which this repo does not use, and it rewrote the whole file in another style (caught before committing) → never run a formatter the project has not configured; check `git diff --stat` after any tool that writes files
+- 2026-12-03: M29 removed the visitor help limit from the server's admin dashboard but not from the frontend's response check, so the operator screen stopped loading and nobody noticed for a day → when a server response loses a field, search the frontend for its parser and screen-check every screen that reads it

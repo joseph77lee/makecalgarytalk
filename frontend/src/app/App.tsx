@@ -173,6 +173,11 @@ function LiveApp() {
   const inTutorial = !!server?.me?.member && !!server.me.tutorial_project;
   const tutorialDone = useDailyActions((s) => s.tutorialDone);
   const [bannerGone, setBannerGone] = useState<number | null>(null);
+  // Neighbours had already settled here during my tutorial (their Welcome sign stands): the banner
+  // tells me I am joining them when my sign rises and their places appear.
+  const othersHere = inTutorial && !!server?.buildings.some((b) => b.key === 'welcome-sign' && b.status === 'built');
+  const [joinedNeighbours, setJoinedNeighbours] = useState(false);
+  if (othersHere && !joinedNeighbours) setJoinedNeighbours(true);
   const [attendanceOpen, setAttendanceOpen] = useState(false);
   const builtBanner = tutorialDone !== null && bannerGone !== tutorialDone;
   useEffect(() => {
@@ -217,6 +222,12 @@ function LiveApp() {
                 })
               }
               newsBuildings={newsBuildingKeys(view.buildings.filter((b) => b.status === 'built' || b.level > 1).map((b) => b.key))}
+              callout={
+                // the daily check-in waits on the Welcome sign (v1.55 §7.6d, v1.59): from the day after the tutorial
+                server.me?.member && !inTutorial && !server.me.tutorial_done_today && server.me.attended_today === false && view.buildings.some((b) => b.key === 'welcome-sign' && b.status === 'built')
+                  ? { buildingKey: 'welcome-sign', label: '✋ Check in', onTap: () => setAttendanceOpen(true) }
+                  : null
+              }
               onBuildingTap={(key) => {
                 // The Community Hall holds the newspaper (v1.55 §11); the Welcome sign is the daily
                 // attendance spot with its monthly board (§7.6d), once it stands for me.
@@ -306,7 +317,8 @@ function LiveApp() {
               {builtBanner && (
                 <div role="status" className="pointer-events-none absolute inset-x-0 top-28 z-40 flex justify-center px-4">
                   <p className="rounded-3xl bg-white/95 px-5 py-3 text-center text-sm font-semibold text-slate-800 shadow-lg">
-                    🎉 You built it! Now help build your neighbourhood.
+                    🎉 You built it! {joinedNeighbours ? 'Your neighbours are already building here: join them!' : 'Now help build your neighbourhood.'}
+                    <span className="mt-1 block text-xs font-normal text-slate-600">From tomorrow, tap your Welcome sign once a day to check in.</span>
                   </p>
                 </div>
               )}
@@ -333,7 +345,11 @@ function LiveApp() {
               communityId={server.community.id}
               communityName={server.community.name}
               mine={!!server.me?.member}
-              onCheckedIn={() => playSound('bubble-pop')}
+              onCheckedIn={() => {
+                playSound('bubble-pop');
+                // the "✋ Check in" chip goes away once the state knows (attended_today)
+                void useDailyActions.getState().refresh();
+              }}
               onClose={() => setAttendanceOpen(false)}
             />
           )}
@@ -400,6 +416,7 @@ function LiveApp() {
       {worldOpen && (
         <WorldMap
           myCommunityId={myCommunityId}
+          calgaryDay={server?.calgary_day}
           onClose={() => setWorldOpen(false)}
           onShareLastWeek={(e) => e.rank !== null && openCard({ kind: 'weekly', title: weeklyCardTitle(e.rank) }, e.name)}
           onEnter={(id) => {
@@ -504,6 +521,7 @@ function Island({
   hints,
   ice,
   migration,
+  callout = null,
 }: {
   plan: IslandPlan;
   state: CommunityViewState;
@@ -518,6 +536,8 @@ function Island({
   ice?: boolean;
   /** Spring or fall migration today (geese may fly over, v1.58 §7.3). */
   migration?: boolean;
+  /** A tappable chip over one building (v1.59). */
+  callout?: { buildingKey: string; label: string; onTap: () => void } | null;
 }) {
   const profile = useIdentity((s) => s.profile);
   const postBubbles = useTodayPostBubbles(communityId);
@@ -536,6 +556,7 @@ function Island({
       hints={stableHints}
       ice={ice}
       migration={migration}
+      callout={callout}
       onPostTap={communityId ? () => void useNews.getState().show(communityId) : undefined}
     >
       {showAvatar && <Avatar nickname={profile?.nickname ?? 'You'} shirtColor={shirtColor(profile?.shirt)} look={profile?.look ?? null} />}

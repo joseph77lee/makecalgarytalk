@@ -10,6 +10,6 @@ export const monthName = (month: string): string => MONTHS[Number(month.slice(5,
 export function checkInText(b: AttendanceBoard): string | null {
   if (b.result === 'checked_in') return `✓ Checked in! Day ${b.me?.days ?? 1} this month.`;
   if (b.result === 'already') return '✓ You checked in today. See you tomorrow!';
-  if (b.result === 'not_yet') return 'Check-ins start the day after you built your Welcome sign.';
+  if (b.result === 'not_yet') return 'You just built it! Come back tomorrow and tap it to check in.';
   return null;
 }

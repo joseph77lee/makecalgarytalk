@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v1.58 |
+| Document version | v1.59 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-02 |
+| Last updated | 2026-12-03 |
 | Status | Initial draft for starting MVP development |
 
 ---
@@ -106,7 +106,7 @@ Goal: the player reaches their community's island in **two taps**, with no form,
 
 ### 5.3 Screen text and guide
 - Player-facing text stays as short as possible (operator decision 2026-12-01): icons, numbers and pictures first (e.g. "🏠 1/3", progress rings, a "☀️" for "ready tomorrow"); a sentence only where an icon would be unclear, one line, plain words anyone understands
-- A **"?" button** on the island opens the **guide**: a few picture cards in the simplest words, in play order (pick your neighbourhood → make your villager → help 3 times a day → check in at the Welcome sign → check in from your community on 3 days → help another neighbourhood → invite a neighbour → link your account → build the Community Hall together → post neighbourhood news). It never opens by itself. The guide is also the **starter checklist** (operator decision 2026-12-02): a card the player has already done shows ✓ (made my villager: saved the look form once; checked in at the Welcome sign today; verified; helped in a community other than my own; somebody joined with my invite link; linked account; the Hall built). No reward and no pop-up for finishing it
+- A **"?" button** on the island opens the **guide**: a few picture cards in the simplest words, in play order under a **goal card** at the top ("Goal: build your Community Hall together. Then neighbours can post news and thank each other."): pick your neighbourhood → make your villager → help 3 times a day → check in at the Welcome sign → check in from your community on 3 days → help another neighbourhood → invite a neighbour → link your account → build the Community Hall together (highlighted; it opens neighbourhood news: posts, thanks and the newspaper). When more cards are below, the bottom fades and a "⌄ More" button shows. It never opens by itself. The guide is also the **starter checklist** (operator decision 2026-12-02): a card the player has already done shows ✓ (made my villager: saved the look form once; checked in at the Welcome sign today; verified; helped in a community other than my own; somebody joined with my invite link; linked account; the Hall built). No reward and no pop-up for finishing it
 - Next steps are told by hint bubbles (7.3), not pop-ups; the "?" guide and the Welcome sign tutorial (7.6d) replace written instructions
 
 ---
@@ -311,7 +311,7 @@ Operator decision 2026-12-01: the Welcome sign teaches every new player how ener
 - **Tutorial:** until a player has put their own 3 helps into it, the Welcome sign shows to them as a construction site and is the first project on their action bar, like any construction; the third help makes it rise **at once** with a sound and a short celebration. These 3 tutorial helps are the player's first energy; afterwards they get **3 new energy** for that day (so a first day has 6), and the action bar shows the 3 open starter places (7.6c)
   - The first player of a community to finish it settles the community (7.1) and opens the three tracks; for later players it is their own tutorial (no community progress)
   - The tutorial runs in my community, once per account (a move does not repeat it)
-- **Attendance:** from the day after the tutorial, tapping the Welcome sign of my community checks in for the day: once per Calgary day, no energy, a small effect and the month's attendance count
+- **Attendance:** from the day after the tutorial, tapping the Welcome sign of my community checks in for the day: once per Calgary day, no energy, a small effect and the month's attendance count. The tutorial's banner adds "From tomorrow, tap your Welcome sign once a day to check in."; on days I can still check in, a small "✋ Check in" chip floats over my Welcome sign until I do (operator playtest 2026-12-03)
 - **Attendance leaderboard** (opened from the Welcome sign once it stands): the top 10 by **attendance days in the current Calgary month**, plus my own rank and count
   - Resets on the 1st of every month (Calgary time, computed on the server); during the first 7 days of a month it also shows **last month's top 3**
   - Ties share a rank and are listed by nickname, never by who checked in first: **day-level only, no times or order of the day** (18)
@@ -392,39 +392,19 @@ Each community gets its identity from its **real shape** (7.8) and from:
 
 ## 9. Calgary World Map (city view)
 
-- A **top-down, stylized 2D map of Calgary** drawn from the **real community boundary polygons** (City of Calgary Open Data), so users instantly recognise where their community is. The 3D island (Section 10) is the playable view.
-- Not 3D: rendering ~200 islands at once is too heavy for phones. Keeps the first screen light.
-- **Each community polygon shows its development with small illustrations inside it**, not just a colour (prototype demo built 2026-11-16):
-
-| Development level | Build map (7.4, 7.6) | Shown inside the polygon |
-|---|---|---|
-| Unsettled | no Welcome sign | Grey dashed boundary, a cloud, empty ground |
-| 1 | Welcome sign | A couple of small houses + welcome sign |
-| 2 | + first persona place | More houses + that persona place |
-| 3 | + Community hall | Houses + community hall with flag |
-| 4 | + signature landmark | Houses + community hall + the community's **landmark icon** |
-
-  - Level comes from the community's built places (same data as the island; 7.6, 7.8); the map loads the shapes as a static file and the levels and resident counts in one request
-  - Shown for the 223 residential communities
-  - **Colour tone follows the level** (more developed = richer green); grey = unsettled. No mood tones (7.4)
-  - Crown on this week's #1 community
-  - **CTrain Red and Blue lines** drawn over the communities with their stations (names when zoomed in), so the map shows how the communities are connected (7.9)
-  - Illustrations use the **same designs as the island buildings** so the map and islands feel like one world
-- **Layout rules**
-  - Icons are placed inside the polygon (point-in-polygon), away from edges, without overlapping
-  - **Icon count scales with polygon area** so large and small communities at the same level look equally developed
-  - **Zoom-dependent detail**: at city zoom show a few representative icons per community; when zoomed in show more
-  - Render with **Canvas** (thousands of small icons) for phone performance; SVG is acceptable for prototypes
+- **A diorama of the whole of Calgary** (operator decision 2026-12-03, drafts 2026-12-02): one connected, soft low-poly 3D map of the city, seen from the south and tilted, drawn from **real data** so users instantly recognise where their community is: the city boundary, the 223 residential community boundaries, the other districts (airport, industrial areas, major parks, open land), park sites of 3 ha or more, lakes and rivers (City of Calgary Open Data), YYC's runways (OurAirports) and the CTrain (OpenStreetMap). The island (Section 10) is still the playable view
+- **Land:** every residential community is its own raised piece cut from its real boundary, touching its neighbours with no gap (a slight height difference and a soft edge tell them apart); the other districts are lower pieces of their own kind; the city boundary is the ground under everything, so there are no holes. Parks are green with trees, water is laid over the land, nothing stands on water. No mountains
+- **Development:** an unsettled community is **bare land**; a lived-in one turns green and shows **its own island**: the places built on its build map (7.6) as the island's own models at their island lot positions, houses on the island's house lots (as many as it has grown) and the island's trees, shrunk to fit the community. Landmarks (e.g. the Calgary Tower downtown, the Saddledome in its community) stand only once built (level 4). The map loads the shapes as static files and, in one request, each community's level, residents and built places
+- **City features always there:** rivers and lakes (the Bow River runs through), Nose Hill, Fish Creek and the other parks, the airport with runways, terminal and planes landing and taking off, the CTrain (at grade on a low bank by default, on piers on bridges, ramping down into tunnels with portals; one shared track downtown) with three-car trains that stop at every station, all CTrain parts on one scale (about 2.5× real)
+- **Real world:** the season's colours by the server's Calgary day (spring, summer, fall, a brown winter, white under real snow), Calgary's live weather and sun (light, sky, day and night with lit windows, lamps and trains, stars), clouds drifting with the wind, rain, snow, wind streaks, lightning and fog over the whole screen at any zoom
+- **Names:** community names at the middle of their land, one size at every zoom; names that would overlap are left out (the picked community first, then bigger communities), so zooming in shows more and zooming out fewer; never changing while panning; an "Aa" button hides or shows them. No landmark labels
+- **Pins:** my community has an orange rim and tag; tapping a community shows its name, level and residents above it and in the card; no pins otherwise
+- **Controls:** pinch or + / − to zoom, drag to move, 🏠 back to my community; the map opens close to my community (or the search). No minimap
+- **Calgary Board** (📌 next to the 🏆 ranking): the operator's announcements (11) for everyone, visitors and first-time players included: notices 📢, events 🎉 (with dates; gone after the end date) and maintenance 🛠, newest first; a red dot when there is one not yet seen on this device; never a pop-up. Text only in the first version (pictures later)
 - **Interaction**: tap a community → smooth zoom to it + info card (name, level, residents) → "Enter island"; tap an unsettled community → **"Invite a friend from this community"** (pre-filled message). Before the player has a community, the info card offers **"Start with this community"** instead (5.1)
   - **Any community can be visited** (view only), settled or not, including its Community News (reading and reports; Thanks, today's question and posting only for Verified Residents of their own community, 6.3). A "Visiting <community> · Back home" bar returns to your own community; the "What changed since yesterday" panel only shows in your own community
-- **Art Pass / later enhancements** (target design):
-  - **Animated Bow and Elbow rivers** (flowing water), Glenmore Reservoir, major parks (Nose Hill, Fish Creek)
-  - **CTrain lines with moving trains** along the real Red and Blue line routes (decorative animation, not a live schedule)
-  - **Calgary landmarks** as special voxel-style buildings (e.g. Calgary Tower, Peace Bridge and other city symbols); no official logos or trademarks
-  - Rocky Mountains on the western horizon, day/night tint and snow from real Calgary time/weather
-  - Tapping a community plays a short transition into its diorama island
-- Generated programmatically from data (community boundaries, OSM rivers/parks/major roads, CTrain routes/stations) → replicable to other cities
-
+- **Performance (20.3a):** the land, water and parks are a few merged meshes; trees, houses and props are instanced; the island models show when zoomed in and one light block per building when the whole city is in view; at least 30 fps on a low-end phone, checked before launch
+- Generated programmatically from data (scripts in `frontend/scripts/world_map*.py`) → replicable to other cities
 ---
 
 ## 10. Community view (voxel diorama island)
@@ -494,7 +474,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
   - Farewell line when a resident moves away (6.4), e.g. "Sarah moved to Bridgeland — thanks for everything, neighbour!" (no times)
 - **Upcoming updates (roadmap)**: e.g. "December: Community board opens"
 - **Operator announcements (global)**: short notices written by the operator (events, maintenance, rule changes), shown to **all communities** at the top of the newspaper. No per-community announcements in the MVP
-  - Always at the top of the newspaper. The **community board** section (events and roadmap) is always part of the newspaper. MVP: the operator adds announcements with SQL in the Supabase dashboard (an admin screen comes later)
+  - Always at the top of the newspaper. The **community board** section (events and roadmap) is always part of the newspaper. Also shown to everyone on the World Map's **Calgary Board** (9), so they reach players before their community has a Community Hall. Kinds: notice, event (start and end dates), maintenance. The operator writes, edits and takes them down in the admin screen (21), text only
 - Locked features are shown with a lock icon + "Coming soon"
 
 ---
@@ -665,7 +645,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 
 ### 19.0 MVP art policy
 - **The MVP uses only simple shapes, no detailed art.**
-  - World Map: flat pastel 2D polygons of community boundaries (level tone; grey = unsettled)
+  - World Map: a soft low-poly diorama of the city with raised community pieces (bare land until lived in), the season's colours and real weather (9)
   - Community view: **react-three-fiber (three.js) scene built from coloured boxes** — island tiles, box trees, box houses with box roofs, labelled box buildings, translucent/grey boxes for locked silhouettes, two-box characters for avatar and mini villagers
   - Projects: box construction site + progress bar UI
 - Because the target style is voxel (made of boxes), the box-based MVP already looks close to the target. A working proof of concept was built on 2026-11-16 (~100 lines of three.js: floating island, layered dirt, box trees/houses, wandering villagers, HTML speech bubbles, tap-to-move avatar, construction progress, island growth).
@@ -717,7 +697,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 |---|---|
 | Frontend app | **React + Vite + TypeScript** (SPA) |
 | Community view (3D voxel diorama) | **react-three-fiber** (React renderer for three.js) + **drei** helpers (`OrthographicCamera`, `Instances` for repeated blocks, `Html` for speech bubbles/labels, controls, shadows) |
-| World Map (2D) | **Canvas** rendered in a React component (community boundary polygons + thousands of small development icons); SVG acceptable for prototypes |
+| World Map | **react-three-fiber** like the islands: one diorama of the city (merged land meshes, instanced trees and buildings, the island models scaled down when zoomed in), HTML overlays for names (9, 20.3a) |
 | State management | **Zustand** |
 | UI styling | **Tailwind CSS** |
 | Database | Supabase PostgreSQL + PostGIS |

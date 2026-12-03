@@ -16,8 +16,6 @@ export interface Dashboard {
   communities_7d: { code: string; name: string; visitors: number }[];
   spikes: { code: string; name: string; day: string; verifications: number; usual: number }[];
   email_updates: number;
-  /** v1.54 §21: the daily visitor help limit and the community-days that reached it (last 14 days). */
-  visitor_help: { limit: number; reached: { code: string; name: string; day: string; actions: number }[] };
   /** Visible posts that visitors alone reported to 3+ points (not hidden by that). */
   visitor_reported: { id: string; community_id: string; kind: string; body: string; posted_on: string; points: number }[];
 }
@@ -43,21 +41,11 @@ export function isDashboard(v: unknown): v is Dashboard {
     ) &&
     o.communities_7d.every((c) => typeof c?.code === 'string' && typeof c?.name === 'string' && num(c.visitors)) &&
     o.spikes.every((s) => typeof s?.code === 'string' && typeof s?.name === 'string' && typeof s?.day === 'string' && num(s.verifications) && num(s.usual)) &&
-    isVisitorHelp(o.visitor_help) &&
     Array.isArray(o.visitor_reported) &&
     o.visitor_reported.every((p) => typeof p?.id === 'string' && typeof p?.body === 'string' && typeof p?.posted_on === 'string' && num(p.points))
   );
 }
 
-function isVisitorHelp(v: unknown): v is Dashboard['visitor_help'] {
-  const o = v as Record<string, unknown> | null;
-  return (
-    !!o &&
-    num(o.limit) &&
-    Array.isArray(o.reached) &&
-    o.reached.every((r) => typeof r?.code === 'string' && typeof r?.name === 'string' && typeof r?.day === 'string' && num(r.actions))
-  );
-}
 
 export type DashboardResult = { ok: true; data: Dashboard } | { ok: false; reason: 'not-operator' | 'error'; message: string };
 

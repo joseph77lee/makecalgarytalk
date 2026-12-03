@@ -12,6 +12,19 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-03 — v2.17
+**Changed:** New module **M31 World Map Diorama** 🟦 before M16 (table row, section); M16 depends on M31. Header: version, last updated, based on `requirement.md` v1.59, current module M31. The "Before M16" note names M31.
+
+**Why:** The operator approved the 3D World Map draft and asked for a Calgary Board for operator notices in the same module (2026-12-03).
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.16 |`
+- `| Last updated | 2026-12-02 |`
+- `| Based on | `requirement.md` v1.58 |`
+- `| Current module | M16 Deploy & Playtest (M19 fix ✅) |`
+- `| M16 | Deploy & Playtest | All + operator accounts | | M30 | ⬜ |`
+- `> **Before M16:** M30 Starter Guide (`requirement.md` v1.57, decided 2026-12-02 in the starter checklist review: the checklist lives in the "?" guide). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).`
+
 ### 2026-12-02 — v2.16
 **Changed:** M19 Art Pass ✅ → 🔁 Reopened (table row, heading, a "Reopened" checklist under its goal); header current module and based on `requirement.md` v1.58.
 

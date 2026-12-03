@@ -4,15 +4,15 @@ import { fetchDashboard, isDashboard, pct, summary, type DashboardDay } from './
 const day = (p: Partial<DashboardDay>): DashboardDay => ({
   day: '2027-03-01', visitors: 0, new_visitors: 0, first_action_pct: null, d1_pct: null, d7_pct: null, shares: 0, invite_visits: 0, ...p,
 });
-const good = { today: '2027-03-21', days: [day({})], communities_7d: [{ code: 'MAH', name: 'Mahogany', visitors: 3 }], spikes: [], email_updates: 2, visitor_help: { limit: 9, reached: [] }, visitor_reported: [] };
+const good = { today: '2027-03-21', days: [day({})], communities_7d: [{ code: 'MAH', name: 'Mahogany', visitors: 3 }], spikes: [], email_updates: 2, visitor_reported: [] };
 
 describe('admin dashboard data', () => {
   it('validates the server response', () => {
     expect(isDashboard(good)).toBe(true);
     expect(isDashboard({ ...good, days: [{ ...day({}), d1_pct: '50' }] })).toBe(false);
     expect(isDashboard({ ...good, email_updates: undefined })).toBe(false);
-    expect(isDashboard({ ...good, visitor_help: { limit: 9, reached: [{ code: 'MAH', name: 'Mahogany', day: '2027-03-20', actions: 9 }] } })).toBe(true);
-    expect(isDashboard({ ...good, visitor_help: undefined })).toBe(false);
+    // the daily visitor help limit is gone (v1.55): the dashboard no longer has that section
+    expect(isDashboard({ ...good, visitor_help: undefined })).toBe(true);
     expect(isDashboard({ ...good, visitor_reported: [{ id: 'p', community_id: 'c', kind: 'talk', body: 'x', posted_on: '2027-03-20', points: 3 }] })).toBe(true);
   });
 

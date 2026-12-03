@@ -21,7 +21,7 @@ describe('attendance board (v1.55 §7.6d)', () => {
   it('says what the check-in did', () => {
     expect(checkInText(board({ result: 'checked_in', me: { days: 4, rank: 1, attended_today: true, can_attend: true } }))).toBe('✓ Checked in! Day 4 this month.');
     expect(checkInText(board({ result: 'already' }))).toMatch(/checked in today/);
-    expect(checkInText(board({ result: 'not_yet' }))).toMatch(/day after you built your Welcome sign/);
+    expect(checkInText(board({ result: 'not_yet' }))).toMatch(/Come back tomorrow and tap it to check in/);
     expect(checkInText(board())).toBeNull();
   });
 
