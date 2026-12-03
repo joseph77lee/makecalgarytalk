@@ -23,7 +23,13 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, type BoxPart } from '../assets/boxes';
-import { observationTower } from '../assets/voxel/uniqueLandmarksThree';
+import { withLights, withSnow } from '../assets/environmentParts';
+import { building, house } from '../assets/models';
+import { LANDMARK_LIBRARY } from '../assets/voxel/landmarkLibrary';
+import { houseStyleFor, houseTypeFor } from '../assets/voxel/houses';
+import type { BuildingObject, ObjectOf } from '../layout';
+import { scenePalette } from '../mood';
+import { communitySteps } from '../plan/buildingTree';
 import { BoxBatch } from '../scene/BoxBatch';
 import { skyLook, STARS, STARS_TILE, windVector } from '../scene/sky';
 import type { IslandEnvironment } from '../types';
@@ -432,7 +438,7 @@ interface Decor {
   lights: BoxPart[];
 }
 
-function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): Decor {
+function decorations(shapes: Shapes, land: Land, world: World): Decor {
   const heightOfPoint = (x: number, y: number): number => {
     const k = shapes.communities.findIndex((c) => c.rings.some((r) => inRing(r, x, y)));
     if (k >= 0) return world.tops[k]!;
@@ -454,27 +460,15 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
     // snow on the branches
     if (PAL.snow) d.pines.push({ p: [x, y + 0.5 * big, z], s: [0.16 * big, 0.3 * big, 0.16 * big], c: '#f7fafc', r: n });
   };
-  const house = (x: number, z: number, y: number, n: number) => {
-    const turn = (n % 4) * (Math.PI / 2);
-    d.walls.push({ p: [x, y, z], s: [0.46, 0.34, 0.4], c: '#fbf3e4', r: turn });
-    // two front windows (lit at night) and now and then a street lamp
-    const [fx, fz] = [Math.sin(turn), Math.cos(turn)];
-    const [sx, sz] = [Math.cos(turn), -Math.sin(turn)];
-    for (const side of [-0.11, 0.11]) d.lights.push({ layer: 'glow', p: [x + fx * 0.205 + sx * side, y + 0.16, z + fz * 0.205 + sz * side], s: [0.08, 0.08, 0.08], c: n % 3 ? '#ffd98a' : '#ffe6b3' });
-    if (n % 4 === 0) {
-      d.lights.push({ layer: 'solid', p: [x + fx * 0.45, y + 0.2, z + fz * 0.45], s: [0.03, 0.4, 0.03], c: '#5d6672' });
-      d.lights.push({ layer: 'glow', p: [x + fx * 0.45, y + 0.42, z + fz * 0.45], s: [0.08, 0.06, 0.08], c: '#ffe2a0' });
-    }
-    d.roofs.push({ p: [x, y + 0.34 + 0.11, z], s: [0.29, 0.5, 0.24], c: PAL.snow ? '#f4f7fa' : ROOFS[n % ROOFS.length]!, r: turn });
-  };
+
   shapes.communities.forEach((c, k) => {
     const s = LIVED[c.code];
     const h = world.tops[k]!;
     const r = biggest(c.rings);
     if (s) {
       const [level] = s;
-      pointsInRing(r, 4 + level * 5, k * 13).forEach(([x, z], i) => house(x, z, h, i + k));
-      pointsInRing(r, 4 + level * 4, k * 29 + 5).forEach(([x, z], i) => (i % 3 ? tree(x, z, h, i) : pine(x, z, h, i)));
+      // a few street trees, to the town's scale (the island models are the houses and places)
+      pointsInRing(r, 6 + level * 4, k * 29 + 5).forEach(([x, z], i) => (i % 3 ? tree(x, z, h, i, 0.55) : pine(x, z, h, i, 0.55)));
     } else {
       pointsInRing(r, 2, k * 7 + 3).forEach(([x, z], i) => tree(x, z, h, k + i, 0.8));
     }
@@ -597,33 +591,92 @@ function decorations(shapes: Shapes, land: Land, extra: Extra, world: World): De
       else tree(x, z, y, i + j, 0.95);
     });
   });
-  // downtown: towers only as it develops (none while it is bare land), more with each level
-  const dncK = shapes.communities.findIndex((c) => c.code === 'DNC');
-  const dncLevel = dncK >= 0 ? (LIVED['DNC']?.[0] ?? 0) : 0;
-  if (dncLevel > 0) {
-    const h = world.tops[dncK]!;
-    pointsInRing(biggest(shapes.communities[dncK]!.rings), dncLevel * 6, 991, 60).forEach(([x, z], j) => {
-      const tall = (1 + rnd(j, 3) * 3) * (0.5 + dncLevel * 0.2);
-      const col = ['#a9c3dd', '#c8d3df', '#e6d3b3', '#9fb7cf', '#d9a679'][j % 5]!;
-      d.boxes.push(box('solid', x, h, z, 0.62, tall, 0.62, col), box('glow', x, h + tall * 0.55, z + 0.311, 0.46, tall * 0.3, 0.01, '#e3f3ff'));
-    });
-  }
-  // the Saddledome stands only once its community's signature landmark is built (level 4, as on the island)
-  const sd = extra.landmarks.find((l) => l.key === 'saddledome');
-  const sdK = sd ? shapes.communities.findIndex((c) => c.rings.some((r) => inRing(r, sd.at[0], sd.at[1]))) : -1;
-  if (sd && sdK >= 0 && (LIVED[shapes.communities[sdK]!.code]?.[0] ?? 0) >= 4) {
-    const h = world.tops[sdK]!;
-    const [x, z] = [sd.at[0] / U, sd.at[1] / U];
-    d.boxes.push(box('solid', x, h, z, 2.0, 0.55, 2.0, '#d6dde7'));
-    for (let j = -4; j <= 4; j++) d.boxes.push(box('solid', x + j * 0.23, h + 0.55 + j * j * 0.025, z, 0.23, 0.14, 1.9, '#bfc8d5'));
-    d.boxes.push(box('solid', x, h + 0.22, z + 1.01, 2.0, 0.1, 0.02, '#c0392b'));
-  }
   // clouds: one for every few communities, spread over the city (they drift with the wind)
   shapes.communities.forEach((c, k) => {
     if (hash(c.code, 21) > 0.4) return;
     d.clouds.push({ x: c.label[0] / U, z: c.label[1] / U, y: 2.6 + hash(c.code, 5) * 1.2, s: 0.8 + hash(c.code, 9) * 0.7, n: k });
   });
   return d;
+}
+
+/** Island tiles to map units: one tile is about 45 m, so a community's town reads at the starting zoom. */
+const TILE = 0.18;
+
+/** Which of a community's build-map steps stand at a development level (draft rule). */
+function builtSteps(code: string, persona: string | null, level: number): { key: string; tiles: [number, number] }[] {
+  const steps = communitySteps(code, persona);
+  const take = (track: string, upTo: number) => steps.filter((st) => st.track === track && st.step >= 1 && st.step <= upTo);
+  const out = [...steps.filter((st) => st.track === 'root'), ...take('community', [0, 2, 4, 6, 6][level] ?? 6), ...take('persona', [0, 0, 1, 2, 3][level] ?? 3), ...take('nature', [0, 0, 0, 1, 2][level] ?? 2)];
+  const items = out.filter((st) => st.tiles[0] > 0).map((st) => ({ key: st.key, tiles: st.tiles }));
+  // level 4: the community's signature landmark (the downtown observation tower, …)
+  if (level >= 4) {
+    const lm = Object.entries(LANDMARK_LIBRARY).find(([, m]) => m.code === code && !(m as { order?: number }).order);
+    if (lm) items.push({ key: lm[0], tiles: lm[1].tiles as [number, number] });
+  }
+  return items;
+}
+
+/**
+ * The lived-in communities' towns, built from the island models (requirement §7.6, §20.4: the same
+ * asset keys): their built places in the middle, houses around them, shrunk to the map's scale.
+ * `simple` is a light version (one coloured block per building) for when the map is zoomed out.
+ */
+function buildTowns(shapes: Shapes, world: World, personas: Record<string, string | null>, snow: boolean, lightsOn: boolean) {
+  const palette = scenePalette(snow);
+  const detail: BoxPart[] = [];
+  const simple: BoxPart[] = [];
+  const put = (parts: BoxPart[], x: number, y: number, z: number, w: number, d: number, colour: string) => {
+    for (const b of parts) detail.push({ ...b, p: [x + b.p[0] * TILE, y + b.p[1] * TILE, z + b.p[2] * TILE], s: [b.s[0] * TILE, b.s[1] * TILE, b.s[2] * TILE] });
+    const top = Math.max(...parts.map((b) => b.p[1] + b.s[1] / 2)) * TILE;
+    simple.push(box('solid', x, y, z, w * TILE * 0.85, Math.max(0.04, top), d * TILE * 0.85, colour));
+  };
+  shapes.communities.forEach((c, k) => {
+    const st = LIVED[c.code];
+    if (!st) return;
+    const [level, residents] = st;
+    const y = world.tops[k]!;
+    const ring = c.rings.reduce((a, b) => (ringArea(b) > ringArea(a) ? b : a));
+    // candidate spots on a 40 m grid, nearest the community's middle first, inside it and dry
+    const [lx, lz] = [c.label[0] / U, c.label[1] / U];
+    const spots: [number, number][] = [];
+    for (let dx = -40; dx <= 40; dx++)
+      for (let dz = -40; dz <= 40; dz++) {
+        const [x, z] = [lx + dx * 0.2, lz + dz * 0.2];
+        if (inRing(ring, x * U, z * U) && !onWater(x * U, z * U, 30)) spots.push([x, z]);
+      }
+    spots.sort((a, b) => Math.hypot(a[0] - lx, a[1] - lz) - Math.hypot(b[0] - lx, b[1] - lz));
+    const taken: [number, number, number, number][] = [];
+    // houses spread over the whole community (a fixed shuffle), places gather in the middle
+    const scattered = [...spots].sort((a, b) => rnd(a[0] * 31 + k, a[1] * 17) - rnd(b[0] * 31 + k, b[1] * 17));
+    const place = (w: number, d: number, spread = false): [number, number] | null => {
+      const [hw, hd] = [(w * TILE) / 2 + 0.03, (d * TILE) / 2 + 0.03];
+      for (const [x, z] of spread ? scattered : spots) {
+        const r: [number, number, number, number] = [x - hw, z - hd, x + hw, z + hd];
+        if (taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) continue;
+        if (!inRing(ring, r[0] * U, r[1] * U) || !inRing(ring, r[2] * U, r[3] * U) || !inRing(ring, r[0] * U, r[3] * U) || !inRing(ring, r[2] * U, r[1] * U)) continue;
+        taken.push(r);
+        return [x, z];
+      }
+      return null;
+    };
+    builtSteps(c.code, personas[c.code] ?? null, level).forEach((it, n) => {
+      const [w, d] = it.tiles;
+      const at = place(w, d);
+      if (!at) return;
+      const item = { assetKey: `building.${it.key}`, buildingKey: it.key, id: it.key, x: 0, z: 0, stage: 0, w, d, facing: 0, variant: (k + n) % 4, title: '', level: 1, next: null, upgrade: null, persona: personas[c.code] ?? null } as unknown as BuildingObject;
+      put(building(item, { palette, snow }), at[0], y, at[1], w, d, '#e8e2d6');
+    });
+    // houses: a few per resident, in the community's own style
+    const style = houseStyleFor(c.code);
+    const homes = Math.min(80, 8 + residents * 4);
+    for (let h = 0; h < homes; h++) {
+      const at = place(1, 1, true);
+      if (!at) break;
+      const item = { houseType: houseTypeFor(style, k * 97 + h), colorIndex: (k + h) % 6, facing: (k + h) % 4 } as unknown as ObjectOf<'house'>;
+      put(house(item), at[0], y, at[1], 1, 1, ROOFS[(k + h) % ROOFS.length]!);
+    }
+  });
+  return { detail: withLights(withSnow(detail, snow), lightsOn), simple };
 }
 
 /** Nose Hill: a big terraced hill on its park, in the season's grass colours (green, golden, brown or snowy). */
@@ -1545,6 +1598,7 @@ export function WorldMap3dDraft() {
   const [extra, setExtra] = useState<Extra | null>(null);
   const [land, setLand] = useState<Land | null>(null);
   const [sections, setSections] = useState<{ kind: string; points: number[] }[]>([]);
+  const [personas, setPersonas] = useState<Record<string, string | null>>({});
   const [picked, setPicked] = useState<{ name: string; detail: string } | null>(null);
   const [pickedK, setPickedK] = useState<number | null>(null);
   const [namesOn, setNamesOn] = useState(true);
@@ -1552,6 +1606,7 @@ export function WorldMap3dDraft() {
     void fetch('/worldmap/calgary.json').then((r) => r.json()).then(setShapes);
     void fetch('/worldmap/water.json').then((r) => r.json()).then(setExtra);
     void fetch('/worldmap/land.json').then((r) => r.json()).then(setLand);
+    void Promise.all(Object.keys(LIVED).map((code) => fetch(`/islands/${code}.json`).then((r) => r.json()).then((d: { persona?: string | null }) => [code, d.persona ?? null] as const).catch(() => [code, null] as const))).then((rows) => setPersonas(Object.fromEntries(rows)));
     void fetch('/worldmap/ctrain_sections.json').then((r) => r.json()).then((d: { sections: { kind: string; points: number[] }[] }) => setSections(d.sections));
   }, []);
   // weather: Calgary's live weather and sun, or a preview picked with the buttons (draft)
@@ -1573,9 +1628,9 @@ export function WorldMap3dDraft() {
   const look = useMemo(() => skyLook(env), [env]);
   const wind = useMemo(() => windVector(env), [env]);
   const world = useMemo(() => (shapes && land ? buildWorld(shapes, land, pal) : null), [shapes, land, pal]);
-  const decor = useMemo(() => (shapes && land && extra && world ? decorations(shapes, land, extra, world) : null), [shapes, land, extra, world]);
+  const decor = useMemo(() => (shapes && land && extra && world ? decorations(shapes, land, world) : null), [shapes, land, extra, world]);
+  const towns = useMemo(() => (shapes && world && decor ? buildTowns(shapes, world, personas, pal.snow, look.lightsOn) : null), [shapes, world, decor, personas, pal.snow, look.lightsOn]);
   void pal;
-  const tower = useMemo(() => observationTower(1), []);
   const heightAt = useMemo(
     () => (x: number, z: number) => {
       if (!shapes || !world || !land) return 0;
@@ -1592,8 +1647,9 @@ export function WorldMap3dDraft() {
   const sz = mine ? mine.label[1] / U : 80;
   const [view, setView] = useState<View>({ zoom: 13, x: 0, z: 0 });
   const api = useRef<CameraApi | null>(null);
+  // the island models when zoomed in; light blocks when the whole city is in view
+  const showDetail = view.zoom > 7;
   const startView = useMemo(() => ({ x: sx, z: sz, zoom: W / 30 }), [sx, sz, W]);
-  const dnc = shapes ? shapes.communities.findIndex((c) => c.code === 'DNC') : -1;
   const airportJ = land ? land.land.findIndex((l) => l.kind === 'airport') : -1;
   const nose = extra?.landmarks.find((l) => l.key === 'nose-hill');
   const pickCommunity = (k: number) => {
@@ -1663,12 +1719,7 @@ export function WorldMap3dDraft() {
           <Instances geometry={GEO.roof} items={decor.roofs} />
           <CloudLayer clouds={decor.clouds} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} grass={pal.land.open} />}
-          {/* the Calgary Tower is downtown's signature landmark: it stands at level 4 (as on the island) */}
-          {dnc >= 0 && (LIVED['DNC']?.[0] ?? 0) >= 4 && (
-            <group position={[shapes.communities[dnc]!.label[0] / U + 1.2, world.tops[dnc]!, shapes.communities[dnc]!.label[1] / U + 0.6]} scale={1.6}>
-              <BoxBatch parts={tower} />
-            </group>
-          )}
+          {towns && <BoxBatch parts={showDetail ? towns.detail : towns.simple} castShadow={showDetail} />}
           <Ctrain shapes={shapes} heightAt={heightAt} sections={sections} lit={look.lightsOn} />
           {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
           <Pins names={namesOn} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK} onPick={pickCommunity} />
