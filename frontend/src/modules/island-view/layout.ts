@@ -95,7 +95,7 @@ export type PlacedObject =
   | (Base & { assetKey: 'flowers'; variant: number })
   | (Base & { assetKey: 'snow-pile'; variant: number })
   | (Base & { assetKey: 'mini-villager'; index: number; startTile: Tile; colorIndex: number })
-  | (Base & Footprint & Look & { assetKey: 'construction-site'; buildingKey: string; title: string; progress: number; level: number })
+  | (Base & Footprint & Look & { assetKey: 'construction-site'; buildingKey: string; title: string; progress: number; today: number; level: number })
   | (Base & Footprint & Look & { assetKey: 'silhouette'; buildingKey: string; title: string; ready: boolean; remaining: Remaining | null })
   | (Base & Footprint & { assetKey: 'reserved-plot'; lotKind: string })
   /** A signature feature (requirement.md §7.9) on a spare lot; appears when its land has risen. */
@@ -120,7 +120,7 @@ export type PlacedObject =
         /** Next building of the growth chain on this lot, if any (for the label). */
         next: { title: string; remaining: Remaining | null; status: BuildingView['status'] } | null;
         /** Upgrade in place under way (§7.6): the built model stays, `level` is the built one. */
-        upgrade: { level: number; progress: number } | null;
+        upgrade: { level: number; progress: number; today: number } | null;
       });
 
 export type ObjectOf<K extends PlacedObject['assetKey']> = Extract<PlacedObject, { assetKey: K }>;
@@ -284,7 +284,7 @@ export function buildIslandLayout(
     if (kind !== 'entrance') rTiles.forEach((t) => occupied.add(tileKey(t)));
     const facing = rect.face ?? lotFacing(rect, pathKeys, kind === 'entrance');
     if (v.status === 'building') {
-      objects.push({ ...base, facing, variant: variant(v.key), persona: plan.persona, id: `lot:${lotKey}`, assetKey: 'construction-site', buildingKey: v.key, title: v.title, progress: v.progress, level: 1 });
+      objects.push({ ...base, facing, variant: variant(v.key), persona: plan.persona, id: `lot:${lotKey}`, assetKey: 'construction-site', buildingKey: v.key, title: v.title, progress: v.progress, today: v.today ?? 0, level: 1 });
     } else if (v.status === 'built') {
       const next = nextOf(v.key);
       objects.push({
@@ -329,7 +329,7 @@ export function buildIslandLayout(
     lotTiles(spare.rect).forEach((t) => occupied.add(tileKey(t)));
     objects.push(
       b.status === 'building' && b.level === 1
-        ? { ...base, id: `lot:${spare.key}`, assetKey: 'construction-site', buildingKey: b.key, title: b.title, progress: b.progress, level: b.level }
+        ? { ...base, id: `lot:${spare.key}`, assetKey: 'construction-site', buildingKey: b.key, title: b.title, progress: b.progress, today: b.today ?? 0, level: b.level }
         : { ...base, id: `lot:${spare.key}`, assetKey: 'building.placeholder', buildingKey: b.key, title: b.title, ...builtLevel(b), next: null },
     );
   }
@@ -679,9 +679,9 @@ export function houseFacing(t: Tile, pathKeys: Set<string>, isOpen: (k: string) 
 }
 
 /** Built level and upgrade info: a building at level N under construction is built at N − 1. */
-function builtLevel(v: BuildingView): { level: number; upgrade: { level: number; progress: number } | null } {
+function builtLevel(v: BuildingView): { level: number; upgrade: { level: number; progress: number; today: number } | null } {
   return v.status === 'building' && v.level > 1
-    ? { level: v.level - 1, upgrade: { level: v.level, progress: v.progress } }
+    ? { level: v.level - 1, upgrade: { level: v.level, progress: v.progress, today: v.today ?? 0 } }
     : { level: v.level, upgrade: null };
 }
 

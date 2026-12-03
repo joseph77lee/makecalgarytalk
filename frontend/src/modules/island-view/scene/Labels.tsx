@@ -7,6 +7,7 @@ import { lineColour } from '../plan/ctrain';
 import { useIslandUi } from '../uiStore';
 import { useHtmlPortal } from './htmlPortal';
 import { BUBBLE_Z, LABEL_Z, remainingText } from './labelText';
+import { ProgressBar } from '../../common';
 
 /** HTML overlays (crisp text, any language) positioned over 3D objects (requirement.md §10.1). */
 
@@ -235,7 +236,7 @@ export function IslandLabels({ objects, houseBubbles, communityName, selectedHou
           case 'construction-site':
             return (
               <Overlay key={o.id} x={o.x} y={1.55} z={o.z}>
-                <ProgressLabel detailed={detailed} title={o.title} level={o.level} progress={o.progress} />
+                <ProgressLabel detailed={detailed} title={o.title} level={o.level} progress={o.progress} today={o.today} />
               </Overlay>
             );
           default: {
@@ -249,7 +250,7 @@ export function IslandLabels({ objects, houseBubbles, communityName, selectedHou
             );
             if (o.upgrade) {
               // Upgrade in place (§7.6): the built building stays; the label shows the next level's progress.
-              const progress = <ProgressLabel detailed={detailed} title={o.title} level={o.upgrade.level} progress={o.upgrade.progress} />;
+              const progress = <ProgressLabel detailed={detailed} title={o.title} level={o.upgrade.level} progress={o.upgrade.progress} today={o.upgrade.today} />;
               return isSign ? (
                 <Overlay key={o.id} x={o.x} y={signY + 0.3} z={o.z + 0.3}>
                   <div className="flex flex-col items-center gap-1">
@@ -290,19 +291,22 @@ export function IslandLabels({ objects, houseBubbles, communityName, selectedHou
   );
 }
 
-/** Name, level and a progress bar for a construction or an upgrade (compact when zoomed out). */
-function ProgressLabel({ detailed, title, level, progress }: { detailed: boolean; title: string; level: number; progress: number }) {
+/**
+ * Name, level and a progress bar for a construction or an upgrade (compact when zoomed out).
+ * Today's helps show as a lighter part after the applied progress; ☀️ once it is full today (v1.60 §7.6).
+ */
+function ProgressLabel({ detailed, title, level, progress, today }: { detailed: boolean; title: string; level: number; progress: number; today: number }) {
+  const readyTomorrow = today > 0 && progress + today >= 0.999;
   return (
     <div className={`${detailed ? 'w-28 px-2 py-1' : 'w-10 p-0.5'} rounded-lg bg-white/90 text-center text-[10px] font-semibold leading-tight text-slate-700 shadow-sm`}>
       {detailed && (
         <div className="mb-1 truncate">
           {title}
           {level > 1 && <span className="ml-1 text-amber-600">Lv {level}</span>}
+          {readyTomorrow && <span className="ml-1">☀️</span>}
         </div>
       )}
-      <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
-        <div className="h-full rounded-full bg-emerald-400 transition-[width] duration-700" style={{ width: `${Math.round(progress * 100)}%` }} />
-      </div>
+      <ProgressBar progress={progress} today={today} />
     </div>
   );
 }

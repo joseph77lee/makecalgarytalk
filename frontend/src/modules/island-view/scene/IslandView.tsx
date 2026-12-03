@@ -18,7 +18,8 @@ import { initialSnowMemo, nextSnowMemo, snowVisible } from './snowCover';
 import { ambienceMix, musicFor, playSound, setAmbience, setMusic } from '../../sound';
 import { seededRandom, villagerCount, villagersOutside } from './villagers';
 import { BUBBLE_FIRST_MS, BUBBLE_REST_MS, BUBBLE_SHOW_MS, bubbleTurn } from './bubbleQueue';
-import { BloomBurst } from './BloomBurst';
+import { PetalConfetti } from './PetalConfetti';
+import { RISE_S, placeKey, placeKeys, risingPlaces, sameKeys } from './risingPlaces';
 import { BoxBatch } from './BoxBatch';
 import { ISLAND_AZIMUTH, landExtent, northScreenAngle, viewFrame, zoomForFrame, type ViewFrame } from './camera';
 import { cameraFocus, clampToBounds, followStrength, landBounds, lookRequest, requestViewReset, startManualView, viewReset, type ViewBounds } from './cameraFocus';
@@ -318,6 +319,36 @@ function IslandScene({
     () => layout.objects.filter((o) => o.stage <= settled && (o.assetKey !== 'mini-villager' || o.index < outside)),
     [layout, settled, outside],
   );
+  // Places that appear while the island is open rise from the ground one after another (v1.60
+  // §7.6d: the neighbours' places after the Welcome sign tutorial); not on the first draw or when
+  // another community opens.
+  const shownKeys = useMemo(() => placeKeys(shown), [shown]);
+  const [seenPlaces, setSeenPlaces] = useState(() => ({ code: plan.code, keys: shownKeys, n: 0 }));
+  const [rising, setRising] = useState<{ n: number; delays: Map<string, number> } | null>(null);
+  if (seenPlaces.code !== plan.code) {
+    setSeenPlaces({ code: plan.code, keys: shownKeys, n: seenPlaces.n });
+    setRising(null);
+  } else if (!sameKeys(seenPlaces.keys, shownKeys)) {
+    const sign = shown.find((o) => placeKey(o) === 'welcome-sign') ?? { x: 0, z: 0 };
+    const fresh = risingPlaces(seenPlaces.keys, shown, sign);
+    const n = seenPlaces.n + 1;
+    setSeenPlaces({ code: plan.code, keys: shownKeys, n });
+    if (fresh.size > 0) setRising({ n, delays: fresh });
+  }
+  const steady = useMemo(() => (rising ? shown.filter((o) => !rising.delays.has(o.id)) : shown), [shown, rising]);
+  const risers = useMemo(() => (rising ? shown.filter((o) => rising.delays.has(o.id)) : []), [shown, rising]);
+  // labels wait until their place has risen
+  const [risen, setRisen] = useState<{ n: number; ids: Set<string> }>({ n: 0, ids: new Set() });
+  const labelled = useMemo(
+    () => (rising ? shown.filter((o) => !rising.delays.has(o.id) || (risen.n === rising.n && risen.ids.has(o.id))) : shown),
+    [shown, rising, risen],
+  );
+  useEffect(() => {
+    if (rising) playSound('land-rise');
+  }, [rising]);
+  const placeRisen = (n: number, id: string) => setRisen((prev) => ({ n, ids: new Set(prev.n === n ? prev.ids : []).add(id) }));
+  // all up: draw them with the rest again
+  if (rising && risen.n === rising.n && [...rising.delays.keys()].every((k) => risen.ids.has(k))) setRising(null);
   // Houses are tapped on their body, not on the ground behind them: test the tap ray against
   // each house's box and take the nearest hit.
   // Buildings (by footprint) can be tapped the same way.
@@ -420,7 +451,13 @@ function IslandScene({
       )}
 
       {(onTileTap || houseBoxes.length > 0) && <TapPlane radius={outlineRadius} isLand={(t) => stageOf(t) <= settled} onTileTap={tap} />}
-      <ObjectsLayer objects={shown} />
+      <ObjectsLayer objects={steady} />
+      {rising &&
+        risers.map((o) => (
+          <RisingPlace key={`${rising.n}:${o.id}`} delay={rising.delays.get(o.id) ?? 0} onDone={() => placeRisen(rising.n, o.id)}>
+            <ObjectsLayer objects={[o]} />
+          </RisingPlace>
+        ))}
       <Trains routes={layout.railRoutes} landStage={settled} />
       <IslandLife
         code={plan.code}
@@ -436,9 +473,9 @@ function IslandScene({
         quiet={look.nightness > 0.5 || look.cloudiness >= 0.75}
         night={look.nightness > 0.5}
       />
-      <BloomBurst layout={layout} />
+      <PetalConfetti radius={layout.landRadius} lowQuality={lowQuality} />
       <IslandLabels
-        objects={shown}
+        objects={labelled}
         houseBubbles={houseBubbles}
         communityName={state.communityName}
         selectedHouseId={selectedHouse}
@@ -493,6 +530,42 @@ function TapPlane({ radius, isLand, onTileTap }: { radius: number; isLand: (t: T
     </mesh>
   );
 }
+
+/**
+ * A place rising from the ground (requirement.md v1.60 §7.6d): hidden until its turn, then up
+ * from below the land with a soft overshoot. The land's own blocks hide it while it is below.
+ */
+function RisingPlace({ delay, onDone, children }: { delay: number; onDone: () => void; children: React.ReactNode }) {
+  const ref = useRef<Group>(null);
+  const t = useRef(0);
+  const done = useRef(false);
+  const latestDone = useRef(onDone);
+  useEffect(() => {
+    latestDone.current = onDone;
+  });
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (done.current || !g) return;
+    t.current += Math.min(dt, 0.1);
+    const k = Math.min(1, Math.max(0, (t.current - delay) / RISE_S));
+    g.visible = k > 0;
+    const c1 = 1.7;
+    const ease = k === 0 ? 0 : 1 + (c1 + 1) * (k - 1) ** 3 + c1 * (k - 1) ** 2; // easeOutBack
+    g.position.y = -RISE_DEPTH * (1 - ease);
+    if (k >= 1) {
+      done.current = true;
+      latestDone.current();
+    }
+  });
+  return (
+    <group ref={ref} position={[0, -RISE_DEPTH, 0]} visible={false}>
+      {children}
+    </group>
+  );
+}
+
+/** How far below the land a rising place starts. */
+const RISE_DEPTH = 3;
 
 /** New land rises from below with a soft overshoot (requirement.md §7.8, §19.3). */
 function RisingGroup({ onDone, children }: { onDone: () => void; children: React.ReactNode }) {

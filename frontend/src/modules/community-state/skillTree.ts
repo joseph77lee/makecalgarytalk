@@ -23,6 +23,8 @@ export interface TreeNode {
   state: NodeState;
   /** 0..1 while building. */
   progress: number;
+  /** Today's helps as a share of the required (0..1), drawn lighter after `progress` (v1.60 §7.6). */
+  today: number;
   /** Gold node at the end of the persona lane. */
   landmark: boolean;
   /** Neighbours this step asks for (the band it sits in). */
@@ -69,7 +71,7 @@ export function bandFor(residents: number): number {
 
 export const SECRET_TITLE = 'Secret landmark';
 
-function toNode(b: ServerBuilding): TreeNode {
+function toNode(b: ServerBuilding, today: Record<string, number>): TreeNode {
   const spec = buildingSpec(b.key);
   const lane = b.track === 'root' ? 'root' : b.track;
   const secret = (b.landmark_order ?? 0) >= 2 && b.status === 'locked';
@@ -80,6 +82,7 @@ function toNode(b: ServerBuilding): TreeNode {
     step: b.step,
     state: nodeState(b.status),
     progress: b.status === 'built' ? 1 : b.progress,
+    today: b.status === 'building' ? (today[b.key] ?? 0) : 0,
     // unique landmarks carry their order; a persona's own last places are its pattern landmarks
     landmark: b.landmark_order !== null || (b.track === 'persona' && b.step >= 4),
     residents: spec?.residents ?? 0,
@@ -100,8 +103,8 @@ function decorationGroup(decorations: TreeNode[]): TreeNode | null {
 }
 
 /** The community's build map as a skill tree. `residents`: cumulative residents (from the server). */
-export function buildSkillTree(buildings: ServerBuilding[], residents: number): SkillTree {
-  const nodes = buildings.map(toNode).sort((a, b) => a.step - b.step);
+export function buildSkillTree(buildings: ServerBuilding[], residents: number, today: Record<string, number> = {}): SkillTree {
+  const nodes = buildings.map((b) => toNode(b, today)).sort((a, b) => a.step - b.step);
   const root = nodes.find((n) => n.lane === 'root') ?? null;
 
   // the endless decorations are one node, placed by the next one to build

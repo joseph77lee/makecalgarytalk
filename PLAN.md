@@ -66,7 +66,7 @@
 | M28 | First Visit & Open Residency | BE + FE | | M27 | ✅ |
 | M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | ✅ |
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
-| M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | 🔁 |
+| M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | 🟨 |
 | M32 | Loading & Performance | FE + data | | M31 | ⬜ |
 | M16 | Deploy & Playtest | All + operator accounts | | M32 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
@@ -792,13 +792,13 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Not tested:** the check-in and help-elsewhere ticks on screen (DB tests only).
   - **Done:** the operator checked M30 on the phone and confirmed on 2026-12-02; next is M16.
 
-### M31 — World Map Diorama 🔁
+### M31 — World Map Diorama 🟨 (🔁 build feedback, ready for playtest)
 **Goal:** The World Map becomes a 3D diorama of Calgary that grows with its communities, and a Calgary Board brings the operator's notices to everyone (`requirement.md` v1.59 §9, §11, §20.1, §21). Built from the approved draft (`?map3d`, `frontend/src/modules/island-view/dev/WorldMap3dDraft.tsx`, branch `module/m31-world-map-look`). Before M16.
 - **Reopened (2026-12-03, operator phone playtest; `requirement.md` v1.60 §7.6, §7.6d; branch `fix/m31-build-feedback`)**
-  - [ ] today's helps from everyone show at once as a lighter part of each construction bar (island site, action bar, build map); ☀️ when full today
-  - [ ] a newly finished place (the Welcome sign too) is celebrated with petal confetti instead of the flowers that popped up and folded away
-  - [ ] after the Welcome sign tutorial, the places neighbours already built or are building rise from the ground one after another
-  - [ ] tests for the bar rule (applied + today, capped at required) and the rise order; screen check on a phone-sized viewport (two screenshots a few seconds apart for the animations)
+  - [x] today's helps from everyone show at once as a lighter part of each construction bar (island site, action bar, build map); ☀️ when full today — `daily-actions/todayHelp.ts`, `common/ProgressBar.tsx`
+  - [x] a newly finished place (the Welcome sign too) is celebrated with petal confetti instead of the flowers that popped up and folded away — `island-view/scene/PetalConfetti.tsx` (BloomBurst removed)
+  - [x] after the Welcome sign tutorial, the places neighbours already built or are building rise from the ground one after another — `island-view/scene/risingPlaces.ts`, `RisingPlace` in `IslandView.tsx`
+  - [x] tests for the bar rule (applied + today, capped at required) and the rise order; screen check on a phone-sized viewport (two screenshots a few seconds apart for the animations) — `todayHelp.test.ts` (6), `risingPlaces.test.ts` (4), `progressBar.test.tsx` (2); 1379 frontend tests pass. Screen at 390×844: a new player in Varsity, the sign tutorial, frames at 1.5 / 2.3 / 3 / 11 s after the sign (confetti falling, sites rising one by one, labels after), a help moving 2/5 → 3/5 at once and staying 3/5 after the refresh, the build map detail bar; console: no errors
 - **In scope**
   - [x] data: city boundary, other districts, parks, water, runways (`scripts/world_map_land.py`), CTrain tunnels and bridges (`scripts/world_map_ctrain_tunnels.py`); sizes checked (gzip) — land.json 197 KB (73 KB gzip) with the landmark points, calgary.json 24 KB gzip, ctrain_sections.json 2 KB gzip; water.json and its script removed
   - [x] server, `gamecore`: the World Map request also returns each settled community's built places (keys) and residents; `news`: announcement kind (notice, event, maintenance), a public RPC for the current announcements; admin RPCs to add, edit and end announcements (operators only) — migrations 20261203120000, 20261203120100 (the board also returns the Calgary day)
@@ -817,6 +817,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Fixed on the way:** the operator dashboard had not loaded since M29 (it still required the removed visitor-limit section) — Mistake Log.
   - **Not tested:** fps on a low-end phone with many lived-in communities (only one is lived in locally); summer/fall looks on the real map (it is December); a construction site on the map (`building` keys are returned but not drawn yet); invite links pre-picking a community on the new map.
   - **Playtest fixes (2026-12-03):** the picked pin keeps its room free of names and stays on top; a "✋ Check in" chip on my Welcome sign and a tutorial banner line about check-ins; the guide's goal card, highlighted Hall card (news merged into it) and "⌄ More"; during a newcomer's tutorial in a settled community the island is shown as before a sign (what follows hidden, no replays) and the neighbours' places appear when it rises.
+  - **Reopened handoff (2026-12-03):** today's count on the bars = the server's `today` at load + my helps confirmed or waiting since then (no extra request; the once-a-day refresh after the first help stays). Any place that appears while the island is open rises (not only after the tutorial: e.g. a newly opened step or places on newly risen land); a place that only changed form keeps its key and does not. The action bar's number now includes today's helps (e.g. 3/5) and its footer reads "Striped = today's help, built in tomorrow ☀️". **Not tested:** confetti on a real phone (fps), the confetti after the "Since yesterday" panel (same function, dev button only), a slow phone where two places finish rising in the same frame (handled by functional updates, not seen).
   - **Follow-ups (M16):** the bundle grew to 574 KB gzip (was 540, budget 500): code-split the World Map / island views; the local test player was made an operator in the local DB only.
 
 ### M32 — Loading & Performance ⬜

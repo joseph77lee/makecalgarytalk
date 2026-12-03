@@ -106,7 +106,7 @@ describe('models', () => {
 
   it('an upgrade adds a small scaffold inside the lot without hiding the building', () => {
     const plain = built('fire-pit', 3, 3, 1);
-    const upgrading: BuildingObject = { ...plain, upgrade: { level: 2, progress: 0.4 } };
+    const upgrading: BuildingObject = { ...plain, upgrade: { level: 2, progress: 0.4, today: 0 } };
     const before = building(plain, ctx('normal'));
     const after = building(upgrading, ctx('normal'));
     expect(after.slice(0, before.length)).toEqual(before);
@@ -133,7 +133,7 @@ describe('models', () => {
 
   it('construction sites fit their lot and add a frame from half progress', () => {
     const site = (progress: number): ObjectOf<'construction-site'> => ({
-      assetKey: 'construction-site', id: 'c', x: 0, z: 0, stage: 0, w: 3, d: 2, facing: 0, variant: 0, buildingKey: 'frozen-pond', title: 'T', progress, level: 1,
+      assetKey: 'construction-site', id: 'c', x: 0, z: 0, stage: 0, w: 3, d: 2, facing: 0, variant: 0, buildingKey: 'frozen-pond', title: 'T', progress, today: 0, level: 1,
     });
     expect(constructionSite(site(0.6)).length).toBeGreaterThan(constructionSite(site(0.2)).length);
     for (const [w, d] of [[1, 1], [2, 2], [3, 2], [2, 3], [3, 3]]) {
@@ -150,7 +150,7 @@ describe('models', () => {
 
   it('construction sites stay calm: a low soft fence, orange only on the gate, three scaffold shapes', () => {
     const site = (variant: number): ObjectOf<'construction-site'> => ({
-      assetKey: 'construction-site', id: 'c', x: 0, z: 0, stage: 0, w: 2, d: 2, facing: 0, variant, buildingKey: 'frozen-pond', title: 'T', progress: 0.2, level: 1,
+      assetKey: 'construction-site', id: 'c', x: 0, z: 0, stage: 0, w: 2, d: 2, facing: 0, variant, buildingKey: 'frozen-pond', title: 'T', progress: 0.2, today: 0, level: 1,
     });
     const fence = constructionSite(site(0)).filter((p) => p.c === '#e6b896' || p.c === '#f1e7d6');
     expect(fence.length).toBeGreaterThan(0);

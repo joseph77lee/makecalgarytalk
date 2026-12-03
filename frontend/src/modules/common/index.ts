@@ -4,3 +4,4 @@ export { getSupabaseClient } from './supabase';
 export { formatCountdown, msUntil } from './time';
 export { useNow } from './useNow';
 export { AGE_ADULT, AGE_CHILD, AGE_ELDER, FIRST_GREY, LOOK_MAX, fixLook, isAvatarLook, randomLook, type AvatarLook } from './avatarLook';
+export { ProgressBar } from './ProgressBar';
