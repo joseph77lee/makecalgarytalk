@@ -37,7 +37,7 @@ import type { IslandEnvironment } from '../../types';
 import { useLiveWeather } from '../../../weather';
 import { playSound } from '../../../sound';
 import { useHtmlPortal } from '../htmlPortal';
-import { fittingNames, nameLines, seasonOf, type Season } from './cityRules';
+import { fittingNames, nameLines, PIN_LIFT, seasonOf, type Season } from './cityRules';
 
 /**
  * The World Map's diorama of Calgary (requirement.md v1.59 §9): the whole city as soft low-poly
@@ -1322,7 +1322,8 @@ function Pins({ shapes, tops, zoom, picked, names, onPick }: { shapes: Shapes; t
         </Html>
       )}
       {pickedC && picked !== null && (
-        <Html portal={portal} position={[pickedC.label[0] / U, tops[picked]! + 1.4, pickedC.label[1] / U]} center zIndexRange={[25, 21]}>
+        // always on top of the names (their room is kept free by fittingNames)
+        <Html portal={portal} position={[pickedC.label[0] / U, tops[picked]! + PIN_LIFT, pickedC.label[1] / U]} center zIndexRange={[9000, 8990]} style={{ zIndex: 9000 }}>
           <div className="flex flex-col items-center" style={{ pointerEvents: 'none' }}>
             <div className={`whitespace-nowrap rounded-2xl px-3 py-1.5 text-center shadow-lg ${pickedC.code === MINE ? 'bg-orange-500 text-white' : 'bg-white text-slate-800'}`}>
               <div className="text-[12px] font-extrabold">{pickedC.name}</div>

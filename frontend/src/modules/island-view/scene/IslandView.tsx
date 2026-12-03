@@ -58,6 +58,8 @@ interface IslandViewProps {
   onBuildingTap?: (buildingKey: string) => void;
   /** Buildings that hold the newspaper; the first one shown gets a "📰 News" chip that opens it. */
   newsBuildingKeys?: string[];
+  /** A tappable chip over one building ("✋ Check in" on the Welcome sign, v1.59). */
+  callout?: { buildingKey: string; label: string; onTap: () => void } | null;
   /** Extra scene content (e.g. the avatar), rendered inside the island scene. */
   children?: ReactNode;
   /** Fixed sun and weather (previews); by default the island shows Calgary's live weather and sun. */
@@ -105,7 +107,7 @@ function useShownSnow(cover: boolean, snowing: boolean): boolean {
 }
 
 /** The 3D voxel island for one community, rendered purely from its plan and `state`. */
-export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuildingKeys = [], children, environment, postBubbles = NO_POSTS, onPostTap, hints = NO_HINTS, ice, migration = false }: IslandViewProps) {
+export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuildingKeys = [], callout = null, children, environment, postBubbles = NO_POSTS, onPostTap, hints = NO_HINTS, ice, migration = false }: IslandViewProps) {
   // Mini villagers: a random number for this visit, by island size (§7.3); one at least when
   // there is something real to replay.
   const [villagerSeed] = useState(() => Math.random());
@@ -155,6 +157,7 @@ export function IslandView({ plan, state, onTileTap, onBuildingTap, newsBuilding
           onTileTap={onTileTap}
           onBuildingTap={onBuildingTap}
           newsBuildingKeys={newsBuildingKeys}
+          callout={callout}
         >
           {children}
         </IslandScene>
@@ -187,6 +190,7 @@ function IslandScene({
   onTileTap,
   onBuildingTap,
   newsBuildingKeys,
+  callout,
   children,
 }: {
   plan: IslandPlan;
@@ -206,6 +210,7 @@ function IslandScene({
   onTileTap?: (tile: Tile) => void;
   onBuildingTap?: (buildingKey: string) => void;
   newsBuildingKeys: string[];
+  callout: IslandViewProps['callout'];
   children?: ReactNode;
 }) {
   // Land stage whose tiles are fully shown. When the land grows, the new tiles rise first.
@@ -439,6 +444,7 @@ function IslandScene({
         selectedHouseId={selectedHouse}
         newsBuildingKeys={newsBuildingKeys}
         onNewsTap={onBuildingTap && newsBuildingKeys.length > 0 ? () => onBuildingTap(newsBuildingKeys[0]) : undefined}
+        callout={callout}
       />
       {children}
     </IslandContext.Provider>

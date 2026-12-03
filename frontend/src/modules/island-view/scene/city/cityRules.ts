@@ -17,6 +17,9 @@ export interface NameShapes {
   communities: { code: string; name: string; label: [number, number] }[];
 }
 
+/** How far above a community's top the picked pin sits (map units; CityDiorama uses the same). */
+export const PIN_LIFT = 1.4;
+
 /** Metres per map unit (as in CityDiorama). */
 const U = 250;
 
@@ -37,19 +40,23 @@ export function nameLines(name: string): string[] {
  */
 export function fittingNames(shapes: NameShapes, tops: number[], areas: number[], zoom: number, first: number | null, myCode: string): Set<number> {
   // screen offsets (px) on this camera: across = x · zoom; down = (70 z − 90 y) / 114 · zoom
-  const order = shapes.communities.map((_, k) => k).filter((k) => shapes.communities[k]!.code !== myCode);
-  order.sort((a, b) => (a === first ? -1 : b === first ? 1 : areas[b]! - areas[a]!));
+  // the picked community's name is in its pin, so it is not placed again
+  const order = shapes.communities.map((_, k) => k).filter((k) => shapes.communities[k]!.code !== myCode && k !== first);
+  order.sort((a, b) => areas[b]! - areas[a]!);
   const placed: [number, number, number, number][] = [];
   const shown = new Set<number>();
   // my community's tag takes its own room first
   const mineK = shapes.communities.findIndex((c) => c.code === myCode);
-  const rectOf = (k: number, w: number, h: number): [number, number, number, number] => {
+  /** A label of w × h px centred `lift` map units above the community's top at its label point. */
+  const rectOf = (k: number, w: number, h: number, lift = 0.35): [number, number, number, number] => {
     const c = shapes.communities[k]!;
     const x = (c.label[0] / U) * zoom;
-    const y = ((70 * (c.label[1] / U) - 90 * (tops[k]! + 0.35)) / 114) * zoom;
+    const y = ((70 * (c.label[1] / U) - 90 * (tops[k]! + lift)) / 114) * zoom;
     return [x - w / 2 - 4, y - h / 2 - 3, x + w / 2 + 4, y + h / 2 + 3];
   };
-  if (mineK >= 0) placed.push(rectOf(mineK, shapes.communities[mineK]!.name.length * 7 + 30, 20));
+  // the picked community's pin (name and status card) and my community's tag take their room first
+  if (first !== null) placed.push(rectOf(first, Math.max(170, shapes.communities[first]!.name.length * 8 + 30), 60, PIN_LIFT));
+  if (mineK >= 0) placed.push(rectOf(mineK, shapes.communities[mineK]!.name.length * 7 + 30, 20, 1.1));
   for (const k of order) {
     const lines = nameLines(shapes.communities[k]!.name);
     const r = rectOf(k, Math.max(...lines.map((l) => l.length)) * 7, lines.length * 14);

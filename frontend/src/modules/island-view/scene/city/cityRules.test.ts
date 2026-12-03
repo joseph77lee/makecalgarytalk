@@ -41,9 +41,15 @@ describe('city diorama rules (v1.59 §9)', () => {
     }
   });
 
-  it('the picked community always shows; my community has its own tag instead', () => {
-    const k = shapes.communities.findIndex((c) => c.code === 'BOW');
-    expect(fittingNames(shapes, tops, areas, 4, k, '').has(k)).toBe(true);
+  it('the picked community\'s pin keeps its room: no name under it; my community has its own tag', () => {
+    const k = shapes.communities.findIndex((c) => c.code === 'VAR');
+    const zoom = 13;
+    const shown = fittingNames(shapes, tops, areas, zoom, k, '');
+    expect(shown.has(k)).toBe(false);
+    const c = shapes.communities[k]!;
+    const px = (c.label[0] / 250) * zoom, py = ((70 * (c.label[1] / 250) - 90 * (0.8 + 1.4)) / 114) * zoom;
+    const pin = [px - 89, py - 33, px + 89, py + 33];
+    for (const r of rects(shown, zoom)) expect(r[0] < pin[2] && r[2] > pin[0] && r[1] < pin[3] && r[3] > pin[1]).toBe(false);
     const mah = shapes.communities.findIndex((c) => c.code === 'MAH');
     expect(fittingNames(shapes, tops, areas, 24, null, 'MAH').has(mah)).toBe(false);
   });

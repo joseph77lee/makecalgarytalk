@@ -46,6 +46,8 @@ interface Props {
   /** Buildings holding the newspaper: the first one shown gets a tappable "📰 News" chip (§11). */
   newsBuildingKeys?: string[];
   onNewsTap?: () => void;
+  /** A small tappable chip over one building (e.g. "✋ Check in" on the Welcome sign, v1.59). */
+  callout?: { buildingKey: string; label: string; onTap: () => void } | null;
 }
 
 /** Camera zoom (screen px per world unit) above which labels show full text. */
@@ -74,17 +76,32 @@ function HouseMarks({
   selectedHouseId,
   newsBuildingKeys = [],
   onNewsTap,
+  callout = null,
 }: {
   objects: PlacedObject[];
   selectedHouseId?: string | null;
   newsBuildingKeys?: string[];
   onNewsTap?: () => void;
+  callout?: Props['callout'];
 }) {
+  const calloutHost = callout ? objects.find((o) => o.assetKey.startsWith('building.') && 'buildingKey' in o && o.buildingKey === callout.buildingKey) : undefined;
   const newsHost = onNewsTap
     ? objects.find((o) => (o.assetKey.startsWith('building.') || o.assetKey === 'construction-site') && 'buildingKey' in o && newsBuildingKeys.includes(o.buildingKey))
     : undefined;
   return (
     <>
+      {calloutHost && callout && (
+        <Overlay key="callout" x={calloutHost.x} y={2.05} z={calloutHost.z} front>
+          <button
+            type="button"
+            onClick={callout.onTap}
+            style={{ pointerEvents: 'auto' }}
+            className="animate-bounce whitespace-nowrap rounded-full bg-amber-400 px-2.5 py-1 text-[12px] font-bold text-slate-900 shadow-md ring-2 ring-white active:scale-95"
+          >
+            {callout.label}
+          </button>
+        </Overlay>
+      )}
       {objects.map((o) => {
         if (o === newsHost) {
           return (
@@ -132,13 +149,13 @@ function HouseInfo({ nickname, activeToday, founding, mine }: { nickname: string
   );
 }
 
-export function IslandLabels({ objects, houseBubbles, communityName, selectedHouseId, newsBuildingKeys, onNewsTap }: Props) {
+export function IslandLabels({ objects, houseBubbles, communityName, selectedHouseId, newsBuildingKeys, onNewsTap, callout }: Props) {
   const detailed = useDetailedLabels();
   const showLabels = useIslandUi((u) => u.showBuildingLabels);
   const showBubbles = useIslandUi((u) => u.showBubbles);
   // House names float only when bubbles are on and the player zoomed in (no clutter, §7.2).
   const showNames = detailed && showBubbles;
-  const marks = <HouseMarks objects={objects} selectedHouseId={selectedHouseId} newsBuildingKeys={newsBuildingKeys} onNewsTap={onNewsTap} />;
+  const marks = <HouseMarks objects={objects} selectedHouseId={selectedHouseId} newsBuildingKeys={newsBuildingKeys} onNewsTap={onNewsTap} callout={callout} />;
   if (!showLabels && !showBubbles) return marks;
   return (
     <>
