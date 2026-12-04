@@ -27,3 +27,5 @@ __pycache__/
 
 # Reference photos: third-party images, never commit
 docs/references/landmarks/
+docs/references/satellite/
+docs/references/persona_buildings_extra/
