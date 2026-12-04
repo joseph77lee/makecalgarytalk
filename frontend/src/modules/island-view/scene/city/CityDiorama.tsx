@@ -754,6 +754,8 @@ const TOUR = import.meta.env.DEV && typeof window !== 'undefined' && new URLSear
 const TOUR_FILL = [0, 0.14, 0.32, 0.55, 0.8];
 const TOUR_GRID = 0.3; // map units between house spots
 const WALLS = ['#f6efe3', '#efe6d6', '#f3e9e2', '#e9eef2', '#f2ecd9'];
+const choose = <T,>(list: readonly T[], r: number): T => list[Math.floor(r * list.length) % list.length]!;
+const TOWERS = ['#6aa8cf', '#4c80a8', '#8fb8d6', '#5b6f86', '#a9c4d8', '#3f6c94'];
 
 /**
  * The tourist-map towns (M33 prototype; requirement.md v1.59 §9 replacement under review): every
@@ -788,16 +790,35 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
     // enlarged places, in the order they come with the community's growth
     const keys = Object.keys(plan.lots);
     const pick = (pred: (key: string) => boolean, n: number) => keys.filter(pred).slice(0, n);
-    const hero: { key: string; scale: number }[] = [
-      ...pick((key) => key === 'welcome-sign', 1).map((key) => ({ key, scale: 2.5 })),
-      ...(level >= 2 ? pick((key) => key === 'community-hall', 1).map((key) => ({ key, scale: 2 })) : []),
-      ...(level >= 3 ? pick((key) => key.startsWith('place.'), 3).map((key) => ({ key, scale: 2 })) : []),
-      ...(level >= 4 ? pick((key) => key.startsWith('landmark.') && !key.startsWith('landmark-'), 1).map((key) => ({ key, scale: 3.5 })) : []),
-    ];
+    // at most two enlarged places a community, so they read on their own (operator, 2026-12-04):
+    // the Welcome sign at level 1, the Hall from 2, a persona place at 3, the landmark at 4
+    const landmark = pick((key) => key.startsWith('landmark.') && !key.startsWith('landmark-'), 1);
+    const hall = pick((key) => key === 'community-hall', 1);
+    const hero: { key: string; scale: number }[] =
+      level >= 4 && landmark.length ? [{ key: landmark[0]!, scale: 3.5 }, ...hall.map((key) => ({ key, scale: 1.6 }))]
+      : level >= 3 ? [...hall.map((key) => ({ key, scale: 1.8 })), ...pick((key) => key.startsWith('place.'), 1).map((key) => ({ key, scale: 2 }))]
+      : level >= 2 ? hall.map((key) => ({ key, scale: 2 }))
+      : pick((key) => key === 'welcome-sign', 1).map((key) => ({ key, scale: 2.5 }));
     const keepClear: [number, number, number][] = [];
+    // where each enlarged place stands: its lot, nudged away from the ones placed before it
+    const spots0 = hero.map(({ key, scale }) => {
+      const lot = plan.lots[key]!;
+      const [w0, d0] = (lot.face ?? 0) % 2 ? [lot.d, lot.w] : [lot.w, lot.d];
+      return { at: at(lot.x + lot.w / 2, lot.z + lot.d / 2), r: (Math.hypot(w0, d0) * sc * scale) / 2 };
+    });
+    for (let i = 1; i < spots0.length; i++)
+      for (let j = 0; j < i; j++) {
+        const a = spots0[i]!, b = spots0[j]!;
+        let dx = a.at[0] - b.at[0], dz = a.at[1] - b.at[1];
+        const dist = Math.hypot(dx, dz) || 1e-3;
+        if (dist >= a.r + b.r) continue;
+        if (dist < 1e-2) [dx, dz] = [1, 0];
+        const push = (a.r + b.r - dist) / Math.hypot(dx, dz);
+        a.at = [a.at[0] + dx * push, a.at[1] + dz * push];
+      }
     hero.forEach(({ key, scale }, n) => {
       const lot = plan.lots[key]!;
-      const [x, z] = at(lot.x + lot.w / 2, lot.z + lot.d / 2);
+      const [x, z] = spots0[n]!.at;
       // The map is always seen from the south: places show their front (+z) to the camera whatever
       // way their island lot faces (operator, 2026-12-04). An odd turn stored the lot's size swapped.
       const [w, d] = (lot.face ?? 0) % 2 ? [lot.d, lot.w] : [lot.w, lot.d];
@@ -829,6 +850,19 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
       }
     spots.sort((a, b) => Math.hypot(a[0] - lx, a[1] - lz) - Math.hypot(b[0] - lx, b[1] - lz));
     const n = Math.round(spots.length * TOUR_FILL[level]!);
+    if (plan.persona === 'downtown') {
+      // downtown is a forest of towers, tallest in the middle (operator, 2026-12-04)
+      const far = Math.max(...spots.map(([x, z]) => Math.hypot(x - lx, z - lz)), 1);
+      for (let i = 0; i < n; i++) {
+        const [x, z] = spots[i]!;
+        const core = 1 - Math.hypot(x - lx, z - lz) / far;
+        const h = 0.35 + (0.4 + 1.6 * core * core) * (0.55 + 0.45 * rnd(x * 3.1, z * 7.7)) * (level / 4);
+        const c = lightsOn ? choose(['#ffe7a8', '#3a4f6e', '#4c6a92'], rnd(x, z * 2)) : choose(TOWERS, rnd(x * 1.3, z));
+        walls.push({ p: [x, y, z], s: [0.2, h, 0.2], c, r: Math.floor(rnd(z, x) * 2) * (Math.PI / 4) });
+        roofs.push({ p: [x, y + h, z], s: [0.08, 0.05, 0.08], c: snow ? '#f7f9fc' : '#9aa1ab', r: 0 });
+      }
+      return;
+    }
     const roofBase = ROOFS[Math.floor(hash(c.code, 3) * ROOFS.length)]!;
     const roofAlt = ROOFS[Math.floor(hash(c.code, 5) * ROOFS.length)]!;
     for (let i = 0; i < n; i++) {
