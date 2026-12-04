@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.18 |
+| Plan version | v2.19 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-03 |
 | Based on | `requirement.md` v1.60 |
-| Current module | M32 Loading & Performance (M31 🔁 fix ✅) |
+| Current module | M33 Neighbourhood Look (M32 ✅) |
 
 ---
 
@@ -67,8 +67,9 @@
 | M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | ✅ |
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
-| M32 | Loading & Performance | FE + data | | M31 | ⬜ |
-| M16 | Deploy & Playtest | All + operator accounts | | M32 | ⬜ |
+| M32 | Loading & Performance | FE + data | | M31 | ✅ |
+| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ⬜ |
+| M16 | Deploy & Playtest | All + operator accounts | | M33 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
 
@@ -89,7 +90,7 @@ M0 ─┬─ M1 ── M2 ─┐
                      └─ M6 ── M7 ─┬─ M8
                                   └─ M12
     M1 ── M13
-    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M16 ── M17 ── M18
+    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M33 ── M16 ── M17 ── M18
 ```
 
 ---
@@ -820,22 +821,41 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Reopened handoff (2026-12-03):** today's count on the bars = the server's `today` at load + my helps confirmed or waiting since then (no extra request; the once-a-day refresh after the first help stays). Any place that appears while the island is open rises (not only after the tutorial: e.g. a newly opened step or places on newly risen land); a place that only changed form keeps its key and does not. The action bar's number now includes today's helps (e.g. 3/5) and its footer reads "Striped = today's help, built in tomorrow ☀️". **Done:** the operator checked it on the phone and confirmed on 2026-12-03. **Not tested:** confetti fps measured on a real phone, the confetti after the "Since yesterday" panel (same function, dev button only), a slow phone where two places finish rising in the same frame (handled by functional updates, not seen).
   - **Follow-ups (M16):** the bundle grew to 574 KB gzip (was 540, budget 500): code-split the World Map / island views; the local test player was made an operator in the local DB only.
 
-### M32 — Loading & Performance ⬜
+### M32 — Loading & Performance ✅
 **Goal:** The first screen never looks blank, and the game loads and runs well on a phone even when every Calgary community is fully lived in (operator request 2026-12-03, before M16). Measure first, then optimise only what the numbers point to (`requirement.md` §20.3, §20.3a; the 500 KB initial bundle budget).
 - **In scope**
-  - [ ] a loading spinner in `index.html` (shows before any JS) and an in-app loading state until the first island or map frame
-  - [ ] a local "full city" seed: every community settled and fully built, with residents (dev only, never in production seeds)
-  - [ ] baseline numbers on the production build (`vite build` + preview, not the dev server): bundle size (gzip), time to first screen and to first 3D frame (desktop throttled and the operator's phone), RPC response sizes, World Map and island fps, memory
-  - [ ] optimisations picked from the numbers (candidates: code-splitting the World Map, admin and dev screens; World Map level of detail and pre-built geometry; caching map data), each re-measured
-  - [ ] the numbers before and after written in the Handoff
-- **Out of scope:** CDN snapshots and production hosting setup (M16)
+  - [x] a loading progress bar in `index.html` (shows before any JS; operator asked for a bar instead of a spinner), moved at each step (code, account, map or island data) and removed on the first island or map frame — `common/splash.ts`, `island-view/scene/FirstFrame.tsx`
+  - [x] a local "full city" seed: every community settled and fully built, with residents (dev only, never in production seeds) — `supabase/snippets/full_city.sql` (snapshots only), undo `full_city_undo.sql`
+  - [x] baseline numbers on the production build (`vite build` + preview, not the dev server): bundle size (gzip), time to first screen and to first 3D frame (desktop throttled and the operator's phone), RPC response sizes, World Map and island fps, memory
+  - [x] optimisations picked from the numbers (candidates: code-splitting the World Map, admin and dev screens; World Map level of detail and pre-built geometry; caching map data), each re-measured
+  - [x] the numbers before and after written in the Handoff
+- **Out of scope:** CDN snapshots and production hosting setup (M16); more World Map detail/block work (M33 replaces the towns, decided 2026-12-03)
 - **Definition of Done**
-  - [ ] initial bundle within the 500 KB gzip budget, or the gap explained and accepted by the operator
-  - [ ] full-city seed: the World Map holds at least 30 fps on the operator's phone, first screen time recorded
-  - [ ] tests still pass; screen check on a phone-sized viewport with the full-city seed; console clean
-  - [ ] user has played it
+  - [x] initial bundle within the 500 KB gzip budget, or the gap explained and accepted by the operator — 520 KB accepted 2026-12-03 (slimming supabase-js can come with M16)
+  - [x] full-city seed: the World Map holds at least 30 fps on the operator's phone, first screen time recorded — first screen recorded (Handoff); the operator checked the map on the phone (dev server) and approved
+  - [x] tests still pass; screen check on a phone-sized viewport with the full-city seed; console clean — 1384 frontend tests, 723 DB tests; 390×844: splash bar, first-visit map, max-zoom drag, returning island; no console errors
+  - [x] user has played it (2026-12-03)
 
-> **Before M16:** M31 🔁 build feedback, then M32 Loading & Performance (`requirement.md` v1.60, decided 2026-12-03 after the phone playtest). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
+### M33 — Neighbourhood Look ⬜
+**Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
+- **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
+  - [ ] islands: anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, houses on the real residential areas; compared on the phone with today's layout
+  - [ ] World Map: illustrated "tourist map": signature landmark at its real position and enlarged, a clearly different look per development stage, houses as a uniform small roof texture per community, one seasonal palette, life cues (crane while building, confetti over a community that built today, night lights); light enough to show the whole city at once (no detail/block switching)
+  - [ ] references: `docs/references/satellite` (annotated pins: 114 exact, 109 approximate) and `docs/references/persona_buildings_extra` (174 photos); reference only, never committed
+  - [ ] after the operator approves the prototype: requirement change (7.8 places by real position, 9 the map), plan regeneration (pre-launch), a review tool for anchor positions, roll-out to all 223 communities
+- **Definition of Done:** decided with the operator after the prototype
+
+- **Handoff (2026-12-03)**
+  - **Numbers** (production build, `vite preview`, slow-phone emulation: ~6 Mbps, 150 ms latency, CPU ×4, no cache; full-city seed, 223 communities, 6,467 places):
+    - first visit (World Map): first screen 9.6 s → 4.7 s; requests 232 → 9 (one `public/worldmap/towns.json`, 92 KB gzip, instead of 223 island plans, 810 KB); town building 4.7 s → about 1 s of the load (banded water test, cached house models, no throwaway fallback towns)
+    - World Map per frame: about 1.4 M boxes / 17.5 M triangles with shadows → 59 k boxes / 1.2 M triangles at the default zoom, about 170 k / 2.5 M at the closest zoom; desktop fps 70 → 111–115; JS heap after GC 220 MB → 177 MB (32 MB with a bare city)
+    - returning player (island): first screen 2.3 s, 20 requests
+    - initial JS 578 KB → 520 KB gzip (lazy: city diorama, build map, newspaper, share card, admin, dev tools)
+  - **Decisions:** World Map town models only at the closest zoom (operator, 2026-12-03), for the towns on screen plus a 5-unit margin, each town on its own; no more work on this switching (M33 replaces the towns). Lazy screens are exported from each module's `index.ts` through `common/lazyComponent` (own Suspense, the rest of the screen stays). `TogetherBanner` moved to its own file so the build map can load lazily. `?meter` shows fps on the map too; `?detail=N` (dev server) changes the detail zoom.
+  - **Known gaps / not done:** initial JS is 20 KB over the 500 KB budget — what is left is three.js, react-three-fiber, react-dom, the island models and supabase-js (which brings realtime, storage and functions we do not use, roughly 30–40 KB gzip; using only its auth and PostgREST clients would bring the bundle under budget; not done, needs the operator's call). Known World Map bug left for M33: a pinch that ends between zoom 56 and 60 may not switch to full models until the next small pan (the camera reports zoom changes over 8 %). Real-phone fps with the full city measured by the operator only on the dev server.
+  - **Environment:** the local DB still has the full-city seed (World Map snapshots only); undo with `supabase/snippets/full_city_undo.sql`. `docker` is not on PATH here: use `/Applications/Docker.app/Contents/Resources/bin`. Measurement script: `.playwright-mcp/measure.js` (gitignored).
+
+> **Before M16:** M32 Loading & Performance, then M33 Neighbourhood Look (`requirement.md` v1.60; decided 2026-12-03 after the phone playtest and the reference review). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
 **Goal:** The game runs on makecalgarytalk.com and family/friends have played it.
 - **In scope** (`docs/launch.md` has every step; most need the operator's accounts)
   - [ ] production deploy: Supabase project (Canada Central, Free plan) linked and migrated; Cloudflare Pages with env vars; Turnstile; custom domain; email routing; operator added

@@ -12,6 +12,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-03 — v2.19
+**Changed:** New module **M33 Neighbourhood Look** ⬜ after M32 and before M16 (table row, section): satellite-anchored island layouts and an illustrated "tourist map" World Map, prototyped first on Mahogany, Bowness and McKenzie Towne. M16 depends on M33. M32: the World Map's detail/block switching is kept as it is (no more work; M33 replaces it). The "Before M16" note names M33.
+
+**Why:** Operator review of the full-city World Map on the phone (2026-12-03): shrunken island models looked scattered and did not make people want to grow their community; after reviewing the satellite and building references the operator approved this direction.
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.18 |`
+- `| M16 | Deploy & Playtest | All + operator accounts | | M32 | ⬜ |`
+- `    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M16 ── M17 ── M18`
+- `- **Out of scope:** CDN snapshots and production hosting setup (M16)`
+- `> **Before M16:** M31 🔁 build feedback, then M32 Loading & Performance (`requirement.md` v1.60, decided 2026-12-03 after the phone playtest). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).`
+
 ### 2026-12-03 — v2.18
 **Changed:** M31 World Map Diorama ✅ → 🔁 Reopened (table row, heading, a "Reopened" checklist: today's helps on the bars, petal confetti for a new place, neighbours' places rising after the tutorial). New module **M32 Loading & Performance** ⬜ before M16 (table row, section); M16 depends on M32. Header: version, based on `requirement.md` v1.60, current module M31 🔁. The "Before M16" note names M32.
 

@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { hideSplash } from '../common';
 import { useIdentity } from './liveStore';
 
 /** Loading / problem screens while the account is being prepared. */
@@ -5,6 +7,11 @@ export function IdentityScreen() {
   const status = useIdentity((s) => s.status);
   const error = useIdentity((s) => s.error);
   const init = useIdentity((s) => s.init);
+  // problem screens draw no 3D: take the first-load splash away so they can be read (M32)
+  const problem = status === 'no-config' || status === 'error';
+  useEffect(() => {
+    if (problem) hideSplash();
+  }, [problem]);
   if (status !== 'loading' && status !== 'no-config' && status !== 'error') return null;
   const text = {
     loading: 'Getting things ready…',

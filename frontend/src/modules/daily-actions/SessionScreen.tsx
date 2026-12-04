@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { hideSplash } from '../common';
 import { useDailyActions } from './liveStore';
 
 /** Loading / problem screens before the island can be shown. */
@@ -5,6 +7,11 @@ export function SessionScreen() {
   const status = useDailyActions((s) => s.status);
   const error = useDailyActions((s) => s.error);
   const init = useDailyActions((s) => s.init);
+  // problem screens draw no 3D: take the first-load splash away so they can be read (M32)
+  const problem = status === 'no-config' || status === 'signed-out' || status === 'error';
+  useEffect(() => {
+    if (problem) hideSplash();
+  }, [problem]);
   if (status === 'ready' || status === 'no-community') return null;
   const text = {
     loading: 'Loading your community…',
