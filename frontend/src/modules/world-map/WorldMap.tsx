@@ -92,7 +92,7 @@ export function WorldMap({ myCommunityId, onEnter, onInvite, onClose, onShareLas
 
   const cityStatuses = useMemo(() => {
     const out: Record<string, CityStatus> = {};
-    for (const [code, st] of statuses) out[code] = { level: st.level, residents: st.residents, built: st.built };
+    for (const [code, st] of statuses) out[code] = { level: st.level, residents: st.residents, built: st.built, building: st.building };
     return out;
   }, [statuses]);
 
