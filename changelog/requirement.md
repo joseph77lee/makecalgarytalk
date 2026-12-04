@@ -12,6 +12,15 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-04 — v1.61
+**Changed:** 7.9 (and the 6e row of the phase table) eight more communities get a unique signature landmark (31 → 39 priority communities): the first batch of **city symbol buildings**, Calgary's best-known buildings as the signature landmarks of the communities they stand in (Saddledome, Olympic Oval, CF Chinook Centre, South Health Campus, MRU carillon tower, Calgary Zoo, Heritage Park, Market Mall); not shown before they are built.
+
+**Why:** Operator review of the World Map prototype (2026-12-04): the buildings people know were missing; the operator chose the list and the communities (Chinook Centre goes to Meadowlark Park, where it stands) and decided against silhouettes before they are built.
+
+**Previous (verbatim):**
+- `  - At launch the **31 priority communities** have a unique model for their signature landmark; every other landmark without a model yet uses the persona's landmark with the community name, replaced later by data only (7.6b). The aim is a unique landmark for every community over time`
+- the 6e row: `| 6e | **Community identity** (decided with the operator 2026-11-25/26, details in 7.2, 7.6–7.9): a build map with the Welcome sign as root and three tracks built in order (community, persona, nature & leisure), shown as a skill tree, personas and up to 3 landmarks per community (31 unique signature landmarks at launch), houses as scenery with only my own house personal, places laid out by meaning and every island plan regenerated, a camera that turns all the way round and zooms in close |`
+
 ### 2026-12-03 — v1.60
 **Changed:** 7.6 today's helps show at once as a **lighter part of each construction's bar** (island site, action bar, build map) and become real progress the next day; a newly finished place is celebrated with **petal confetti** falling over the island (with the villagers' cheer and the fanfare). 7.6d while a player is in the Welcome sign tutorial the island is shown as before a Welcome sign (no later places, no replays of others' helps); when their sign rises, the places neighbours have already built or are building **rise from the ground one after another**.
 

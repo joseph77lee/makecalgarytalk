@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v1.60 |
+| Document version | v1.61 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-03 |
+| Last updated | 2026-12-04 |
 | Status | Initial draft for starting MVP development |
 
 ---
@@ -372,7 +372,8 @@ Each community gets its identity from its **real shape** (7.8) and from:
   - **One landmark = one real building or place.** Two real landmarks are never bundled into one model; streets or shops around a landmark are only its lot's dressing
   - Landmark models are **voxel reinterpretations from reference photos** (shape, colours, materials); **no logos, sign text or business names**. Third-party photos are reference only and never committed
   - **Each landmark belongs to one community only** (a landmark on a boundary goes to one of them; the other uses its next landmark)
-  - At launch the **31 priority communities** have a unique model for their signature landmark; every other landmark without a model yet uses the persona's landmark with the community name, replaced later by data only (7.6b). The aim is a unique landmark for every community over time
+  - At launch the **39 priority communities** have a unique model for their signature landmark; every other landmark without a model yet uses the persona's landmark with the community name, replaced later by data only (7.6b). The aim is a unique landmark for every community over time
+  - **City symbol buildings** (operator decision 2026-12-04): Calgary's best-known buildings are the signature landmarks of the communities they stand in, at their real position; first batch: Scotiabank Saddledome (Beltline), Olympic Oval (University of Calgary), CF Chinook Centre (Meadowlark Park), South Health Campus (Seton), Mount Royal University's carillon tower (Lincoln Park), Calgary Zoo (Bridgeland/Riverside), Heritage Park (Eagle Ridge), Market Mall (Varsity). They are not shown before they are built (no silhouettes)
   - Places of worship and cemeteries may appear as scenery but are **never build goals**
   - Resident photo petitions (16.2, Phase 3) can propose landmarks later
 - Source data for feature suggestions: City of Calgary Open Data (e.g. hydrology water bodies) and OpenStreetMap; features stay symbolic (presence, not real size/position)
@@ -854,7 +855,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 | 6b | **Living community** (decided with the operator 2026-11-24, details in 7.2–7.4): mini villagers appear naturally at random instead of from player counts; houses fill the land as the community grows, and every Verified Resident still has their own house among them ("My house"); Vitality is redefined as community development (new buildings); walking villagers show residents' recent community posts (14; never Safety posts) as speech bubbles credited by nickname |
 | 6c | **Sound** (10.5): effects, island ambience by weather and time, World Map sounds, background music, music/effects on-off |
 | 6d | **Art Pass 2** (19.1, 19.2): more voxel designs (shapes after free catalogues such as Polyfork, sized like today's models) for houses, buildings, trees, cars and props, and varied people, weather-aware |
-| 6e | **Community identity** (decided with the operator 2026-11-25/26, details in 7.2, 7.6–7.9): a build map with the Welcome sign as root and three tracks built in order (community, persona, nature & leisure), shown as a skill tree, personas and up to 3 landmarks per community (31 unique signature landmarks at launch), houses as scenery with only my own house personal, places laid out by meaning and every island plan regenerated, a camera that turns all the way round and zooms in close |
+| 6e | **Community identity** (decided with the operator 2026-11-25/26, details in 7.2, 7.6–7.9): a build map with the Welcome sign as root and three tracks built in order (community, persona, nature & leisure), shown as a skill tree, personas and up to 3 landmarks per community (39 unique signature landmarks at launch, v1.61), houses as scenery with only my own house personal, places laid out by meaning and every island plan regenerated, a camera that turns all the way round and zooms in close |
 | 6f | **Terrain** (hills, escarpments, ravines as island levels): a separate step after 6e; whether it comes before the launch is decided after playing 6e |
 | 6g | **Community News steps** (decided with the operator 2026-11-26, details in 11, 14, 14.1): one newspaper with the community board from the Welcome sign, posting in personal steps (the last by active days), today's question for the whole city; before the launch |
 | 6h | **First visit & open residency** (decided with the operator 2026-11-27, details in 5.1, 6.2–6.4, 11, 14): the World Map behind one card, community picked by search or map, the island in two taps with a random villager; Visitor / Verified Resident roles, visitor help counted with a daily limit, verification in my community, newspaper readable from the first day; before the launch |

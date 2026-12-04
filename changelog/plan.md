@@ -12,6 +12,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-04 — v2.20
+**Changed:** Header based on `requirement.md` v1.61. M33: a checklist item for the first city symbol buildings (eight unique landmarks wired into the build map, plans of their communities regenerated).
+
+**Why:** The operator chose and approved the first city symbol buildings (2026-12-04).
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.19 |`
+- `| Based on | `requirement.md` v1.60 |`
+- `| Last updated | 2026-12-03 |`
+
 ### 2026-12-03 — v2.19
 **Changed:** New module **M33 Neighbourhood Look** ⬜ after M32 and before M16 (table row, section): satellite-anchored island layouts and an illustrated "tourist map" World Map, prototyped first on Mahogany, Bowness and McKenzie Towne. M16 depends on M33. M32: the World Map's detail/block switching is kept as it is (no more work; M33 replaces it). The "Before M16" note names M33.
 

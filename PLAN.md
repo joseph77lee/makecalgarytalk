@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.19 |
+| Plan version | v2.20 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-03 |
-| Based on | `requirement.md` v1.60 |
+| Last updated | 2026-12-04 |
+| Based on | `requirement.md` v1.61 |
 | Current module | M33 Neighbourhood Look (M32 ✅) |
 
 ---
@@ -841,6 +841,7 @@ M0 ─┬─ M1 ── M2 ─┐
 - **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
   - [ ] islands: anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, houses on the real residential areas; compared on the phone with today's layout
   - [ ] World Map: illustrated "tourist map": signature landmark at its real position and enlarged, a clearly different look per development stage, houses as a uniform small roof texture per community, one seasonal palette, life cues (crane while building, confetti over a community that built today, night lights); light enough to show the whole city at once (no detail/block switching)
+  - [x] city symbol buildings, first batch (`requirement.md` v1.61 §7.9): Saddledome (BLN), Olympic Oval (UOC), CF Chinook Centre (MEA), South Health Campus (SET), MRU carillon (LPK), Calgary Zoo (BRD), Heritage Park (EAG), Market Mall (VAR) as unique signature landmarks — `uniqueLandmarksFour.ts`, build map steps, seed migrations 20261204120000/20261204120100, plans of the eight communities regenerated (pre-launch)
   - [ ] references: `docs/references/satellite` (annotated pins: 114 exact, 109 approximate) and `docs/references/persona_buildings_extra` (174 photos); reference only, never committed
   - [ ] after the operator approves the prototype: requirement change (7.8 places by real position, 9 the map), plan regeneration (pre-launch), a review tool for anchor positions, roll-out to all 223 communities
 - **Definition of Done:** decided with the operator after the prototype
