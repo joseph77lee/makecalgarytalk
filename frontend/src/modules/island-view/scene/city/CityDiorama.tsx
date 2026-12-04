@@ -31,6 +31,10 @@ import type { BuildingObject, ObjectOf } from '../../layout';
 import { scenePalette } from '../../mood';
 import { communitySteps } from '../../plan/buildingTree';
 import { bandRing, inBandedRing, type BandedRing } from './bandedRing';
+import { extent } from '../../assets/voxel/designFit';
+import { apartmentBlock, glassOffice, monolithTower, slabTower } from '../../assets/voxel/designs';
+import { condoTower, officeTower } from '../../assets/voxel/samples';
+import { V } from '../../assets/voxel/voxel';
 import { decodeTowns, type MapTown } from './towns';
 import { MAX_ZOOM, detailedChunks } from './townLod';
 import { BoxBatch } from '../BoxBatch';
@@ -751,11 +755,11 @@ function buildTowns(shapes: Shapes, world: World, plans: Record<string, MapTown>
 const TOUR = import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('tour');
 
 /** Houses a community has on the tourist map, as a share of its free land, by development level. */
-const TOUR_FILL = [0, 0.14, 0.32, 0.55, 0.8];
+const TOUR_FILL = [0, 0.2, 0.4, 0.62, 0.82];
 const TOUR_GRID = 0.3; // map units between house spots
+/** Downtown tower models on the map, relative to the island's tile size. */
+const TOWER_SCALE = 1.8;
 const WALLS = ['#f6efe3', '#efe6d6', '#f3e9e2', '#e9eef2', '#f2ecd9'];
-const choose = <T,>(list: readonly T[], r: number): T => list[Math.floor(r * list.length) % list.length]!;
-const TOWERS = ['#6aa8cf', '#4c80a8', '#8fb8d6', '#5b6f86', '#a9c4d8', '#3f6c94'];
 
 /**
  * The tourist-map towns (M33 prototype; requirement.md v1.59 §9 replacement under review): every
@@ -769,6 +773,8 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
   const palette = scenePalette(snow);
   const walls: Item[] = [], roofs: Item[] = [];
   const heroes: BoxPart[] = [];
+  /** the communities' own trees: x, y, z, size */
+  const treeAt: [number, number, number, number][] = [];
   shapes.communities.forEach((c, k) => {
     const st = LIVED[c.code];
     const plan = plans[c.code];
@@ -795,10 +801,10 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
     const landmark = pick((key) => key.startsWith('landmark.') && !key.startsWith('landmark-'), 1);
     const hall = pick((key) => key === 'community-hall', 1);
     const hero: { key: string; scale: number }[] =
-      level >= 4 && landmark.length ? [{ key: landmark[0]!, scale: 3.5 }, ...hall.map((key) => ({ key, scale: 1.6 }))]
-      : level >= 3 ? [...hall.map((key) => ({ key, scale: 1.8 })), ...pick((key) => key.startsWith('place.'), 1).map((key) => ({ key, scale: 2 }))]
-      : level >= 2 ? hall.map((key) => ({ key, scale: 2 }))
-      : pick((key) => key === 'welcome-sign', 1).map((key) => ({ key, scale: 2.5 }));
+      level >= 4 && landmark.length ? [{ key: landmark[0]!, scale: 2 }, ...hall.map((key) => ({ key, scale: 1.1 }))]
+      : level >= 3 ? [...hall.map((key) => ({ key, scale: 1.3 })), ...pick((key) => key.startsWith('place.'), 1).map((key) => ({ key, scale: 1.6 }))]
+      : level >= 2 ? hall.map((key) => ({ key, scale: 1.4 }))
+      : pick((key) => key === 'welcome-sign', 1).map((key) => ({ key, scale: 1.8 }));
     const keepClear: [number, number, number][] = [];
     // where each enlarged place stands: its lot, nudged away from the ones placed before it
     const spots0 = hero.map(({ key, scale }) => {
@@ -850,16 +856,31 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
       }
     spots.sort((a, b) => Math.hypot(a[0] - lx, a[1] - lz) - Math.hypot(b[0] - lx, b[1] - lz));
     const n = Math.round(spots.length * TOUR_FILL[level]!);
+    // the island's trees, more of them as the community grows
+    plan.trees.forEach((t, i) => {
+      if (i % 8 >= level) return;
+      const [x, z] = at(t.x + 0.5, t.z + 0.5);
+      if (!onWater(x * U, z * U, 10) && !keepClear.some(([hx, hz, r]) => Math.hypot(x - hx, z - hz) < r)) treeAt.push([x, y, z, sc * 1.4]);
+    });
     if (plan.persona === 'downtown') {
-      // downtown is a forest of towers, tallest in the middle (operator, 2026-12-04)
-      const far = Math.max(...spots.map(([x, z]) => Math.hypot(x - lx, z - lz)), 1);
-      for (let i = 0; i < n; i++) {
-        const [x, z] = spots[i]!;
-        const core = 1 - Math.hypot(x - lx, z - lz) / far;
-        const h = 0.35 + (0.4 + 1.6 * core * core) * (0.55 + 0.45 * rnd(x * 3.1, z * 7.7)) * (level / 4);
-        const c = lightsOn ? choose(['#ffe7a8', '#3a4f6e', '#4c6a92'], rnd(x, z * 2)) : choose(TOWERS, rnd(x * 1.3, z));
-        walls.push({ p: [x, y, z], s: [0.2, h, 0.2], c, r: Math.floor(rnd(z, x) * 2) * (Math.PI / 4) });
-        roofs.push({ p: [x, y + h, z], s: [0.08, 0.05, 0.08], c: snow ? '#f7f9fc' : '#9aa1ab', r: 0 });
+      // downtown: our tower models, tallest kinds in the middle, apartment blocks around them,
+      // spaced so each one reads (operator, 2026-12-04: boxes everywhere were too much)
+      const placed: [number, number, number][] = [];
+      const put = (fn: (seed: number) => BoxPart[], x: number, z: number, room: number, seedN: number) => {
+        const parts = fn(seedN);
+        const e = extent(parts);
+        const m = sc * TOWER_SCALE;
+        for (const b of parts) heroes.push({ ...b, p: [x + (b.p[0] - e.cx / V) * m, y + b.p[1] * m, z + (b.p[2] - e.cz / V) * m], s: [b.s[0] * m, b.s[1] * m, b.s[2] * m] });
+        placed.push([x, z, room]);
+      };
+      const free = (x: number, z: number, room: number) => placed.every(([px, pz, pr]) => Math.hypot(x - px, z - pz) >= room + pr);
+      const towers = [officeTower, glassOffice, condoTower, slabTower, monolithTower];
+      const maxTowers = [0, 3, 6, 10, 14][level]!, maxBlocks = [0, 4, 6, 8, 10][level]!;
+      let t = 0, bl = 0;
+      for (const [x, z] of spots) {
+        if (t < maxTowers && free(x, z, sc * 0.45 * TOWER_SCALE)) put(towers[(t + k) % towers.length]!, x, z, sc * 0.45 * TOWER_SCALE, k * 31 + t++);
+        else if (t >= maxTowers && bl < maxBlocks && free(x, z, sc * 0.38 * TOWER_SCALE)) put(apartmentBlock, x, z, sc * 0.38 * TOWER_SCALE, k * 17 + bl++);
+        if (t >= maxTowers && bl >= maxBlocks) break;
       }
       return;
     }
@@ -873,7 +894,7 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
       roofs.push({ p: [x, y + 0.11 * big, z], s: [0.12 * big, 0.1 * big, 0.12 * big], c: snow ? '#f7f9fc' : i % 3 === 0 ? roofAlt : roofBase, r: r + Math.PI / 4 });
     }
   });
-  return { walls, roofs, heroes: withLights(withSnow(heroes, snow), lightsOn) };
+  return { walls, roofs, treeAt, heroes: withLights(withSnow(heroes, snow), lightsOn) };
 }
 
 /** One community's town on the map: full models and the light version (M32). */
@@ -1785,14 +1806,15 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const towns = useMemo(() => (!TOUR && world && decor && plans ? buildTowns(shapes, world, plans, pal.snow, look.lightsOn) : null), [shapes, world, decor, plans, pal.snow, look.lightsOn, builtKey]);
   const townTrees = useMemo(() => {
-    if (!towns) return null;
+    const at = towns?.treeAt ?? tour?.treeAt;
+    if (!at) return null;
     const trunks: Item[] = [], crowns: Item[] = [];
-    towns.treeAt.forEach(([x, y, z, sc], i) => {
+    at.forEach(([x, y, z, sc], i) => {
       trunks.push({ p: [x, y, z], s: [0.08 * sc, 0.3 * sc, 0.08 * sc], c: '#8b6a4b' });
       crowns.push({ p: [x, y + 0.5 * sc, z], s: [0.32 * sc, 0.34 * sc, 0.32 * sc], c: pal.crowns[i % pal.crowns.length]!, r: i });
     });
     return { trunks, crowns };
-  }, [towns, pal]);
+  }, [towns, tour, pal]);
   const heightAt = useMemo(
     () => (x: number, z: number) => {
       if (!world || !land) return 0;
@@ -1886,7 +1908,7 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
             </>
           )}
           <Instances geometry={GEO.pine} items={decor.pines} />
-          <CloudLayer clouds={decor.clouds} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
+          <CloudLayer clouds={TOUR ? decor.clouds.filter((_, i) => i % 3 === 0) : decor.clouds} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} grass={pal.land.open} />}
           {tour && (
             <>
