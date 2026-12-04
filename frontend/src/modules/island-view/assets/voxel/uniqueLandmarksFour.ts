@@ -50,33 +50,37 @@ const round = (cx: number, cz: number, y0: number, y1: number, r: number, c: str
 ];
 
 /**
- * BLN — Scotiabank Saddledome (4 × 4 tiles): an oval arena under a saddle roof that rises at its
- * east and west ends and dips to the north and south, a red band along the roof edge, a glass
- * concourse at the foot, and a paved plaza with lamps and trees.
+ * BLN — Scotiabank Saddledome (4 × 4 tiles): an oval arena under one smooth saddle-shaped roof that
+ * rises at its east and west ends and dips to the north and south, shaded by its slope, a thin red
+ * band along the roof edge, ribbed concrete walls over a glass concourse, and a paved plaza with an
+ * entrance canopy, lamps and trees.
  */
 export function saddleArena(seed: number): BoxPart[] {
-  const ROOF = '#9fb3c6', RIM = '#c8372d', WALL = '#dcd6cc';
+  const ROOF = '#a9bccd', RIM = '#c8372d', WALL = '#dcd6cc';
   const parts: BoxPart[] = [vb(-24, 0, -24, 24, 0.3, 24, '#c9c2b4')];
   for (const [x, z] of [[-24, -24], [18, -24], [-24, 18], [18, 18]] as const) parts.push(vb(x, 0.3, z, x + 6, 0.5, z + 6, GRASS));
   const a = 20, b = 17;
+  const height = (x: number, z: number) => 12 + 8 * (x / a) ** 2 - 5.5 * (z / b) ** 2;
+  const CORE = 6;
+  // cells 2 voxels wide (east-west) and 1 deep (north-south), where the roof bends most
   for (let x = -a; x < a; x += 2)
-    for (let z = -b; z < b; z += 2) {
-      const cx = x + 1, cz = z + 1;
+    for (let z = -b; z < b; z += 1) {
+      const cx = x + 1, cz = z + 0.5;
       const r = (cx / a) ** 2 + (cz / b) ** 2;
       if (r > 1) continue;
-      const top = 13 + 8 * (cx / a) ** 2 - 6 * (cz / b) ** 2;
-      const edge = r > 0.8;
-      if (edge) {
-        parts.push(vb(x, 0.3, z, x + 2, 3.2, z + 2, G), vb(x, 3.2, z, x + 2, top - 1, z + 2, (x / 2) % 2 ? WALL : shade(WALL, -0.06)));
-        parts.push(vb(x, top - 1, z, x + 2, top, z + 2, RIM), vb(x, top - 1.8, z, x + 2, top - 1.4, z + 2, '#ffd27a', 'glow'));
+      const top = height(cx, cz);
+      if (r > 0.8) {
+        // the wall: glass concourse, ribbed concrete, the red band at the roof edge, lights under it
+        parts.push(vb(x, 0.3, z, x + 2, 3.2, z + 1, G), vb(x, 3.2, z, x + 2, top - 0.7, z + 1, (x / 2) % 2 ? WALL : shade(WALL, -0.07)));
+        parts.push(vb(x, top - 0.7, z, x + 2, top, z + 1, RIM), vb(x, 3.3, z, x + 2, 3.7, z + 1, '#ffd27a', 'glow'));
       } else {
-        parts.push(vb(x, top - 2, z, x + 2, top, z + 2, (x + z) % 4 === 0 ? shade(ROOF, 0.05) : ROOF));
+        // one continuous roof surface in one colour (shading by row reads as seat rows)
+        parts.push(vb(x, CORE, z, x + 2, top, z + 1, ROOF));
       }
     }
-  // the core under the roof (hidden walls, one block)
-  parts.push(vb(-a * 0.8, 0.3, -b * 0.8, a * 0.8, 9, b * 0.8, WALL));
+  parts.push(vb(-a * 0.82, 0.3, -b * 0.82, a * 0.82, CORE, b * 0.82, WALL));
   // entrance canopy, plaza
-  parts.push(vb(-6, 3.2, 16.5, 6, 3.8, 20, '#5b6472'), vb(-5, 0.3, 17, 5, 2.8, 17.4, G), vb(-5, 2.9, 17.2, 5, 3.1, 17.5, LAMP, 'glow'));
+  parts.push(vb(-6, 3.2, 16, 6, 3.8, 20, '#5b6472'), vb(-5, 0.3, 16.6, 5, 2.8, 17, G), vb(-5, 2.9, 16.8, 5, 3.1, 17.1, LAMP, 'glow'));
   for (const x of [-14, -7, 7, 14]) parts.push(...lamp(x, 21.5, 8));
   parts.push(...smallTree(-21, 21, seed, 9), ...smallTree(21, 21, seed + 1, 9), ...smallTree(-21, -21, seed + 2, 9), ...smallTree(21, -21, seed + 3, 9));
   return parts;
