@@ -243,7 +243,9 @@ def bfs(start_cells, allowed):
     return dist
 
 
-def stages_for(cells, water):
+def stages_for(cells, water, near=None):
+    """`near` (a cell, M33 anchors): put the plaza on the dry 2x2 block closest to it instead of the
+    deepest one, so the island grows from the community's real centre."""
     edge = [c for c in cells if any((c[0] + dx, c[1] + dz) not in cells for dx, dz in N4)]
     depth = bfs(edge, cells)
     cx = sum(c[0] for c in cells) / len(cells)
@@ -255,7 +257,8 @@ def stages_for(cells, water):
         if all(b in cells and b not in water for b in block) and not any(
             (b[0] + dx, b[1] + dz) in water for b in block for dx, dz in N4
         ):
-            score = (min(depth[b] for b in block), -math.hypot(x + 1 - cx, z + 1 - cz))
+            score = (min(depth[b] for b in block), -math.hypot(x + 1 - cx, z + 1 - cz)) if near is None else (
+                -math.hypot(x + 1 - near[0], z + 1 - near[1]) + min(2, min(depth[b] for b in block)), 0)
             if best is None or score > best[0]:
                 best = (score, (x, z))
     px, pz = best[1]
@@ -576,8 +579,63 @@ def ctrain_for(cells, origin, scale, lonlat_rings):
     return runs, rail, stations, ends
 
 
-def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=None):
+def anchor_key(key):
+    """A lot key as anchors name it: 'real.outdoor-rink@MAH' -> 'outdoor-rink', 'landmark.mah' -> 'mah'."""
+    return key.split(".")[-1].split("@")[0]
+
+
+def raster_line(points, step=0.3):
+    """Cells under a polyline given in cell space."""
+    out = []
+    for (x0, z0), (x1, z1) in zip(points, points[1:]):
+        n = max(1, int(math.hypot(x1 - x0, z1 - z0) / step))
+        for i in range(n + 1):
+            c = (math.floor(x0 + (x1 - x0) * i / n), math.floor(z0 + (z1 - z0) * i / n))
+            if not out or out[-1] != c:
+                out.append(c)
+    return out
+
+
+def thin(cells_set):
+    """Zhang-Suen thinning on a cell set: two parallel lanes of a road become one line of cells."""
+    cs = set(cells_set)
+    def nb(c):
+        x, z = c
+        return [(x, z - 1), (x + 1, z - 1), (x + 1, z), (x + 1, z + 1), (x, z + 1), (x - 1, z + 1), (x - 1, z), (x - 1, z - 1)]
+    changed = True
+    while changed:
+        changed = False
+        for phase in (0, 1):
+            drop = []
+            for c in sorted(cs):
+                n = [q in cs for q in nb(c)]
+                b = sum(n)
+                a = sum(1 for i in range(8) if not n[i] and n[(i + 1) % 8])
+                if not (2 <= b <= 6 and a == 1):
+                    continue
+                p2, p4, p6, p8 = n[0], n[2], n[4], n[6]
+                if phase == 0 and not (p2 and p4 and p6) and not (p4 and p6 and p8):
+                    drop.append(c)
+                if phase == 1 and not (p2 and p4 and p8) and not (p2 and p6 and p8):
+                    drop.append(c)
+            if drop:
+                cs -= set(drop)
+                changed = True
+    # keep it walkable on a 4-connected grid: a diagonal step gets a corner cell
+    for c in sorted(cs):
+        for dx, dz in ((1, 1), (1, -1)):
+            d = (c[0] + dx, c[1] + dz)
+            if d in cs and (c[0] + dx, c[1]) not in cs and (c[0], c[1] + dz) not in cs:
+                cs.add((c[0] + dx, c[1]))
+    return cs
+
+
+def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=None, anchors=None):
+    """`anchors` (M33 prototype, supabase/data/community_anchors.json): the community's real centre,
+    places and main roads; the plaza, the paths and the anchored places follow them."""
     cells, water, origin, scale = island_cells(lonlat_rings, water_rings)
+    to_cell_a = to_cell_space(origin, scale)
+    centre_cell = to_cell_a(*anchors["centre"]) if anchors else None
     runs, rail, station_specs, rail_ends = ctrain_for(cells, origin, scale, lonlat_rings)
     steps = community_steps(code)
     pond = set()
@@ -595,7 +653,7 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
         if report is not None:
             report.append(f"{code}: small lake added ({len(pond)} tiles)")
     # stages count dry land only, so they are computed with the lake in place
-    (px, pz), plaza, g, stage = stages_for(cells, water)
+    (px, pz), plaza, g, stage = stages_for(cells, water, centre_cell)
     pc = (px + 1, pz + 1)
     # The plaza never sits on the track; if it would, fall back to plans without track there.
     if rail & set(plaza):
@@ -624,7 +682,40 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
     n1 = math.hypot(*d1) or 1
     t2 = far_target(g, stage, (d1[0] / n1, d1[1] / n1), pc)
     path2 = road(plaza, t2, dry, set(plaza) | set(path1), rail) if t2 else []
+    if anchors and anchors.get("roads"):
+        # the community's real main roads, joined to the plaza by the shortest path (M33)
+        road_cells = set()
+        for rd in anchors["roads"]:
+            for c in raster_line([to_cell_a(lon, lat) for lon, lat in rd["line"]]):
+                if c in dry and c not in rail and c not in plaza:
+                    road_cells.add(c)
+        road_cells = {c for c in thin(road_cells) if c in dry and c not in rail and c not in plaza}
+        # small bits (a road clipping a corner) are dropped
+        comps, seen_c = [], set()
+        for c in sorted(road_cells):
+            if c in seen_c:
+                continue
+            comp, todo = [], [c]
+            seen_c.add(c)
+            while todo:
+                q = todo.pop()
+                comp.append(q)
+                for dx, dz in N4:
+                    n = (q[0] + dx, q[1] + dz)
+                    if n in road_cells and n not in seen_c:
+                        seen_c.add(n)
+                        todo.append(n)
+            if len(comp) >= 4:
+                comps.append(comp)
+        anchor_paths = [c for comp in comps for c in comp]
+        joins = []
+        for comp in comps:
+            near_c = min(comp, key=lambda c: (g.get(c, 1 << 20), c))
+            joins += road(plaza, near_c, dry, set(plaza), rail)
+        path1 = joins[: max(1, len(joins))] if joins else path1
+        path2 = [c for c in anchor_paths if c not in path1]
     paths = [c for c in path1 + path2 if c not in plaza and c not in bridges]
+    paths = list(dict.fromkeys(paths))
     paths += [c for c in sorted(bridges) if c not in paths]
     path_set = set(paths)
     # Track cells are walkable (level crossings) but never built on.
@@ -744,8 +835,27 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
                 return True
         return False
 
+    anchor_at = {}
+    if anchors:
+        for a in anchors.get("places", []):
+            ac = to_cell_a(*a["at"])
+            if not any(math.hypot(c[0] + 0.5 - ac[0], c[1] + 0.5 - ac[1]) < 2.5 for c in cells):
+                continue  # outside the island
+            for k in a["keys"]:
+                anchor_at[k] = ac
+
+    def anchor_for(key):
+        ak = anchor_key(key)
+        if ak in anchor_at:
+            return anchor_at[ak]
+        for k, ac in anchor_at.items():
+            if k.endswith("-") and key.startswith(k):
+                return ac
+        return None
+
     def place(key, size, land_stage, kind, site="park", strict=True):
         w0, d0 = size
+        anchor = anchor_for(key)
         options = [(w0, d0, (0, 2))] if w0 == d0 else [(w0, d0, (0, 2)), (d0, w0, (1, 3))]
         if w0 == d0:
             options = [(w0, d0, (0, 1, 2, 3))]
@@ -764,7 +874,8 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
                     continue
                 def feature(c):
                     if wet:
-                        return c in water
+                        # an anchored water place may face the water across a shore road (M33)
+                        return c in water or (anchor is not None and c in path_set and any((c[0] + dx, c[1] + dz) in water for dx, dz in N4))
                     return c in path_set or c in plaza_set
                 counts = {f: sum(1 for c in side_cells(x, z, w, d, f) if feature(c)) for f in range(4)}
                 face = max(faces, key=lambda f: (counts[f], -f))
@@ -783,7 +894,11 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
                     near = min((abs(math.atan2(math.sin(ang - a), math.cos(ang - a))) for a in later_angles), default=math.pi)
                     spread = spread_weight * max(0.0, 1 - near / (math.pi / 3))
                     score = abs(dist - target) - (1.5 if touch else 0) + early * 12 + spread
-                if site == "plaza":
+                if anchor is not None:
+                    # a real place: as close to its real spot as the land allows (M33)
+                    # (early land is fine for a real place: it is where it really is)
+                    score = 1.6 * math.hypot(x + w / 2 - anchor[0], z + d / 2 - anchor[1]) - (1.0 if touch else 0) + early * 0.5
+                elif site == "plaza":
                     score += dist * 0.8
                 if site == "street" and not touch:
                     score += 6
@@ -848,9 +963,19 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
         return 1 if st.get("landmarkOrder") == 1 else 2
     # among first places the persona one goes first: its site (a shore, a street) is the scarcest
     first_order = {"persona": 0, "community": 1, "nature": 2}
-    place_steps.sort(key=lambda st: (priority(st), first_order.get(st["track"], 3) if st["step"] == 1 else 0,
+    # anchored places first (M33): they take their real spots before anything else is laid
+    place_steps.sort(key=lambda st: (0 if anchor_for(st["key"]) is not None else 1, priority(st), first_order.get(st["track"], 3) if st["step"] == 1 else 0,
                                      land_stage_for(step_residents(st)), st["step"], TRACK_ORDER[st["track"]]))
     early_houses_done = False
+
+    def first_stage(key, want):
+        """An anchored place may wait up to two land stages for land nearer its real spot (M33)."""
+        ac = anchor_for(key)
+        if ac is None:
+            return want
+        near_c = min(cells, key=lambda c: math.hypot(c[0] + 0.5 - ac[0], c[1] + 0.5 - ac[1]))
+        return max(want, min(stage[near_c], want + 2, len(TIERS) - 1))
+
     for st in place_steps:
         want = land_stage_for(step_residents(st))
         if not early_houses_done and want > 0:
@@ -869,14 +994,14 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
             if report is not None:
                 report.append(f"{code}: {st['key']} on the riverbank, no water to cross")
             st = {**st, "site": "riverbank"}
-        if not any(place(st["key"], st["tiles"], k, kind, st["site"]) for k in range(want, len(TIERS))):
+        if not any(place(st["key"], st["tiles"], k, kind, st["site"]) for k in range(first_stage(st["key"], want), len(TIERS))):
             # no shore left: the land nearest the water (the report lists these)
             if not any(place(st["key"], st["tiles"], k, kind, st["site"], strict=False) for k in range(want, len(TIERS))):
                 raise RuntimeError(f"{code}: no room for {st['key']}")
             if report is not None and st["site"] in WATER_SITES:
                 report.append(f"{code}: {st['key']} near the water, not on the shore")
     for key, spec in TREE["lots"].items():
-        if spec["kind"] in ("main-street", "spare") and not any(place(key, spec["size"], k, spec["kind"]) for k in range(spec["landStage"], len(TIERS))):
+        if spec["kind"] in ("main-street", "spare") and not any(place(key, spec["size"], k, spec["kind"]) for k in range(first_stage(key, spec["landStage"]), len(TIERS))):
             raise RuntimeError(f"{code}: no room for lot {key}")
 
     # Later lots must not leave a direction empty for more than 150° (validated by the tests).
@@ -884,7 +1009,10 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
     angles = sorted(math.atan2(lots[k][1] + lots[k][3] / 2 - pc[1], lots[k][0] + lots[k][2] / 2 - pc[0]) for k in later)
     gaps = [(angles[(i + 1) % len(angles)] - a) % (2 * math.pi) for i, a in enumerate(angles)]
     if angles and max(gaps) >= math.radians(150):
-        raise RuntimeError(f"{code}: later lots leave a {math.degrees(max(gaps)):.0f}° gap")
+        if not anchors:
+            raise RuntimeError(f"{code}: later lots leave a {math.degrees(max(gaps)):.0f}° gap")
+        if report is not None:  # real places may leave a side empty (M33 prototype: reported only)
+            report.append(f"{code}: later lots leave a {math.degrees(max(gaps)):.0f}° gap (anchored)")
 
     # House lots: in the residential zones, centre outward, never touching another house, door kept free.
     add_houses(len(TIERS) - 1, MAX_HOUSES)
@@ -953,19 +1081,26 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
 def main(argv):
     force = "--force" in argv
     rail_only = "--rail" in argv
+    # --proto (M33): plans laid out from supabase/data/community_anchors.json, written to
+    # frontend/public/islands-proto/ (dev comparison; the stored plans are not touched)
+    proto = "--proto" in argv
+    anchors_all = json.loads((DATA / "community_anchors.json").read_text())["communities"] if proto else {}
+    out_dir = OUT.parent / "islands-proto" if proto else OUT
     only = [a for a in argv if not a.startswith("--")]
     bounds = json.loads((DATA / "calgary_boundaries.json").read_text())["communities"]
     water_all = json.loads((DATA / "calgary_water.json").read_text())["water"]
     names = {r["code"]: r["name"] for r in csv.DictReader(open(DATA / "calgary_communities.csv"))}
-    OUT.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     written = skipped = 0
     failed = []
     report = []
     for code in sorted(bounds):
         if only and code not in only:
             continue
-        path = OUT / f"{code}.json"
-        if path.exists() and not force and not rail_only:
+        if proto and code not in anchors_all:
+            continue
+        path = out_dir / f"{code}.json"
+        if path.exists() and not force and not rail_only and not proto:
             skipped += 1
             continue
         try:
@@ -980,7 +1115,7 @@ def main(argv):
                 for weight in (8, 14, 20):
                     try:
                         notes = []
-                        plan = make_plan(code, names.get(code, code.title()), bounds[code], water_rings, weight, notes)
+                        plan = make_plan(code, names.get(code, code.title()), bounds[code], water_rings, weight, notes, anchors_all.get(code))
                         report += notes
                         break
                     except RuntimeError as e:

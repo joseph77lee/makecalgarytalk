@@ -68,7 +68,7 @@
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
 | M32 | Loading & Performance | FE + data | | M31 | ✅ |
-| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ⬜ |
+| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | 🟦 |
 | M16 | Deploy & Playtest | All + operator accounts | | M33 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
@@ -836,7 +836,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - [x] tests still pass; screen check on a phone-sized viewport with the full-city seed; console clean — 1384 frontend tests, 723 DB tests; 390×844: splash bar, first-visit map, max-zoom drag, returning island; no console errors
   - [x] user has played it (2026-12-03)
 
-### M33 — Neighbourhood Look ⬜
+### M33 — Neighbourhood Look 🟦
 **Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
 - **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
   - [ ] islands: anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, houses on the real residential areas; compared on the phone with today's layout
