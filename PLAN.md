@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.20 |
+| Plan version | v2.21 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-04 |
-| Based on | `requirement.md` v1.61 |
+| Based on | `requirement.md` v1.62 |
 | Current module | M33 Neighbourhood Look (M32 ✅) |
 
 ---
@@ -840,7 +840,8 @@ M0 ─┬─ M1 ── M2 ─┐
 **Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
 - **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
   - [ ] islands: anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, houses on the real residential areas; compared on the phone with today's layout
-  - [ ] World Map: illustrated "tourist map": signature landmark at its real position and enlarged, a clearly different look per development stage, houses as a uniform small roof texture per community, one seasonal palette, life cues (crane while building, confetti over a community that built today, night lights); light enough to show the whole city at once (no detail/block switching)
+  - [ ] the tourist map becomes the World Map (`requirement.md` v1.62 §9): no `?tour` flag, the old shrunken-island towns and their detail/light switching removed, performance re-measured
+  - [x] World Map: illustrated "tourist map": signature landmark at its real position and enlarged, a clearly different look per development stage, houses as a uniform small roof texture per community, one seasonal palette, life cues (crane while building, confetti over a community that built today, night lights); light enough to show the whole city at once (no detail/block switching)
   - [x] city symbol buildings, first batch (`requirement.md` v1.61 §7.9): Saddledome (BLN), Olympic Oval (UOC), CF Chinook Centre (MEA), South Health Campus (SET), MRU carillon (LPK), Calgary Zoo (BRD), Heritage Park (EAG), Market Mall (VAR) as unique signature landmarks — `uniqueLandmarksFour.ts`, build map steps, seed migrations 20261204120000/20261204120100, plans of the eight communities regenerated (pre-launch)
   - [ ] references: `docs/references/satellite` (annotated pins: 114 exact, 109 approximate) and `docs/references/persona_buildings_extra` (174 photos); reference only, never committed
   - [ ] after the operator approves the prototype: requirement change (7.8 places by real position, 9 the map), plan regeneration (pre-launch), a review tool for anchor positions, roll-out to all 223 communities

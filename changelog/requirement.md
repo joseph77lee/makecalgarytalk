@@ -12,6 +12,15 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-04 — v1.62
+**Changed:** 9 the World Map's lived-in communities become an illustrated **tourist map**: villages of small instanced houses that fill from the middle out by level, at most two enlarged places a community (Welcome sign, Hall, one persona place, the signature landmark at level 4), downtown communities as tower models, a crane over a place under construction, every place facing the camera, the island's trees; one town file; the same look at every zoom (the detailed/light switching is gone).
+
+**Why:** The operator's review of the shrunken-island map (2026-12-03: scattered, did not make people want to grow their community) and of the tourist-map prototype on the phone (2026-12-04: approved after the place sizes, downtown towers and trees were tuned).
+
+**Previous (verbatim):**
+- `- **Development:** an unsettled community is **bare land**; a lived-in one turns green and shows **its own island**: the places built on its build map (7.6) as the island's own models at their island lot positions, houses on the island's house lots (as many as it has grown) and the island's trees, shrunk to fit the community. Landmarks (e.g. the Calgary Tower downtown, the Saddledome in its community) stand only once built (level 4). The map loads the shapes as static files and, in one request, each community's level, residents and built places`
+- `- **Performance (20.3a):** the land, water and parks are a few merged meshes; trees, houses and props are instanced; the island models show when zoomed in and one light block per building when the whole city is in view; at least 30 fps on a low-end phone, checked before launch`
+
 ### 2026-12-04 — v1.61
 **Changed:** 7.9 (and the 6e row of the phase table) eight more communities get a unique signature landmark (31 → 39 priority communities): the first batch of **city symbol buildings**, Calgary's best-known buildings as the signature landmarks of the communities they stand in (Saddledome, Olympic Oval, CF Chinook Centre, South Health Campus, MRU carillon tower, Calgary Zoo, Heritage Park, Market Mall); not shown before they are built.
 

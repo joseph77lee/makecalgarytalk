@@ -12,6 +12,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-04 — v2.21
+**Changed:** Header based on `requirement.md` v1.62. M33: the tourist map becomes the World Map (checklist item).
+
+**Why:** The operator approved the tourist-map prototype (2026-12-04).
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.20 |`
+- `| Based on | `requirement.md` v1.61 |`
+
 ### 2026-12-04 — v2.20
 **Changed:** Header based on `requirement.md` v1.61. M33: a checklist item for the first city symbol buildings (eight unique landmarks wired into the build map, plans of their communities regenerated).
 
