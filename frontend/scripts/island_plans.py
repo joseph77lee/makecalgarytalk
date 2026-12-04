@@ -1014,8 +1014,16 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
         if ac is None:
             return want
         near_c = min(cells, key=lambda c: math.hypot(c[0] + 0.5 - ac[0], c[1] + 0.5 - ac[1]))
+        if key.startswith("landmark."):
+            return max(want, stage[near_c])  # the signature landmark waits for its real spot
         return max(want, min(stage[near_c], want + 2, len(TIERS) - 1))
 
+    # anchored Main Street lots first (M33): the shops gather on the real high street
+    early_lots = set()
+    for key, spec in TREE["lots"].items():
+        if spec["kind"] == "main-street" and anchor_for(key) is not None:
+            if any(place(key, spec["size"], k, spec["kind"]) for k in range(first_stage(key, spec["landStage"]), len(TIERS))):
+                early_lots.add(key)
     for st in place_steps:
         want = land_stage_for(step_residents(st))
         if not early_houses_done and want > 0:
@@ -1041,6 +1049,8 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
             if report is not None and st["site"] in WATER_SITES:
                 report.append(f"{code}: {st['key']} near the water, not on the shore")
     for key, spec in TREE["lots"].items():
+        if key in early_lots:
+            continue
         if spec["kind"] in ("main-street", "spare") and not any(place(key, spec["size"], k, spec["kind"]) for k in range(first_stage(key, spec["landStage"]), len(TIERS))):
             raise RuntimeError(f"{code}: no room for lot {key}")
 
