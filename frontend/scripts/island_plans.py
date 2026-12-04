@@ -630,10 +630,50 @@ def thin(cells_set):
     return cs
 
 
+def edge_water(cells, water_rings, origin, scale, reach=1.5):
+    """Island edge cells next to real water just outside the boundary (M33): a river or lake that
+    runs along the community's edge (boundaries often stop at the bank) shows as a band of water
+    at the island's edge instead of being lost. `reach` in tiles."""
+    minx, maxy = origin
+    rings = [[project(lon, lat) for lon, lat in r] for r in water_rings]
+    boxes = [(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r)) for r in rings]
+    edge = [c for c in cells if any((c[0] + dx, c[1] + dz) not in cells for dx, dz in N4)]
+    depth = bfs(edge, cells)
+    lim = reach * scale
+    out = set()
+    for c in cells:
+        if depth.get(c, 99) > 1:
+            continue
+        x, y = minx + (c[0] + 0.5) * scale, maxy - (c[1] + 0.5) * scale
+        for r, (bx0, by0, bx1, by1) in zip(rings, boxes):
+            if x < bx0 - lim or x > bx1 + lim or y < by0 - lim or y > by1 + lim:
+                continue
+            inside, best = False, 1e18
+            for i in range(len(r)):
+                (x1, y1), (x2, y2) = r[i - 1], r[i]
+                if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                    inside = not inside
+                dx, dy = x2 - x1, y2 - y1
+                t = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy or 1)))
+                best = min(best, math.hypot(x - x1 - t * dx, y - y1 - t * dy))
+            if inside or best <= lim:
+                out.add(c)
+                break
+    return out
+
+
 def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=None, anchors=None):
     """`anchors` (M33 prototype, supabase/data/community_anchors.json): the community's real centre,
     places and main roads; the plaza, the paths and the anchored places follow them."""
     cells, water, origin, scale = island_cells(lonlat_rings, water_rings)
+    if anchors:
+        # real water along the edge (M33 prototype): rivers whose bank is the boundary, and named
+        # lakes and lagoons (not the small storm ponds beside boundary roads)
+        big = [w["ring"] for w in anchors.get("_water", []) if w.get("type") == "water course" or (w.get("name") and w["name"].strip())]
+        band = edge_water(cells, big, origin, scale) - water
+        water = water | band
+        if report is not None and band:
+            report.append(f"{code}: {len(band)} edge tiles of real water")
     to_cell_a = to_cell_space(origin, scale)
     centre_cell = to_cell_a(*anchors["centre"]) if anchors else None
     runs, rail, station_specs, rail_ends = ctrain_for(cells, origin, scale, lonlat_rings)
@@ -1115,7 +1155,10 @@ def main(argv):
                 for weight in (8, 14, 20):
                     try:
                         notes = []
-                        plan = make_plan(code, names.get(code, code.title()), bounds[code], water_rings, weight, notes, anchors_all.get(code))
+                        anc = anchors_all.get(code)
+                        if anc is not None:
+                            anc = {**anc, "_water": [w for w in water_all if w["ring"] in water_rings]}
+                        plan = make_plan(code, names.get(code, code.title()), bounds[code], water_rings, weight, notes, anc)
                         report += notes
                         break
                     except RuntimeError as e:
