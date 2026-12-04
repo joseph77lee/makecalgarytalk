@@ -1,6 +1,9 @@
 /** Layout of the gallery's place library (community-identity build map, 2026-11-26): one row per persona. */
 import { box, translate, type BoxPart } from '../assets/boxes';
 import { LANDMARK_LIBRARY, type LandmarkKey } from '../assets/voxel/landmarkLibrary';
+import { extent } from '../assets/voxel/designFit';
+import { CITY_SYMBOL_DRAFTS } from '../assets/voxel/uniqueLandmarksFour';
+import { vmove } from '../assets/voxel/voxel';
 import { PLACE_LIBRARY, personaTrack, type Persona } from '../assets/voxel/placeLibrary';
 import { BUILDING_VOXELS } from '../assets/voxel/buildings';
 import { curlingClub, tennisCourts } from '../assets/voxel/placesSuburb';
@@ -112,6 +115,26 @@ function buildScene(): { parts: BoxPart[]; labels: PlaceLabel[]; rows: Record<st
       x += w + 1.6;
     }
     rows[`Landmarks ${[...new Set([rowKeys[0], rowKeys[rowKeys.length - 1]])].map((k) => k.slice(9).toUpperCase()).join('–')}`] = [(X0 + x) / 2, z + depth / 2];
+    z += depth + ROW_GAP + 1;
+  }
+  // city symbol buildings, first batch (M33 drafts, not on the build map yet), four to a row
+  z += 3;
+  for (let r = 0; r * 4 < CITY_SYMBOL_DRAFTS.length; r++) {
+    const row = CITY_SYMBOL_DRAFTS.slice(r * 4, r * 4 + 4);
+    const depth = Math.max(...row.map((m) => m.tiles[1]));
+    let x = X0;
+    for (const m of row) {
+      const [w, d] = m.tiles;
+      const cx = x + w / 2;
+      const cz = z + d / 2;
+      const built = m.build(7);
+      const e = extent(built);
+      parts.push(box('solid', cx, -0.3, cz, w + 0.6, 0.3, d + 0.6, '#9fd47a'), box('solid', cx, -0.6, cz, w + 0.6, 0.3, d + 0.6, '#c49a6c'));
+      parts.push(...translate(vmove(built, -e.cx, 0, -e.cz), cx, cz));
+      labels.push({ text: `★ ${m.code} · ${m.label} (draft)`, at: [cx, 0.2, cz + d / 2 + 0.6], landmark: true });
+      x += w + 1.6;
+    }
+    rows[`Landmarks City symbols ${r + 1}`] = [(X0 + x) / 2, z + depth / 2];
     z += depth + ROW_GAP + 1;
   }
   return { parts, labels, rows };
