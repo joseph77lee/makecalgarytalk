@@ -1201,6 +1201,110 @@
       "site": "plaza",
       "community": "GAG",
       "landmarkOrder": 1
+    },
+    {
+      "key": "landmark.bln",
+      "label": "Saddle-roof arena",
+      "track": "persona",
+      "step": 4,
+      "tiles": [
+        4,
+        4
+      ],
+      "site": "plaza",
+      "community": "BLN",
+      "landmarkOrder": 1
+    },
+    {
+      "key": "landmark.uoc",
+      "label": "Speed-skating oval",
+      "track": "persona",
+      "step": 4,
+      "tiles": [
+        5,
+        3
+      ],
+      "site": "park",
+      "community": "UOC",
+      "landmarkOrder": 1
+    },
+    {
+      "key": "landmark.mea",
+      "label": "Big shopping centre",
+      "track": "persona",
+      "step": 4,
+      "tiles": [
+        5,
+        4
+      ],
+      "site": "street",
+      "community": "MEA",
+      "landmarkOrder": 1
+    },
+    {
+      "key": "landmark.set",
+      "label": "Mosaic hospital",
+      "track": "persona",
+      "step": 4,
+      "tiles": [
+        4,
+        3
+      ],
+      "site": "park",
+      "community": "SET",
+      "landmarkOrder": 1
+    },
+    {
+      "key": "landmark.lpk",
+      "label": "University carillon tower",
+      "track": "persona",
+      "step": 4,
+      "tiles": [
+        2,
+        2
+      ],
+      "site": "plaza",
+      "community": "LPK",
+      "landmarkOrder": 1
+    },
+    {
+      "key": "landmark.brd",
+      "label": "Zoo island",
+      "track": "persona",
+      "step": 4,
+      "tiles": [
+        6,
+        4
+      ],
+      "site": "riverbank",
+      "community": "BRD",
+      "landmarkOrder": 1
+    },
+    {
+      "key": "landmark.eag",
+      "label": "Pioneer main street",
+      "track": "persona",
+      "step": 4,
+      "tiles": [
+        4,
+        3
+      ],
+      "site": "park",
+      "community": "EAG",
+      "landmarkOrder": 1
+    },
+    {
+      "key": "landmark.var",
+      "label": "Mall front entrance",
+      "track": "persona",
+      "step": 4,
+      "tiles": [
+        4,
+        3
+      ],
+      "site": "street",
+      "community": "VAR",
+      "landmarkOrder": 1
     }
   ],
   "communityTrack": {

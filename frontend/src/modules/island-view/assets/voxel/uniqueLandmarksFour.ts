@@ -3,7 +3,7 @@
  * known buildings as the signature landmarks of the communities they stand in. Voxel
  * reinterpretations of the operator's reference photos (docs/references, never committed): shapes,
  * colours and materials only, no logos, sign text or business names. Voxels (12 per tile), front
- * +z, roughly centred; not wired into the build map yet (shown in the gallery as drafts).
+ * +z, centred by the registry (landmarkLibrary.ts).
  */
 import { asBob, asSway, type BoxPart } from '../boxes';
 import { bench, IRON, LAMP, lamp, PAVING, smallTree, WOOD, WOOD_DARK } from './placeParts';
@@ -330,15 +330,3 @@ export function mallFrontEntrance(seed: number): BoxPart[] {
   for (const x of [-12, 12]) parts.push(...lamp(x, 4.6, 7), ...smallTree(x + (x < 0 ? -6 : 6), 3.2, seed + x, 7));
   return parts;
 }
-
-/** The first batch with their communities and footprints (gallery drafts until wired, M33). */
-export const CITY_SYMBOL_DRAFTS: { code: string; label: string; tiles: [number, number]; build: (seed: number) => BoxPart[] }[] = [
-  { code: 'BLN', label: 'Saddle-roof arena', tiles: [4, 4], build: saddleArena },
-  { code: 'UOC', label: 'Speed-skating oval', tiles: [5, 3], build: speedSkatingOval },
-  { code: 'MEA', label: 'Big shopping centre', tiles: [5, 4], build: bigShoppingCentre },
-  { code: 'SET', label: 'Mosaic hospital', tiles: [4, 3], build: mosaicHospital },
-  { code: 'LPK', label: 'University carillon tower', tiles: [2, 2], build: carillonTower },
-  { code: 'BRD', label: 'Zoo island', tiles: [6, 4], build: zooIsland },
-  { code: 'EAG', label: 'Pioneer main street', tiles: [4, 3], build: pioneerMainStreet },
-  { code: 'VAR', label: 'Mall front entrance', tiles: [4, 3], build: mallFrontEntrance },
-];

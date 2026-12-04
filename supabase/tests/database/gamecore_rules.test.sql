@@ -64,7 +64,7 @@ create function pg_temp.act(project uuid) returns jsonb language sql as $$
 $$;
 
 -- Build map data -----------------------------------------------------------------
-select is((select count(*)::int from gamecore.building_types), 1207, 'the build map has 92 shared steps and 5 starter steps for each of 223 communities');
+select is((select count(*)::int from gamecore.building_types), 1215, 'the build map has 100 shared steps (39 unique landmarks, requirement v1.61) and 5 starter steps for each of 223 communities');
 select is((select count(*)::int from gamecore.building_types where key like '%@%' and gamecore.is_starter(track, step) and fixed_actions is not null), 1115,
   'every starter step has fixed required actions');
 select is((select array_agg(key) from gamecore.building_types where track = 'root'), array['welcome-sign'], 'one root: the Welcome sign');
