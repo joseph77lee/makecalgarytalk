@@ -798,10 +798,13 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
     hero.forEach(({ key, scale }, n) => {
       const lot = plan.lots[key]!;
       const [x, z] = at(lot.x + lot.w / 2, lot.z + lot.d / 2);
-      const item = { assetKey: `building.${key}`, buildingKey: key, id: key, x: 0, z: 0, stage: 0, w: lot.w, d: lot.d, facing: lot.face ?? 0, variant: (k + n) % 4, title: '', level: 1, next: null, upgrade: null, persona: plan.persona } as unknown as BuildingObject;
+      // The map is always seen from the south: places show their front (+z) to the camera whatever
+      // way their island lot faces (operator, 2026-12-04). An odd turn stored the lot's size swapped.
+      const [w, d] = (lot.face ?? 0) % 2 ? [lot.d, lot.w] : [lot.w, lot.d];
+      const item = { assetKey: `building.${key}`, buildingKey: key, id: key, x: 0, z: 0, stage: 0, w, d, facing: 0, variant: (k + n) % 4, title: '', level: 1, next: null, upgrade: null, persona: plan.persona } as unknown as BuildingObject;
       const s = sc * scale;
       for (const b of building(item, { palette, snow })) heroes.push({ ...b, p: [x + b.p[0] * s, y + b.p[1] * s, z + b.p[2] * s], s: [b.s[0] * s, b.s[1] * s, b.s[2] * s] });
-      keepClear.push([x, z, (Math.max(lot.w, lot.d) * s) / 2 + TOUR_GRID * 0.6]);
+      keepClear.push([x, z, (Math.max(w, d) * s) / 2 + TOUR_GRID * 0.6]);
     });
     // a crane over the first place being built
     const site = (BUILDING[c.code] ?? []).map((key) => plan.lots[key]).find((l) => l);
