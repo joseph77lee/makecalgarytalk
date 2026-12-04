@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.18 |
+| Plan version | v2.19 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-03 |
 | Based on | `requirement.md` v1.60 |
@@ -68,7 +68,8 @@
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
 | M32 | Loading & Performance | FE + data | | M31 | 🟦 |
-| M16 | Deploy & Playtest | All + operator accounts | | M32 | ⬜ |
+| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ⬜ |
+| M16 | Deploy & Playtest | All + operator accounts | | M33 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
 
@@ -89,7 +90,7 @@ M0 ─┬─ M1 ── M2 ─┐
                      └─ M6 ── M7 ─┬─ M8
                                   └─ M12
     M1 ── M13
-    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M16 ── M17 ── M18
+    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M33 ── M16 ── M17 ── M18
 ```
 
 ---
@@ -828,14 +829,23 @@ M0 ─┬─ M1 ── M2 ─┐
   - [ ] baseline numbers on the production build (`vite build` + preview, not the dev server): bundle size (gzip), time to first screen and to first 3D frame (desktop throttled and the operator's phone), RPC response sizes, World Map and island fps, memory
   - [ ] optimisations picked from the numbers (candidates: code-splitting the World Map, admin and dev screens; World Map level of detail and pre-built geometry; caching map data), each re-measured
   - [ ] the numbers before and after written in the Handoff
-- **Out of scope:** CDN snapshots and production hosting setup (M16)
+- **Out of scope:** CDN snapshots and production hosting setup (M16); more World Map detail/block work (M33 replaces the towns, decided 2026-12-03)
 - **Definition of Done**
   - [ ] initial bundle within the 500 KB gzip budget, or the gap explained and accepted by the operator
   - [ ] full-city seed: the World Map holds at least 30 fps on the operator's phone, first screen time recorded
   - [ ] tests still pass; screen check on a phone-sized viewport with the full-city seed; console clean
   - [ ] user has played it
 
-> **Before M16:** M31 🔁 build feedback, then M32 Loading & Performance (`requirement.md` v1.60, decided 2026-12-03 after the phone playtest). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
+### M33 — Neighbourhood Look ⬜
+**Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
+- **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
+  - [ ] islands: anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, houses on the real residential areas; compared on the phone with today's layout
+  - [ ] World Map: illustrated "tourist map": signature landmark at its real position and enlarged, a clearly different look per development stage, houses as a uniform small roof texture per community, one seasonal palette, life cues (crane while building, confetti over a community that built today, night lights); light enough to show the whole city at once (no detail/block switching)
+  - [ ] references: `docs/references/satellite` (annotated pins: 114 exact, 109 approximate) and `docs/references/persona_buildings_extra` (174 photos); reference only, never committed
+  - [ ] after the operator approves the prototype: requirement change (7.8 places by real position, 9 the map), plan regeneration (pre-launch), a review tool for anchor positions, roll-out to all 223 communities
+- **Definition of Done:** decided with the operator after the prototype
+
+> **Before M16:** M32 Loading & Performance, then M33 Neighbourhood Look (`requirement.md` v1.60; decided 2026-12-03 after the phone playtest and the reference review). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
 **Goal:** The game runs on makecalgarytalk.com and family/friends have played it.
 - **In scope** (`docs/launch.md` has every step; most need the operator's accounts)
   - [ ] production deploy: Supabase project (Canada Central, Free plan) linked and migrated; Cloudflare Pages with env vars; Turnstile; custom domain; email routing; operator added
