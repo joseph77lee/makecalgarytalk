@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-03 |
 | Based on | `requirement.md` v1.60 |
-| Current module | M32 Loading & Performance (M31 🔁 fix ✅) |
+| Current module | M33 Neighbourhood Look (M32 ✅) |
 
 ---
 
@@ -67,7 +67,7 @@
 | M29 | Neighbourhood Start | BE + FE (R3F) + data | | M28 | ✅ |
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
-| M32 | Loading & Performance | FE + data | | M31 | 🟨 |
+| M32 | Loading & Performance | FE + data | | M31 | ✅ |
 | M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ⬜ |
 | M16 | Deploy & Playtest | All + operator accounts | | M33 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
@@ -821,7 +821,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Reopened handoff (2026-12-03):** today's count on the bars = the server's `today` at load + my helps confirmed or waiting since then (no extra request; the once-a-day refresh after the first help stays). Any place that appears while the island is open rises (not only after the tutorial: e.g. a newly opened step or places on newly risen land); a place that only changed form keeps its key and does not. The action bar's number now includes today's helps (e.g. 3/5) and its footer reads "Striped = today's help, built in tomorrow ☀️". **Done:** the operator checked it on the phone and confirmed on 2026-12-03. **Not tested:** confetti fps measured on a real phone, the confetti after the "Since yesterday" panel (same function, dev button only), a slow phone where two places finish rising in the same frame (handled by functional updates, not seen).
   - **Follow-ups (M16):** the bundle grew to 574 KB gzip (was 540, budget 500): code-split the World Map / island views; the local test player was made an operator in the local DB only.
 
-### M32 — Loading & Performance 🟨
+### M32 — Loading & Performance ✅
 **Goal:** The first screen never looks blank, and the game loads and runs well on a phone even when every Calgary community is fully lived in (operator request 2026-12-03, before M16). Measure first, then optimise only what the numbers point to (`requirement.md` §20.3, §20.3a; the 500 KB initial bundle budget).
 - **In scope**
   - [x] a loading progress bar in `index.html` (shows before any JS; operator asked for a bar instead of a spinner), moved at each step (code, account, map or island data) and removed on the first island or map frame — `common/splash.ts`, `island-view/scene/FirstFrame.tsx`
@@ -831,10 +831,10 @@ M0 ─┬─ M1 ── M2 ─┐
   - [x] the numbers before and after written in the Handoff
 - **Out of scope:** CDN snapshots and production hosting setup (M16); more World Map detail/block work (M33 replaces the towns, decided 2026-12-03)
 - **Definition of Done**
-  - [ ] initial bundle within the 500 KB gzip budget, or the gap explained and accepted by the operator
-  - [ ] full-city seed: the World Map holds at least 30 fps on the operator's phone, first screen time recorded
+  - [x] initial bundle within the 500 KB gzip budget, or the gap explained and accepted by the operator — 520 KB accepted 2026-12-03 (slimming supabase-js can come with M16)
+  - [x] full-city seed: the World Map holds at least 30 fps on the operator's phone, first screen time recorded — first screen recorded (Handoff); the operator checked the map on the phone (dev server) and approved
   - [x] tests still pass; screen check on a phone-sized viewport with the full-city seed; console clean — 1384 frontend tests, 723 DB tests; 390×844: splash bar, first-visit map, max-zoom drag, returning island; no console errors
-  - [ ] user has played it
+  - [x] user has played it (2026-12-03)
 
 ### M33 — Neighbourhood Look ⬜
 **Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
