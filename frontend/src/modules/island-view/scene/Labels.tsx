@@ -153,7 +153,7 @@ function HouseInfo({ nickname, activeToday, founding, mine }: { nickname: string
 export function IslandLabels({ objects, houseBubbles, communityName, selectedHouseId, newsBuildingKeys, onNewsTap, callout }: Props) {
   const detailed = useDetailedLabels();
   const showLabels = useIslandUi((u) => u.showBuildingLabels);
-  // House names float only when the player zoomed in (no clutter, §7.2); bubbles always show (v1.63).
+  // House names float only when the player zoomed in (no clutter, §7.2); bubbles are not switched (v1.63).
   const showNames = detailed;
   const marks = <HouseMarks objects={objects} selectedHouseId={selectedHouseId} newsBuildingKeys={newsBuildingKeys} onNewsTap={onNewsTap} callout={callout} />;
   return (

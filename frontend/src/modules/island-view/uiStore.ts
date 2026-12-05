@@ -1,7 +1,7 @@
 /**
  * Island view preferences for this viewer (not game state): showBuildingLabels switches the
  * construction progress, lock hints, place and station names and "what's next" (requirement
- * v1.63 §10). Speech bubbles are always shown. My house marker, a tapped house's info and the
+ * v1.63 §10). Speech bubbles cannot be switched off (they take turns, §7.3). My house marker, a tapped house's info and the
  * "📰 News" chip always show. Remembered in localStorage as a convenience; the app works without it.
  */
 import { create } from 'zustand';

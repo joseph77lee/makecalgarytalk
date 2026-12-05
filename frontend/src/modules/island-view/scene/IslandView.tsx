@@ -234,11 +234,12 @@ function IslandScene({
   const villagersTotal = layout.objects.filter((o) => o.assetKey === 'mini-villager').length;
   const outside = villagersOutside(villagersTotal, { weather: env.weather, nightness: look.nightness }, (replay.length > 0 ? 1 : 0) + (postBubbles.length > 0 ? 1 : 0) + (hints.length > 0 ? 1 : 0));
   const villagerCount = outside;
-  // One bubble at a time on the whole island (v1.58 §7.3): posts, today's helps and hints take
-  // turns, each up for a few seconds with a quiet gap before the next.
+  // One bubble at a time on the whole island (v1.58 §7.3): posts, today's helps, hints and what
+  // villagers or houses say take turns, each up for a few seconds with a quiet gap before the next.
   const [bubbleTurnNo, setBubbleTurnNo] = useState(0);
   const [bubbleUp, setBubbleUp] = useState(false);
-  const hasBubbles = replay.length + postBubbles.length + hints.length > 0 && villagerCount > 0;
+  const says = state.speechBubbles;
+  const hasBubbles = (replay.length + postBubbles.length + hints.length > 0 && villagerCount > 0) || says.length > 0;
   useEffect(() => {
     if (!hasBubbles) return;
     let t = setTimeout(function show() {
@@ -253,14 +254,17 @@ function IslandScene({
     }, BUBBLE_FIRST_MS);
     return () => clearTimeout(t);
   }, [hasBubbles]);
-  const bubble = bubbleUp ? bubbleTurn(bubbleTurnNo, { posts: postBubbles.length, replays: replay.length, hints: hints.length }) : null;
+  const bubble = bubbleUp ? bubbleTurn(bubbleTurnNo, { posts: villagerCount > 0 ? postBubbles.length : 0, replays: villagerCount > 0 ? replay.length : 0, hints: villagerCount > 0 ? hints.length : 0, says: says.length }) : null;
+  // a villager's or a house's own line, when it is its turn
+  const say = bubble?.kind === 'say' ? (says[bubble.index] ?? null) : null;
   // the villager who says it changes every turn
   const bubbleVillager = villagerCount > 0 ? (bubbleTurnNo * 3) % villagerCount : -1;
   const bubbleText =
     !bubble ? null
     : bubble.kind === 'post' ? (postBubbles[bubble.index]?.text ?? null)
     : bubble.kind === 'replay' ? (replay[bubble.index] ? `${replay[bubble.index].nickname} helped the ${replay[bubble.index].title}` : null)
-    : (hints[bubble.index] ?? null);
+    : bubble.kind === 'hint' ? (hints[bubble.index] ?? null)
+    : null; // 'say' lines stand at their own villager or house
   const bubblePostId = bubble?.kind === 'post' ? (postBubbles[bubble.index]?.id ?? null) : null;
 
   // Tapping a house shows whose it is (§7.2).
@@ -288,7 +292,7 @@ function IslandScene({
   const [crowd] = useState(() => new Crowd());
   const ctx: IslandCtx = useMemo(() => {
     const villagerBubbles = new Map<number, string>();
-    for (const b of state.speechBubbles) if (b.anchor.kind === 'villager') villagerBubbles.set(b.anchor.index, b.text);
+    if (say?.anchor.kind === 'villager') villagerBubbles.set(say.anchor.index, say.text);
     const villagerBubbleTaps = new Map<number, () => void>();
     if (bubbleText && bubbleVillager >= 0 && !villagerBubbles.has(bubbleVillager)) {
       villagerBubbles.set(bubbleVillager, bubbleText);
@@ -309,13 +313,13 @@ function IslandScene({
       villagerBubbleTaps,
       crowd,
     };
-  }, [palette, snow, ice, look.lightsOn, villagerMood, layout, state.speechBubbles, settled, stages, crowd, bubbleText, bubbleVillager, bubblePostId, onPostTap]);
+  }, [palette, snow, ice, look.lightsOn, villagerMood, layout, say, settled, stages, crowd, bubbleText, bubbleVillager, bubblePostId, onPostTap]);
 
   const houseBubbles = useMemo(() => {
     const m = new Map<string, string>();
-    for (const b of state.speechBubbles) if (b.anchor.kind === 'house') m.set(b.anchor.id, b.text);
+    if (say?.anchor.kind === 'house') m.set(say.anchor.id, say.text);
     return m;
-  }, [state.speechBubbles]);
+  }, [say]);
 
   const shown = useMemo(
     () => layout.objects.filter((o) => o.stage <= settled && (o.assetKey !== 'mini-villager' || o.index < outside)),

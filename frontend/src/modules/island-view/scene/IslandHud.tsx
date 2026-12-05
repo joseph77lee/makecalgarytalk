@@ -28,7 +28,7 @@ export function IslandHud({ state, left, right }: { state: CommunityViewState; l
 
 /**
  * The labels button (requirement v1.63 §10): one tap shows or hides the building labels; speech
- * bubbles always show. Crossed out while the labels are off.
+ * bubbles are not switched (they take turns, §7.3). Crossed out while the labels are off.
  */
 function LabelsMenu() {
   const labels = useIslandUi((u) => u.showBuildingLabels);

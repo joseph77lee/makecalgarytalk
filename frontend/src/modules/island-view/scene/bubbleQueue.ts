@@ -1,6 +1,6 @@
 /**
  * One speech bubble at a time on the whole island (requirement.md v1.58 §7.3): today's posts,
- * today's helps and hints take turns in one line, each shown for a few seconds with a quiet gap
+ * today's helps, hints and things villagers or houses say take turns in one line, each shown for a few seconds with a quiet gap
  * before the next. Pure, so the order is tested; the island runs the clock.
  */
 
@@ -13,7 +13,7 @@ export const BUBBLE_FIRST_MS = 3000;
 /** Only the newest few of today's helps are replayed. */
 export const MAX_REPLAYS = 3;
 
-export type BubbleKind = 'post' | 'replay' | 'hint';
+export type BubbleKind = 'post' | 'replay' | 'hint' | 'say';
 export interface BubbleTurn {
   kind: BubbleKind;
   /** Index into that kind's list. */
@@ -22,13 +22,15 @@ export interface BubbleTurn {
 
 /**
  * The bubble for turn `turn` (0, 1, 2, …): the kinds that have something take turns in the order
- * post → replay → hint, and each kind goes through its own list one by one. Null when nothing.
+ * post → replay → hint → say, and each kind goes through its own list one by one. Null when nothing.
+ * `says`: lines a villager or a house says (the view state's speech bubbles), never shown all at once.
  */
-export function bubbleTurn(turn: number, counts: { posts: number; replays: number; hints: number }): BubbleTurn | null {
+export function bubbleTurn(turn: number, counts: { posts: number; replays: number; hints: number; says?: number }): BubbleTurn | null {
   const kinds: [BubbleKind, number][] = [
     ['post', counts.posts],
     ['replay', Math.min(counts.replays, MAX_REPLAYS)],
     ['hint', counts.hints],
+    ['say', counts.says ?? 0],
   ];
   const live = kinds.filter(([, n]) => n > 0);
   if (live.length === 0) return null;
