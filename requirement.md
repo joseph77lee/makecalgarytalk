@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v1.62 |
+| Document version | v1.63 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-04 |
+| Last updated | 2026-12-05 |
 | Status | Initial draft for starting MVP development |
 
 ---
@@ -419,7 +419,7 @@ Each community gets its identity from its **real shape** (7.8) and from:
 - **Pastel colours, flat-shaded voxel/box objects on a tiled island** (19.1), soft shadows
 - Contents: places of the build map (7.6) and their construction sites, ready-to-build silhouettes, landmarks (7.9), houses (scenery, my own house marked, 7.2), mini villagers, signature features (7.9), Main Street shops (22.4, Phase 4)
 - Speech bubbles and name labels are **HTML overlays** positioned over 3D objects (crisp text, Korean/English supported)
-  - A **labels toggle** shows or hides all island overlays (speech bubbles, name tags, construction progress, ready-to-build hints) so the scene can be viewed without clutter. On by default; the choice is remembered on the device. My own avatar's name tag and my house marker always stay visible, so I can find myself
+  - A **building labels toggle** (one tap, no menu) shows or hides the building labels (construction progress, ready-to-build and lock hints, place and station names, what comes next) so the scene can be viewed without clutter. On by default; the choice is remembered on the device. **Speech bubbles are always shown** (villagers, posts, hints, house names when zoomed in; operator decision 2026-12-05). My own avatar's name tag and my house marker always stay visible, so I can find myself
   - Mini villagers stroll slowly, each with its own pace and resting habits (not in lockstep)
 - On entry, show **"What changed since yesterday"** (construction progress, new residents, trees planted, etc.)
 - Show community streak status, remaining conditions for the next unlock, and the next island growth goal

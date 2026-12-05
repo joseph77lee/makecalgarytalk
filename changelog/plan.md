@@ -12,6 +12,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-05 — v2.22
+**Changed:** Header based on `requirement.md` v1.63, last updated 2026-12-05.
+
+**Why:** The island's labels toggle changed (operator, 2026-12-05).
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.21 |`
+- `| Last updated | 2026-12-04 |`
+- `| Based on | `requirement.md` v1.62 |`
+
 ### 2026-12-04 — v2.21
 **Changed:** Header based on `requirement.md` v1.62. M33: the tourist map becomes the World Map (checklist item).
 

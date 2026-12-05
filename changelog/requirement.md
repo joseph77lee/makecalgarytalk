@@ -12,6 +12,14 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-05 — v1.63
+**Changed:** 10 the island's labels toggle switches only the building labels, with one tap and no menu; speech bubbles are always shown (no option).
+
+**Why:** Operator decision (2026-12-05): two switches were more than players need; bubbles carry the island's life and hints, so they stay on.
+
+**Previous (verbatim):**
+- `  - A **labels toggle** shows or hides all island overlays (speech bubbles, name tags, construction progress, ready-to-build hints) so the scene can be viewed without clutter. On by default; the choice is remembered on the device. My own avatar's name tag and my house marker always stay visible, so I can find myself`
+
 ### 2026-12-04 — v1.62
 **Changed:** 9 the World Map's lived-in communities become an illustrated **tourist map**: villages of small instanced houses that fill from the middle out by level, at most two enlarged places a community (Welcome sign, Hall, one persona place, the signature landmark at level 4), downtown communities as tower models, a crane over a place under construction, every place facing the camera, the island's trees; one town file; the same look at every zoom (the detailed/light switching is gone).
 

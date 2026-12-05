@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.21 |
+| Plan version | v2.22 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-04 |
-| Based on | `requirement.md` v1.62 |
+| Last updated | 2026-12-05 |
+| Based on | `requirement.md` v1.63 |
 | Current module | M33 Neighbourhood Look (M32 ✅) |
 
 ---
