@@ -13,7 +13,7 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of Â
 
 
 ### 2026-12-05 â€” v1.63
-**Changed:** 10 the island's labels toggle switches only the building labels, with one tap and no menu; speech bubbles are always shown (no option).
+**Changed:** 10 the island's labels toggle switches only the building labels, with one tap and no menu; speech bubbles can no longer be switched off and keep coming and going one at a time as in 7.3 (the same day: every bubble, including a villager's or a house's own line, takes its turn).
 
 **Why:** Operator decision (2026-12-05): two switches were more than players need; bubbles carry the island's life and hints, so they stay on.
 
