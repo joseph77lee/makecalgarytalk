@@ -425,6 +425,30 @@ GEO.peak.translate(0, 0.5, 0);
 GEO.cube.rotateY(Math.PI / 4).translate(0, 0.5, 0);
 GEO.roof.rotateZ(Math.PI / 2).rotateY(Math.PI / 2);
 
+/** A box with no bottom (1 × 1 × 1 standing on y = 0): 10 triangles, for the map's houses. */
+function openBox(): BufferGeometry {
+  const v = [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5, -0.5, 1, -0.5, 0.5, 1, -0.5, 0.5, 1, 0.5, -0.5, 1, 0.5];
+  const quads = [[3, 2, 6, 7], [1, 0, 4, 5], [2, 1, 5, 6], [0, 3, 7, 4], [7, 6, 5, 4]];
+  const pos: number[] = [];
+  for (const [a, b, c, d] of quads) for (const i of [a, b, c, a, c, d]) pos.push(v[i! * 3]!, v[i! * 3 + 1]!, v[i! * 3 + 2]!);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.computeVertexNormals();
+  return g;
+}
+/** A four-sided pyramid with no base (2 × 1 × 2 standing on y = 0): 4 triangles, for the map's roofs. */
+function pyramid(): BufferGeometry {
+  const c = [[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1]];
+  const pos: number[] = [];
+  for (let i = 0; i < 4; i++) pos.push(...c[(i + 1) % 4]!, ...c[i]!, 0, 1, 0);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.computeVertexNormals();
+  return g;
+}
+/** The map's house shapes (M33: about half the triangles of a cylinder and a cone). */
+const HOUSE_GEO = { body: openBox(), roof: pyramid() };
+
 interface Decor {
   trunks: Item[];
   crowns: Item[];
@@ -604,6 +628,8 @@ const MAX_ZOOM = 60;
 
 /** Houses a community has on the tourist map, as a share of its free land, by development level. */
 const TOUR_GRID = 0.3; // map units between house spots
+/** Towns around the starting view drawn before the rest of the city is laid out. */
+const NEAR_FIRST = 25;
 /** Downtown tower models on the map, relative to the island's tile size. */
 const TOWER_SCALE = 1.8;
 const WALLS = ['#f6efe3', '#efe6d6', '#f3e9e2', '#e9eef2', '#f2ecd9'];
@@ -616,13 +642,17 @@ const WALLS = ['#f6efe3', '#efe6d6', '#f3e9e2', '#e9eef2', '#f2ecd9'];
  * from 3 and the signature landmark, three and a half times its size, at level 4; a crane where
  * something is being built.
  */
-function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapTown>, snow: boolean, lightsOn: boolean) {
+type TourTowns = { walls: Item[]; roofs: Item[]; heroes: BoxPart[]; treeAt: [number, number, number, number][] };
+
+function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapTown>, snow: boolean, lightsOn: boolean, only?: number[]): TourTowns {
   const palette = scenePalette(snow);
   const walls: Item[] = [], roofs: Item[] = [];
   const heroes: BoxPart[] = [];
   /** the communities' own trees: x, y, z, size */
   const treeAt: [number, number, number, number][] = [];
-  shapes.communities.forEach((c, k) => {
+  const ks = only ?? shapes.communities.map((_, k) => k);
+  ks.forEach((k) => {
+    const c = shapes.communities[k]!;
     const st = LIVED[c.code];
     const plan = plans[c.code];
     if (!st || !plan || st[0] <= 0) return;
@@ -718,7 +748,7 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
       const big = rnd(x * 5.3, z * 1.7) > 0.8 ? 1.25 : 1;
       const r = Math.floor(rnd(x, z) * 4) * (Math.PI / 2);
       walls.push({ p: [x, y, z], s: [0.15 * big, 0.11 * big, 0.15 * big], c: lightsOn ? '#ffe7a8' : WALLS[i % WALLS.length]!, r });
-      roofs.push({ p: [x, y + 0.11 * big, z], s: [0.12 * big, 0.1 * big, 0.12 * big], c: snow ? '#f7f9fc' : i % 3 === 0 ? roofAlt : roofBase, r: r + Math.PI / 4 });
+      roofs.push({ p: [x, y + 0.11 * big, z], s: [0.092 * big, 0.1 * big, 0.092 * big], c: snow ? '#f7f9fc' : i % 3 === 0 ? roofAlt : roofBase, r });
     }
   });
   return { walls, roofs, treeAt, heroes: withLights(withSnow(heroes, snow), lightsOn) };
@@ -1618,8 +1648,42 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const world = useMemo(() => (land ? buildWorld(shapes, land, pal) : null), [shapes, land, pal, livedKey, myCode]);
   const decor = useMemo(() => (land && world ? decorations(shapes, land, world) : null), [shapes, land, world]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tour = useMemo(() => (world && decor && plans ? buildTourTowns(shapes, world, plans, pal.snow, look.lightsOn) : null), [shapes, world, decor, plans, pal.snow, look.lightsOn, builtKey]);
+  // The towns are built a few communities at a time (about 12 ms a slice, nearest the starting
+  // view first) so a slow phone never freezes while 223 villages are laid out (M33); the screen
+  // takes the nearest towns first and the rest at the end.
+  const [tour, setTour] = useState<TourTowns | null>(null);
+  useEffect(() => {
+    if (!world || !decor || !plans) return;
+    let cancelled = false;
+    const first = shapes.communities.find((c) => c.code === (startCode ?? 'DNC')) ?? shapes.communities[0]!;
+    const order = shapes.communities.map((c, k) => ({ k, d: Math.hypot(c.label[0] - first.label[0], c.label[1] - first.label[1]) })).sort((a, b) => a.d - b.d).map((o) => o.k);
+    const acc: TourTowns = { walls: [], roofs: [], heroes: [], treeAt: [] };
+    let i = 0, shown = 0;
+    const slice = () => {
+      if (cancelled) return;
+      const t0 = performance.now();
+      while (i < order.length && performance.now() - t0 < 12) {
+        const part = buildTourTowns(shapes, world, plans, pal.snow, look.lightsOn, [order[i++]!]);
+        acc.walls.push(...part.walls);
+        acc.roofs.push(...part.roofs);
+        acc.heroes.push(...part.heroes);
+        acc.treeAt.push(...part.treeAt);
+      }
+      const done = i >= order.length;
+      // show the towns around the starting view as soon as they are built, the rest at the end
+      // (each update re-sends every house to the GPU)
+      if (done || (!shown && i >= NEAR_FIRST)) {
+        shown = 1;
+        setTour({ walls: [...acc.walls], roofs: [...acc.roofs], heroes: [...acc.heroes], treeAt: [...acc.treeAt] });
+      }
+      if (!done) setTimeout(slice, 0);
+    };
+    slice();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shapes, world, decor, plans, pal.snow, look.lightsOn, builtKey]);
   const townTrees = useMemo(() => {
     const at = tour?.treeAt;
     if (!at) return null;
@@ -1721,8 +1785,8 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} grass={pal.land.open} />}
           {tour && (
             <>
-              <Instances geometry={GEO.cube} items={tour.walls} shadow={false} />
-              <Instances geometry={GEO.peak} items={tour.roofs} shadow={false} />
+              <Instances geometry={HOUSE_GEO.body} items={tour.walls} shadow={false} />
+              <Instances geometry={HOUSE_GEO.roof} items={tour.roofs} shadow={false} />
               <BoxBatch parts={tour.heroes} />
             </>
           )}
