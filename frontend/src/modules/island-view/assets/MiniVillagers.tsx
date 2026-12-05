@@ -8,7 +8,6 @@ import { useIslandCtx, useSceneFx, pokeHop } from '../scene/islandContext';
 import type { ObjectOf } from '../layout';
 import type { ItemsProps } from './BoxAsset';
 import { villagerPersonality } from './villagerPersonality';
-import { useIslandUi } from '../uiStore';
 import { BubbleAbove, SpeechBubbleLabel } from '../scene/Labels';
 import { VoxelPerson, type PersonMotion } from './VoxelPerson';
 import { BUBBLE_Z } from '../scene/labelText';
@@ -48,9 +47,8 @@ function MiniVillager({ index, startTile, colorIndex }: { index: number; startTi
   const body = useRef<Group>(null);
   const sim = useRef({ from: startTile, to: startTile, t: 1, pause: 0, rng: mulberry32(index * 7919 + 17) });
   const me = useRef(villagerPersonality(index)).current;
-  const showBubbles = useIslandUi((u) => u.showBubbles);
   const portal = useHtmlPortal();
-  const bubble = showBubbles ? villagerBubbles.get(index) : undefined;
+  const bubble = villagerBubbles.get(index);
   const onBubbleTap = bubble ? villagerBubbleTaps.get(index) : undefined;
 
   useFrame(({ clock }, rawDt) => {
