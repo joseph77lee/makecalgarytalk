@@ -24,19 +24,16 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { box, type BoxPart } from '../../assets/boxes';
 import { withLights, withSnow } from '../../assets/environmentParts';
-import { building, house } from '../../assets/models';
-import { LANDMARK_LIBRARY } from '../../assets/voxel/landmarkLibrary';
-import { houseStyleFor, houseTypeFor } from '../../assets/voxel/houses';
-import type { BuildingObject, ObjectOf } from '../../layout';
+import { building } from '../../assets/models';
+import type { BuildingObject } from '../../layout';
 import { scenePalette } from '../../mood';
-import { communitySteps } from '../../plan/buildingTree';
 import { bandRing, inBandedRing, type BandedRing } from './bandedRing';
 import { extent } from '../../assets/voxel/designFit';
 import { apartmentBlock, glassOffice, monolithTower, slabTower } from '../../assets/voxel/designs';
 import { condoTower, officeTower } from '../../assets/voxel/samples';
 import { V } from '../../assets/voxel/voxel';
 import { decodeTowns, type MapTown } from './towns';
-import { MAX_ZOOM, detailedChunks } from './townLod';
+import { TOUR_FILL, heroesFor, nudgeApart } from './tourRules';
 import { BoxBatch } from '../BoxBatch';
 import { skyLook, STARS, STARS_TILE, windVector } from '../sky';
 import type { IslandEnvironment } from '../../types';
@@ -95,8 +92,6 @@ interface Item {
 
 /** Per community: development level and residents (set by CityDiorama from the server). */
 let LIVED: Record<string, [number, number]> = {};
-/** Per community: the build-map keys built (from the server). */
-let BUILT: Record<string, string[]> = {};
 /** Per community: the build-map keys under construction (from the server). */
 let BUILDING: Record<string, string[]> = {};
 /** My community's code ('' before I have one). */
@@ -471,7 +466,7 @@ function decorations(shapes: Shapes, land: Land, world: World): Decor {
     const h = world.tops[k]!;
     const r = biggest(c.rings);
     if (s) {
-      // lived-in communities take the island's own trees (buildTowns)
+      // lived-in communities take the island's own trees (buildTourTowns)
     } else {
       pointsInRing(r, 2, k * 7 + 3).forEach(([x, z], i) => tree(x, z, h, k + i, 0.8));
     }
@@ -602,167 +597,19 @@ function decorations(shapes: Shapes, land: Land, world: World): Decor {
   return d;
 }
 
-/** Island tiles to map units: one tile is about 45 m, so a community's town reads at the starting zoom. */
-const TILE = 0.18;
 
-/** Which of a community's build-map steps stand at a development level (draft rule). */
-function builtSteps(code: string, persona: string | null, level: number): { key: string; tiles: [number, number] }[] {
-  const steps = communitySteps(code, persona);
-  const take = (track: string, upTo: number) => steps.filter((st) => st.track === track && st.step >= 1 && st.step <= upTo);
-  const out = [...steps.filter((st) => st.track === 'root'), ...take('community', [0, 2, 4, 6, 6][level] ?? 6), ...take('persona', [0, 0, 1, 2, 3][level] ?? 3), ...take('nature', [0, 0, 0, 1, 2][level] ?? 2)];
-  const items = out.filter((st) => st.tiles[0] > 0).map((st) => ({ key: st.key, tiles: st.tiles }));
-  // level 4: the community's signature landmark (the downtown observation tower, …)
-  if (level >= 4) {
-    const lm = Object.entries(LANDMARK_LIBRARY).find(([, m]) => m.code === code && !(m as { order?: number }).order);
-    if (lm) items.push({ key: lm[0], tiles: lm[1].tiles as [number, number] });
-  }
-  return items;
-}
 
-/**
- * The lived-in communities' towns, built from the island models (requirement §7.6, §20.4: the same
- * asset keys): their built places in the middle, houses around them, shrunk to the map's scale.
- * `simple` is a light version (one coloured block per building) for when the map is zoomed out.
- * Each town is kept apart (M32), so only the towns on screen are drawn with the full models at
- * the closest zoom.
- */
-function buildTowns(shapes: Shapes, world: World, plans: Record<string, MapTown>, snow: boolean, lightsOn: boolean) {
-  const personas: Record<string, string | null> = Object.fromEntries(Object.entries(plans).map(([c, pl]) => [c, pl.persona]));
-  const palette = scenePalette(snow);
-  let detail: BoxPart[] = [];
-  let simple: BoxPart[] = [];
-  const chunks = new Map<string, TownChunk>();
-  /** island trees to draw with the map's shared tree shapes: x, y, z, tile size */
-  const treeAt: [number, number, number, number][] = [];
-  const put = (parts: BoxPart[], x: number, y: number, z: number, w: number, d: number, colour: string) => {
-    for (const b of parts) detail.push({ ...b, p: [x + b.p[0] * TILE, y + b.p[1] * TILE, z + b.p[2] * TILE], s: [b.s[0] * TILE, b.s[1] * TILE, b.s[2] * TILE] });
-    const top = Math.max(...parts.map((b) => b.p[1] + b.s[1] / 2)) * TILE;
-    simple.push(box('solid', x, y, z, w * TILE * 0.85, Math.max(0.04, top), d * TILE * 0.85, colour));
-  };
-  const layTown = (c: Community, k: number) => {
-    const st = LIVED[c.code];
-    if (!st) return;
-    const [level, residents] = st;
-    const y = world.tops[k]!;
-    const plan = plans[c.code];
-    if (plan) {
-      // the island's own layout, laid over the community: the plan's tiles are the community's
-      // shape scaled (x east, z south), so its bounds map onto the community's bounds
-      const [tx0, tz0, tx1, tz1] = plan.bounds;
-      let mx0 = Infinity, mz0 = Infinity, mx1 = -Infinity, mz1 = -Infinity;
-      for (const r of c.rings) {
-        const [a, b, e, f] = bounds(r);
-        mx0 = Math.min(mx0, a / U);
-        mz0 = Math.min(mz0, b / U);
-        mx1 = Math.max(mx1, e / U);
-        mz1 = Math.max(mz1, f / U);
-      }
-      const sx = (mx1 - mx0) / (tx1 - tx0), sz = (mz1 - mz0) / (tz1 - tz0);
-      const sc = (sx + sz) / 2;
-      const at = (tx: number, tz: number): [number, number] => [mx0 + (tx - tx0) * sx, mz0 + (tz - tz0) * sz];
-      const putScaled = (parts: BoxPart[], x: number, z: number, w: number, d: number, colour: string) => {
-        for (const b of parts) detail.push({ ...b, p: [x + b.p[0] * sc, y + b.p[1] * sc, z + b.p[2] * sc], s: [b.s[0] * sc, b.s[1] * sc, b.s[2] * sc] });
-        const top = Math.max(...parts.map((b) => b.p[1] + b.s[1] / 2)) * sc;
-        simple.push(box('solid', x, y, z, w * sc * 0.85, Math.max(0.04, top), d * sc * 0.85, colour));
-      };
-      const keys = BUILT[c.code] ?? builtSteps(c.code, plan.persona, level).map((b) => b.key);
-      keys.forEach((key, n) => {
-        const it = { key };
-        const lot = plan.lots[key];
-        if (!lot) return;
-        const [x, z] = at(lot.x + lot.w / 2, lot.z + lot.d / 2);
-        const item = { assetKey: `building.${it.key}`, buildingKey: it.key, id: it.key, x: 0, z: 0, stage: 0, w: lot.w, d: lot.d, facing: lot.face ?? 0, variant: (k + n) % 4, title: '', level: 1, next: null, upgrade: null, persona: plan.persona } as unknown as BuildingObject;
-        putScaled(building(item, { palette, snow }), x, z, lot.w, lot.d, '#e8e2d6');
-      });
-      // houses on the plan's own house lots, as many as the community has grown
-      const style = houseStyleFor(c.code);
-      const homes = Math.min(plan.houses.length, 8 + residents * 4);
-      for (let h = 0; h < homes; h++) {
-        const t = plan.houses[h]!;
-        const [x, z] = at(t.x + 0.5, t.z + 0.5);
-        const item = { houseType: houseTypeFor(style, k * 97 + h), colorIndex: (k + h) % 6, facing: (k + h) % 4 } as unknown as ObjectOf<'house'>;
-        putScaled(house(item), x, z, 1, 1, ROOFS[(k + h) % ROOFS.length]!);
-      }
-      // the island's trees
-      for (const t of plan.trees) {
-        const [x, z] = at(t.x + 0.5, t.z + 0.5);
-        if (onWater(x * U, z * U, 10)) continue;
-        treeAt.push([x, y, z, sc]);
-      }
-      return;
-    }
-    const ring = c.rings.reduce((a, b) => (ringArea(b) > ringArea(a) ? b : a));
-    // candidate spots on a 40 m grid, nearest the community's middle first, inside it and dry
-    const [lx, lz] = [c.label[0] / U, c.label[1] / U];
-    const spots: [number, number][] = [];
-    for (let dx = -40; dx <= 40; dx++)
-      for (let dz = -40; dz <= 40; dz++) {
-        const [x, z] = [lx + dx * 0.2, lz + dz * 0.2];
-        if (inRing(ring, x * U, z * U) && !onWater(x * U, z * U, 30)) spots.push([x, z]);
-      }
-    spots.sort((a, b) => Math.hypot(a[0] - lx, a[1] - lz) - Math.hypot(b[0] - lx, b[1] - lz));
-    const taken: [number, number, number, number][] = [];
-    // houses spread over the whole community (a fixed shuffle), places gather in the middle
-    const scattered = [...spots].sort((a, b) => rnd(a[0] * 31 + k, a[1] * 17) - rnd(b[0] * 31 + k, b[1] * 17));
-    const place = (w: number, d: number, spread = false): [number, number] | null => {
-      const [hw, hd] = [(w * TILE) / 2 + 0.03, (d * TILE) / 2 + 0.03];
-      for (const [x, z] of spread ? scattered : spots) {
-        const r: [number, number, number, number] = [x - hw, z - hd, x + hw, z + hd];
-        if (taken.some((t) => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) continue;
-        if (!inRing(ring, r[0] * U, r[1] * U) || !inRing(ring, r[2] * U, r[3] * U) || !inRing(ring, r[0] * U, r[3] * U) || !inRing(ring, r[2] * U, r[1] * U)) continue;
-        taken.push(r);
-        return [x, z];
-      }
-      return null;
-    };
-    builtSteps(c.code, personas[c.code] ?? null, level).forEach((it, n) => {
-      const [w, d] = it.tiles;
-      const at = place(w, d);
-      if (!at) return;
-      const item = { assetKey: `building.${it.key}`, buildingKey: it.key, id: it.key, x: 0, z: 0, stage: 0, w, d, facing: 0, variant: (k + n) % 4, title: '', level: 1, next: null, upgrade: null, persona: personas[c.code] ?? null } as unknown as BuildingObject;
-      put(building(item, { palette, snow }), at[0], y, at[1], w, d, '#e8e2d6');
-    });
-    // houses: a few per resident, in the community's own style
-    const style = houseStyleFor(c.code);
-    const homes = Math.min(80, 8 + residents * 4);
-    for (let h = 0; h < homes; h++) {
-      const at = place(1, 1, true);
-      if (!at) break;
-      const item = { houseType: houseTypeFor(style, k * 97 + h), colorIndex: (k + h) % 6, facing: (k + h) % 4 } as unknown as ObjectOf<'house'>;
-      put(house(item), at[0], y, at[1], 1, 1, ROOFS[(k + h) % ROOFS.length]!);
-    }
-  };
-  shapes.communities.forEach((c, k) => {
-    detail = [];
-    simple = [];
-    layTown(c, k);
-    if (detail.length === 0 && simple.length === 0) return;
-    // the town's ground area: every part's footprint
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (const b of simple.length > 0 ? simple : detail) {
-      x0 = Math.min(x0, b.p[0] - b.s[0] / 2);
-      x1 = Math.max(x1, b.p[0] + b.s[0] / 2);
-      z0 = Math.min(z0, b.p[2] - b.s[2] / 2);
-      z1 = Math.max(z1, b.p[2] + b.s[2] / 2);
-    }
-    chunks.set(c.code, { key: c.code, bounds: [x0, z0, x1, z1], detail, simple });
-  });
-  for (const ch of chunks.values()) ch.detail = withLights(withSnow(ch.detail, snow), lightsOn);
-  return { chunks: [...chunks.values()], treeAt };
-}
-
-/** `?tour` on the dev server (M33 prototype): the illustrated "tourist map" towns. */
-const TOUR = import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('tour');
+/** The map's closest zoom (pixels per map unit). */
+const MAX_ZOOM = 60;
 
 /** Houses a community has on the tourist map, as a share of its free land, by development level. */
-const TOUR_FILL = [0, 0.2, 0.4, 0.62, 0.82];
 const TOUR_GRID = 0.3; // map units between house spots
 /** Downtown tower models on the map, relative to the island's tile size. */
 const TOWER_SCALE = 1.8;
 const WALLS = ['#f6efe3', '#efe6d6', '#f3e9e2', '#e9eef2', '#f2ecd9'];
 
 /**
- * The tourist-map towns (M33 prototype; requirement.md v1.59 §9 replacement under review): every
+ * The tourist-map towns (requirement.md v1.62 §9): every
  * lived-in community fills with small houses from its middle out as it grows (one shared house
  * shape, drawn instanced, in the community's own roof colours, snow-capped in winter); its places
  * stand out enlarged: the Welcome sign from level 1, the Community Hall from 2, persona places
@@ -793,35 +640,15 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
     const sx = (mx1 - mx0) / (tx1 - tx0), sz = (mz1 - mz0) / (tz1 - tz0);
     const sc = (sx + sz) / 2;
     const at = (tx: number, tz: number): [number, number] => [mx0 + (tx - tx0) * sx, mz0 + (tz - tz0) * sz];
-    // enlarged places, in the order they come with the community's growth
-    const keys = Object.keys(plan.lots);
-    const pick = (pred: (key: string) => boolean, n: number) => keys.filter(pred).slice(0, n);
-    // at most two enlarged places a community, so they read on their own (operator, 2026-12-04):
-    // the Welcome sign at level 1, the Hall from 2, a persona place at 3, the landmark at 4
-    const landmark = pick((key) => key.startsWith('landmark.') && !key.startsWith('landmark-'), 1);
-    const hall = pick((key) => key === 'community-hall', 1);
-    const hero: { key: string; scale: number }[] =
-      level >= 4 && landmark.length ? [{ key: landmark[0]!, scale: 2 }, ...hall.map((key) => ({ key, scale: 1.1 }))]
-      : level >= 3 ? [...hall.map((key) => ({ key, scale: 1.3 })), ...pick((key) => key.startsWith('place.'), 1).map((key) => ({ key, scale: 1.6 }))]
-      : level >= 2 ? hall.map((key) => ({ key, scale: 1.4 }))
-      : pick((key) => key === 'welcome-sign', 1).map((key) => ({ key, scale: 1.8 }));
+    // at most two enlarged places a community, so they read on their own (operator, 2026-12-04)
+    const hero = heroesFor(level, Object.keys(plan.lots));
     const keepClear: [number, number, number][] = [];
     // where each enlarged place stands: its lot, nudged away from the ones placed before it
-    const spots0 = hero.map(({ key, scale }) => {
+    const spots0 = nudgeApart(hero.map(({ key, scale }) => {
       const lot = plan.lots[key]!;
       const [w0, d0] = (lot.face ?? 0) % 2 ? [lot.d, lot.w] : [lot.w, lot.d];
       return { at: at(lot.x + lot.w / 2, lot.z + lot.d / 2), r: (Math.hypot(w0, d0) * sc * scale) / 2 };
-    });
-    for (let i = 1; i < spots0.length; i++)
-      for (let j = 0; j < i; j++) {
-        const a = spots0[i]!, b = spots0[j]!;
-        let dx = a.at[0] - b.at[0], dz = a.at[1] - b.at[1];
-        const dist = Math.hypot(dx, dz) || 1e-3;
-        if (dist >= a.r + b.r) continue;
-        if (dist < 1e-2) [dx, dz] = [1, 0];
-        const push = (a.r + b.r - dist) / Math.hypot(dx, dz);
-        a.at = [a.at[0] + dx * push, a.at[1] + dz * push];
-      }
+    }));
     hero.forEach(({ key, scale }, n) => {
       const lot = plan.lots[key]!;
       const [x, z] = spots0[n]!.at;
@@ -897,15 +724,6 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
   return { walls, roofs, treeAt, heroes: withLights(withSnow(heroes, snow), lightsOn) };
 }
 
-/** One community's town on the map: full models and the light version (M32). */
-interface TownChunk {
-  /** The community's code. */
-  key: string;
-  /** Its ground area: x0, z0, x1, z1 in map units. */
-  bounds: [number, number, number, number];
-  detail: BoxPart[];
-  simple: BoxPart[];
-}
 
 /** Nose Hill: a big terraced hill on its park, in the season's grass colours (green, golden, brown or snowy). */
 function NoseHill({ at, y, grass }: { at: [number, number]; y: number; grass: string[] }) {
@@ -1765,7 +1583,6 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
   const lived = useMemo(() => Object.fromEntries(Object.entries(statuses).filter(([, s]) => s.level > 0).map(([c, s]) => [c, [s.level, s.residents] as [number, number]])), [statuses]);
   const builtByCode = useMemo(() => Object.fromEntries(Object.entries(statuses).map(([c, s]) => [c, s.built])), [statuses]);
   LIVED = lived;
-  BUILT = builtByCode;
   BUILDING = Object.fromEntries(Object.entries(statuses).map(([c, s]) => [c, s.building ?? []]));
   MINE = myCode ?? '';
   const livedKey = Object.keys(lived).sort().join(',');
@@ -1802,11 +1619,9 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
   const world = useMemo(() => (land ? buildWorld(shapes, land, pal) : null), [shapes, land, pal, livedKey, myCode]);
   const decor = useMemo(() => (land && world ? decorations(shapes, land, world) : null), [shapes, land, world]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const tour = useMemo(() => (TOUR && world && decor && plans ? buildTourTowns(shapes, world, plans, pal.snow, look.lightsOn) : null), [shapes, world, decor, plans, pal.snow, look.lightsOn, builtKey]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const towns = useMemo(() => (!TOUR && world && decor && plans ? buildTowns(shapes, world, plans, pal.snow, look.lightsOn) : null), [shapes, world, decor, plans, pal.snow, look.lightsOn, builtKey]);
+  const tour = useMemo(() => (world && decor && plans ? buildTourTowns(shapes, world, plans, pal.snow, look.lightsOn) : null), [shapes, world, decor, plans, pal.snow, look.lightsOn, builtKey]);
   const townTrees = useMemo(() => {
-    const at = towns?.treeAt ?? tour?.treeAt;
+    const at = tour?.treeAt;
     if (!at) return null;
     const trunks: Item[] = [], crowns: Item[] = [];
     at.forEach(([x, y, z, sc], i) => {
@@ -1814,7 +1629,7 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
       crowns.push({ p: [x, y + 0.5 * sc, z], s: [0.32 * sc, 0.34 * sc, 0.32 * sc], c: pal.crowns[i % pal.crowns.length]!, r: i });
     });
     return { trunks, crowns };
-  }, [towns, tour, pal]);
+  }, [tour, pal]);
   const heightAt = useMemo(
     () => (x: number, z: number) => {
       if (!world || !land) return 0;
@@ -1840,12 +1655,6 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
       },
     };
   }, [cameraRef, shapes]);
-  // full models only for the chunks on screen when zoomed in; light blocks for the rest (M32)
-  const H = typeof window !== 'undefined' ? window.innerHeight : 844;
-  const detailKeys = useMemo(() => (towns ? detailedChunks(towns.chunks, view, { w: W, h: H }) : new Set<string>()), [towns, view, W, H]);
-  const detailKey = [...detailKeys].sort().join('|');
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const lightTowns = useMemo(() => (towns ? towns.chunks.filter((c) => !detailKeys.has(c.key)).flatMap((c) => c.simple) : []), [towns, detailKey]);
   const startView = useMemo(() => ({ x: sx, z: sz, zoom: W / 30 }), [sx, sz, W]);
   const airportJ = land ? land.land.findIndex((l) => l.kind === 'airport') : -1;
   const nose = land?.landmarks.find((l) => l.key === 'nose-hill');
@@ -1908,7 +1717,7 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
             </>
           )}
           <Instances geometry={GEO.pine} items={decor.pines} />
-          <CloudLayer clouds={TOUR ? decor.clouds.filter((_, i) => i % 3 === 0) : decor.clouds} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
+          <CloudLayer clouds={decor.clouds.filter((_, i) => i % 3 === 0)} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} grass={pal.land.open} />}
           {tour && (
             <>
@@ -1917,8 +1726,6 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
               <BoxBatch parts={tour.heroes} />
             </>
           )}
-          {towns && <BoxBatch parts={lightTowns} castShadow={false} />}
-          {towns?.chunks.filter((c) => detailKeys.has(c.key)).map((c) => <BoxBatch key={c.key} parts={c.detail} />)}
           <Ctrain shapes={shapes} heightAt={heightAt} sections={sections} lit={look.lightsOn} />
           {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
           <Pins names={names} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK >= 0 ? pickedK : null} onPick={(k) => onPick(shapes.communities[k]!.code)} />
