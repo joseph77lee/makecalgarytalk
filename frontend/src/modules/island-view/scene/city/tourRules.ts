@@ -38,3 +38,35 @@ export function nudgeApart(spots: { at: [number, number]; r: number }[]): { at: 
     }
   return out;
 }
+
+/**
+ * A test "is this map point within `margin` of a CTrain line?" for lines given in metres
+ * (`unit` metres per map unit); segments are bucketed on a 2-unit grid, so a test checks only the
+ * segments nearby. Houses and trees are never placed on the track.
+ */
+export function railTest(lines: { points: number[] }[], unit: number): (x: number, z: number, margin: number) => boolean {
+  const CELL = 2;
+  const grid = new Map<string, number[]>();
+  for (const l of lines)
+    for (let i = 0; i + 3 < l.points.length; i += 2) {
+      const [ax, az, bx, bz] = [l.points[i]! / unit, l.points[i + 1]! / unit, l.points[i + 2]! / unit, l.points[i + 3]! / unit];
+      for (let gx = Math.floor(Math.min(ax, bx) / CELL) - 1; gx <= Math.floor(Math.max(ax, bx) / CELL) + 1; gx++)
+        for (let gz = Math.floor(Math.min(az, bz) / CELL) - 1; gz <= Math.floor(Math.max(az, bz) / CELL) + 1; gz++) {
+          const key = `${gx},${gz}`;
+          const list = grid.get(key) ?? [];
+          list.push(ax, az, bx, bz);
+          grid.set(key, list);
+        }
+    }
+  return (x, z, margin) => {
+    const segs = grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`);
+    if (!segs) return false;
+    for (let i = 0; i < segs.length; i += 4) {
+      const [ax, az, bx, bz] = [segs[i]!, segs[i + 1]!, segs[i + 2]!, segs[i + 3]!];
+      const dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - ax - t * dx, z - az - t * dz) < margin) return true;
+    }
+    return false;
+  };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOUR_FILL, heroesFor, nudgeApart } from './tourRules';
+import { TOUR_FILL, heroesFor, nudgeApart, railTest } from './tourRules';
 
 const KEYS = ['welcome-sign', 'community-hall', 'place.lake.sailing-dock', 'place.lake.boardwalk', 'landmark.mah', 'landmark-2', 'decoration-1'];
 
@@ -37,5 +37,16 @@ describe('tourist map rules (requirement v1.62 §9)', () => {
       expect(a!.at).toEqual([0, 0]);
       expect(Math.hypot(b!.at[0] - a!.at[0], b!.at[1] - a!.at[1])).toBeGreaterThanOrEqual(1.8 - 1e-9);
     }
+  });
+
+  it('keeps houses and trees off the CTrain: points near a line, at its ends and across cells', () => {
+    // a line from (0, 0) to (10, 0) map units, in metres with 250 m a unit, and a bend up to (10, 6)
+    const near = railTest([{ points: [0, 0, 2500, 0, 2500, 1500] }], 250);
+    expect(near(5, 0.1, 0.16)).toBe(true);
+    expect(near(5, 0.3, 0.16)).toBe(false);
+    expect(near(10.1, 3, 0.16)).toBe(true);
+    expect(near(-0.1, 0, 0.16)).toBe(true);
+    expect(near(20, 20, 0.16)).toBe(false);
+    expect(railTest([], 250)(0, 0, 1)).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { Html, MapControls, OrthographicCamera } from '@react-three/drei';
+import { Html, MapControls, OrthographicCamera, PerformanceMonitor } from '@react-three/drei';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -33,7 +33,7 @@ import { apartmentBlock, glassOffice, monolithTower, slabTower } from '../../ass
 import { condoTower, officeTower } from '../../assets/voxel/samples';
 import { V } from '../../assets/voxel/voxel';
 import { decodeTowns, type MapTown } from './towns';
-import { TOUR_FILL, heroesFor, nudgeApart } from './tourRules';
+import { TOUR_FILL, heroesFor, nudgeApart, railTest } from './tourRules';
 import { BoxBatch } from '../BoxBatch';
 import { skyLook, STARS, STARS_TILE, windVector } from '../sky';
 import type { IslandEnvironment } from '../../types';
@@ -384,7 +384,7 @@ function pointsInRing(r: number[], n: number, salt: number, margin = 110): [numb
 const biggest = (rings: number[][]) => rings.reduce((a, b) => (ringArea(b) > ringArea(a) ? b : a));
 
 /** Many copies of one low-poly shape in one draw call. */
-function Instances({ geometry, items, flat = true, shadow = true }: { geometry: BufferGeometry; items: Item[]; flat?: boolean; shadow?: boolean }) {
+function Instances({ geometry, items, flat = true, shadow = true, cull = false }: { geometry: BufferGeometry; items: Item[]; flat?: boolean; shadow?: boolean; cull?: boolean }) {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -399,10 +399,11 @@ function Instances({ geometry, items, flat = true, shadow = true }: { geometry: 
     mesh.count = items.length;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [items]);
+    if (cull) mesh.computeBoundingSphere();
+  }, [items, cull]);
   if (items.length === 0) return null;
   return (
-    <instancedMesh ref={ref} args={[geometry, undefined, items.length]} castShadow={shadow} receiveShadow frustumCulled={false}>
+    <instancedMesh ref={ref} args={[geometry, undefined, items.length]} castShadow={shadow} receiveShadow frustumCulled={cull}>
       <meshStandardMaterial flatShading={flat} roughness={0.9} />
     </instancedMesh>
   );
@@ -630,6 +631,8 @@ const MAX_ZOOM = 60;
 const TOUR_GRID = 0.3; // map units between house spots
 /** Towns around the starting view drawn before the rest of the city is laid out. */
 const NEAR_FIRST = 25;
+/** Side of the square map areas the towns are drawn in (map units), so off-screen areas are skipped. */
+const TOWN_AREA = 16;
 /** Downtown tower models on the map, relative to the island's tile size. */
 const TOWER_SCALE = 1.8;
 const WALLS = ['#f6efe3', '#efe6d6', '#f3e9e2', '#e9eef2', '#f2ecd9'];
@@ -642,6 +645,16 @@ const WALLS = ['#f6efe3', '#efe6d6', '#f3e9e2', '#e9eef2', '#f2ecd9'];
  * from 3 and the signature landmark, three and a half times its size, at level 4; a crane where
  * something is being built.
  */
+/** CTrain line tests per map (built once). */
+const railCache = new WeakMap<Shapes, (x: number, z: number, margin: number) => boolean>();
+function nearRail(shapes: Shapes, x: number, z: number, margin: number): boolean {
+  let test = railCache.get(shapes);
+  if (!test) railCache.set(shapes, (test = railTest(shapes.ctrain?.lines ?? [], U)));
+  return test(x, z, margin);
+}
+/** Houses and trees keep this far (map units, about 40 m) from the CTrain. */
+const RAIL_CLEAR = 0.16;
+
 type TourTowns = { walls: Item[]; roofs: Item[]; heroes: BoxPart[]; treeAt: [number, number, number, number][] };
 
 function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapTown>, snow: boolean, lightsOn: boolean, only?: number[]): TourTowns {
@@ -707,7 +720,7 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
       for (let z = mz0 + TOUR_GRID / 2; z < mz1; z += TOUR_GRID) {
         // a little jitter so rows do not look like a grid
         const jx = x + (rnd(x * 7.1, z * 3.3) - 0.5) * TOUR_GRID * 0.5, jz = z + (rnd(x * 2.7, z * 9.1) - 0.5) * TOUR_GRID * 0.5;
-        if (!inBandedRing(g, jx * U, jz * U) || onWater(jx * U, jz * U, 25)) continue;
+        if (!inBandedRing(g, jx * U, jz * U) || onWater(jx * U, jz * U, 25) || nearRail(shapes, jx, jz, RAIL_CLEAR)) continue;
         if (keepClear.some(([hx, hz, r]) => Math.hypot(jx - hx, jz - hz) < r)) continue;
         spots.push([jx, jz]);
       }
@@ -717,7 +730,7 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
     plan.trees.forEach((t, i) => {
       if (i % 8 >= level) return;
       const [x, z] = at(t.x + 0.5, t.z + 0.5);
-      if (!onWater(x * U, z * U, 10) && !keepClear.some(([hx, hz, r]) => Math.hypot(x - hx, z - hz) < r)) treeAt.push([x, y, z, sc * 1.4]);
+      if (!onWater(x * U, z * U, 10) && !nearRail(shapes, x, z, RAIL_CLEAR) && !keepClear.some(([hx, hz, r]) => Math.hypot(x - hx, z - hz) < r)) treeAt.push([x, y, z, sc * 1.4]);
     });
     if (plan.persona === 'downtown') {
       // downtown: our tower models, tallest kinds in the middle, apartment blocks around them,
@@ -1652,6 +1665,8 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
   // view first) so a slow phone never freezes while 223 villages are laid out (M33); the screen
   // takes the nearest towns first and the rest at the end.
   const [tour, setTour] = useState<TourTowns | null>(null);
+  // a phone that struggles gets a lower resolution and no shadows (like the island, M14)
+  const [lowQuality, setLowQuality] = useState(false);
   useEffect(() => {
     if (!world || !decor || !plans) return;
     let cancelled = false;
@@ -1684,6 +1699,24 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shapes, world, decor, plans, pal.snow, look.lightsOn, builtKey]);
+  // the towns in map areas, so the ones off screen are not drawn (phones, M33)
+  const tourChunks = useMemo(() => {
+    if (!tour) return [];
+    const m = new Map<string, { key: string; walls: Item[]; roofs: Item[]; heroes: BoxPart[] }>();
+    const at = (x: number, z: number) => {
+      const key = `${Math.floor(x / TOWN_AREA)},${Math.floor(z / TOWN_AREA)}`;
+      let ch = m.get(key);
+      if (!ch) m.set(key, (ch = { key, walls: [], roofs: [], heroes: [] }));
+      return ch;
+    };
+    tour.walls.forEach((w, i) => {
+      const ch = at(w.p[0], w.p[2]);
+      ch.walls.push(w);
+      ch.roofs.push(tour.roofs[i]!);
+    });
+    for (const b of tour.heroes) at(b.p[0], b.p[2]).heroes.push(b);
+    return [...m.values()];
+  }, [tour]);
   const townTrees = useMemo(() => {
     const at = tour?.treeAt;
     if (!at) return null;
@@ -1730,7 +1763,8 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
       <div className="pointer-events-none absolute inset-0 transition-opacity duration-700" style={{ backgroundImage: STARS, backgroundSize: STARS_TILE, opacity: look.starsOpacity }} />
       {METER_ON && <MeterReadout lowQuality={false} />}
       {world && decor && land && (
-        <Canvas dpr={[1, 1.5]} shadows gl={{ antialias: true }} aria-label="Calgary World Map">
+        <Canvas dpr={lowQuality ? 1 : [1, 1.5]} shadows={!lowQuality} gl={{ antialias: true }} aria-label="Calgary World Map">
+          <PerformanceMonitor flipflops={2} onDecline={() => setLowQuality(true)} onFallback={() => setLowQuality(true)} />
           <FirstFrame />
           {METER_ON && <MeterProbe />}
           <OrthographicCamera makeDefault position={[sx, 70, sz + 90]} zoom={W / 30} near={-200} far={600} />
@@ -1783,13 +1817,13 @@ export function CityDiorama({ shapes, statuses, myCode, picked, onPick, names, c
           <Instances geometry={GEO.pine} items={decor.pines} />
           <CloudLayer clouds={decor.clouds.filter((_, i) => i % 3 === 0)} width={shapes.width / U} height={shapes.height / U} wind={wind} cloudiness={look.cloudiness} />
           {nose && <NoseHill at={nose.at} y={heightAt(nose.at[0] / U, nose.at[1] / U)} grass={pal.land.open} />}
-          {tour && (
-            <>
-              <Instances geometry={HOUSE_GEO.body} items={tour.walls} shadow={false} />
-              <Instances geometry={HOUSE_GEO.roof} items={tour.roofs} shadow={false} />
-              <BoxBatch parts={tour.heroes} />
-            </>
-          )}
+          {tourChunks.map((ch) => (
+            <group key={ch.key}>
+              <Instances geometry={HOUSE_GEO.body} items={ch.walls} shadow={false} cull />
+              <Instances geometry={HOUSE_GEO.roof} items={ch.roofs} shadow={false} cull />
+              <BoxBatch parts={ch.heroes} castShadow={!lowQuality} cull />
+            </group>
+          ))}
           <Ctrain shapes={shapes} heightAt={heightAt} sections={sections} lit={look.lightsOn} />
           {airportJ >= 0 && <AirportTraffic runways={land.runways} y={world.landTops[airportJ]!} />}
           <Pins names={names} shapes={shapes} tops={world.tops} zoom={view.zoom} picked={pickedK >= 0 ? pickedK : null} onPick={(k) => onPick(shapes.communities[k]!.code)} />
