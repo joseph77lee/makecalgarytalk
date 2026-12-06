@@ -38,6 +38,28 @@ export interface RailEnd {
   dir: Tile;
 }
 
+/** The island's place on the map: its north-west corner, metres per tile and the tile shift. */
+export interface PlanGeo {
+  west: number;
+  north: number;
+  metres: number;
+  shiftX: number;
+  shiftZ: number;
+}
+
+const KX = Math.cos((51.05 * Math.PI) / 180) * 111320;
+const KY = 110540;
+
+/** Longitude and latitude of a point in tile space (a tile's centre is x + 0.5, z + 0.5). */
+export function tileLonLat(geo: PlanGeo, x: number, z: number): [number, number] {
+  return [geo.west + ((x + geo.shiftX) * geo.metres) / KX, geo.north - ((z + geo.shiftZ) * geo.metres) / KY];
+}
+
+/** The point in tile space of a longitude and latitude (inverse of `tileLonLat`). */
+export function lonLatTile(geo: PlanGeo, lon: number, lat: number): [number, number] {
+  return [((lon - geo.west) * KX) / geo.metres - geo.shiftX, ((geo.north - lat) * KY) / geo.metres - geo.shiftZ];
+}
+
 export interface IslandPlan {
   code: string;
   name: string;
@@ -64,6 +86,8 @@ export interface IslandPlan {
    * Kept so stored plans decode unchanged.
    */
   cameraAzimuth: number;
+  /** Where the island lies (M34; plans made before have none): see `tileLonLat`. */
+  geo?: PlanGeo;
   /** The community's persona (plan v4); picks its build map's persona places. */
   persona: string | null;
 }
@@ -116,6 +140,13 @@ export function decodePlan(raw: unknown): IslandPlan {
     lots[k] = face === undefined ? { x, z, w, d } : { x, z, w, d, face };
   }
   for (const k of [raw.v === 4 ? 'welcome-sign' : 'entrance', ...Object.keys(LOT_SPECS)]) if (!lots[k]) fail(`missing lot ${k}`);
+  let geo: PlanGeo | undefined;
+  if (raw.geo !== undefined) {
+    const g = raw.geo;
+    if (!Array.isArray(g) || g.length !== 5 || !g.every((n) => typeof n === 'number' && Number.isFinite(n)) || (g[2] as number) <= 0) fail('geo');
+    const [west, north, metres, shiftX, shiftZ] = g as number[];
+    geo = { west: west!, north: north!, metres: metres!, shiftX: shiftX!, shiftZ: shiftZ! };
+  }
   // v3 adds the CTrain; v2 plans (communities without track) have none.
   const rail: RailRun[] = [];
   const stations: StationLot[] = [];
@@ -155,6 +186,7 @@ export function decodePlan(raw: unknown): IslandPlan {
     railEnds,
     tiers: raw.tiers as number[],
     cameraAzimuth: raw.cameraAzimuth as number,
+    ...(geo ? { geo } : {}),
   };
 }
 
