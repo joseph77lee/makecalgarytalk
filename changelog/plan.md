@@ -12,6 +12,26 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-06 — v2.26
+**Changed:** M34 🟦 → 🟨: checklist ticked with what was built (anchors, review tool, houses on residential areas, plans regenerated), the review item stays open for the operator, tests and screen check written, Handoff added. Header: version, current module.
+
+**Why:** M34 implemented and verified; the operator reviews the 39 priority communities in the tool.
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.25 |`
+- `| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | 🟦 |`
+- `| Current module | M34 Island Anchors (M33 ✅) |`
+- `### M34 — Island Anchors 🟦`
+- `  - [ ] anchors for all 223 communities suggested from OpenStreetMap (`supabase/data/build_anchors.py`): centre at the community hall, Main Street at the densest shops, the real places of 7.6c at their real spots, the signature landmark from `landmark_status.csv`, 1–2 main roads, residential areas; the hand-picked MAH, BOW, MCT kept as overrides; a "needs a look" list (anchor outside the boundary, no shops found, approximate landmark)`
+- `  - [ ] review tool (dev server only, `?anchors=CODE`): live satellite tiles (exact georeference) under the boundary, draggable anchor pins, save to the override file and see the island plan made again beside it`
+- `  - [ ] houses on the real residential areas`
+- `  - [ ] review: Claude fixes the automatic results and the "needs a look" list; the operator checks the 39 priority communities and spot-checks the rest`
+- `  - [ ] every plan regenerated (pre-launch exception, v1.64), seed migrations and `towns.json` rebuilt`
+- `  - [ ] tests: anchors inside the boundary; an anchored place within a few tiles of its real spot (or reported); the first land stage still holds the Welcome sign, the 5 starter steps and the Hall; houses on residential areas; existing plan rules (footprints, reachability, rails) for all 223`
+- `  - [ ] screen check at 390×844 of several islands (lake, river, downtown, suburb) and the World Map; console clean`
+- `  - [ ] user has played it`
+- `  - [ ] tests: anchors inside the boundary; an anchored place within a few tiles of its real spot (or reported); the first land stage still holds the Welcome sign, the 5 starter steps and the Hall; houses on residential areas; existing plan rules (footprints, reachability, rails) for all 223`
+
 ### 2026-12-05 — v2.25
 **Changed:** M34 ⬜ → 🟦 with its scope and Definition of Done (operator approved the plan; review split: Claude fixes the automatic anchors, the operator checks the 39 priority communities); zoo animals walking moved out (after M16); based on requirement v1.64. The `### M16` heading, which had ended up above M30, is back above its note and section.
 

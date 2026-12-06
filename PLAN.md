@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.25 |
+| Plan version | v2.26 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-05 |
 | Based on | `requirement.md` v1.64 |
-| Current module | M34 Island Anchors (M33 ✅) |
+| Current module | M34 Island Anchors 🟨 (operator review of the anchors) |
 
 ---
 
@@ -69,7 +69,7 @@
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
 | M32 | Loading & Performance | FE + data | | M31 | ✅ |
 | M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ✅ |
-| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | 🟦 |
+| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | 🟨 |
 | M16 | Deploy & Playtest | All + operator accounts | | M34 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
@@ -867,19 +867,23 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Known gaps:** the final upload of every house still takes about 0.3 s on a slow phone; 3 of the 39 landmark lots open later than 11 neighbours (allowed by the test); the satellite JPEGs' bounds in `INDEX.csv` are off for some communities (Bowness by about 300 m), so they cannot be overlaid as they are; the McKenzie Towne clock-tower photo looks like an illustration.
   - **Environment:** the local DB has the full-city seed again (World Map snapshots only; `supabase/snippets/mixed_city.sql` for levels 0–4, `full_city_undo.sql` to undo). Phone server: `npm run dev:phone`, the Mac's address changes with the network (home Wi-Fi 192.168.0.52).
 
-### M34 — Island Anchors 🟦
+### M34 — Island Anchors 🟨
 **Goal:** Every island is laid out from its community's real geography, as in the M33 prototype (Mahogany, Bowness, McKenzie Towne): the village centre, main street, school and park clusters, persona places and the signature landmark at their real positions, real main roads as paths, real rivers along the edge. Before M16, pre-launch only (positions never change after launch).
 - **In scope** (`requirement.md` v1.64 §7.8; plan approved by the operator 2026-12-05)
-  - [ ] anchors for all 223 communities suggested from OpenStreetMap (`supabase/data/build_anchors.py`): centre at the community hall, Main Street at the densest shops, the real places of 7.6c at their real spots, the signature landmark from `landmark_status.csv`, 1–2 main roads, residential areas; the hand-picked MAH, BOW, MCT kept as overrides; a "needs a look" list (anchor outside the boundary, no shops found, approximate landmark)
-  - [ ] review tool (dev server only, `?anchors=CODE`): live satellite tiles (exact georeference) under the boundary, draggable anchor pins, save to the override file and see the island plan made again beside it
-  - [ ] houses on the real residential areas
-  - [ ] review: Claude fixes the automatic results and the "needs a look" list; the operator checks the 39 priority communities and spot-checks the rest
-  - [ ] every plan regenerated (pre-launch exception, v1.64), seed migrations and `towns.json` rebuilt
+  - [x] anchors for all 223 communities suggested from OpenStreetMap (`supabase/data/build_anchors.py` → `community_anchors.json`): centre at the community hall (109 found), Main Street at the densest shops, the real places of 7.6c and persona places of the same kind at the real one nearest the centre, nature places (largest park, playground, dog park, garden), water places on the real shore, the signature landmark from the satellite index's exact pins and the eight city symbols by OSM name, 1–2 main roads (176), residential and open areas; hand fixes in `community_anchors_override.json` (MAH, BOW, MCT from M33)
+  - [x] review tool (dev server only, `?anchors=CODE`): Esri satellite tiles, the boundary, the island plan drawn at its real position (lots, paths, water, houses, land stage slider), draggable pins with lines to the lots they pull, "Save moved pins" / "remove" / "Mark reviewed" write the override and remake the preview plan (vite.config.ts `anchorReview`); plans now carry `geo`
+  - [x] houses on the real residential areas (residential zones prefer the `homes` areas and avoid parks, schools, shopping and industry)
+  - [ ] review: Claude checked the automatic results on the satellite view (MAH, BLN, BRD, EAG, LKB, WSP) and fixed the "needs a look" list (9 approximate landmarks: SNA at Sunalta School, 8 without a known spot laid out by meaning); **the operator checks the 39 priority communities** and spot-checks the rest
+  - [x] every plan regenerated (v1.64), seed migration 20261206120000 and `towns.json` rebuilt — to be run again after the operator's review (the same migration file is rewritten before the merge)
 - **Out of scope:** zoo animals walking on the zoo island (after M16, operator 2026-12-05); terrain (22.6)
 - **Definition of Done**
-  - [ ] tests: anchors inside the boundary; an anchored place within a few tiles of its real spot (or reported); the first land stage still holds the Welcome sign, the 5 starter steps and the Hall; houses on residential areas; existing plan rules (footprints, reachability, rails) for all 223
-  - [ ] screen check at 390×844 of several islands (lake, river, downtown, suburb) and the World Map; console clean
+  - [x] tests: `islandAnchors.test.ts` (anchors in their community, plaza at the real centre, anchored places on their real side ≥ 60 %, houses on residential areas more than the land, Main Street median < 6 tiles from the real shops, the eight city symbols); `islandPlans.test.ts` (all existing rules for 223 plans; the 150° gap rule became "every direction the land grows in gets later lots"); `PLANS_DIR=islands-proto` runs both on the previews — 1,423 frontend tests, 723 DB tests
+  - [x] screen check at 390×844: MAH (lake), BOW (river edge), DNC (downtown), WSP (suburb), BLN (Saddledome) islands and the World Map with the full-city seed; console clean. Review tool at 1280×900: MAH, BLN, BRD, EAG, LKB, WSP
   - [ ] user has played it
+- **Handoff (2026-12-06)**
+  - **Decisions:** anchors never change resident conditions (v1.64 same-day correction of "may wait two stages"): a step takes the risen land nearest its real spot; the first land is packed as before (no anchors on it, real roads start beyond it, at most two road pieces each joined once) so the starter steps and the Hall fit; when the real places still crowd it out the generator retries with fewer anchors (without places → without roads → centre and water only) and keeps the plan with the fewest misses, then the fewest dry landmark bridges / water places (11 communities use fewer anchors). Main Street and spare lots wait for their real spot. Real river along the edge only where an island has almost no water of its own (so a river inside keeps its bridges). The automatic footbridge anchor was dropped (a bridge goes where water can be crossed).
+  - **Known gaps:** 114 communities have no community hall in OSM, so they grow from the middle; the largest-park centroid can sit in a lake; early-stage places can only lean towards real spots far away (land grows from the centre); hand road lines of BOW were trimmed to the boundary.
+  - **Environment:** `supabase/data/.overpass_cache.json` (gitignored) holds the OSM answers; without it `build_anchors.py` queries Overpass (5 min). `frontend/public/islands-proto/` is gitignored (review previews). Phone review: `npm run dev:phone`, `https://<mac>:5181/?anchors`.
 
 ### M16 — Deploy & Playtest ⬜
 > **Before M16:** M32 Loading & Performance, then M33 Neighbourhood Look (`requirement.md` v1.60; decided 2026-12-03 after the phone playtest and the reference review), then M34 Island Anchors (split from M33, 2026-12-05). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).

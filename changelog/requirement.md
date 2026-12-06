@@ -13,9 +13,9 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 
 
 ### 2026-12-05 — v1.64
-**Changed:** 7.8 places stand where they really are: the village centre, Main Street, the community track's real places, the signature landmark, persona places by their real nature, 1–2 real main roads and houses on the real residential areas follow anchors suggested from OpenStreetMap and reviewed on the satellite view; places without a known position are still laid out by meaning; land rises from the real centre; every plan is regenerated once more before launch.
+**Changed:** 7.8 places stand where they really are: the village centre, Main Street, the community track's real places, the signature landmark, persona places by their real nature, 1–2 real main roads and houses on the real residential areas follow anchors suggested from OpenStreetMap and reviewed on the satellite view; places without a known position are still laid out by meaning; land rises from the real centre; every plan is regenerated once more before launch. Same day (M34 roll-out): anchors never change the resident conditions — a place takes the land risen at its condition nearest its real spot instead of waiting up to two land stages, the first land keeps room for the starter steps and the Hall, Main Street and spare lots stand at their real spot.
 
-**Why:** Operator decision (2026-12-05) after the M33 prototype (Mahogany, Bowness, McKenzie Towne): an island should look like the player's own neighbourhood; M34 rolls it out to all 223 communities.
+**Why:** Operator decision (2026-12-05) after the M33 prototype (Mahogany, Bowness, McKenzie Towne): an island should look like the player's own neighbourhood; M34 rolls it out to all 223 communities. The same-day change keeps the build map's resident conditions exact (waiting would make neighbours who met a condition wait for more land); first written as "An anchored place may wait up to two land stages for land near its real spot."
 
 **Previous (verbatim):**
 - `- The **whole outline is visible from day one** as clouds / translucent "future land"; real land rises inside it as the community grows, starting from the community's centre (the point farthest from the edge) and spreading by walking distance, so every stage is one connected island.`
