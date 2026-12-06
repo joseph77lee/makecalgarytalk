@@ -45,8 +45,7 @@ function LabelsMenu() {
       }`}
     >
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 7.5V4h3.5l10 10-3.5 3.5-10-10Z" transform="translate(2 2)" />
-        <circle cx="8" cy="8" r="1.2" />
+        <path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.4A8 8 0 1 1 21 12Z" />
         {!labels && <path d="M4 4l16 16" />}
       </svg>
     </button>
