@@ -12,6 +12,26 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-05 — v2.25
+**Changed:** M34 ⬜ → 🟦 with its scope and Definition of Done (operator approved the plan; review split: Claude fixes the automatic anchors, the operator checks the 39 priority communities); zoo animals walking moved out (after M16); based on requirement v1.64. The `### M16` heading, which had ended up above M30, is back above its note and section.
+
+**Why:** Operator, 2026-12-05: proceed as recommended.
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.24 |`
+- `| Based on | `requirement.md` v1.63 |`
+- `| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | ⬜ |`
+- `### M34 — Island Anchors ⬜`
+- `- **In scope**`
+- `  - [ ] anchor data for all 223 communities: suggested automatically from OpenStreetMap, reviewed by the operator`
+- `  - [ ] a review tool: the satellite image (with corrected bounds) and the proposed anchors and lots side by side, to fix a community in a few taps`
+- `  - [ ] houses on the real residential areas`
+- `  - [ ] requirement change (7.8 places by real position), every plan regenerated, seeds and `towns.json` rebuilt`
+- `  - [ ] zoo animals walking on the zoo island (island life), if the operator wants it`
+- `- **Definition of Done:** decided with the operator when the module starts`
+- `### M16 — Deploy & Playtest ⬜
+### M30 — Starter Guide ✅`
+
 ### 2026-12-05 — v2.24
 **Changed:** M33 🟨 → ✅ (the operator played it on the phone); current module M34 Island Anchors.
 

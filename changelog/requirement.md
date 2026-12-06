@@ -12,6 +12,16 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-05 — v1.64
+**Changed:** 7.8 places stand where they really are: the village centre, Main Street, the community track's real places, the signature landmark, persona places by their real nature, 1–2 real main roads and houses on the real residential areas follow anchors suggested from OpenStreetMap and reviewed on the satellite view; places without a known position are still laid out by meaning; land rises from the real centre; every plan is regenerated once more before launch.
+
+**Why:** Operator decision (2026-12-05) after the M33 prototype (Mahogany, Bowness, McKenzie Towne): an island should look like the player's own neighbourhood; M34 rolls it out to all 223 communities.
+
+**Previous (verbatim):**
+- `- The **whole outline is visible from day one** as clouds / translucent "future land"; real land rises inside it as the community grows, starting from the community's centre (the point farthest from the edge) and spreading by walking distance, so every stage is one connected island.`
+- `- **Positions never change.** Each community's lot plan (place lots, residential zones and house lots, spare lots, Main Street lots, paths) is generated **once** and stored; later algorithm changes apply only to new communities or newly added lots. **Exceptions before launch:** every plan is regenerated once for the build map (7.6) and the new house rule (7.2) (operator decision 2026-11-25), and once more for the real places of the community track (7.6c, 2026-12-01), since no player has a house yet.`
+- `- **Places are laid out by meaning**, not by track: community places around the plaza (a cosy village centre), persona places beside their nature (lake shore, riverbank, hilltop, main street), nature and decoration along the paths between them, residential zones spread out. Each land stage opens a new **zone** with a mix of tracks, so every growth brings new spots in different directions. The plan reserves lots so that each step's resident condition (7.6) matches the land risen at that count.`
+
 ### 2026-12-05 — v1.63
 **Changed:** 10 the island's labels toggle switches only the building labels, with one tap and no menu; speech bubbles can no longer be switched off and keep coming and going one at a time as in 7.3 (the same day: every bubble, including a villager's or a house's own line, takes its turn).
 

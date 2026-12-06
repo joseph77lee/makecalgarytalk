@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.24 |
+| Plan version | v2.25 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-05 |
-| Based on | `requirement.md` v1.63 |
+| Based on | `requirement.md` v1.64 |
 | Current module | M34 Island Anchors (M33 ✅) |
 
 ---
@@ -69,7 +69,7 @@
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
 | M32 | Loading & Performance | FE + data | | M31 | ✅ |
 | M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ✅ |
-| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | ⬜ |
+| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | 🟦 |
 | M16 | Deploy & Playtest | All + operator accounts | | M34 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
@@ -773,7 +773,6 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Follow-ups:** the starter checklist (note above M16); M16 operator steps (Google OAuth, SMTP, Confirm email). Beltline has only one real place in the data (tennis courts), so its other starter steps are fallback places; the override CSV can change any community's places.
   - **Done:** the operator played M29 and confirmed on 2026-12-02; next is the starter checklist review, then M16.
 
-### M16 — Deploy & Playtest ⬜
 ### M30 — Starter Guide ✅
 **Goal:** The first days have a quiet checklist (`requirement.md` v1.57 §5.3, §7.3): the "?" guide shows ✓ on what the player has done, and three more hint bubbles prompt the things nothing else asked for (making the villager, the daily Welcome sign check-in, helping another neighbourhood). No new screen, no pop-up, no reward. Built after M29, **before M16**.
 - **In scope**
@@ -868,16 +867,21 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Known gaps:** the final upload of every house still takes about 0.3 s on a slow phone; 3 of the 39 landmark lots open later than 11 neighbours (allowed by the test); the satellite JPEGs' bounds in `INDEX.csv` are off for some communities (Bowness by about 300 m), so they cannot be overlaid as they are; the McKenzie Towne clock-tower photo looks like an illustration.
   - **Environment:** the local DB has the full-city seed again (World Map snapshots only; `supabase/snippets/mixed_city.sql` for levels 0–4, `full_city_undo.sql` to undo). Phone server: `npm run dev:phone`, the Mac's address changes with the network (home Wi-Fi 192.168.0.52).
 
-### M34 — Island Anchors ⬜
+### M34 — Island Anchors 🟦
 **Goal:** Every island is laid out from its community's real geography, as in the M33 prototype (Mahogany, Bowness, McKenzie Towne): the village centre, main street, school and park clusters, persona places and the signature landmark at their real positions, real main roads as paths, real rivers along the edge. Before M16, pre-launch only (positions never change after launch).
-- **In scope**
-  - [ ] anchor data for all 223 communities: suggested automatically from OpenStreetMap, reviewed by the operator
-  - [ ] a review tool: the satellite image (with corrected bounds) and the proposed anchors and lots side by side, to fix a community in a few taps
+- **In scope** (`requirement.md` v1.64 §7.8; plan approved by the operator 2026-12-05)
+  - [ ] anchors for all 223 communities suggested from OpenStreetMap (`supabase/data/build_anchors.py`): centre at the community hall, Main Street at the densest shops, the real places of 7.6c at their real spots, the signature landmark from `landmark_status.csv`, 1–2 main roads, residential areas; the hand-picked MAH, BOW, MCT kept as overrides; a "needs a look" list (anchor outside the boundary, no shops found, approximate landmark)
+  - [ ] review tool (dev server only, `?anchors=CODE`): live satellite tiles (exact georeference) under the boundary, draggable anchor pins, save to the override file and see the island plan made again beside it
   - [ ] houses on the real residential areas
-  - [ ] requirement change (7.8 places by real position), every plan regenerated, seeds and `towns.json` rebuilt
-  - [ ] zoo animals walking on the zoo island (island life), if the operator wants it
-- **Definition of Done:** decided with the operator when the module starts
+  - [ ] review: Claude fixes the automatic results and the "needs a look" list; the operator checks the 39 priority communities and spot-checks the rest
+  - [ ] every plan regenerated (pre-launch exception, v1.64), seed migrations and `towns.json` rebuilt
+- **Out of scope:** zoo animals walking on the zoo island (after M16, operator 2026-12-05); terrain (22.6)
+- **Definition of Done**
+  - [ ] tests: anchors inside the boundary; an anchored place within a few tiles of its real spot (or reported); the first land stage still holds the Welcome sign, the 5 starter steps and the Hall; houses on residential areas; existing plan rules (footprints, reachability, rails) for all 223
+  - [ ] screen check at 390×844 of several islands (lake, river, downtown, suburb) and the World Map; console clean
+  - [ ] user has played it
 
+### M16 — Deploy & Playtest ⬜
 > **Before M16:** M32 Loading & Performance, then M33 Neighbourhood Look (`requirement.md` v1.60; decided 2026-12-03 after the phone playtest and the reference review), then M34 Island Anchors (split from M33, 2026-12-05). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
 **Goal:** The game runs on makecalgarytalk.com and family/friends have played it.
 - **In scope** (`docs/launch.md` has every step; most need the operator's accounts)
