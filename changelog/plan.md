@@ -12,6 +12,65 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-05 — v2.24
+**Changed:** M33 🟨 → ✅ (the operator played it on the phone); current module M34 Island Anchors.
+
+**Why:** Operator, 2026-12-05: checked on the phone, merge and start M34.
+
+**Previous (verbatim):**
+- `| Plan version | v2.23 |`
+- `| Current module | M33 Neighbourhood Look 🟨 (ready for playtest), then M34 Island Anchors |`
+- `| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | 🟨 |`
+- `### M33 — Neighbourhood Look 🟨`
+- `  - [ ] user has played it`
+
+### 2026-12-05 — v2.23
+**Changed:** M33 🟦 → 🟨 with its Definition of Done and Handoff; its island roll-out moves to a new module **M34 Island Anchors** ⬜ before M16 (table row, section, order line); M16 depends on M34. M32's 2026-12-03 Handoff, which had ended up under M33, is back in M32. Header: version, current module.
+
+**Why:** The World Map work of M33 is done and approved; the island roll-out (anchor data and review for 223 communities) is a large piece of its own (operator, 2026-12-05: continue as recommended).
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.22 |`
+- `| Current module | M33 Neighbourhood Look (M32 ✅) |`
+- `| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | 🟦 |`
+- `| M16 | Deploy & Playtest | All + operator accounts | | M33 | ⬜ |`
+- `### M33 — Neighbourhood Look 🟦`
+- `    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M33 ── M16 ── M17 ── M18`
+- `  - [ ] islands: anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, houses on the real residential areas; compared on the phone with today's layout`
+- `  - [ ] references: \`docs/references/satellite\` (annotated pins: 114 exact, 109 approximate) and \`docs/references/persona_buildings_extra\` (174 photos); reference only, never committed`
+- `  - [ ] after the operator approves the prototype: requirement change (7.8 places by real position, 9 the map), plan regeneration (pre-launch), a review tool for anchor positions, roll-out to all 223 communities`
+- `- **Definition of Done:** decided with the operator after the prototype`
+- `> **Before M16:** M32 Loading & Performance, then M33 Neighbourhood Look (`requirement.md` v1.60; decided 2026-12-03 after the phone playtest and the reference review). M16 questions still open: …` (sentence unchanged after the first)
+
+### 2026-12-05 — v2.22
+**Changed:** Header based on `requirement.md` v1.63, last updated 2026-12-05.
+
+**Why:** The island's labels toggle changed (operator, 2026-12-05).
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.21 |`
+- `| Last updated | 2026-12-04 |`
+- `| Based on | `requirement.md` v1.62 |`
+
+### 2026-12-04 — v2.21
+**Changed:** Header based on `requirement.md` v1.62. M33: the tourist map becomes the World Map (checklist item).
+
+**Why:** The operator approved the tourist-map prototype (2026-12-04).
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.20 |`
+- `| Based on | `requirement.md` v1.61 |`
+
+### 2026-12-04 — v2.20
+**Changed:** Header based on `requirement.md` v1.61. M33: a checklist item for the first city symbol buildings (eight unique landmarks wired into the build map, plans of their communities regenerated).
+
+**Why:** The operator chose and approved the first city symbol buildings (2026-12-04).
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.19 |`
+- `| Based on | `requirement.md` v1.60 |`
+- `| Last updated | 2026-12-03 |`
+
 ### 2026-12-03 — v2.19
 **Changed:** New module **M33 Neighbourhood Look** ⬜ after M32 and before M16 (table row, section): satellite-anchored island layouts and an illustrated "tourist map" World Map, prototyped first on Mahogany, Bowness and McKenzie Towne. M16 depends on M33. M32: the World Map's detail/block switching is kept as it is (no more work; M33 replaces it). The "Before M16" note names M33.
 

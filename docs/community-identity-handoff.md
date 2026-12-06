@@ -124,7 +124,7 @@ Built from the operator's CSV and the photo index (the generating script stays o
 | `signature_landmark` | generic English name of the community's signature structure, no brands or business names; "(scenery)" marks sensitive ones |
 | `landmark_reference` | the real place, for the operator and the modeller only (never shown as a sign or label in the game); hand-written for the priority list, otherwise the first landmark in the operator's CSV |
 | `landmark_tier` | `unique` (own model) or `pattern` (the persona's landmark + community name, replaced later by data only) |
-| `priority` | 1 = the launch list (31 communities, agreed 2026-11-26): SIG RAM UMR CGR COA · MAH LKB MCK BYV · BOW EAU CRE POI OGD · MCT HIL ING ALT CUR SNA · DNC DNE CHN · LEG KCA RVW ROC · WSP STA SHN GAG |
+| `priority` | 1 = the launch list (31 communities, agreed 2026-11-26): SIG RAM UMR CGR COA · MAH LKB MCK BYV · BOW EAU CRE POI OGD · MCT HIL ING ALT CUR SNA · DNC DNE CHN · LEG KCA RVW ROC · WSP STA SHN GAG plus the first city symbol buildings (requirement v1.61, 2026-12-04): BLN UOC MEA SET LPK BRD EAG VAR |
 | `terrain_hint` | `flat` / `hill` / `escarpment` / `ravine`: keyword hint from the operator's CSV, corrected from the photo review. **A hint only**: the real island floor will come from elevation data (§4.1) |
 | `photo_status`, `notes` | `direct` / `substitute` from the index, or the review flags above |
 Not included yet: track steps per persona (comes with the model library), a secondary persona, confidence.

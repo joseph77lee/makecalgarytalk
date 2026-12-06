@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.19 |
+| Plan version | v2.24 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-03 |
-| Based on | `requirement.md` v1.60 |
-| Current module | M33 Neighbourhood Look (M32 ✅) |
+| Last updated | 2026-12-05 |
+| Based on | `requirement.md` v1.63 |
+| Current module | M34 Island Anchors (M33 ✅) |
 
 ---
 
@@ -68,8 +68,9 @@
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
 | M32 | Loading & Performance | FE + data | | M31 | ✅ |
-| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ⬜ |
-| M16 | Deploy & Playtest | All + operator accounts | | M33 | ⬜ |
+| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ✅ |
+| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | ⬜ |
+| M16 | Deploy & Playtest | All + operator accounts | | M34 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
 
@@ -90,7 +91,7 @@ M0 ─┬─ M1 ── M2 ─┐
                      └─ M6 ── M7 ─┬─ M8
                                   └─ M12
     M1 ── M13
-    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M33 ── M16 ── M17 ── M18
+    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M33 ── M34 ── M16 ── M17 ── M18
 ```
 
 ---
@@ -836,15 +837,6 @@ M0 ─┬─ M1 ── M2 ─┐
   - [x] tests still pass; screen check on a phone-sized viewport with the full-city seed; console clean — 1384 frontend tests, 723 DB tests; 390×844: splash bar, first-visit map, max-zoom drag, returning island; no console errors
   - [x] user has played it (2026-12-03)
 
-### M33 — Neighbourhood Look ⬜
-**Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
-- **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
-  - [ ] islands: anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, houses on the real residential areas; compared on the phone with today's layout
-  - [ ] World Map: illustrated "tourist map": signature landmark at its real position and enlarged, a clearly different look per development stage, houses as a uniform small roof texture per community, one seasonal palette, life cues (crane while building, confetti over a community that built today, night lights); light enough to show the whole city at once (no detail/block switching)
-  - [ ] references: `docs/references/satellite` (annotated pins: 114 exact, 109 approximate) and `docs/references/persona_buildings_extra` (174 photos); reference only, never committed
-  - [ ] after the operator approves the prototype: requirement change (7.8 places by real position, 9 the map), plan regeneration (pre-launch), a review tool for anchor positions, roll-out to all 223 communities
-- **Definition of Done:** decided with the operator after the prototype
-
 - **Handoff (2026-12-03)**
   - **Numbers** (production build, `vite preview`, slow-phone emulation: ~6 Mbps, 150 ms latency, CPU ×4, no cache; full-city seed, 223 communities, 6,467 places):
     - first visit (World Map): first screen 9.6 s → 4.7 s; requests 232 → 9 (one `public/worldmap/towns.json`, 92 KB gzip, instead of 223 island plans, 810 KB); town building 4.7 s → about 1 s of the load (banded water test, cached house models, no throwaway fallback towns)
@@ -855,7 +847,38 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Known gaps / not done:** initial JS is 20 KB over the 500 KB budget — what is left is three.js, react-three-fiber, react-dom, the island models and supabase-js (which brings realtime, storage and functions we do not use, roughly 30–40 KB gzip; using only its auth and PostgREST clients would bring the bundle under budget; not done, needs the operator's call). Known World Map bug left for M33: a pinch that ends between zoom 56 and 60 may not switch to full models until the next small pan (the camera reports zoom changes over 8 %). Real-phone fps with the full city measured by the operator only on the dev server.
   - **Environment:** the local DB still has the full-city seed (World Map snapshots only); undo with `supabase/snippets/full_city_undo.sql`. `docker` is not on PATH here: use `/Applications/Docker.app/Contents/Resources/bin`. Measurement script: `.playwright-mcp/measure.js` (gitignored).
 
-> **Before M16:** M32 Loading & Performance, then M33 Neighbourhood Look (`requirement.md` v1.60; decided 2026-12-03 after the phone playtest and the reference review). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
+### M33 — Neighbourhood Look ✅
+**Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
+- **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
+  - [x] islands (prototype): anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, real rivers along the edge instead of a carved pond — `supabase/data/community_anchors.json`, `island_plans.py --proto`, `public/islands-proto/`, `?mock&plan=MAH&proto`; the operator still has to compare them on the phone; houses on the real residential areas not done (M34)
+  - [x] the tourist map becomes the World Map (`requirement.md` v1.62 §9): no `?tour` flag, the old shrunken-island towns and their detail/light switching removed, performance re-measured — full-city seed, production build, slow-phone emulation: first screen 3.1 s, worst frame 0.29 s (towns built in time slices), 1.6 M triangles a frame at the starting zoom (map areas culled); operator's phone 2026-12-05: 22 fps for a moment, then 59 fps (adaptive quality); houses and trees keep off the CTrain
+  - [x] World Map: illustrated "tourist map": signature landmark at its real position and enlarged, a clearly different look per development stage, houses as a uniform small roof texture per community, one seasonal palette, life cues (crane while building, confetti over a community that built today, night lights); light enough to show the whole city at once (no detail/block switching)
+  - [x] city symbol buildings, first batch (`requirement.md` v1.61 §7.9): Saddledome (BLN), Olympic Oval (UOC), CF Chinook Centre (MEA), South Health Campus (SET), MRU carillon (LPK), Calgary Zoo (BRD), Heritage Park (EAG), Market Mall (VAR) as unique signature landmarks — `uniqueLandmarksFour.ts`, build map steps, seed migrations 20261204120000/20261204120100, plans of the eight communities regenerated (pre-launch)
+  - [x] references: `docs/references/satellite` (annotated pins: 114 exact, 109 approximate) and `docs/references/persona_buildings_extra` (176 photos), `docs/references/symbolic_buildings`, `landmark_status.csv`; reference only, never committed (gitignored)
+  - [x] island labels button: one tap switches the building labels; speech bubbles cannot be switched off and every bubble takes its turn (`requirement.md` v1.63)
+- **Out of scope (moved to M34):** anchors for all 223 communities, the anchor review tool, regenerating every plan; zoo animals walking on the island
+- **Definition of Done**
+  - [x] tests: tourist-map rules, rail clearance, towns file, landmark library (39), build map counts (1,215 steps), plans of the eight regenerated communities — 1,413 frontend tests, 723 DB tests; CI green
+  - [x] screen check at 390×844: tourist map at every level (mixed and full-city seeds), the eight city symbols, downtown towers, cranes, rails clear, labels button; console clean
+  - [x] the operator's phone with every community lived in: 22 fps for a moment, then 59 fps (2026-12-05)
+  - [x] user has played it (2026-12-05)
+- **Handoff (2026-12-05)**
+  - **Decisions:** the World Map is a tourist map (v1.62): villages of one instanced house shape fill by level (`TOUR_FILL`), at most two enlarged places a community (`heroesFor`), places pushed apart (`nudgeApart`), downtown from the tower models, a crane over a place under construction, every place facing the camera (south), towns built in 12 ms slices (nearest 25 first), drawn in 16-unit map areas with frustum culling, adaptive quality (PerformanceMonitor). City symbol buildings are ordinary unique landmarks (`uniqueLandmarksFour.ts`) at persona step 4; their communities' plans were regenerated. Chinook Centre went to Meadowlark Park (where it stands).
+  - **Deviations:** M33 was planned as a prototype; the map part was approved and adopted in the module, the island part stays a prototype for M34.
+  - **Known gaps:** the final upload of every house still takes about 0.3 s on a slow phone; 3 of the 39 landmark lots open later than 11 neighbours (allowed by the test); the satellite JPEGs' bounds in `INDEX.csv` are off for some communities (Bowness by about 300 m), so they cannot be overlaid as they are; the McKenzie Towne clock-tower photo looks like an illustration.
+  - **Environment:** the local DB has the full-city seed again (World Map snapshots only; `supabase/snippets/mixed_city.sql` for levels 0–4, `full_city_undo.sql` to undo). Phone server: `npm run dev:phone`, the Mac's address changes with the network (home Wi-Fi 192.168.0.52).
+
+### M34 — Island Anchors ⬜
+**Goal:** Every island is laid out from its community's real geography, as in the M33 prototype (Mahogany, Bowness, McKenzie Towne): the village centre, main street, school and park clusters, persona places and the signature landmark at their real positions, real main roads as paths, real rivers along the edge. Before M16, pre-launch only (positions never change after launch).
+- **In scope**
+  - [ ] anchor data for all 223 communities: suggested automatically from OpenStreetMap, reviewed by the operator
+  - [ ] a review tool: the satellite image (with corrected bounds) and the proposed anchors and lots side by side, to fix a community in a few taps
+  - [ ] houses on the real residential areas
+  - [ ] requirement change (7.8 places by real position), every plan regenerated, seeds and `towns.json` rebuilt
+  - [ ] zoo animals walking on the zoo island (island life), if the operator wants it
+- **Definition of Done:** decided with the operator when the module starts
+
+> **Before M16:** M32 Loading & Performance, then M33 Neighbourhood Look (`requirement.md` v1.60; decided 2026-12-03 after the phone playtest and the reference review), then M34 Island Anchors (split from M33, 2026-12-05). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
 **Goal:** The game runs on makecalgarytalk.com and family/friends have played it.
 - **In scope** (`docs/launch.md` has every step; most need the operator's accounts)
   - [ ] production deploy: Supabase project (Canada Central, Free plan) linked and migrated; Cloudflare Pages with env vars; Turnstile; custom domain; email routing; operator added

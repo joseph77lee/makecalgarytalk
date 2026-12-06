@@ -14,12 +14,12 @@ BDO,Bonavista Downs,mature_suburb,Bowl-shaped valley,,pattern,0,ravine,substitut
 BED,Beddington Heights,mature_suburb,Hilltop trailhead,Beddington Towne Centre,pattern,0,hill,direct,
 BEL,Bel-Aire,hill_view,Large estate homes,Glenmore Reservoir,pattern,0,hill,direct,
 BLM,Belmont,new_suburb,Fieldhouse,Belmont Fieldhouse and Library,pattern,0,flat,direct,
-BLN,Beltline,downtown,Neon-sign avenue,17 Avenue SW,pattern,0,flat,direct,
+BLN,Beltline,downtown,Saddle-roof arena,Scotiabank Saddledome,unique,1,flat,direct,
 BNF,Banff Trail,mature_suburb,Red train station,Banff Trail CTrain,pattern,0,flat,direct,
 BNK,Bankview,hill_view,Sloping hill street,Nimmons,pattern,0,hill,substitute,
 BOW,Bowness,river,Park lagoon with a teahouse,Bowness Park lagoon,unique,1,flat,direct,
 BRA,Braeside,mature_suburb,Leisure centre with pool and rink,Southland Leisure Centre,pattern,0,flat,direct,
-BRD,Bridgeland/Riverside,river,River bridge,Calgary Zoo,pattern,0,flat,substitute,
+BRD,Bridgeland/Riverside,river,Zoo island,Calgary Zoo,unique,1,flat,substitute,
 BRE,Brentwood,mature_suburb,Glass-roofed train station,Brentwood LRT,pattern,0,flat,direct,
 BRI,Bridlewood,mature_suburb,Horse paddock and riding ring,Spruce Meadows,pattern,0,flat,direct,
 BRT,Britannia,river,Clock-tower shops by the river,Britannia Plaza,pattern,0,hill,substitute,
@@ -62,7 +62,7 @@ DNW,Downtown West End,downtown,Riverside promenade,Downtown West-Kerby CTrain,pa
 DOV,Dover,food_street,Clifftop lookout,Valleyview Regional Park,pattern,0,escarpment,substitute,
 DRG,Deer Ridge,mature_suburb,Deer in the meadow,Deer Valley Marketplace,pattern,0,flat,direct,
 DRN,Deer Run,mature_suburb,Riverside pathway,Fish Creek Provincial Park,pattern,0,flat,direct,
-EAG,Eagle Ridge,hill_view,Reservoir paddlewheeler,Glenmore Reservoir,pattern,0,hill,substitute,
+EAG,Eagle Ridge,hill_view,Pioneer main street,Heritage Park Historical Village,unique,1,hill,substitute,
 EAU,Eau Claire,downtown,Red spiral footbridge,Peace Bridge,unique,1,flat,direct,
 EDG,Edgemont,hill_view,Deep green ravine,Edgemont Ravine,pattern,0,ravine,direct,
 EPK,Elbow Park,river,Riverside mansion street,Glencoe Club,pattern,0,flat,direct,
@@ -109,7 +109,7 @@ LIV,Livingston,new_suburb,Community hub with a rink,Livingston Hub,pattern,0,fla
 LKB,Lake Bonavista,lake,Lake with a waterfall hill,Lake Bonavista,unique,1,hill,direct,
 LKV,Lakeview,mature_suburb,Reservoir,Glenmore Reservoir,pattern,0,flat,duplicate,Same photo as CHK
 LMR,Lower Mount Royal,historic_main_street,Avenue of small shops and cafes,17 Avenue SW,pattern,0,flat,direct,
-LPK,Lincoln Park,mature_suburb,Bell tower,Mount Royal University — Riddell Library,pattern,0,flat,direct,
+LPK,Lincoln Park,mature_suburb,University carillon tower,Mount Royal University — Kerby Memorial Tower,unique,1,flat,direct,
 MAC,MacEwan Glen,mature_suburb,Hillside trailhead,MacEwan Glen Park,pattern,0,hill,duplicate,Same photo as HUN
 MAF,Mayfair,river,Reservoir shore path,Heritage Park Historical Village,pattern,0,flat,direct,
 MAH,Mahogany,lake,Lake beach club,Mahogany Lake Main Beach Club,unique,1,flat,direct,
@@ -118,7 +118,7 @@ MAN,Manchester,special_district,Brick warehouse brewery,1 Street SW,pattern,0,fl
 MCK,McKenzie Lake,lake,Island in the lake,McKenzie Lake island,unique,1,flat,direct,
 MCT,McKenzie Towne,new_suburb,High-street clock tower,McKenzie Towne High Street,unique,1,flat,accepted,Photo looks AI-generated; operator accepted it as the reference (2026-11-26): red clock tower over the high street
 MDH,Medicine Hill,new_suburb,Terraced hillside townhomes,Trinity Hills Town Centre,pattern,0,hill,direct,
-MEA,Meadowlark Park,historic_main_street,Meadowlark figure,CF Chinook Centre,pattern,0,flat,substitute,
+MEA,Meadowlark Park,historic_main_street,Big shopping centre,CF Chinook Centre,unique,1,flat,substitute,
 MID,Midnapore,lake,Residents' lake,Lake Midnapore,pattern,0,flat,direct,
 MIS,Mission,historic_main_street,Cathedral spire (scenery),St. Mary's Cathedral,pattern,0,flat,sensitive,"Place of worship: scenery, not a build goal"
 MLR,Millrise,mature_suburb,Hilltop house,Fish Creek–Lacombe CTrain,pattern,0,hill,direct,
@@ -174,7 +174,7 @@ SAN,Sandstone Valley,mature_suburb,Sandstone-coloured homes,Sandstone Park,patte
 SCA,Scarboro,hill_view,Heritage house,Scarboro School,pattern,0,escarpment,direct,
 SCE,Scenic Acres,mature_suburb,Escarpment lookout,Baker Park,pattern,0,escarpment,direct,
 SDC,Sundance,lake,Blue lake,Lake Sundance·Beach Club,pattern,0,flat,direct,
-SET,Seton,new_suburb,Hospital campus,South Health Campus,pattern,0,flat,direct,
+SET,Seton,new_suburb,Mosaic hospital,South Health Campus,unique,1,flat,direct,
 SGH,Sage Hill,new_suburb,Shopping quarter,Sage Hill Quarter·Sage Hill Crossing,pattern,0,flat,brand,Shopping centre signs; generalise
 SHG,Shaganappi,mature_suburb,Golf course,Shaganappi Point,pattern,0,flat,direct,
 SHN,Shawnessy,mature_suburb,1915 red barn,Shawnessy red barn (1915),unique,1,flat,direct,
@@ -205,9 +205,9 @@ TUX,Tuxedo Park,mature_suburb,Clock-tower brick school,Tuxedo Park,pattern,0,fla
 UMR,Upper Mount Royal,hill_view,Castle-style house,Castle-style house (photo reference),unique,1,hill,direct,
 UND,University District,new_suburb,Walkable main street,University District main street,pattern,0,flat,direct,
 UNI,University Heights,mature_suburb,Stadium,McMahon Stadium,pattern,0,flat,duplicate,Same stadium as STA
-UOC,University of Calgary,special_district,Speed-skating oval dome,Olympic Oval,pattern,0,flat,interior,Indoor view of the oval
+UOC,University of Calgary,special_district,Speed-skating oval,Olympic Oval,unique,1,flat,interior,Indoor view of the oval
 VAL,Valley Ridge,river,Golf fairway,Valley Ridge Golf Club,pattern,0,flat,direct,
-VAR,Varsity,mature_suburb,Shopping mall block,Market Mall,pattern,0,flat,brand,Named mall; generalise
+VAR,Varsity,mature_suburb,Mall front entrance,Market Mall,unique,1,flat,brand,Named mall; generalise
 VIS,Vista Heights,food_street,Upland lookout,Aero Park·Airways Park,pattern,0,flat,direct,
 WAL,Walden,new_suburb,Pond,The Gates of Walden,pattern,0,flat,direct,
 WBN,Woodbine,mature_suburb,Wooden trail bridge,Fish Creek Provincial Park,pattern,0,flat,direct,

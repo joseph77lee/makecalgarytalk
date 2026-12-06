@@ -9,6 +9,7 @@ import { extent } from './designFit';
 import type { PlaceModel } from './placeLibrary';
 import { caboosePark, curvedLibrary, domedCulturalCentre, footballStadium, heritageRedBarn, lionArchBridge, redSpiralBridge, signalHillStones, skiJumpTower, stoneArchGate } from './uniqueLandmarks';
 import { cornerTowerStreet, highStreetClockTower, islandInTheLake, lagoonTeahouse, lakeBeachClub, ringPylonBridge, smallBoatMarina, twinMansards, waterfallHillLake, welcomeArchStreet } from './uniqueLandmarksTwo';
+import { bigShoppingCentre, carillonTower, mallFrontEntrance, mosaicHospital, pioneerMainStreet, saddleArena, speedSkatingOval, zooIsland } from './uniqueLandmarksFour';
 import { barracksStables, castleHouse, cougarRock, crescentTower, hilltopLookout, observationTower, peacekeeperPark, sandstoneSchoolhouse, stagecoachStone, stoneTowerEntrance, tractorGreenhouse, waveRecCentre } from './uniqueLandmarksThree';
 import { vmove } from './voxel';
 
@@ -64,6 +65,15 @@ const LIBRARY = {
   'landmark.rvw': { code: 'RVW', label: 'Red tractor and greenhouse', persona: 'new_suburb', tiles: [4, 3], site: 'park', build: tractorGreenhouse },
   'landmark.roc': { code: 'ROC', label: 'Wave-roofed recreation centre', persona: 'mature_suburb', tiles: [5, 3], site: 'park', build: waveRecCentre },
   'landmark.gag': { code: 'GAG', label: 'Peacekeeper memorial park', persona: 'historic_main_street', tiles: [3, 3], site: 'plaza', build: peacekeeperPark },
+  // city symbol buildings, first batch (M33, requirement v1.61 §7.9)
+  'landmark.bln': { code: 'BLN', label: 'Saddle-roof arena', persona: 'downtown', tiles: [4, 4], site: 'plaza', build: saddleArena },
+  'landmark.uoc': { code: 'UOC', label: 'Speed-skating oval', persona: 'special_district', tiles: [5, 3], site: 'park', build: speedSkatingOval },
+  'landmark.mea': { code: 'MEA', label: 'Big shopping centre', persona: 'historic_main_street', tiles: [5, 4], site: 'street', build: bigShoppingCentre },
+  'landmark.set': { code: 'SET', label: 'Mosaic hospital', persona: 'new_suburb', tiles: [4, 3], site: 'park', build: mosaicHospital },
+  'landmark.lpk': { code: 'LPK', label: 'University carillon tower', persona: 'mature_suburb', tiles: [2, 2], site: 'plaza', build: carillonTower },
+  'landmark.brd': { code: 'BRD', label: 'Zoo island', persona: 'river', tiles: [6, 4], site: 'riverbank', build: zooIsland },
+  'landmark.eag': { code: 'EAG', label: 'Pioneer main street', persona: 'hill_view', tiles: [4, 3], site: 'park', build: pioneerMainStreet },
+  'landmark.var': { code: 'VAR', label: 'Mall front entrance', persona: 'mature_suburb', tiles: [4, 3], site: 'street', build: mallFrontEntrance },
 } as const satisfies Record<string, LandmarkModel>;
 
 export type LandmarkKey = keyof typeof LIBRARY;

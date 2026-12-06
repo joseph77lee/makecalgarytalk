@@ -242,8 +242,9 @@ describe('places by meaning (requirement v1.48 §7.6b, §7.8)', () => {
 
   it('signature landmarks have their lot by the time 11 neighbours can build them, on almost every island', () => {
     const lm = plans.flatMap((p) => communitySteps(p.code, p.persona).filter((st) => st.landmarkOrder === 1).map((st) => lotStage(p, st.key)));
-    expect(lm).toHaveLength(31);
-    expect(lm.filter((s) => s <= landStageForResidents(11)).length).toBeGreaterThanOrEqual(28);
+    // 31 priority communities, plus the first city symbol buildings (requirement v1.61 §7.9)
+    expect(lm).toHaveLength(39);
+    expect(lm.filter((s) => s <= landStageForResidents(11)).length).toBeGreaterThanOrEqual(35);
   });
 
   it('houses stand in residential zones: at most 150, never more than a third of the land', () => {

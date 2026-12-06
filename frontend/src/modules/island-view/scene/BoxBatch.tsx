@@ -14,6 +14,8 @@ interface Props {
   receiveShadow?: boolean;
   /** Opacity of the faint `mist` layer (future land; dimmed at night so it does not glow). */
   mistOpacity?: number;
+  /** Skip drawing when off screen (the boxes must sit together, e.g. one map area). */
+  cull?: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ interface Props {
  * (instead of drei <Instances>) because drei re-uploads every instance matrix on
  * every frame; these boxes are static, so they are uploaded only when parts change.
  */
-export function BoxBatch({ parts, castShadow = true, receiveShadow = true, mistOpacity = 0.16 }: Props) {
+export function BoxBatch({ parts, castShadow = true, receiveShadow = true, mistOpacity = 0.16, cull = false }: Props) {
   const byLayer = useMemo(() => {
     const m: Record<Layer, BoxPart[]> = { solid: [], glow: [], ghost: [], mist: [], sway: [], bob: [], jet: [], flicker: [] };
     for (const p of parts) m[p.layer].push(p);
@@ -31,42 +33,42 @@ export function BoxBatch({ parts, castShadow = true, receiveShadow = true, mistO
   return (
     <>
       {byLayer.solid.length > 0 && (
-        <LayerMesh parts={byLayer.solid} castShadow={castShadow} receiveShadow={receiveShadow}>
+        <LayerMesh cull={cull} parts={byLayer.solid} castShadow={castShadow} receiveShadow={receiveShadow}>
           <meshStandardMaterial roughness={0.95} metalness={0} />
         </LayerMesh>
       )}
       {byLayer.sway.length > 0 && (
-        <LayerMesh parts={byLayer.sway} castShadow={castShadow} receiveShadow={receiveShadow}>
+        <LayerMesh cull={cull} parts={byLayer.sway} castShadow={castShadow} receiveShadow={receiveShadow}>
           <meshStandardMaterial roughness={0.95} metalness={0} onBeforeCompile={swayCompile} customProgramCacheKey={swayKey} />
         </LayerMesh>
       )}
       {byLayer.bob.length > 0 && (
-        <LayerMesh parts={byLayer.bob} castShadow={castShadow} receiveShadow={receiveShadow}>
+        <LayerMesh cull={cull} parts={byLayer.bob} castShadow={castShadow} receiveShadow={receiveShadow}>
           <meshStandardMaterial roughness={0.95} metalness={0} onBeforeCompile={bobCompile} customProgramCacheKey={bobKey} />
         </LayerMesh>
       )}
       {byLayer.jet.length > 0 && (
-        <LayerMesh parts={byLayer.jet} castShadow={false} receiveShadow={false}>
+        <LayerMesh cull={cull} parts={byLayer.jet} castShadow={false} receiveShadow={false}>
           <meshStandardMaterial transparent opacity={0.78} depthWrite={false} roughness={0.3} onBeforeCompile={jetCompile} customProgramCacheKey={jetKey} />
         </LayerMesh>
       )}
       {byLayer.flicker.length > 0 && (
-        <LayerMesh parts={byLayer.flicker} castShadow={false} receiveShadow={false}>
+        <LayerMesh cull={cull} parts={byLayer.flicker} castShadow={false} receiveShadow={false}>
           <meshBasicMaterial toneMapped={false} onBeforeCompile={flickerCompile} customProgramCacheKey={flickerKey} />
         </LayerMesh>
       )}
       {byLayer.glow.length > 0 && (
-        <LayerMesh parts={byLayer.glow} castShadow={false} receiveShadow={false}>
+        <LayerMesh cull={cull} parts={byLayer.glow} castShadow={false} receiveShadow={false}>
           <meshBasicMaterial toneMapped={false} />
         </LayerMesh>
       )}
       {byLayer.mist.length > 0 && (
-        <LayerMesh parts={byLayer.mist} castShadow={false} receiveShadow={false}>
+        <LayerMesh cull={cull} parts={byLayer.mist} castShadow={false} receiveShadow={false}>
           <meshBasicMaterial transparent opacity={mistOpacity} depthWrite={false} toneMapped={false} />
         </LayerMesh>
       )}
       {byLayer.ghost.length > 0 && (
-        <LayerMesh parts={byLayer.ghost} castShadow={false} receiveShadow={false}>
+        <LayerMesh cull={cull} parts={byLayer.ghost} castShadow={false} receiveShadow={false}>
           <meshStandardMaterial transparent opacity={0.4} depthWrite={false} roughness={1} />
         </LayerMesh>
       )}
@@ -85,9 +87,11 @@ function LayerMesh({
   parts,
   castShadow,
   receiveShadow,
+  cull = false,
   children,
 }: {
   parts: BoxPart[];
+  cull?: boolean;
   castShadow: boolean;
   receiveShadow: boolean;
   children: React.ReactNode;
@@ -110,12 +114,13 @@ function LayerMesh({
     mesh.count = parts.length;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    if (cull) mesh.computeBoundingSphere();
     if (!hadColors) {
       // The shader must be recompiled once instance colours exist.
       const mat = mesh.material as { needsUpdate: boolean };
       mat.needsUpdate = true;
     }
-  }, [parts, capacity]);
+  }, [parts, capacity, cull]);
 
   return (
     <instancedMesh
@@ -124,7 +129,7 @@ function LayerMesh({
       args={[undefined, undefined, capacity]}
       castShadow={castShadow}
       receiveShadow={receiveShadow}
-      frustumCulled={false}
+      frustumCulled={cull}
     >
       <boxGeometry />
       {children}
