@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.23 |
+| Plan version | v2.24 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-05 |
 | Based on | `requirement.md` v1.63 |
-| Current module | M33 Neighbourhood Look 🟨 (ready for playtest), then M34 Island Anchors |
+| Current module | M34 Island Anchors (M33 ✅) |
 
 ---
 
@@ -68,7 +68,7 @@
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
 | M32 | Loading & Performance | FE + data | | M31 | ✅ |
-| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | 🟨 |
+| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ✅ |
 | M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | ⬜ |
 | M16 | Deploy & Playtest | All + operator accounts | | M34 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
@@ -847,7 +847,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Known gaps / not done:** initial JS is 20 KB over the 500 KB budget — what is left is three.js, react-three-fiber, react-dom, the island models and supabase-js (which brings realtime, storage and functions we do not use, roughly 30–40 KB gzip; using only its auth and PostgREST clients would bring the bundle under budget; not done, needs the operator's call). Known World Map bug left for M33: a pinch that ends between zoom 56 and 60 may not switch to full models until the next small pan (the camera reports zoom changes over 8 %). Real-phone fps with the full city measured by the operator only on the dev server.
   - **Environment:** the local DB still has the full-city seed (World Map snapshots only); undo with `supabase/snippets/full_city_undo.sql`. `docker` is not on PATH here: use `/Applications/Docker.app/Contents/Resources/bin`. Measurement script: `.playwright-mcp/measure.js` (gitignored).
 
-### M33 — Neighbourhood Look 🟨
+### M33 — Neighbourhood Look ✅
 **Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
 - **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
   - [x] islands (prototype): anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, real rivers along the edge instead of a carved pond — `supabase/data/community_anchors.json`, `island_plans.py --proto`, `public/islands-proto/`, `?mock&plan=MAH&proto`; the operator still has to compare them on the phone; houses on the real residential areas not done (M34)
@@ -861,7 +861,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - [x] tests: tourist-map rules, rail clearance, towns file, landmark library (39), build map counts (1,215 steps), plans of the eight regenerated communities — 1,413 frontend tests, 723 DB tests; CI green
   - [x] screen check at 390×844: tourist map at every level (mixed and full-city seeds), the eight city symbols, downtown towers, cranes, rails clear, labels button; console clean
   - [x] the operator's phone with every community lived in: 22 fps for a moment, then 59 fps (2026-12-05)
-  - [ ] user has played it
+  - [x] user has played it (2026-12-05)
 - **Handoff (2026-12-05)**
   - **Decisions:** the World Map is a tourist map (v1.62): villages of one instanced house shape fill by level (`TOUR_FILL`), at most two enlarged places a community (`heroesFor`), places pushed apart (`nudgeApart`), downtown from the tower models, a crane over a place under construction, every place facing the camera (south), towns built in 12 ms slices (nearest 25 first), drawn in 16-unit map areas with frustum culling, adaptive quality (PerformanceMonitor). City symbol buildings are ordinary unique landmarks (`uniqueLandmarksFour.ts`) at persona step 4; their communities' plans were regenerated. Chinook Centre went to Meadowlark Park (where it stands).
   - **Deviations:** M33 was planned as a prototype; the map part was approved and adopted in the module, the island part stays a prototype for M34.

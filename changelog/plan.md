@@ -12,6 +12,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-05 — v2.24
+**Changed:** M33 🟨 → ✅ (the operator played it on the phone); current module M34 Island Anchors.
+
+**Why:** Operator, 2026-12-05: checked on the phone, merge and start M34.
+
+**Previous (verbatim):**
+- `| Plan version | v2.23 |`
+- `| Current module | M33 Neighbourhood Look 🟨 (ready for playtest), then M34 Island Anchors |`
+- `| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | 🟨 |`
+- `### M33 — Neighbourhood Look 🟨`
+- `  - [ ] user has played it`
+
 ### 2026-12-05 — v2.23
 **Changed:** M33 🟦 → 🟨 with its Definition of Done and Handoff; its island roll-out moves to a new module **M34 Island Anchors** ⬜ before M16 (table row, section, order line); M16 depends on M34. M32's 2026-12-03 Handoff, which had ended up under M33, is back in M32. Header: version, current module.
 
