@@ -12,6 +12,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-07 — v2.29
+**Changed:** M34 review item: the Beltline library pin is back (operator); version.
+
+**Why:** Operator, 2026-12-07: restore the library pin.
+
+**Previous (verbatim):**
+- `  - [x] review: Claude checked all 184 other communities on the satellite view (one by one in the tool) and marked them reviewed; fixes from it: park pins off the water and inside the boundary, anchored shops may stand off the paths on the real high street, a smaller residential-zone penalty for anchored places, the real river along the edge unless a river runs inside the island; the "needs a look" list is done (SNA at Sunalta School, 8 landmarks without a known spot laid out by meaning). the operator checked the 39 priority communities (2026-12-06; pins moved in BOW, ALT, BLN, BRD, BYV, the Beltline library dropped; three BOW pins dragged by accident were put back); all 223 marked reviewed. The review tool no longer lets a pin follow the cursor after a lost pointer-up`
+- `| Plan version | v2.28 |`
+
 ### 2026-12-06 — v2.28
 **Changed:** M34 review item ticked (operator's review of the 39, fixes), plans regenerated after the review; version, current module.
 
