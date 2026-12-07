@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.31 |
+| Plan version | v2.32 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-05 |
 | Based on | `requirement.md` v1.65 |
@@ -849,10 +849,11 @@ M0 ─┬─ M1 ── M2 ─┐
 ### M33 — Neighbourhood Look 🔁
 **Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
 - **Reopened (2026-12-07, operator review of the full-city map; `requirement.md` v1.65 §9; branch `fix/m33-map-variety`)**
-  - [ ] downtown fills its land as a skyline (tall towers in the core, condo towers and mid-rise blocks around, lower blocks at the edges); communities near downtown mix apartment blocks into their houses
-  - [ ] each community's enlarged place from level 3 is its most distinctive one (landmark, else its rarest place; neighbours differ; no kind in more than ~10 % of communities), chosen in `towns.json`
-  - [ ] up to three real places small at their island positions from level 2
-  - [ ] tests (rarity, neighbours, share), full-city screen check and phone fps
+  - [x] downtown fills its land as a skyline: tower models in and next to the core (as before, at most 14 a community), the rest of the downtown land filled with flat-roofed blocks, tall near the core and lower outwards (`blockHeight`), glass strips on the taller ones, about one spot in five left open as streets; communities near downtown mix apartment blocks into their houses (`blockShare`, up to 55 % at the core, none beyond five core radii)
+  - [x] each community's enlarged place from level 3 is its `feature` in `towns.json` (`world_map_towns.py`): its rarest place kind, flat courts and fields left out, different from its neighbours', at most ~10 % of communities a kind (26 at most after the neighbour fallback); 37 kinds, no tennis courts any more
+  - [x] up to three real places small at their island positions from level 2 (`smalls`, rarest first)
+  - [x] tests (`tourRules.test.ts`, `worldMapTowns.test.ts`: feature on the island, ≥ 25 kinds, ≤ 13 % a kind, neighbours differ in > 97 % of 400+ pairs, smalls are real places; block share and heights) — 1,427 frontend tests; screen check at 1280×800 and 390×844, day and night, full-city seed; slow-phone emulation: first screen 3.5 s (was 3.1), worst frame 0.37 s (was 0.29)
+  - [ ] user has played it
 - **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
   - [x] islands (prototype): anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, real rivers along the edge instead of a carved pond — `supabase/data/community_anchors.json`, `island_plans.py --proto`, `public/islands-proto/`, `?mock&plan=MAH&proto`; the operator still has to compare them on the phone; houses on the real residential areas not done (M34)
   - [x] the tourist map becomes the World Map (`requirement.md` v1.62 §9): no `?tour` flag, the old shrunken-island towns and their detail/light switching removed, performance re-measured — full-city seed, production build, slow-phone emulation: first screen 3.1 s, worst frame 0.29 s (towns built in time slices), 1.6 M triangles a frame at the starting zoom (map areas culled); operator's phone 2026-12-05: 22 fps for a moment, then 59 fps (adaptive quality); houses and trees keep off the CTrain

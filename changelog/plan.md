@@ -12,6 +12,19 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-07 — v2.32
+**Changed:** M33 reopened checklist ticked with what was built and measured; "user has played it" added; version.
+
+**Why:** Map variety implemented and verified, waiting for the operator's phone check.
+
+**Previous (verbatim):**
+- `- **Reopened (2026-12-07, operator review of the full-city map; `requirement.md` v1.65 §9; branch `fix/m33-map-variety`)**`
+- `  - [ ] downtown fills its land as a skyline (tall towers in the core, condo towers and mid-rise blocks around, lower blocks at the edges); communities near downtown mix apartment blocks into their houses`
+- `  - [ ] each community's enlarged place from level 3 is its most distinctive one (landmark, else its rarest place; neighbours differ; no kind in more than ~10 % of communities), chosen in `towns.json``
+- `  - [ ] up to three real places small at their island positions from level 2`
+- `  - [ ] tests (rarity, neighbours, share), full-city screen check and phone fps`
+- `| Plan version | v2.31 |`
+
 ### 2026-12-07 — v2.31
 **Changed:** M33 ✅ → 🔁 Reopened with a checklist (map variety, requirement v1.65); current module; based on v1.65.
 
