@@ -1335,7 +1335,7 @@
   },
   "BOW": {
    "centre": [
-    -114.1845,
+    -114.18431,
     51.0872
    ],
    "places": [
@@ -1346,10 +1346,10 @@
       "flower-bench"
      ],
      "at": [
-      -114.18287,
-      51.08717
+      -114.18958,
+      51.0856
      ],
-     "note": "Bowness Library on Bowness Road",
+     "note": "moved in the review tool",
      "source": "hand"
     },
     {
@@ -1357,10 +1357,10 @@
       "main-street-"
      ],
      "at": [
-      -114.188,
-      51.0869
+      -114.19411,
+      51.08792
      ],
-     "note": "Bowness Road shops",
+     "note": "moved in the review tool",
      "source": "hand"
     },
     {
@@ -1373,7 +1373,7 @@
       -114.21862,
       51.09711
      ],
-     "note": "Bowness Park lagoon on the Bow River (signature landmark pin)",
+     "note": "Bowness Park lagoon on the Bow River (operator: back to the lagoon, 2026-12-06)",
      "source": "hand"
     },
     {
@@ -1381,10 +1381,10 @@
       "footbridge"
      ],
      "at": [
-      -114.205,
-      51.097
+      -114.21066,
+      51.09752
      ],
-     "note": "Bow River crossing to Bowmont",
+     "note": "moved in the review tool",
      "source": "hand"
     },
     {
@@ -1396,7 +1396,7 @@
       -114.19193,
       51.09886
      ],
-     "note": "Bowmont Park across the river",
+     "note": "Bowmont Park across the river (restored, 2026-12-06)",
      "source": "hand"
     },
     {
@@ -1410,7 +1410,7 @@
       -114.19989,
       51.08744
      ],
-     "note": "Beaupre Park (starter places stay near the centre: they open with no residents)",
+     "note": "Beaupre Park (restored, 2026-12-06)",
      "source": "hand"
     }
    ],
@@ -2909,55 +2909,64 @@
      "note": "Sunalta School (OpenStreetMap)",
      "source": "hand"
     }
-   ]
+   ],
+   "reviewed": true
   },
   "CGR": {
    "drop": [
     "cgr"
    ],
-   "dropNote": "entrance sign: position unknown"
+   "dropNote": "entrance sign: position unknown",
+   "reviewed": true
   },
   "COA": {
    "drop": [
     "coa"
    ],
-   "dropNote": "entrance sign: position unknown"
+   "dropNote": "entrance sign: position unknown",
+   "reviewed": true
   },
   "KCA": {
    "drop": [
     "kca"
    ],
-   "dropNote": "entrance tower: position unknown"
+   "dropNote": "entrance tower: position unknown",
+   "reviewed": true
   },
   "LEG": {
    "drop": [
     "leg"
    ],
-   "dropNote": "entrance gate: position unknown"
+   "dropNote": "entrance gate: position unknown",
+   "reviewed": true
   },
   "RVW": {
    "drop": [
     "rvw"
    ],
-   "dropNote": "farm entrance: position unknown"
+   "dropNote": "farm entrance: position unknown",
+   "reviewed": true
   },
   "UMR": {
    "drop": [
     "umr"
    ],
-   "dropNote": "castle-style house: a type, not one building"
+   "dropNote": "castle-style house: a type, not one building",
+   "reviewed": true
   },
   "POI": {
    "drop": [
     "poi"
    ],
-   "dropNote": "the footbridge stands where the river can be crossed"
+   "dropNote": "the footbridge stands where the river can be crossed",
+   "reviewed": true
   },
   "WSP": {
    "drop": [
     "wsp"
    ],
-   "dropNote": "the ski jump is in Canada Olympic Park, not in West Springs"
+   "dropNote": "the ski jump is in Canada Olympic Park, not in West Springs",
+   "reviewed": true
   },
   "ABB": {
    "reviewed": true
@@ -3509,6 +3518,400 @@
    "reviewed": true
   },
   "YKV": {
+   "reviewed": true
+  },
+  "ALT": {
+   "reviewed": true,
+   "places": [
+    {
+     "keys": [
+      "ball-diamond"
+     ],
+     "at": [
+      -114.09928,
+      51.01729
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "basketball-court"
+     ],
+     "at": [
+      -114.09985,
+      51.01366
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "community-garden"
+     ],
+     "at": [
+      -114.09782,
+      51.01369
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "dog-park"
+     ],
+     "at": [
+      -114.10557,
+      51.01579
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "playground"
+     ],
+     "at": [
+      -114.10193,
+      51.01485
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "soccer-field"
+     ],
+     "at": [
+      -114.0997,
+      51.01591
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "neighbourhood-park"
+     ],
+     "at": [
+      -114.09639,
+      51.01641
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "main-street-",
+      "brick-storefront",
+      "cafe-patio"
+     ],
+     "at": [
+      -114.09881,
+      51.0201
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "alt"
+     ],
+     "at": [
+      -114.10169,
+      51.01984
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    }
+   ]
+  },
+  "BLN": {
+   "drop": [
+    "library"
+   ],
+   "places": [
+    {
+     "keys": [
+      "main-street-"
+     ],
+     "at": [
+      -114.07801,
+      51.03884
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "dog-park"
+     ],
+     "at": [
+      -114.05915,
+      51.04186
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "pickleball-courts"
+     ],
+     "at": [
+      -114.06079,
+      51.04053
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "playground"
+     ],
+     "at": [
+      -114.05524,
+      51.04126
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "skate-park"
+     ],
+     "at": [
+      -114.05537,
+      51.03989
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "neighbourhood-park"
+     ],
+     "at": [
+      -114.06251,
+      51.03881
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "bln"
+     ],
+     "at": [
+      -114.05316,
+      51.03613
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    }
+   ],
+   "reviewed": true
+  },
+  "BRD": {
+   "places": [
+    {
+     "keys": [
+      "community-hall",
+      "flower-bench",
+      "bird-feeder-tree"
+     ],
+     "at": [
+      -114.04174,
+      51.05427
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "main-street-"
+     ],
+     "at": [
+      -114.04591,
+      51.05222
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "basketball-court"
+     ],
+     "at": [
+      -114.04105,
+      51.05069
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "soccer-field"
+     ],
+     "at": [
+      -114.03875,
+      51.05013
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "neighbourhood-park"
+     ],
+     "at": [
+      -114.0363,
+      51.04903
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "canoe-launch",
+      "pathway"
+     ],
+     "at": [
+      -114.03086,
+      51.04707
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "brd"
+     ],
+     "at": [
+      -114.02332,
+      51.05091
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    }
+   ],
+   "reviewed": true
+  },
+  "BYV": {
+   "places": [
+    {
+     "keys": [
+      "main-street-"
+     ],
+     "at": [
+      -114.1148,
+      50.97362
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "playground"
+     ],
+     "at": [
+      -114.11415,
+      50.97462
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "neighbourhood-park"
+     ],
+     "at": [
+      -114.1129,
+      50.97299
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    },
+    {
+     "keys": [
+      "byv"
+     ],
+     "at": [
+      -114.09911,
+      50.97373
+     ],
+     "note": "moved in the review tool",
+     "source": "hand"
+    }
+   ],
+   "reviewed": true
+  },
+  "CHN": {
+   "reviewed": true
+  },
+  "ING": {
+   "reviewed": true
+  },
+  "DNE": {
+   "reviewed": true
+  },
+  "RAM": {
+   "reviewed": true
+  },
+  "MEA": {
+   "reviewed": true
+  },
+  "VAR": {
+   "reviewed": true
+  },
+  "MCK": {
+   "reviewed": true
+  },
+  "ROC": {
+   "reviewed": true
+  },
+  "CRE": {
+   "reviewed": true
+  },
+  "SIG": {
+   "reviewed": true
+  },
+  "CUR": {
+   "reviewed": true
+  },
+  "STA": {
+   "reviewed": true
+  },
+  "SET": {
+   "reviewed": true
+  },
+  "EAU": {
+   "reviewed": true
+  },
+  "HIL": {
+   "reviewed": true
+  },
+  "LKB": {
+   "reviewed": true
+  },
+  "UOC": {
+   "reviewed": true
+  },
+  "LPK": {
+   "reviewed": true
+  },
+  "SHN": {
+   "reviewed": true
+  },
+  "DNC": {
+   "reviewed": true
+  },
+  "EAG": {
+   "reviewed": true
+  },
+  "GAG": {
+   "reviewed": true
+  },
+  "OGD": {
    "reviewed": true
   }
  }

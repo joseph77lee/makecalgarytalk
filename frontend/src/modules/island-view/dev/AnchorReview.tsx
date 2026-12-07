@@ -119,6 +119,11 @@ export function AnchorReview() {
 
   const onMove = (e: React.PointerEvent) => {
     if (!drag.current || !view || !svg.current) return;
+    // a lost pointer-up must not leave the pin stuck to the cursor (moves without a button down)
+    if (e.pointerType === 'mouse' && e.buttons === 0) {
+      drag.current = null;
+      return;
+    }
     const r = svg.current.getBoundingClientRect();
     const s = SIZE / r.width;
     const at = toLonLat(view, (e.clientX - r.left) * s, (e.clientY - r.top) * s);
