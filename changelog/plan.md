@@ -12,6 +12,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-07 — v2.34
+**Changed:** M16 ⬜ → 🟦; a pre-deploy item (done) added to its scope; version.
+
+**Why:** Operator, 2026-12-07: start M16.
+
+**Previous (verbatim):**
+- `| Plan version | v2.33 |`
+- `| M16 | Deploy & Playtest | All + operator accounts | | M34 | ⬜ |`
+- `### M16 — Deploy & Playtest ⬜`
+- `- **In scope** (`docs/launch.md` has every step; most need the operator's accounts)`
+
 ### 2026-12-07 — v2.33
 **Changed:** M33 🔁 → ✅ (operator played the map variety on the phone); new module **M35 Community Landmarks (ongoing)** ⬜ after launch (table row, order line, section); current module M16.
 

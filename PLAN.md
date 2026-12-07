@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.33 |
+| Plan version | v2.34 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-05 |
 | Based on | `requirement.md` v1.65 |
@@ -70,7 +70,7 @@
 | M32 | Loading & Performance | FE + data | | M31 | ✅ |
 | M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ✅ |
 | M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | ✅ |
-| M16 | Deploy & Playtest | All + operator accounts | | M34 | ⬜ |
+| M16 | Deploy & Playtest | All + operator accounts | | M34 | 🟦 |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
 | M35 | Community Landmarks (ongoing) | FE (R3F) + data + operator | | M16 | ⬜ |
@@ -892,10 +892,11 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Known gaps:** 114 communities have no community hall in OSM, so they grow from the middle; the largest-park centroid can sit in a lake; early-stage places can only lean towards real spots far away (land grows from the centre); hand road lines of BOW were trimmed to the boundary.
   - **Environment:** `supabase/data/.overpass_cache.json` (gitignored) holds the OSM answers; without it `build_anchors.py` queries Overpass (5 min). `frontend/public/islands-proto/` is gitignored (review previews). Phone review: `npm run dev:phone`, `https://<mac>:5181/?anchors`.
 
-### M16 — Deploy & Playtest ⬜
+### M16 — Deploy & Playtest 🟦
 > **Before M16:** M32 Loading & Performance, then M33 Neighbourhood Look (`requirement.md` v1.60; decided 2026-12-03 after the phone playtest and the reference review), then M34 Island Anchors (split from M33, 2026-12-05). M16 questions still open: are the Supabase, Cloudflare (domain), Google Cloud and **email sending (SMTP)** accounts ready, and should the operator steps run in parallel with the pre-deploy fixes (bundle size 540 KB gzip > 500 KB budget; `docs/launch.md` refresh).
 **Goal:** The game runs on makecalgarytalk.com and family/friends have played it.
 - **In scope** (`docs/launch.md` has every step; most need the operator's accounts)
+  - [x] pre-deploy (Claude, 2026-12-07): `docs/launch.md` refreshed (cron jobs, pg_net weather, local-only snippets, operator routines); dev-server tools (`?anchors`, `?pictures`) left out of the production build; phone check of the production build on the LAN (`vite preview --mode phone`, port 5182)
   - [ ] production deploy: Supabase project (Canada Central, Free plan) linked and migrated; Cloudflare Pages with env vars; Turnstile; custom domain; email routing; operator added
   - [ ] Google OAuth client (production domain + local redirect); verify Google linking keeps progress and re-join with the same Google account restores the record (moved from M6; code in `frontend/src/modules/identity/`, see M6 Handoff)
   - [ ] production database tzdata is 2026c or newer (`common_calgary_day` tests pass against it; Alberta permanent UTC-6) — SQL check in `docs/launch.md` §2

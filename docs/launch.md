@@ -17,8 +17,14 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
 
 ## 2. Database (Claude Code)
 - `supabase link --project-ref <ref>` (asks for the database password — the operator types it).
-- `supabase db push` applies every migration (PostGIS, pg_cron, all modules). `seed.sql` is
-  local only and is **not** pushed.
+- `supabase db push` applies every migration (PostGIS, pg_cron, pg_net, all modules, the build
+  map and place-lot seeds). `seed.sql` is local only and is **not** pushed. The scripts in
+  `supabase/snippets/` (`full_city.sql`, `mixed_city.sql`, …) fake World Map snapshots for local
+  testing and must **never** run against production.
+- Scheduled jobs created by the migrations (check in Database → Cron after the push):
+  `gamecore-snapshots` every 5 minutes (World Map and island snapshots) and `weather-fetch` every
+  15 minutes (Environment Canada city weather for Calgary, `api.weather.gc.ca`, no key; needs
+  pg_net, enabled by the migration).
 - Day-boundary check against production (tzdata must be 2026c+, Alberta permanent UTC-6):
   ```sql
   select common.calgary_day('2026-11-02 05:59:59+00') = '2026-11-01'
@@ -41,6 +47,8 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
 ## 4. Cloudflare Pages (operator)
 1. Workers & Pages → Create → Pages → connect GitHub repo `makecalgarytalk`.
 2. Build: root directory `frontend`, command `npm run build`, output `dist`, production branch `main`.
+   Development tools (`?anchors`, `?pictures`, `islands-proto/`) are dev-server only and are not in
+   the build.
 3. Environment variables (Production and Preview):
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TURNSTILE_SITE_KEY`,
    `VITE_GOOGLE_LINKING=true` (after step 6), `VITE_EMAIL_LINKING=true` (after SMTP, step 3), `NODE_VERSION=20`.
@@ -76,6 +84,15 @@ Then open `https://makecalgarytalk.com/?admin`.
 ## 9. Account deletion requests
 Supabase → Authentication → Users → delete the user. Every game table references `auth.users`
 with `on delete cascade`, so the player's rows go with it (community totals stay).
+
+## 9b. Running the game (operator)
+- **Calgary Board** (requirement §11): notices for everyone are written on the dashboard
+  (`?admin` → Calgary Board) and appear in every newspaper.
+- **Daily questions**: the question list ships with the migrations (`questions_seed`);
+  answers are read on the dashboard.
+- **Island plans and the World Map** are static files in `frontend/public/` (`islands/`,
+  `worldmap/`): they change only with a new deploy. Positions never move after launch (§7.8); a
+  new community landmark (PLAN M35) comes as a new model, a build map row and a new seed migration.
 
 ## 10. Before the public launch
 - [ ] Family/friends playtest done, feedback triaged (PLAN.md M16)
