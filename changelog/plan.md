@@ -12,6 +12,20 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-07 — v2.33
+**Changed:** M33 🔁 → ✅ (operator played the map variety on the phone); new module **M35 Community Landmarks (ongoing)** ⬜ after launch (table row, order line, section); current module M16.
+
+**Why:** Operator, 2026-12-07: each community's representative building will be modelled from references the operator sends, one by one after deployment; keep the current look until then.
+
+**Previous (verbatim):**
+- `| Plan version | v2.32 |`
+- `| Current module | M33 🔁 Reopened (map variety), then M16 Deploy & Playtest |`
+- `| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | 🔁 |`
+- `### M33 — Neighbourhood Look 🔁`
+- `  - [ ] user has played it  (M33 reopened 2026-12-07)`
+- `| M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |`
+- `── M34 ── M16 ── M17 ── M18`
+
 ### 2026-12-07 — v2.32
 **Changed:** M33 reopened checklist ticked with what was built and measured; "user has played it" added; version.
 
