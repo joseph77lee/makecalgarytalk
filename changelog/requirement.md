@@ -12,6 +12,14 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-07 — v1.65
+**Changed:** 9 the World Map's enlarged place from level 3 is each community's most distinctive one (its landmark, else its rarest place, different from its neighbours'); up to three real places stand small at their positions from level 2; downtown fills its land as a skyline and communities near downtown mix in apartment blocks.
+
+**Why:** Operator review of the full-city map (2026-12-07): downtown had empty land, and 85 communities showed the same tennis courts, so communities did not feel different.
+
+**Previous (verbatim):**
+- `**At most two of its places stand out, enlarged**: the Welcome sign at level 1, the Community Hall from level 2, one persona place at level 3, the signature landmark (about twice its size) with the Hall at level 4; places never overlap. **Downtown** communities grow tower models (and apartment blocks around them) instead of houses.`
+
 ### 2026-12-05 — v1.64
 **Changed:** 7.8 places stand where they really are: the village centre, Main Street, the community track's real places, the signature landmark, persona places by their real nature, 1–2 real main roads and houses on the real residential areas follow anchors suggested from OpenStreetMap and reviewed on the satellite view; places without a known position are still laid out by meaning; land rises from the real centre; every plan is regenerated once more before launch. Same day (M34 roll-out): anchors never change the resident conditions — a place takes the land risen at its condition nearest its real spot instead of waiting up to two land stages, the first land keeps room for the starter steps and the Hall, Main Street and spare lots stand at their real spot.
 

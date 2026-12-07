@@ -12,6 +12,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-07 — v2.31
+**Changed:** M33 ✅ → 🔁 Reopened with a checklist (map variety, requirement v1.65); current module; based on v1.65.
+
+**Why:** Operator review of the full-city map (2026-12-07): empty downtown land and the same tennis courts in 85 communities; recommendations approved.
+
+**Previous (verbatim):**
+- `| Plan version | v2.30 |`
+- `| Based on | `requirement.md` v1.64 |`
+- `| Current module | M16 Deploy & Playtest (M34 ✅) |`
+- `| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ✅ |`
+- `### M33 — Neighbourhood Look ✅`
+
 ### 2026-12-07 — v2.30
 **Changed:** M34 🟨 → ✅ (the operator played it on the phone); current module M16.
 

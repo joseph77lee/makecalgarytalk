@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.30 |
+| Plan version | v2.31 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-05 |
-| Based on | `requirement.md` v1.64 |
-| Current module | M16 Deploy & Playtest (M34 ✅) |
+| Based on | `requirement.md` v1.65 |
+| Current module | M33 🔁 Reopened (map variety), then M16 Deploy & Playtest |
 
 ---
 
@@ -68,7 +68,7 @@
 | M30 | Starter Guide | BE + FE | | M29 | ✅ |
 | M31 | World Map Diorama | BE + FE (R3F) + data | | M30 | ✅ |
 | M32 | Loading & Performance | FE + data | | M31 | ✅ |
-| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ✅ |
+| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | 🔁 |
 | M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | ✅ |
 | M16 | Deploy & Playtest | All + operator accounts | | M34 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
@@ -846,8 +846,13 @@ M0 ─┬─ M1 ── M2 ─┐
   - **Known gaps / not done:** initial JS is 20 KB over the 500 KB budget — what is left is three.js, react-three-fiber, react-dom, the island models and supabase-js (which brings realtime, storage and functions we do not use, roughly 30–40 KB gzip; using only its auth and PostgREST clients would bring the bundle under budget; not done, needs the operator's call). Known World Map bug left for M33: a pinch that ends between zoom 56 and 60 may not switch to full models until the next small pan (the camera reports zoom changes over 8 %). Real-phone fps with the full city measured by the operator only on the dev server.
   - **Environment:** the local DB still has the full-city seed (World Map snapshots only); undo with `supabase/snippets/full_city_undo.sql`. `docker` is not on PATH here: use `/Applications/Docker.app/Contents/Resources/bin`. Measurement script: `.playwright-mcp/measure.js` (gitignored).
 
-### M33 — Neighbourhood Look ✅
+### M33 — Neighbourhood Look 🔁
 **Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
+- **Reopened (2026-12-07, operator review of the full-city map; `requirement.md` v1.65 §9; branch `fix/m33-map-variety`)**
+  - [ ] downtown fills its land as a skyline (tall towers in the core, condo towers and mid-rise blocks around, lower blocks at the edges); communities near downtown mix apartment blocks into their houses
+  - [ ] each community's enlarged place from level 3 is its most distinctive one (landmark, else its rarest place; neighbours differ; no kind in more than ~10 % of communities), chosen in `towns.json`
+  - [ ] up to three real places small at their island positions from level 2
+  - [ ] tests (rarity, neighbours, share), full-city screen check and phone fps
 - **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
   - [x] islands (prototype): anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, real rivers along the edge instead of a carved pond — `supabase/data/community_anchors.json`, `island_plans.py --proto`, `public/islands-proto/`, `?mock&plan=MAH&proto`; the operator still has to compare them on the phone; houses on the real residential areas not done (M34)
   - [x] the tourist map becomes the World Map (`requirement.md` v1.62 §9): no `?tour` flag, the old shrunken-island towns and their detail/light switching removed, performance re-measured — full-city seed, production build, slow-phone emulation: first screen 3.1 s, worst frame 0.29 s (towns built in time slices), 1.6 M triangles a frame at the starting zoom (map areas culled); operator's phone 2026-12-05: 22 fps for a moment, then 59 fps (adaptive quality); houses and trees keep off the CTrain
