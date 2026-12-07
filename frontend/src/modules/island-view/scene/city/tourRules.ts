@@ -8,19 +8,35 @@ export const TOUR_FILL = [0, 0.2, 0.4, 0.62, 0.82] as const;
 
 /**
  * The enlarged places of a community (at most two) and their scale, by level: the Welcome sign at
- * 1, the Community Hall from 2, one persona place at 3, the signature landmark with the Hall at 4
- * (only when the community has one; otherwise level 4 looks like level 3). `keys` are the lot keys
- * of the community's island plan.
+ * 1, the Community Hall from 2, the community's distinctive place with the Hall at 3 (its
+ * `feature`, chosen in towns.json so neighbours differ; else its first persona place), the
+ * signature landmark with the Hall at 4 (only when the community has one; otherwise level 4 looks
+ * like level 3). `keys` are the lot keys of the community's island plan (requirement v1.65 §9).
  */
-export function heroesFor(level: number, keys: string[]): { key: string; scale: number }[] {
+export function heroesFor(level: number, keys: string[], feature: string | null = null): { key: string; scale: number }[] {
   const first = (pred: (key: string) => boolean) => keys.filter(pred).slice(0, 1);
   const landmark = first((key) => key.startsWith('landmark.'));
   const hall = first((key) => key === 'community-hall');
   if (level >= 4 && landmark.length) return [{ key: landmark[0]!, scale: 2 }, ...hall.map((key) => ({ key, scale: 1.1 }))];
-  if (level >= 3) return [...hall.map((key) => ({ key, scale: 1.3 })), ...first((key) => key.startsWith('place.')).map((key) => ({ key, scale: 1.6 }))];
+  const own = feature && keys.includes(feature) ? [feature] : first((key) => key.startsWith('place.'));
+  if (level >= 3) return [...hall.map((key) => ({ key, scale: 1.3 })), ...own.map((key) => ({ key, scale: 1.6 }))];
   if (level >= 2) return hall.map((key) => ({ key, scale: 1.4 }));
   if (level >= 1) return first((key) => key === 'welcome-sign').map((key) => ({ key, scale: 1.8 }));
   return [];
+}
+
+/**
+ * Share of a community's houses that are apartment blocks: none far from downtown, more the
+ * closer it is (`d` in map units from the downtown core, `reach` the distance where it stops).
+ */
+export function blockShare(d: number, reach: number): number {
+  return Math.max(0, Math.min(0.55, 0.55 * (1 - d / reach)));
+}
+
+/** Height of a downtown block by its distance from the core: tall in the middle, lower outwards. */
+export function blockHeight(d: number, core: number, jitter: number): number {
+  const h = 0.95 - 0.28 * (d / core);
+  return Math.max(0.16, Math.min(0.95, h)) * (0.75 + 0.5 * jitter);
 }
 
 /** Pushes each circle (centre, radius) away from the ones before it until none overlap them. */

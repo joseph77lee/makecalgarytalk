@@ -12,6 +12,45 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-07 — v2.33
+**Changed:** M33 🔁 → ✅ (operator played the map variety on the phone); new module **M35 Community Landmarks (ongoing)** ⬜ after launch (table row, order line, section); current module M16.
+
+**Why:** Operator, 2026-12-07: each community's representative building will be modelled from references the operator sends, one by one after deployment; keep the current look until then.
+
+**Previous (verbatim):**
+- `| Plan version | v2.32 |`
+- `| Current module | M33 🔁 Reopened (map variety), then M16 Deploy & Playtest |`
+- `| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | 🔁 |`
+- `### M33 — Neighbourhood Look 🔁`
+- `  - [ ] user has played it  (M33 reopened 2026-12-07)`
+- `| M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |`
+- `── M34 ── M16 ── M17 ── M18`
+
+### 2026-12-07 — v2.32
+**Changed:** M33 reopened checklist ticked with what was built and measured; "user has played it" added; version.
+
+**Why:** Map variety implemented and verified, waiting for the operator's phone check.
+
+**Previous (verbatim):**
+- `- **Reopened (2026-12-07, operator review of the full-city map; `requirement.md` v1.65 §9; branch `fix/m33-map-variety`)**`
+- `  - [ ] downtown fills its land as a skyline (tall towers in the core, condo towers and mid-rise blocks around, lower blocks at the edges); communities near downtown mix apartment blocks into their houses`
+- `  - [ ] each community's enlarged place from level 3 is its most distinctive one (landmark, else its rarest place; neighbours differ; no kind in more than ~10 % of communities), chosen in `towns.json``
+- `  - [ ] up to three real places small at their island positions from level 2`
+- `  - [ ] tests (rarity, neighbours, share), full-city screen check and phone fps`
+- `| Plan version | v2.31 |`
+
+### 2026-12-07 — v2.31
+**Changed:** M33 ✅ → 🔁 Reopened with a checklist (map variety, requirement v1.65); current module; based on v1.65.
+
+**Why:** Operator review of the full-city map (2026-12-07): empty downtown land and the same tennis courts in 85 communities; recommendations approved.
+
+**Previous (verbatim):**
+- `| Plan version | v2.30 |`
+- `| Based on | `requirement.md` v1.64 |`
+- `| Current module | M16 Deploy & Playtest (M34 ✅) |`
+- `| M33 | Neighbourhood Look | FE (R3F) + data | | M32 | ✅ |`
+- `### M33 — Neighbourhood Look ✅`
+
 ### 2026-12-07 — v2.30
 **Changed:** M34 🟨 → ✅ (the operator played it on the phone); current module M16.
 

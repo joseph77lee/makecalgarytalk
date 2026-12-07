@@ -29,11 +29,11 @@ import type { BuildingObject } from '../../layout';
 import { scenePalette } from '../../mood';
 import { bandRing, inBandedRing, type BandedRing } from './bandedRing';
 import { extent } from '../../assets/voxel/designFit';
-import { apartmentBlock, glassOffice, monolithTower, slabTower } from '../../assets/voxel/designs';
+import { glassOffice, monolithTower, slabTower } from '../../assets/voxel/designs';
 import { condoTower, officeTower } from '../../assets/voxel/samples';
 import { V } from '../../assets/voxel/voxel';
 import { decodeTowns, type MapTown } from './towns';
-import { TOUR_FILL, heroesFor, nudgeApart, railTest } from './tourRules';
+import { TOUR_FILL, blockHeight, blockShare, heroesFor, nudgeApart, railTest } from './tourRules';
 import { BoxBatch } from '../BoxBatch';
 import { skyLook, STARS, STARS_TILE, windVector } from '../sky';
 import type { IslandEnvironment } from '../../types';
@@ -636,6 +636,12 @@ const TOWN_AREA = 16;
 /** Downtown tower models on the map, relative to the island's tile size. */
 const TOWER_SCALE = 1.8;
 const WALLS = ['#f6efe3', '#efe6d6', '#f3e9e2', '#e9eef2', '#f2ecd9'];
+/** Apartment and office blocks (requirement v1.65 §9): concrete, glass and brick tones, flat roofs. */
+const BLOCKS_TALL = ['#9fb9d3', '#b7cde0', '#8fb3c9', '#c4d3e2', '#a4c4cf'];
+const BLOCKS_MID = ['#e4dccf', '#d6cbbd', '#e8d9c4', '#d9dee6', '#cdb9a6'];
+const BLOCKS_LOW = ['#efe2cf', '#e7c9b0', '#f0e6d8', '#dcc8b8'];
+const GLASS = ['#5f87ad', '#6f9cbf', '#557a9c'];
+const BLOCK_ROOF = '#8c939c';
 
 /**
  * The tourist-map towns (requirement.md v1.62 §9): every
@@ -664,6 +670,22 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
   /** the communities' own trees: x, y, z, size */
   const treeAt: [number, number, number, number][] = [];
   const ks = only ?? shapes.communities.map((_, k) => k);
+  // the downtown core (the middle of Downtown Commercial Core) and its size, for the skyline
+  const coreC = shapes.communities.find((c) => c.code === 'DNC');
+  const core: [number, number] = coreC ? [coreC.label[0] / U, coreC.label[1] / U] : [0, 0];
+  const coreR = coreC ? Math.max(...coreC.rings.map((r) => { const [a, b, e, f] = bounds(r); return Math.hypot(e - a, f - b) / U / 2; })) : 4;
+  /** a flat-roofed block: a tall body (the house shape stretched) under a thin roof cap */
+  const block = (x: number, y: number, z: number, w: number, h: number, i: number) => {
+    const tones = h > 0.45 ? BLOCKS_TALL : h > 0.25 ? BLOCKS_MID : BLOCKS_LOW;
+    const r = (i % 2) * (Math.PI / 2);
+    walls.push({ p: [x, y, z], s: [w, h, w], c: lightsOn ? '#ffe7a8' : tones[i % tones.length]!, r });
+    roofs.push({ p: [x, y + h, z], s: [w * 0.52, 0.012, w * 0.52], c: snow ? '#f7f9fc' : BLOCK_ROOF });
+    if (h > 0.22) {
+      // a glass strip down two faces, so a block reads as a building, not a box
+      walls.push({ p: [x, y + h * 0.08, z], s: [w * 1.04, h * 0.84, w * 0.5], c: lightsOn ? '#ffd27a' : GLASS[i % GLASS.length]!, r });
+      roofs.push({ p: [x, y, z], s: [0, 0, 0], c: BLOCK_ROOF });
+    }
+  };
   ks.forEach((k) => {
     const c = shapes.communities[k]!;
     const st = LIVED[c.code];
@@ -684,7 +706,7 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
     const sc = (sx + sz) / 2;
     const at = (tx: number, tz: number): [number, number] => [mx0 + (tx - tx0) * sx, mz0 + (tz - tz0) * sz];
     // at most two enlarged places a community, so they read on their own (operator, 2026-12-04)
-    const hero = heroesFor(level, Object.keys(plan.lots));
+    const hero = heroesFor(level, Object.keys(plan.lots), plan.feature);
     const keepClear: [number, number, number][] = [];
     // where each enlarged place stands: its lot, nudged away from the ones placed before it
     const spots0 = nudgeApart(hero.map(({ key, scale }) => {
@@ -711,6 +733,19 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
       heroes.push(box('solid', x, y, z, 0.07, h, 0.07, '#f2b134'), box('solid', x + 0.22, y + h, z, 0.6, 0.06, 0.06, '#f2b134'), box('solid', x - 0.12, y + h - 0.12, z, 0.14, 0.12, 0.12, '#5b6472'));
       keepClear.push([x, z, 0.35]);
     }
+    // up to three real places small at their lots from level 2 (v1.65 §9)
+    if (level >= 2)
+      plan.smalls.forEach((key, n) => {
+        const lot = plan.lots[key];
+        if (!lot) return;
+        const [w, d] = (lot.face ?? 0) % 2 ? [lot.d, lot.w] : [lot.w, lot.d];
+        const [x, z] = at(lot.x + lot.w / 2, lot.z + lot.d / 2);
+        const r = (Math.max(w, d) * sc) / 2;
+        if (keepClear.some(([hx, hz, hr]) => Math.hypot(x - hx, z - hz) < hr + r)) return;
+        const item = { assetKey: `building.${key}`, buildingKey: key, id: key, x: 0, z: 0, stage: 0, w, d, facing: 0, variant: (k + n + 2) % 4, title: '', level: 1, next: null, upgrade: null, persona: plan.persona } as unknown as BuildingObject;
+        for (const b of building(item, { palette, snow })) heroes.push({ ...b, p: [x + b.p[0] * sc, y + b.p[1] * sc, z + b.p[2] * sc], s: [b.s[0] * sc, b.s[1] * sc, b.s[2] * sc] });
+        keepClear.push([x, z, r + TOUR_GRID * 0.4]);
+      });
     // houses on a grid inside the community, from its middle out, off the water and the places
     const ring = c.rings.reduce((a, b) => (ringArea(b) > ringArea(a) ? b : a));
     const g = bandRing(ring);
@@ -733,8 +768,8 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
       if (!onWater(x * U, z * U, 10) && !nearRail(shapes, x, z, RAIL_CLEAR) && !keepClear.some(([hx, hz, r]) => Math.hypot(x - hx, z - hz) < r)) treeAt.push([x, y, z, sc * 1.4]);
     });
     if (plan.persona === 'downtown') {
-      // downtown: our tower models, tallest kinds in the middle, apartment blocks around them,
-      // spaced so each one reads (operator, 2026-12-04: boxes everywhere were too much)
+      // downtown fills its land like a city (v1.65 §9): our tower models in and next to the core,
+      // spaced so each reads; around them blocks, tall near the core and lower outwards
       const placed: [number, number, number][] = [];
       const put = (fn: (seed: number) => BoxPart[], x: number, z: number, room: number, seedN: number) => {
         const parts = fn(seedN);
@@ -745,19 +780,32 @@ function buildTourTowns(shapes: Shapes, world: World, plans: Record<string, MapT
       };
       const free = (x: number, z: number, room: number) => placed.every(([px, pz, pr]) => Math.hypot(x - px, z - pz) >= room + pr);
       const towers = [officeTower, glassOffice, condoTower, slabTower, monolithTower];
-      const maxTowers = [0, 3, 6, 10, 14][level]!, maxBlocks = [0, 4, 6, 8, 10][level]!;
-      let t = 0, bl = 0;
-      for (const [x, z] of spots) {
-        if (t < maxTowers && free(x, z, sc * 0.45 * TOWER_SCALE)) put(towers[(t + k) % towers.length]!, x, z, sc * 0.45 * TOWER_SCALE, k * 31 + t++);
-        else if (t >= maxTowers && bl < maxBlocks && free(x, z, sc * 0.38 * TOWER_SCALE)) put(apartmentBlock, x, z, sc * 0.38 * TOWER_SCALE, k * 17 + bl++);
-        if (t >= maxTowers && bl >= maxBlocks) break;
+      const maxTowers = [0, 3, 6, 10, 14][level]!;
+      let t = 0;
+      for (let i = 0; i < n; i++) {
+        const [x, z] = spots[i]!;
+        const dc = Math.hypot(x - core[0], z - core[1]);
+        const room = sc * 0.45 * TOWER_SCALE;
+        if (t < maxTowers && dc < coreR * 1.6 && free(x, z, room)) {
+          put(towers[(t + k) % towers.length]!, x, z, room, k * 31 + t++);
+          continue;
+        }
+        // every few spots stay open as streets and plazas, so the blocks read one by one
+        if (rnd(x * 1.9, z * 7.7) < 0.22 || !free(x, z, 0.12)) continue;
+        block(x, y, z, 0.18, blockHeight(dc, coreR, rnd(x * 3.1, z * 5.7)) * (level / 4), i);
       }
       return;
     }
     const roofBase = ROOFS[Math.floor(hash(c.code, 3) * ROOFS.length)]!;
     const roofAlt = ROOFS[Math.floor(hash(c.code, 5) * ROOFS.length)]!;
+    // near downtown some houses are apartment blocks, more the closer (v1.65 §9)
+    const share = blockShare(Math.hypot(lx - core[0], lz - core[1]), coreR * 5);
     for (let i = 0; i < n; i++) {
       const [x, z] = spots[i]!;
+      if (share > 0 && rnd(x * 4.9, z * 6.3) < share) {
+        block(x, y, z, 0.17, 0.2 + 0.18 * rnd(x * 8.3, z * 2.9), i);
+        continue;
+      }
       const big = rnd(x * 5.3, z * 1.7) > 0.8 ? 1.25 : 1;
       const r = Math.floor(rnd(x, z) * 4) * (Math.PI / 2);
       walls.push({ p: [x, y, z], s: [0.15 * big, 0.11 * big, 0.15 * big], c: lightsOn ? '#ffe7a8' : WALLS[i % WALLS.length]!, r });

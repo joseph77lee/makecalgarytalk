@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.30 |
+| Plan version | v2.33 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-05 |
-| Based on | `requirement.md` v1.64 |
-| Current module | M16 Deploy & Playtest (M34 ✅) |
+| Based on | `requirement.md` v1.65 |
+| Current module | M16 Deploy & Playtest (M33 ✅) |
 
 ---
 
@@ -73,6 +73,7 @@
 | M16 | Deploy & Playtest | All + operator accounts | | M34 | ⬜ |
 | M17 | Return Reminders | BE + FE | | M16 | ⬜ |
 | M18 | Association Partnership | BE + FE + operator | | M16, M9 | ⬜ |
+| M35 | Community Landmarks (ongoing) | FE (R3F) + data + operator | | M16 | ⬜ |
 
 **Order after M7 (user decision 2026-11-20):** M1 🔁 Sleepy mood fix → **M12 Invites** (before M8: bringing neighbours in is the core of the game) → M8 → M9 → **M15 Community Posts** (resident-written local news, right after M9) → M10 → M11 → M13 → M14.
 
@@ -91,7 +92,7 @@ M0 ─┬─ M1 ── M2 ─┐
                      └─ M6 ── M7 ─┬─ M8
                                   └─ M12
     M1 ── M13
-    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M33 ── M34 ── M16 ── M17 ── M18
+    (all) ── M14 ── M19 ── M20 ── M21 ── M22 ── M23 ── M24 ── (M25?) ── M26 ── M27 ── … ── M31 ── M32 ── M33 ── M34 ── M16 ── M17 ── M18 ── M35 (ongoing)
 ```
 
 ---
@@ -848,6 +849,12 @@ M0 ─┬─ M1 ── M2 ─┐
 
 ### M33 — Neighbourhood Look ✅
 **Goal:** Islands and the World Map make people want to join and grow their community: each island looks like *my* neighbourhood, and the map shows at a glance which communities are thriving and what they have (operator decisions 2026-12-03). Prototype first, then the requirement change and the roll-out.
+- **Reopened (2026-12-07, operator review of the full-city map; `requirement.md` v1.65 §9; branch `fix/m33-map-variety`)**
+  - [x] downtown fills its land as a skyline: tower models in and next to the core (as before, at most 14 a community), the rest of the downtown land filled with flat-roofed blocks, tall near the core and lower outwards (`blockHeight`), glass strips on the taller ones, about one spot in five left open as streets; communities near downtown mix apartment blocks into their houses (`blockShare`, up to 55 % at the core, none beyond five core radii)
+  - [x] each community's enlarged place from level 3 is its `feature` in `towns.json` (`world_map_towns.py`): its rarest place kind, flat courts and fields left out, different from its neighbours', at most ~10 % of communities a kind (26 at most after the neighbour fallback); 37 kinds, no tennis courts any more
+  - [x] up to three real places small at their island positions from level 2 (`smalls`, rarest first)
+  - [x] tests (`tourRules.test.ts`, `worldMapTowns.test.ts`: feature on the island, ≥ 25 kinds, ≤ 13 % a kind, neighbours differ in > 97 % of 400+ pairs, smalls are real places; block share and heights) — 1,427 frontend tests; screen check at 1280×800 and 390×844, day and night, full-city seed; slow-phone emulation: first screen 3.5 s (was 3.1), worst frame 0.37 s (was 0.29)
+  - [x] user has played it (2026-12-07, phone; production build on the LAN, `vite preview --mode phone`, port 5182)
 - **In scope (prototype: Mahogany, Bowness, McKenzie Towne)**
   - [x] islands (prototype): anchors at their real positions from the satellite view (signature landmark, commercial cluster, school/park cluster, persona places), 1–2 real main roads as paths, real rivers along the edge instead of a carved pond — `supabase/data/community_anchors.json`, `island_plans.py --proto`, `public/islands-proto/`, `?mock&plan=MAH&proto`; the operator still has to compare them on the phone; houses on the real residential areas not done (M34)
   - [x] the tourist map becomes the World Map (`requirement.md` v1.62 §9): no `?tour` flag, the old shrunken-island towns and their detail/light switching removed, performance re-measured — full-city seed, production build, slow-phone emulation: first screen 3.1 s, worst frame 0.29 s (towns built in time slices), 1.6 M triangles a frame at the starting zoom (map areas culled); operator's phone 2026-12-05: 22 fps for a moment, then 59 fps (adaptive quality); houses and trees keep off the CTrain
@@ -925,6 +932,15 @@ M0 ─┬─ M1 ── M2 ─┐
 - **Definition of Done**
   - [ ] only permitted feeds are read; broken feeds do not break the newspaper (tests)
   - [ ] user has looked at it
+
+### M35 — Community Landmarks (ongoing) ⬜
+**Goal:** Every community gets its own signature landmark over time (`requirement.md` §7.9: "a unique landmark for every community over time"), one by one after launch. The operator finds each community's representative building and sends references (photos, location); Claude models it as a unique voxel landmark and ships it as a data/model update (operator decision 2026-12-07). Until then the map and islands stay as they are (39 unique landmarks, the other communities show their distinctive place, v1.65).
+- **In scope (per community, repeated)**
+  - [ ] operator: the building, its location and reference photos (`docs/references/…`, never committed)
+  - [ ] Claude: a unique model (`assets/voxel/`, facing the camera on the map), registered as the community's signature landmark (build map row, `landmarkLibrary`), plan lot checked or added (positions never move after launch: only a new lot or an existing landmark lot), seed migration, `towns.json`
+  - [ ] picture for the build map (`?pictures`), screen check on the island and the map, operator approval
+- **Out of scope:** moving existing lots; changing build map conditions
+- **Definition of Done:** per landmark, the operator has seen it on the phone; the module stays open while communities are left
 
 ---
 
