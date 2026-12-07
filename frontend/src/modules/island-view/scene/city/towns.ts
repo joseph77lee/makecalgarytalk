@@ -13,6 +13,10 @@ export interface MapTown {
   /** House lots, centre outward (residents take them in order). */
   houses: Tile[];
   trees: Tile[];
+  /** The community's most distinctive place, enlarged from level 3 (requirement v1.65 §9). */
+  feature: string | null;
+  /** Up to three of its real places, drawn small at their lots from level 2. */
+  smalls: string[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -36,6 +40,8 @@ export function decodeTowns(raw: unknown): Record<string, MapTown> {
     if (!isInts(t.houses) || t.houses.length % 2 || !isInts(t.trees) || t.trees.length % 2) fail(`${code} houses/trees`);
     if (!isObj(t.lots)) fail(`${code} lots`);
     if (t.persona !== null && typeof t.persona !== 'string') fail(`${code} persona`);
+    if (t.feature !== null && typeof t.feature !== 'string') fail(`${code} feature`);
+    if (!Array.isArray(t.smalls) || !t.smalls.every((k) => typeof k === 'string')) fail(`${code} smalls`);
     const lots: Record<string, LotRect> = {};
     for (const [k, v] of Object.entries(t.lots as Record<string, unknown>)) {
       if (!isInts(v) || (v.length !== 4 && v.length !== 5)) return fail(`${code} lot ${k}`);
@@ -48,6 +54,8 @@ export function decodeTowns(raw: unknown): Record<string, MapTown> {
       lots,
       houses: pairs(t.houses as number[]),
       trees: pairs(t.trees as number[]),
+      feature: (t.feature as string | null) ?? null,
+      smalls: t.smalls as string[],
     };
   }
   return out;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOUR_FILL, heroesFor, nudgeApart, railTest } from './tourRules';
+import { TOUR_FILL, blockHeight, blockShare, heroesFor, nudgeApart, railTest } from './tourRules';
 
 const KEYS = ['welcome-sign', 'community-hall', 'place.lake.sailing-dock', 'place.lake.boardwalk', 'landmark.mah', 'landmark-2', 'decoration-1'];
 
@@ -48,5 +48,30 @@ describe('tourist map rules (requirement v1.62 §9)', () => {
     expect(near(-0.1, 0, 0.16)).toBe(true);
     expect(near(20, 20, 0.16)).toBe(false);
     expect(railTest([], 250)(0, 0, 1)).toBe(false);
+  });
+});
+
+describe('map variety (requirement v1.65 §9)', () => {
+  const KEYS2 = ['welcome-sign', 'community-hall', 'place.mature-suburb.tennis-courts', 'real.library@BLN', 'landmark.bln'];
+  it('from level 3 the community shows its own feature, else its first persona place; the landmark still wins at 4', () => {
+    expect(heroesFor(3, KEYS2, 'real.library@BLN').map((h) => h.key)).toEqual(['community-hall', 'real.library@BLN']);
+    expect(heroesFor(3, KEYS2, null).map((h) => h.key)).toEqual(['community-hall', 'place.mature-suburb.tennis-courts']);
+    expect(heroesFor(3, KEYS2, 'not-on-this-island').map((h) => h.key)).toEqual(['community-hall', 'place.mature-suburb.tennis-courts']);
+    expect(heroesFor(4, KEYS2, 'real.library@BLN')[0]!.key).toBe('landmark.bln');
+    expect(heroesFor(4, KEYS2.filter((k) => !k.startsWith('landmark')), 'real.library@BLN').map((h) => h.key)).toEqual(['community-hall', 'real.library@BLN']);
+  });
+  it('apartment blocks: more near downtown, none beyond the reach, never more than about half', () => {
+    expect(blockShare(0, 10)).toBeCloseTo(0.55);
+    expect(blockShare(5, 10)).toBeCloseTo(0.275);
+    expect(blockShare(10, 10)).toBe(0);
+    expect(blockShare(30, 10)).toBe(0);
+  });
+  it('downtown blocks are tall in the core and lower outwards, within limits', () => {
+    expect(blockHeight(0, 4, 0.5)).toBeGreaterThan(blockHeight(4, 4, 0.5));
+    expect(blockHeight(4, 4, 0.5)).toBeGreaterThan(blockHeight(10, 4, 0.5));
+    for (const d of [0, 2, 8, 50]) for (const j of [0, 1]) {
+      expect(blockHeight(d, 4, j)).toBeGreaterThanOrEqual(0.16 * 0.75 - 1e-9);
+      expect(blockHeight(d, 4, j)).toBeLessThanOrEqual(0.95 * 1.25 + 1e-9);
+    }
   });
 });
