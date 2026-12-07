@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v2.26 |
+| Plan version | v2.27 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-05 |
 | Based on | `requirement.md` v1.64 |
@@ -873,7 +873,7 @@ M0 ─┬─ M1 ── M2 ─┐
   - [x] anchors for all 223 communities suggested from OpenStreetMap (`supabase/data/build_anchors.py` → `community_anchors.json`): centre at the community hall (109 found), Main Street at the densest shops, the real places of 7.6c and persona places of the same kind at the real one nearest the centre, nature places (largest park, playground, dog park, garden), water places on the real shore, the signature landmark from the satellite index's exact pins and the eight city symbols by OSM name, 1–2 main roads (176), residential and open areas; hand fixes in `community_anchors_override.json` (MAH, BOW, MCT from M33)
   - [x] review tool (dev server only, `?anchors=CODE`): Esri satellite tiles, the boundary, the island plan drawn at its real position (lots, paths, water, houses, land stage slider), draggable pins with lines to the lots they pull, "Save moved pins" / "remove" / "Mark reviewed" write the override and remake the preview plan (vite.config.ts `anchorReview`); plans now carry `geo`
   - [x] houses on the real residential areas (residential zones prefer the `homes` areas and avoid parks, schools, shopping and industry)
-  - [ ] review: Claude checked the automatic results on the satellite view (MAH, BLN, BRD, EAG, LKB, WSP) and fixed the "needs a look" list (9 approximate landmarks: SNA at Sunalta School, 8 without a known spot laid out by meaning); **the operator checks the 39 priority communities** and spot-checks the rest
+  - [ ] review: Claude checked all 184 other communities on the satellite view (one by one in the tool) and marked them reviewed; fixes from it: park pins off the water and inside the boundary, anchored shops may stand off the paths on the real high street, a smaller residential-zone penalty for anchored places, the real river along the edge unless a river runs inside the island; the "needs a look" list is done (SNA at Sunalta School, 8 landmarks without a known spot laid out by meaning). **The operator checks the 39 priority communities**
   - [x] every plan regenerated (v1.64), seed migration 20261206120000 and `towns.json` rebuilt — to be run again after the operator's review (the same migration file is rewritten before the merge)
 - **Out of scope:** zoo animals walking on the zoo island (after M16, operator 2026-12-05); terrain (22.6)
 - **Definition of Done**

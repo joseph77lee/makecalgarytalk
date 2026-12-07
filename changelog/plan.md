@@ -12,6 +12,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-06 — v2.27
+**Changed:** M34 review item: Claude's review of the 184 non-priority communities and the fixes it brought; version.
+
+**Why:** Operator, 2026-12-06: proceed with the review plan (Claude checks the other 184, the operator the 39).
+
+**Previous (verbatim):**
+- `  - [ ] review: Claude checked the automatic results on the satellite view (MAH, BLN, BRD, EAG, LKB, WSP) and fixed the "needs a look" list (9 approximate landmarks: SNA at Sunalta School, 8 without a known spot laid out by meaning); **the operator checks the 39 priority communities** and spot-checks the rest`
+- `| Plan version | v2.26 |`
+
 ### 2026-12-06 — v2.26
 **Changed:** M34 🟦 → 🟨: checklist ticked with what was built (anchors, review tool, houses on residential areas, plans regenerated), the review item stays open for the operator, tests and screen check written, Handoff added. Header: version, current module.
 
