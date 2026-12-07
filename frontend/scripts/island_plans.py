@@ -53,6 +53,7 @@ WATER_SITES = ("shore", "riverbank")
 CROSSING = "crossing"
 # Lake and river islands with less water than this get a small lake (POND_W x POND_D) at the edge.
 MIN_WATER = 12
+BRIDGEHEAD = "bridgehead"  # a bridge place with no water to cross: on the riverbank by a path
 POND_SIZES = [(8, 4), (6, 4), (6, 3), (5, 3), (4, 3)]
 BASE_TIERS = [t["tiles"] for t in TREE["landTiers"]]  # last is None = all
 TIERS = list(BASE_TIERS)  # current tiers; the first stage may be enlarged for water (see main)
@@ -952,9 +953,13 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
         options = [(w0, d0, (0, 2))] if w0 == d0 else [(w0, d0, (0, 2)), (d0, w0, (1, 3))]
         if w0 == d0:
             options = [(w0, d0, (0, 1, 2, 3))]
+        bridgehead = site == BRIDGEHEAD
+        if bridgehead:
+            site = "riverbank"
         wet = site in WATER_SITES and bool(water)
-        shore_d = (lambda t: min(abs(t[0] - w_[0]) + abs(t[1] - w_[1]) for w_ in water)) if (wet and not strict) else None
-        if not strict:
+        shore_d = (lambda t: min(abs(t[0] - w_[0]) + abs(t[1] - w_[1]) for w_ in water)) if (wet and (bridgehead or not strict)) else None
+        if not strict or bridgehead:
+            # a bridgehead stands by a path as near the river as it can, not necessarily facing it
             wet = False
         cands = []
         for (x, z) in cells:
@@ -998,6 +1003,8 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
                         score += 40  # the first land is kept for the starter places and the Hall (M34)
                 elif site == "plaza":
                     score += dist * 0.8
+                if bridgehead and not touch:
+                    continue  # a bridge that crosses no water stands by the main road
                 if site == "street" and not touch:
                     score += 6
                 # (an anchored place keeps only a little of the residential-zone penalty: real shops
@@ -1117,13 +1124,14 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
             dry_landmarks += st["key"].startswith("landmark.")
             if report is not None:
                 report.append(f"{code}: {st['key']} on the riverbank, no water to cross")
-            st = {**st, "site": "riverbank"}
+            # (beside the main road where it meets the river: a bridgehead, operator 2026-12-06)
+            st = {**st, "site": BRIDGEHEAD}
         if not any(place(st["key"], st["tiles"], k, kind, st["site"]) for k in range(first_stage(st["key"], want), len(TIERS))):
             # no shore left: the land nearest the water (the report lists these)
             if not any(place(st["key"], st["tiles"], k, kind, st["site"], strict=False) for k in range(want, len(TIERS))):
                 raise RuntimeError(f"{code}: no room for {st['key']}")
-            dry_landmarks += st["site"] in WATER_SITES
-            if report is not None and st["site"] in WATER_SITES:
+            dry_landmarks += st["site"] in WATER_SITES + (BRIDGEHEAD,)
+            if report is not None and st["site"] in WATER_SITES + (BRIDGEHEAD,):
                 report.append(f"{code}: {st['key']} near the water, not on the shore")
     for key, spec in TREE["lots"].items():
         if key in early_lots:
