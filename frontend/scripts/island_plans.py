@@ -697,10 +697,13 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
     """`anchors` (M33 prototype, supabase/data/community_anchors.json): the community's real centre,
     places and main roads; the plaza, the paths and the anchored places follow them."""
     cells, water, origin, scale = island_cells(lonlat_rings, water_rings)
-    if anchors and len(water) < MIN_WATER:
+    river_inside = anchors is not None and any(
+        w.get("type") == "water course" and any(c in cells for c in (tuple(map(math.floor, to_cell_space(origin, scale)(lon, lat))) for lon, lat in w["ring"][::3]))
+        for w in anchors.get("_water", []))
+    if anchors and (len(water) < MIN_WATER or not river_inside):
         # real water along the edge (M33 prototype): rivers whose bank is the boundary, and named
-        # lakes and lagoons (not the small storm ponds beside boundary roads); only where the
-        # island has almost no water of its own, so a river inside it keeps its banks (M34)
+        # lakes and lagoons (not the small storm ponds beside boundary roads); not where a river
+        # runs inside the island, so that river keeps its banks and bridges (M34)
         big = [w["ring"] for w in anchors.get("_water", []) if w.get("type") == "water course" or (w.get("name") and w["name"].strip())]
         band = edge_water(cells, big, origin, scale) - water
         water = water | band
@@ -839,6 +842,7 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
     plaza_set = set(plaza)
     lot_stage = {}
     lot_cells = set()  # houses and trees never stand right beside a lot, so its door stays free
+    shop_tiles = set()  # Main Street lots placed so far
 
     # Residential zones (requirement 7.2): 2-4 clusters of houses, the first one near the centre.
     n_dry = len(cells - water)
@@ -960,7 +964,10 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
                     continue
                 touch = touches_path(tiles)
                 if kind == "main-street" and not touch:
-                    continue
+                    # an anchored shop stands on the real high street even where no path runs
+                    # (it is a boundary road there); the shops then line up beside each other (M34)
+                    if anchor is None or (shop_tiles and not any((t[0] + dx, t[1] + dz) in shop_tiles for t in tiles for dx, dz in N4)):
+                        continue
                 def feature(c):
                     if wet:
                         # an anchored water place may face the water across a shore road (M33)
@@ -993,7 +1000,9 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
                     score += dist * 0.8
                 if site == "street" and not touch:
                     score += 6
-                score += 2.5 * (best_any - counts[face]) + 3 * in_zone / max(1, len(tiles)) * 4
+                # (an anchored place keeps only a little of the residential-zone penalty: real shops
+                # and parks stand among real homes, M34)
+                score += 2.5 * (best_any - counts[face]) + 3 * in_zone / max(1, len(tiles)) * (1 if anchor is not None else 4)
                 if shore_d is not None:
                     score += 2 * min(shore_d(t) for t in tiles)
                 cands.append((score, x, z, w, d, face, tiles))
@@ -1007,6 +1016,8 @@ def make_plan(code, name, lonlat_rings, water_rings, spread_weight=8, report=Non
                 lots[key] = [x, z, w, d, face]
                 lot_stage[key] = max(stage[t] for t in tiles)
                 lot_cells.update(tiles)
+                if kind == "main-street":
+                    shop_tiles.update(tiles)
                 if land_stage > 0 and kind != "main-street":
                     later_angles.append(math.atan2(z + d / 2 - pc[1], x + w / 2 - pc[0]))
                 return True

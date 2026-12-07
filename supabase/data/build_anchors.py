@@ -169,6 +169,25 @@ def simplify(pts, tol):
     return [p for p, k in zip(pts, keep) if k]
 
 
+def dry_point(ring, lakes, within=None):
+    """The point inside the ring, off every lake, farthest from the ring's edge (30 m grid);
+    the centroid when there is none."""
+    xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+    step = max(30.0, max(max(xs) - min(xs), max(ys) - min(ys)) / 40)
+    best, at = -1.0, centroid(ring)
+    y = min(ys) + step / 2
+    while y < max(ys):
+        x = min(xs) + step / 2
+        while x < max(xs):
+            if inside(x, y, ring) and (within is None or inside(x, y, within)) and not any(inside(x, y, l) for l in lakes):
+                d = ring_dist((x, y), ring)
+                if d > best:
+                    best, at = d, (x, y)
+            x += step
+        y += step
+    return at
+
+
 def deepest(ring):
     """The inside point farthest from the edge (on a 40 m grid)."""
     xs, ys = [p[0] for p in ring], [p[1] for p in ring]
@@ -441,7 +460,11 @@ def build(code, ring_ll, real_starters, lot_keys, pts, roads, areas, water, sat,
     parks = [(area(r), r) for kind, r, (x0, y0, x1, y1) in areas if kind == 'park' and not (x1 < bbox[0] or x0 > bbox[2] or y1 < bbox[1] or y0 > bbox[3])]
     parks = [(a, r) for a, r in parks if inside(*centroid(r), ring)]
     if parks:
-        add(['neighbourhood-park'], centroid(max(parks)[1]), 'largest park')
+        # the point of the largest park deepest inside it and off the water (a park around a lake
+        # has its centroid in the lake)
+        big = max(parks)[1]
+        lakes_here = [w['ring'] for w in water if w['type'] == 'lake' and not (w['box'][2] < bbox[0] or w['box'][0] > bbox[2] or w['box'][3] < bbox[1] or w['box'][1] > bbox[3])]
+        add(['neighbourhood-park'], dry_point(big, lakes_here, ring), 'largest park')
 
     # water places
     wl = [w for w in water if not (w['box'][2] < bbox[0] or w['box'][0] > bbox[2] or w['box'][3] < bbox[1] or w['box'][1] > bbox[3])
