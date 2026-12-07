@@ -12,6 +12,87 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-07 — v2.30
+**Changed:** M34 🟨 → ✅ (the operator played it on the phone); current module M16.
+
+**Why:** Operator, 2026-12-07: checked on the phone, merge and start M16.
+
+**Previous (verbatim):**
+- `| Plan version | v2.29 |`
+- `| Current module | M34 Island Anchors 🟨 (ready for playtest) |`
+- `| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | 🟨 |`
+- `### M34 — Island Anchors 🟨`
+- `  - [ ] user has played it  (M34)`
+
+### 2026-12-07 — v2.29
+**Changed:** M34 review item: the Beltline library pin is back (operator); version.
+
+**Why:** Operator, 2026-12-07: restore the library pin.
+
+**Previous (verbatim):**
+- `  - [x] review: Claude checked all 184 other communities on the satellite view (one by one in the tool) and marked them reviewed; fixes from it: park pins off the water and inside the boundary, anchored shops may stand off the paths on the real high street, a smaller residential-zone penalty for anchored places, the real river along the edge unless a river runs inside the island; the "needs a look" list is done (SNA at Sunalta School, 8 landmarks without a known spot laid out by meaning). the operator checked the 39 priority communities (2026-12-06; pins moved in BOW, ALT, BLN, BRD, BYV, the Beltline library dropped; three BOW pins dragged by accident were put back); all 223 marked reviewed. The review tool no longer lets a pin follow the cursor after a lost pointer-up`
+- `| Plan version | v2.28 |`
+
+### 2026-12-06 — v2.28
+**Changed:** M34 review item ticked (operator's review of the 39, fixes), plans regenerated after the review; version, current module.
+
+**Why:** Operator, 2026-12-06: review finished.
+
+**Previous (verbatim):**
+- `  - [ ] review: Claude checked all 184 other communities on the satellite view (one by one in the tool) and marked them reviewed; fixes from it: park pins off the water and inside the boundary, anchored shops may stand off the paths on the real high street, a smaller residential-zone penalty for anchored places, the real river along the edge unless a river runs inside the island; the "needs a look" list is done (SNA at Sunalta School, 8 landmarks without a known spot laid out by meaning). **The operator checks the 39 priority communities**`
+- `  - [x] every plan regenerated (v1.64), seed migration 20261206120000 and `towns.json` rebuilt — to be run again after the operator's review (the same migration file is rewritten before the merge)`
+- `| Plan version | v2.27 |`
+- `| Current module | M34 Island Anchors 🟨 (operator review of the anchors) |`
+
+### 2026-12-06 — v2.27
+**Changed:** M34 review item: Claude's review of the 184 non-priority communities and the fixes it brought; version.
+
+**Why:** Operator, 2026-12-06: proceed with the review plan (Claude checks the other 184, the operator the 39).
+
+**Previous (verbatim):**
+- `  - [ ] review: Claude checked the automatic results on the satellite view (MAH, BLN, BRD, EAG, LKB, WSP) and fixed the "needs a look" list (9 approximate landmarks: SNA at Sunalta School, 8 without a known spot laid out by meaning); **the operator checks the 39 priority communities** and spot-checks the rest`
+- `| Plan version | v2.26 |`
+
+### 2026-12-06 — v2.26
+**Changed:** M34 🟦 → 🟨: checklist ticked with what was built (anchors, review tool, houses on residential areas, plans regenerated), the review item stays open for the operator, tests and screen check written, Handoff added. Header: version, current module.
+
+**Why:** M34 implemented and verified; the operator reviews the 39 priority communities in the tool.
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.25 |`
+- `| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | 🟦 |`
+- `| Current module | M34 Island Anchors (M33 ✅) |`
+- `### M34 — Island Anchors 🟦`
+- `  - [ ] anchors for all 223 communities suggested from OpenStreetMap (`supabase/data/build_anchors.py`): centre at the community hall, Main Street at the densest shops, the real places of 7.6c at their real spots, the signature landmark from `landmark_status.csv`, 1–2 main roads, residential areas; the hand-picked MAH, BOW, MCT kept as overrides; a "needs a look" list (anchor outside the boundary, no shops found, approximate landmark)`
+- `  - [ ] review tool (dev server only, `?anchors=CODE`): live satellite tiles (exact georeference) under the boundary, draggable anchor pins, save to the override file and see the island plan made again beside it`
+- `  - [ ] houses on the real residential areas`
+- `  - [ ] review: Claude fixes the automatic results and the "needs a look" list; the operator checks the 39 priority communities and spot-checks the rest`
+- `  - [ ] every plan regenerated (pre-launch exception, v1.64), seed migrations and `towns.json` rebuilt`
+- `  - [ ] tests: anchors inside the boundary; an anchored place within a few tiles of its real spot (or reported); the first land stage still holds the Welcome sign, the 5 starter steps and the Hall; houses on residential areas; existing plan rules (footprints, reachability, rails) for all 223`
+- `  - [ ] screen check at 390×844 of several islands (lake, river, downtown, suburb) and the World Map; console clean`
+- `  - [ ] user has played it`
+- `  - [ ] tests: anchors inside the boundary; an anchored place within a few tiles of its real spot (or reported); the first land stage still holds the Welcome sign, the 5 starter steps and the Hall; houses on residential areas; existing plan rules (footprints, reachability, rails) for all 223`
+
+### 2026-12-05 — v2.25
+**Changed:** M34 ⬜ → 🟦 with its scope and Definition of Done (operator approved the plan; review split: Claude fixes the automatic anchors, the operator checks the 39 priority communities); zoo animals walking moved out (after M16); based on requirement v1.64. The `### M16` heading, which had ended up above M30, is back above its note and section.
+
+**Why:** Operator, 2026-12-05: proceed as recommended.
+
+**Previous (verbatim, every changed line):**
+- `| Plan version | v2.24 |`
+- `| Based on | `requirement.md` v1.63 |`
+- `| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | ⬜ |`
+- `### M34 — Island Anchors ⬜`
+- `- **In scope**`
+- `  - [ ] anchor data for all 223 communities: suggested automatically from OpenStreetMap, reviewed by the operator`
+- `  - [ ] a review tool: the satellite image (with corrected bounds) and the proposed anchors and lots side by side, to fix a community in a few taps`
+- `  - [ ] houses on the real residential areas`
+- `  - [ ] requirement change (7.8 places by real position), every plan regenerated, seeds and `towns.json` rebuilt`
+- `  - [ ] zoo animals walking on the zoo island (island life), if the operator wants it`
+- `- **Definition of Done:** decided with the operator when the module starts`
+- `### M16 — Deploy & Playtest ⬜
+### M30 — Starter Guide ✅`
+
 ### 2026-12-05 — v2.24
 **Changed:** M33 🟨 → ✅ (the operator played it on the phone); current module M34 Island Anchors.
 

@@ -5,6 +5,7 @@ export type { CityCamera, CityStatus } from './scene/city/CityDiorama';
 // heavy screens load when first shown (M32): the city diorama, the dev tools
 export const CityDiorama = lazyComponent(() => import('./scene/city/CityDiorama').then((m) => m.CityDiorama));
 export const AssetGallery = lazyComponent(() => import('./dev/AssetGallery').then((m) => m.AssetGallery));
+export const AnchorReview = lazyComponent(() => import('./dev/AnchorReview').then((m) => m.AnchorReview));
 export const PicturePrinter = lazyComponent(() => import('./dev/PicturePrinter').then((m) => m.PicturePrinter));
 export const IslandDevPanel = lazyComponent(() => import('./dev/IslandDevPanel').then((m) => m.IslandDevPanel));
 export { celebrateIsland, celebrateNewBuilding, useIslandCrowd, useIslandSnow, useIslandWalkable } from './scene/islandContext';

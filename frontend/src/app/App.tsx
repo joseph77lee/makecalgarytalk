@@ -20,6 +20,7 @@ import { GuideButton } from './Guide';
 import { guideDone } from './guideDone';
 import { hintsFor } from './hints';
 import {
+  AnchorReview,
   AssetGallery,
   PicturePrinter,
   IslandDevPanel,
@@ -45,16 +46,19 @@ const adminMode = params.has('admin');
 const galleryMode = params.has('gallery');
 /** `?pictures` (dev server only) prints the build map's static pictures. */
 const picturesMode = import.meta.env.DEV && params.has('pictures');
+/** `?anchors[=CODE]` (dev server only) reviews the island anchors on the satellite view (M34). */
+const anchorsMode = import.meta.env.DEV && params.has('anchors');
 
 export function App() {
   // sound starts on the first tap and pauses while the page is hidden (§10.5)
   useEffect(() => installSound(), []);
   // screens without a first 3D frame take the first-load splash away themselves (M32)
   useEffect(() => {
-    if (galleryMode || picturesMode || adminMode) hideSplash();
+    if (galleryMode || picturesMode || anchorsMode || adminMode) hideSplash();
   }, []);
   if (galleryMode) return <AssetGallery />;
   if (picturesMode) return <PicturePrinter />;
+  if (anchorsMode) return <AnchorReview />;
   return mockMode ? <MockApp /> : <IdentityGate />;
 }
 

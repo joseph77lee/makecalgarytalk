@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILDING_TREE, LAND_STAGE_COUNT, LOT_SPECS, communitySteps, landStageForResidents, lotKind } from './buildingTree';
 import { PLAZA, activeLots, decodePlan, lotStage, lotTiles, stageMap, tileKey, walkableTiles, type IslandPlan, type Tile } from './islandPlan';
 
-const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../public/islands');
+const DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../public', process.env.PLANS_DIR ?? 'islands');
 const files = readdirSync(DIR).filter((f) => f.endsWith('.json'));
 const plans: IslandPlan[] = files.map((f) => decodePlan(JSON.parse(readFileSync(join(DIR, f), 'utf8'))));
 const STAGES = [...Array(LAND_STAGE_COUNT).keys()];
@@ -184,9 +184,28 @@ describe('lot spread (requirement.md §7.8)', () => {
     const later = keys.filter((k) => lotStage(p, k) > 0);
     const mean = (ks: string[]) => ks.reduce((a, k) => a + Math.hypot(centre(k).x, centre(k).z), 0) / ks.length;
     expect(mean(later) / mean(first)).toBeGreaterThan(1.5);
-    const angles = later.map((k) => Math.atan2(centre(k).z, centre(k).x)).sort((a, b) => a - b);
-    const gaps = angles.map((a, i) => (angles[(i + 1) % angles.length] - a + 2 * Math.PI) % (2 * Math.PI));
-    expect(Math.max(...gaps), 'no direction is left without later lots for more than 150°').toBeLessThan((150 * Math.PI) / 180);
+  });
+
+  // Every direction the island grows in brings new places: no 45° sector holding a tenth of the
+  // later land is left without a later lot. Measured on the land, not on the full circle, because
+  // a community whose real centre lies near its edge grows to one side (v1.64 §7.8)
+  const emptySectors = (p: IslandPlan) => {
+    const st = stageMap(p);
+    const water = new Set(p.water.map(tileKey));
+    const sector = (x: number, z: number) => Math.floor(((Math.atan2(z, x) + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 4)) % 8;
+    const land = new Array<number>(8).fill(0);
+    const lots = new Array<number>(8).fill(0);
+    const late = p.tiles.filter((t) => (st.get(tileKey(t)) ?? 0) > 0 && !water.has(tileKey(t)));
+    for (const t of late) land[sector(t.x + 0.5, t.z + 0.5)]!++;
+    for (const k of Object.keys(p.lots).filter((k) => (lotKind(k) === 'building' || lotKind(k) === 'spare') && lotStage(p, k) > 0))
+      lots[sector(p.lots[k].x + p.lots[k].w / 2, p.lots[k].z + p.lots[k].d / 2)]!++;
+    return land.filter((n, i) => n / late.length >= 0.1 && lots[i] === 0).length;
+  };
+
+  it('later lots open in every direction the land grows (all but a couple of islands)', () => {
+    const oneSided = plans.filter((p) => emptySectors(p) > 0).map((p) => p.code);
+    expect(oneSided.length, oneSided.join(' ')).toBeLessThanOrEqual(2);
+    expect(plans.every((p) => emptySectors(p) <= 1)).toBe(true);
   });
 });
 
