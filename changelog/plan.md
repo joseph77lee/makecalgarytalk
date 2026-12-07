@@ -12,6 +12,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-07 — v2.30
+**Changed:** M34 🟨 → ✅ (the operator played it on the phone); current module M16.
+
+**Why:** Operator, 2026-12-07: checked on the phone, merge and start M16.
+
+**Previous (verbatim):**
+- `| Plan version | v2.29 |`
+- `| Current module | M34 Island Anchors 🟨 (ready for playtest) |`
+- `| M34 | Island Anchors | data + FE (R3F) + tooling | | M33 | 🟨 |`
+- `### M34 — Island Anchors 🟨`
+- `  - [ ] user has played it  (M34)`
+
 ### 2026-12-07 — v2.29
 **Changed:** M34 review item: the Beltline library pin is back (operator); version.
 
