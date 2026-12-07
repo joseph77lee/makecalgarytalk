@@ -12,6 +12,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-06 — v2.28
+**Changed:** M34 review item ticked (operator's review of the 39, fixes), plans regenerated after the review; version, current module.
+
+**Why:** Operator, 2026-12-06: review finished.
+
+**Previous (verbatim):**
+- `  - [ ] review: Claude checked all 184 other communities on the satellite view (one by one in the tool) and marked them reviewed; fixes from it: park pins off the water and inside the boundary, anchored shops may stand off the paths on the real high street, a smaller residential-zone penalty for anchored places, the real river along the edge unless a river runs inside the island; the "needs a look" list is done (SNA at Sunalta School, 8 landmarks without a known spot laid out by meaning). **The operator checks the 39 priority communities**`
+- `  - [x] every plan regenerated (v1.64), seed migration 20261206120000 and `towns.json` rebuilt — to be run again after the operator's review (the same migration file is rewritten before the merge)`
+- `| Plan version | v2.27 |`
+- `| Current module | M34 Island Anchors 🟨 (operator review of the anchors) |`
+
 ### 2026-12-06 — v2.27
 **Changed:** M34 review item: Claude's review of the 184 non-priority communities and the fixes it brought; version.
 
