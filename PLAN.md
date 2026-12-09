@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.1 |
+| Plan version | v3.2 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.0 |
-| Current module | M0 Foundation (🟨 ready for playtest) |
+| Current module | M1 Talk & Materials (⬜ next; M0 ✅) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -47,7 +47,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 
 | Stage | # | Module | Area | Depends on | Status |
 |---|---|---|---|---|---|
-| 1 | M0 | Foundation | FE + BE | — | 🟨 |
+| 1 | M0 | Foundation | FE + BE | — | ✅ |
 | 1 | M1 | Talk & Materials | BE + FE | M0 | ⬜ |
 | 1 | M2 | Houses | BE + FE | M1 | ⬜ |
 | 1 | M3 | Daily Question | BE + FE | M1, M2 | ⬜ |
@@ -74,7 +74,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 ## Module details
 
-### M0 — Foundation 🟨
+### M0 — Foundation ✅
 **Goal:** a fresh, tested skeleton that every later module plugs into.
 
 **Scope**
@@ -90,6 +90,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 **Out of scope:** any game rule, feed or map content.
 **Done when:** a user can sign in with an email link (via the local mail server) and with Google on a phone viewport, sees the empty app shell, and the server time values show in a dev panel; CI green.
+- [x] operator has played it (2026-12-09; Google sign-in left untested, no OAuth client yet)
 
 **Handoff**
 - **Backend:** `common.season(day)` (meteorological seasons) and `common.sun_times(day)` (sunrise equation at Calgary centre 51.0447 N, 114.0719 W; within 40 s of sunrise-sunset.org for June/December 2026) feed `public.common_server_time()`. New module schema `accounts` (`accounts.profiles`: display name only) with RPCs `accounts_me()` (creates the row on first call) and `accounts_set_display_name()`; name rules 2–24 chars, letters/digits/space and `. _ ' -`, mirrored in `frontend/src/modules/accounts/displayName.ts`.
@@ -118,6 +119,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [ ] Day-level public times only ("Today", "Yesterday", date)
 - [ ] Write button flow: type → destination (default my community / Fort Commons)
 - [ ] Per-user rate limits in server logic
+- [ ] Playwright end-to-end suite in the repo (phone viewport) covering sign-in → post → react, run in CI (moved from M0)
 
 **Out of scope:** houses, map, daily question, notifications.
 **Done when:** two users can post, react and comment across feeds; tests prove every cap and anti-abuse rule at the boundaries (Calgary midnight, 20 characters, 24 h, once per author, duplicate action IDs).

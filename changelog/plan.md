@@ -12,6 +12,19 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-09 — v3.2
+**Changed:** M0 Foundation 🟨 → ✅ (operator played it); current module M1; the Playwright end-to-end suite moves from M0 to M1's checklist.
+
+**Why:** Operator confirmed M0 on 2026-12-09. The e2e suite needs a real user flow (posting), which arrives in M1.
+
+**Previous (verbatim):**
+- `| Plan version | v3.1 |`
+- `| Current module | M0 Foundation (🟨 ready for playtest) |`
+- `| 1 | M0 | Foundation | FE + BE | — | 🟨 |`
+- `### M0 — Foundation 🟨`
+- `- [ ] Per-user rate limits in server logic`
+
+
 ### 2026-12-09 — v3.1
 **Changed:** The v2 plan: launch version v1.0 split into 16 modules over 4 stages (stage 1 M0–M4 feed, houses, daily question, fort map; stage 2 M5–M7 relationships, community stages, construction and votes; stage 3 M8–M9 weather and NPCs; stage 4 M10–M15 railway era, marketplace, operations, sharing, payments and legal, launch). Operator playtest after each stage; public opening only after M15. Current module M0.
 
