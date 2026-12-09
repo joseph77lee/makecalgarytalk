@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.0 |
-| Current module | M0 Foundation (⬜ next) |
+| Current module | M0 Foundation (🟦) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -47,7 +47,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 
 | Stage | # | Module | Area | Depends on | Status |
 |---|---|---|---|---|---|
-| 1 | M0 | Foundation | FE + BE | — | ⬜ |
+| 1 | M0 | Foundation | FE + BE | — | 🟦 |
 | 1 | M1 | Talk & Materials | BE + FE | M0 | ⬜ |
 | 1 | M2 | Houses | BE + FE | M1 | ⬜ |
 | 1 | M3 | Daily Question | BE + FE | M1, M2 | ⬜ |
@@ -74,7 +74,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 ## Module details
 
-### M0 — Foundation ⬜
+### M0 — Foundation 🟦
 **Goal:** a fresh, tested skeleton that every later module plugs into.
 
 **Scope**

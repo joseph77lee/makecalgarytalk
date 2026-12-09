@@ -184,7 +184,8 @@ refresh_token_reuse_interval = 10
 enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
 # Identity (M6): every first visit gets an anonymous account (requirement.md §6.1).
-enable_anonymous_sign_ins = true
+# Off in v2 (requirement v2.0 §6.1): browsing needs no account; writing needs email link or Google.
+enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
 # Identity (M6): an anonymous account can link Google later (keeps the same user id).
 enable_manual_linking = true
