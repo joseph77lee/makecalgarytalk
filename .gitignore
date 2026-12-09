@@ -30,8 +30,10 @@ docs/references/landmarks/
 docs/references/satellite/
 docs/references/persona_buildings_extra/
 docs/references/symbolic_buildings/
+docs/references/ctrain/
 
-# Overpass answers cached by supabase/data/build_anchors.py (large, rebuilt on demand)
-supabase/data/.overpass_cache.json
-# Island plan previews of the anchor review tool (frontend/scripts/island_plans.py --proto)
-frontend/public/islands-proto/
+# Overpass answers cached by data/calgary/source/build_anchors.py (large, rebuilt on demand)
+data/calgary/source/.overpass_cache.json
+
+# Polyfork kit sources and original meshes: never commit (fetched by script, see requirement.md 19.6)
+/polyfork/

@@ -19,7 +19,7 @@ These rules apply to every task in this repository. Read this file and `requirem
 - Agreeing is fine when the idea is good, but say why.
 
 ### Rule 3. Passing basic tests is not "done".
-- Tests must cover the actual rules, including edge cases (e.g. day boundary at Calgary midnight, daily energy limit, half-of-Active-Verified-Residents streak rule with rounding and zero denominator, 3-of-7-days verification).
+- Tests must cover the actual rules, including edge cases (e.g. daily caps resetting at Calgary midnight, "Helpful" given counted once per author per day, reactions from accounts younger than 24 hours, posts under 20 characters, era and stage thresholds exactly at the boundary, active-resident 30-day window, 3-different-days-in-7 verification, duplicate action IDs).
 - Report what was tested **and what was not tested**.
 - Never say "done" just because the build passes or a happy-path test passes.
 
@@ -48,42 +48,46 @@ These rules apply to every task in this repository. Read this file and `requirem
   2. Then update the body
   3. Bump the version and last-updated date
 - Get the user's approval before any requirement change.
+- The v1 (voxel island) project is archived at git tag `v1-final`. Look there only when the user asks; do not carry v1 designs into v2 by default.
 
 ### Language
 - **Always talk with the user in Korean** (every reply, report, question and plan in the conversation, including long reports and after context summaries). Only what goes into the repository is English.
 - All code, comments, commit messages, docs, and identifiers in **English**. No Korean in code or comments.
-- Use the terms defined in `requirement.md` §23 Glossary for names in code (e.g. `Vitality`, `CommunityStreak`, `VerifiedResident`).
+- Use the terms defined in the `requirement.md` Glossary for names in code (e.g. `Materials`, `ActiveResident`, `VerifiedResident`, `FortCommons`, `HoldTheWall`).
 
 ### Privacy & security
-- **Never store exact location coordinates.** Check community boundary on the server, then discard coordinates; store only the community ID.
+- **Never store exact location coordinates.** Check community boundary on the server, then discard coordinates; store only the community ID and the day.
 - Never collect home addresses.
-- Never expose activity times in public data (day-level only).
-- Never commit secrets (API keys, Supabase service keys, etc.). Use environment variables.
+- Never expose activity times in public data (day-level only: posts, footprints, visits, streaks).
+- Store IP addresses only as a salted hash, and delete them after 30 days.
+- Marketplace and payments are 18+; record the self-declaration (time and wording version).
+- Never commit secrets (API keys, Supabase service keys, Stripe keys, etc.). Use environment variables.
 
 ### Game logic
-- All game rules (daily energy, streaks, verification, scoring) are **validated on the server** (Supabase Postgres functions or Edge Functions). The client may update the screen optimistically but is never trusted.
+- All game rules (Materials, daily caps, house levels, community stages, votes, verification, marketplace permissions, purchases) are **validated on the server** (Supabase Postgres functions or Edge Functions). The client may update the screen optimistically but is never trusted.
 - **Row Level Security on every table.** The frontend only uses the anon key; the service-role key never reaches the frontend or git.
-- Day boundary is **America/Edmonton midnight**, computed **only on the server** (`common.calgary_day()` / `common.calgary_day_start()`). Alberta is UTC-6 year-round since 2026-11-01; never hardcode offsets, and never compute Calgary time zones in the client (send it `calgary_day` / next-midnight instants instead). A frontend test enforces this.
-- Follow the server-cost principles in `requirement.md` §20.3 (static files via CDN, compute-on-read, snapshots, no WebSockets).
-- Follow the scalability principles in `requirement.md` §20.3b: **append-only actions** (never update a shared counter per action), stateless functions, connection pooling, **idempotent action IDs**, rate limiting.
+- Day boundary is **America/Edmonton midnight**, computed **only on the server** (`common.calgary_day()` / `common.calgary_day_start()`). Alberta is UTC-6 year-round since 2026-11-01; never hardcode offsets, and never compute Calgary dates, seasons or time zones in the client. The server sends `calgary_day`, the next-midnight instant, the season and sunrise/sunset instants; the client only compares instants. A frontend test enforces this.
+- Follow the server-cost principles in `requirement.md` (static files via CDN, compute-on-read, snapshots, **no WebSockets in v1.0**).
+- Follow the game-logic principles in `requirement.md`: **append-only actions** (never update a shared counter per action), stateless functions, connection pooling, **idempotent action IDs**, rate limiting.
+- **Growth comes only from Talk.** Never give Materials for mini interactions (Hold the Wall, polls, NPC taps, hidden objects).
 
-### Rendering (react-three-fiber voxel island)
-- Stack: React + react-three-fiber + drei (see `requirement.md` §20.1). Use drei helpers before writing custom code (`OrthographicCamera`, `Instances`, `Html`, controls).
-- Keep rendering separate from game logic. Game objects are drawn through **asset keys** (`requirement.md` §20.4).
-- MVP maps asset keys to **code-built box model components**. Do not hardcode models or meshes inside game logic.
-- **Per-frame updates (movement, animation) go in `useFrame` with refs, never React state.** Avoid re-rendering the scene every frame.
+### Rendering (react-three-fiber low-poly map)
+- Stack: React + react-three-fiber + drei. Use drei helpers before writing custom code (`Instances`, `Html`, controls).
+- Visual reference: `docs/references/fort-era.html` (low-poly, flat-shaded, vertex colours, season and snow dials, fixed oblique perspective camera without rotation). If unsure about a visual choice, ask.
+- Keep rendering separate from game logic. Game objects are drawn through **asset keys**; an asset key maps to a Polyfork model, a custom landmark model, or a code-built model. Never hardcode models or meshes inside game logic.
+- **Polyfork:** free plan only. Never commit Polyfork `.mjs` sources or original mesh files (the Polyfork folder is git-ignored; only the fetch script is committed). Self-host compressed models by default. Set tone mapping and exposure once for the whole scene so Polyfork models and code-built shapes match (Polyfork models look about a third darker under ACES at exposure 1).
+- **Per-frame updates (NPCs, animation, effects) go in `useFrame` with refs, never React state.** Avoid re-rendering the scene every frame.
+- Rain, snow and water waves run in **GPU shaders**, not per-frame JavaScript loops over vertices or particles.
 - Game state lives in Zustand stores; subscribe with selectors so 3D components re-render only when their data changes.
-- Match the visual reference in `docs/references/` (pastel voxel floating island, isometric orthographic camera, soft light). If unsure about a visual choice, ask.
-- Follow the 3D performance principles (`requirement.md` §20.3a): InstancedMesh for repeated blocks, modest shadows, device pixel ratio ≤ 2, capped character counts. Mention phone performance in reports.
-- Speech bubbles and name labels are **HTML overlays** (drei `Html`), not 3D text.
-- The World Map is **one 3D diorama of the city** (`requirement.md` §9, v1.59): merged meshes for land and water, instanced trees and buildings, the island models only when zoomed in (light blocks when zoomed out). Never render 223 full islands at once; check phone fps.
-
-### Avatar & multiplayer
-- Avatar movement is expressed as **destination events** ("move to tile x,y") and computed on the client. Do not send per-frame positions to the server.
-- **No real-time multiplayer in the MVP.** Other residents appear asynchronously (near houses or replaying today's actions). Real-time presence is a later phase; keep the destination-event format so it can be broadcast later.
+- Three zoom levels (city / community / alley); NPCs and smoke animate only at alley zoom; cap animated NPCs (about 30 phone, 60 desktop).
+- Follow the 3D performance principles in `requirement.md`: InstancedMesh for repeated models, modest shadows, device pixel ratio ≤ 2. Mention phone performance in reports.
+- Name labels and speech bubbles are **HTML overlays** (drei `Html`), not 3D text, and never sit under the top card or the bottom navigation.
+- House positions are **deterministic from the resident ID** (same spot on every load and device); never use unseeded randomness for anything that must look the same next time.
+- NPCs are client-only: their behaviour is never sent to the server, and they never represent a real resident.
+- Calgary geography (community boundaries, rivers, CTrain, anchors, personas, real places) comes from the project's data folder; regenerate derived files with the committed scripts, never by hand.
 
 ### Scope
-- Stay inside the current MVP scope (`requirement.md` §22.1). If a feature belongs to a later phase, say so and ask before building it.
+- Build only features tagged **[v1.0]** in `requirement.md`, in the order of `PLAN.md`. If a feature is tagged **[Update]**, say so and ask before building it.
 
 ### Plan & modules
 - `PLAN.md` defines the build order. **Work on one module at a time** — the module marked 🟦 In progress.
@@ -100,8 +104,8 @@ These rules apply to every task in this repository. Read this file and `requirem
 | Work | Branch | Example |
 |---|---|---|
 | A `PLAN.md` module | `module/m<number>-<name>` | `module/m0-foundation` |
-| Bug in a ✅ Done module (🔁 Reopened) | `fix/m<number>-<topic>` | `fix/m3-energy-reset` |
-| Docs/rules change not tied to a module | `docs/<topic>` | `docs/moving-rules` |
+| Bug in a ✅ Done module (🔁 Reopened) | `fix/m<number>-<topic>` | `fix/m3-daily-cap-reset` |
+| Docs/rules change not tied to a module | `docs/<topic>` | `docs/v2-redesign` |
 
 - Requirement or plan changes made during a module go on that module's branch.
 - Push the branch to `origin` regularly (backup + CI runs on every push).
@@ -113,8 +117,8 @@ These rules apply to every task in this repository. Read this file and `requirem
 
 ### Modular code (modular monolith)
 Each `PLAN.md` module maps to a code module with clear boundaries, so a problem can be fixed in one place.
-- **Frontend (React):** one folder per module under `frontend/src/modules/<module-name>/` (e.g. `island-view`, `avatar`, `daily-actions`), containing its components, hooks, stores and tests. Each module exposes a small public API through its `index.ts`; other modules import **only** from that API, never from internal files.
-- **Backend (Supabase):** each module owns its database objects in **its own Postgres schema** (e.g. `gamecore`, `communitystate`, `residency`), which is **not exposed** by the API. The only callable surface is `public.<module>_<name>()` RPC functions, granted explicitly to `anon`/`authenticated` (`auto_expose_new_tables = false` in `supabase/config.toml`). No tables or views in `public`. Migrations are named with the module (e.g. `supabase/migrations/<timestamp>_gamecore_actions.sql`); Edge Functions live in `supabase/functions/<module>-<name>/`. Other modules call a module's **public functions (RPC)**, never its tables directly. These rules are enforced by `supabase/tests/database/common_health.test.sql` (add new module prefixes to its list).
+- **Frontend (React):** one folder per module under `frontend/src/modules/<module-name>/` (e.g. `feed`, `house`, `map`), containing its components, hooks, stores and tests. Each module exposes a small public API through its `index.ts`; other modules import **only** from that API, never from internal files.
+- **Backend (Supabase):** each module owns its database objects in **its own Postgres schema** (e.g. `talk`, `houses`, `communities`), which is **not exposed** by the API. The only callable surface is `public.<module>_<name>()` RPC functions, granted explicitly to `anon`/`authenticated` (`auto_expose_new_tables = false` in `supabase/config.toml`). No tables or views in `public`. Migrations are named with the module (e.g. `supabase/migrations/<timestamp>_talk_posts.sql`); Edge Functions live in `supabase/functions/<module>-<name>/`. Other modules call a module's **public functions (RPC)**, never its tables directly. These rules are enforced by `supabase/tests/database/common_health.test.sql` (add new module prefixes to its list).
 - **Shared code** lives in a minimal `common` module only (e.g. Calgary day-boundary utility, IDs, shared types). Do not put feature logic in `common`.
 - Keep modules **loosely coupled**: pass data through interfaces/DTOs or events; no circular dependencies.
 - **Each module has its own tests.** Changing one module must not require changing another module's internals.
@@ -144,7 +148,7 @@ Each module is usually worked on in a **new session** with no memory of earlier 
 7. Run the app and check the screen
 8. Report: what changed, what was tested, what was not tested, what you saw on screen, status (`Implemented` / `Verified` / `Ready for playtest`)
 9. Update `PLAN.md`: tick completed checklist items (`- [x]`), update the module status, and write the module's **Handoff** note (decisions not obvious from the code, deviations from the plan, known gaps / not tested, follow-ups for later modules, environment gotchas)
-10. Commit on the branch with a clear message, scoped by module (e.g. `feat(island-view): add vitality moods`, `fix(gamecore): energy reset at Calgary midnight`), and push the branch
+10. Commit on the branch with a clear message, scoped by module (e.g. `feat(feed): add Fort Commons tab`, `fix(talk): daily cap reset at Calgary midnight`), and push the branch
 11. Check it together with the user; when it works, CI is green and `PLAN.md` says ✅, merge to `main` with `--no-ff`, push, delete the branch
 12. If a mistake happened, add one line to the Mistake Log
 
@@ -152,37 +156,34 @@ Each module is usually worked on in a **new session** with no memory of earlier 
 
 ## 4. Mistake Log
 
-<!-- One line per mistake. Newest at the bottom. Format:
-- YYYY-MM-DD: <what went wrong> → <rule to follow from now on>
--->
+Lessons from the v1 project (generalised where the feature no longer exists) and from v2 onward.
 
 - 2026-11-17: requirement.md bumped without updating PLAN.md "Based on" → after every requirement version bump, update PLAN.md header in the same commit
 - 2026-11-18: wrote day-boundary test cases from memory assuming Alberta still had DST (it ended 2026-11-01) → derive time zone expectations from current tzdata/official sources, never from memory; keep time zone math on the server
-- 2026-11-18: gamecore DB tests silently depended on local seed data (dev user counted as a member) → DB tests start by clearing their module's tables inside the test transaction; run `supabase test db` both after `db reset` (with seed) and in CI (without)
-- 2026-11-19: screen-check scripts filtered out React "unmount a root" console errors, which hid labels that rendered empty → never filter console errors in screen checks; explain or fix every one
-- 2026-11-19: named a helper `buildMap.ts` next to `BuildMap.tsx`; macOS treats them as one file, so imports broke and Vite kept serving the stale module → never give files in one folder names that differ only in case; restart Vite after renames
-- 2026-11-20: ran a doc-editing script and `git commit` in one shell command on separate lines, so the commit ran even though the PLAN edit failed (requirement bumped without PLAN) → run doc edits and commits as separate steps and check the edit succeeded before committing; limit plan replacements to the part above the Change Log
-- 2026-11-20: ran a Playwright script from the repo folder, so its screenshot (`frontend/m7-phone.png`) landed in the repo and `git add -A` committed it → run screen-check scripts from the scratchpad folder and read `git status` for stray files before every commit
-- 2026-11-22: ranking DB test inserted next-day actions before same-day ones, but finished days are recorded once (ensure_days), so counts came out wrong → in DB tests insert actions day by day in date order, as real play does
-- 2026-11-22: the World Map's canvas draw loop read React state captured when its listeners were set up (stale statuses/selection) → loops and listeners set up once must read changing values through a ref
-- 2026-11-23: `git add <dir>` committed Python `__pycache__` files → check `git status` for generated files before committing a directory; bytecode is now in .gitignore
-- 2026-11-24: moved the island clouds and checked them only in still screenshots, so they ended up almost not moving → for anything animated, compare two screenshots a few seconds apart (or measure its speed) before calling it verified
-- 2026-11-24: started the walking-animation edits on `main` right after a merge (caught before committing) → create the module/fix branch before the first edit
-- 2026-11-24: a dev tab left open hot-loaded half-finished edits (a name used before it was declared), threw every frame and hung Vite → close the browser tab before multi-file edits and reopen it once the code type-checks
-- 2026-11-24: ran a throwaway vitest with `--root /`, which crawled the whole disk until it timed out → put throwaway tests inside `frontend/src`, run them normally and delete them right after
-- 2026-11-24: chased "missing tree crowns" on the mock island, which simply has no trees at its land stage → before debugging rendering, confirm the object is in the layout (count asset keys, or raise the land stage in Dev tools)
-- 2026-11-24: fixed escaped backticks in a new changelog entry with a file-wide `sed`, which also rewrote older entries (`\`` is the convention for nested code) → edit only the new entry; never run file-wide replacements on changelogs
-- 2026-11-24: `git add frontend` committed the user's untracked `frontend/public/sfx/` and a `grep -v sfx` on the status output hid it (caught before pushing) → add exact paths; never filter `git status` output right before a commit
-- 2026-11-25: tapping deer made no sound because the first deer is kind `buck` and the sound map only knew `deer`; the unit test used the ids I imagined → map per-kind behaviour with a `Record<Kind, …>` typed on the real union, and check ids from the running game (log them) before calling a tap feature verified
-- 2026-11-25: M20's snow-settling hook hid already-lying snow 10 s after opening (the 'just opened' flag expiring made it look like a late start); I had only checked the first seconds on screen → for anything time-based, look again after every timer in it has fired (here 10 s and 45 s), and put the state logic in a pure tested function
-- 2026-11-25: split `LowpolyAsset.tsx` into a new `lowpolyAsset.tsx` and then deleted the old file, which on macOS deleted the new one too (the foundation commit went out without it) → when splitting a file, give the new files names that differ from the old one by more than case, and run `git status` to confirm every new file exists before committing
-- 2026-11-26: bundled two real landmarks (observation tower, crescent tower) and generic towers into one DNC model → one landmark model = one real building; a community's other landmarks are separate entries (`order` 2, 3), surrounding streets/shops are only the lot's dressing
-- 2026-11-26: replied to the user in English several times (the last time in a long step report) although they asked for Korean → every message to the user is in Korean (§2 Language); check the language before sending, especially after long English tool work
-- 2026-11-26: edited source files while the `?pictures` print run was going, so Vite hot-reloaded the page and the run stopped after 20 islands → do not edit files in the Vite graph during a long in-browser run; check its output count before moving on
-- 2026-11-27: the today's-question card remembered "closed today" per device even after answering, so the next player on that browser never got the card → per-device conveniences store only what the player still needs (here: closed without answering); screen-check with two users in one browser
-- 2026-11-27: the profile sheet grew with the look picker and its top went off a phone screen (no max height) → every dialog with a form gets a max height and its own scroll; check its top and bottom at phone height
-- 2026-11-27: opened the "Change my community" map from the profile sheet, but the map (z-40) sat under the sheet (z-50) and could not be used (caught in the screen check) → a full-screen view opened from a sheet or dialog must sit above it; tap through it in the screen check
-- 2026-12-01: writing requirement v1.55 I put the Neighbourhood park after the Community Hall with neighbour conditions, although we had agreed the Hall comes last, and did not say so → when writing agreed decisions into requirement.md, re-read the agreed list and point out every place where the text differs from it
-- 2026-12-01: local Auth had email confirmations off, so linking an email accepted any typed address at once (caught in the end-to-end check) → test sign-in and linking flows end to end against the local mail server, and keep local Auth settings the same as production for anything that verifies identity
-- 2026-12-02: ran Prettier with its defaults on App.tsx, which this repo does not use, and it rewrote the whole file in another style (caught before committing) → never run a formatter the project has not configured; check `git diff --stat` after any tool that writes files
-- 2026-12-03: M29 removed the visitor help limit from the server's admin dashboard but not from the frontend's response check, so the operator screen stopped loading and nobody noticed for a day → when a server response loses a field, search the frontend for its parser and screen-check every screen that reads it
+- 2026-11-18: DB tests silently depended on local seed data → DB tests start by clearing their module's tables inside the test transaction; run `supabase test db` both after `db reset` (with seed) and in CI (without)
+- 2026-11-19: screen-check scripts filtered out React console errors, which hid labels that rendered empty → never filter console errors in screen checks; explain or fix every one
+- 2026-11-19: named a helper `buildMap.ts` next to `BuildMap.tsx`; macOS treats them as one file, so imports broke and Vite served the stale module → never give files in one folder names that differ only in case (also when splitting or renaming a file); restart Vite after renames and run `git status` to confirm every new file exists before committing
+- 2026-11-20: ran a doc-editing script and `git commit` in one shell command, so the commit ran even though the edit failed → run doc edits and commits as separate steps and check the edit succeeded before committing; limit plan replacements to the part above the Change Log
+- 2026-11-20: a Playwright screenshot landed in the repo and `git add -A` committed it → run screen-check scripts from the scratchpad folder (or the git-ignored `.playwright-mcp/`) and read `git status` for stray files before every commit
+- 2026-11-22: a DB test inserted next-day actions before same-day ones, but finished days are recorded once, so counts came out wrong → in DB tests insert actions day by day in date order, as real play does
+- 2026-11-22: a canvas draw loop read React state captured when its listeners were set up (stale values) → loops and listeners set up once must read changing values through a ref
+- 2026-11-23: `git add <dir>` committed Python `__pycache__` files → check `git status` for generated files before committing a directory; bytecode is in .gitignore
+- 2026-11-24: moved clouds and checked them only in still screenshots, so they ended up almost not moving → for anything animated, compare two screenshots a few seconds apart (or measure its speed) before calling it verified
+- 2026-11-24: started edits on `main` right after a merge (caught before committing) → create the module/fix branch before the first edit
+- 2026-11-24: a dev tab left open hot-loaded half-finished edits, threw every frame and hung Vite → close the browser tab before multi-file edits and reopen it once the code type-checks; never edit files in the Vite graph during a long in-browser run
+- 2026-11-24: ran a throwaway vitest with `--root /`, which crawled the whole disk → put throwaway tests inside `frontend/src`, run them normally and delete them right after
+- 2026-11-24: chased "missing" objects in a scene whose data simply did not contain them → before debugging rendering, confirm the object is in the data/layout (count asset keys, log the input)
+- 2026-11-24: fixed one changelog entry with a file-wide `sed`, which also rewrote older entries → edit only the new entry; never run file-wide replacements on changelogs
+- 2026-11-24: `git add frontend` committed the user's untracked files and a `grep -v` on the status output hid it → add exact paths; never filter `git status` output right before a commit
+- 2026-11-25: a tap feature used ids I imagined (the real kind was `buck`, not `deer`) → map per-kind behaviour with a `Record<Kind, …>` typed on the real union, and check ids from the running app (log them) before calling a feature verified
+- 2026-11-25: a time-based effect broke after a timer expired, and I had only checked the first seconds → for anything time-based, look again after every timer in it has fired, and put the state logic in a pure tested function
+- 2026-11-26: bundled several real landmarks into one model → one landmark model = one real building; surroundings are only dressing
+- 2026-11-26: replied to the user in English several times although they asked for Korean → every message to the user is in Korean (§2 Language); check the language before sending, especially after long English tool work
+- 2026-11-27: a per-device "closed today" flag hid a card from the next player on that browser → per-device conveniences store only what the player still needs; screen-check with two users in one browser
+- 2026-11-27: a sheet grew and its top went off a phone screen → every dialog with a form gets a max height and its own scroll; check its top and bottom at phone height
+- 2026-11-27: a full-screen view opened from a sheet sat under the sheet (z-index) → a full-screen view opened from a sheet or dialog must sit above it; tap through it in the screen check
+- 2026-12-01: wrote agreed decisions into requirement.md with one item in a different order than agreed, without saying so → when writing agreed decisions, re-read the agreed list and point out every place where the text differs from it
+- 2026-12-01: local Auth had email confirmations off, so linking accepted any typed address → test sign-in and linking flows end to end against the local mail server, and keep local Auth settings the same as production for anything that verifies identity
+- 2026-12-02: ran Prettier with defaults, which this repo does not use, and it rewrote a whole file → never run a formatter the project has not configured; check `git diff --stat` after any tool that writes files
+- 2026-12-03: a server response lost a field but the frontend parser still required it, so an operator screen stopped loading → when a server response loses a field, search the frontend for its parser and screen-check every screen that reads it
+- 2026-12-09: used `hashFiles()` in a job-level `if` in the CI workflow, which GitHub rejects, so the run failed as a workflow file error → `hashFiles` works only in step-level `if`; after any workflow edit, watch the first run until it finishes

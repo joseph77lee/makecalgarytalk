@@ -12,6 +12,14 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-09 — v2.0
+**Changed:** Full redesign. The site is now a Calgary community (feeds, daily question, guestbooks, safe neighbour marketplace) visualised as a shared low-poly city map that grows through historical eras (Prologue, Fort Era, Railway & Town, …). Voxel floating islands, energy, Vitality, streaks, avatar and the v1 build map are removed. New: Talk-only Materials economy, house levels 1–8, community stages (flag → alley → independent village) in a settlement around the fort, NPCs, real weather (ECCC), Hold the Wall, marketplace and verification behind an operator switch (default at 50 residents), Stripe support and supporter packs. Every feature is tagged [v1.0] (launch version) or [Update]; v1.0 is built in 4 stages and opened to the public once. Engineering, privacy and cost principles from v1 are kept (server validation, append-only, idempotent action IDs, Calgary midnight on the server, day-level public data) and extended (IP hash kept 30 days, 18+ for marketplace and payments, server-sent season and sunrise/sunset).
+
+**Why:** Operator re-plan (2026-12-08/09) after studying another community game site: the core purpose is gathering Calgary residents around local information, then a verified-resident marketplace, then local businesses; the game layer is the hook. Reviewed in two rounds (requirement draft, then the `docs/references/fort-era.html` prototype) and decided by the operator on 2026-12-09.
+
+**Previous (verbatim):** the whole v1.65 document is kept unchanged in [`requirement-v1.65.md`](requirement-v1.65.md) (also at git tag `v1-final`).
+
+
 ### 2026-12-07 — v1.65
 **Changed:** 9 the World Map's enlarged place from level 3 is each community's most distinctive one (its landmark, else its rarest place, different from its neighbours'); up to three real places stand small at their positions from level 2; downtown fills its land as a skyline and communities near downtown mix in apartment blocks.
 

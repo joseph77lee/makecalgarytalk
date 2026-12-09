@@ -12,6 +12,40 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-09 — v3.1
+**Changed:** The v2 plan: launch version v1.0 split into 16 modules over 4 stages (stage 1 M0–M4 feed, houses, daily question, fort map; stage 2 M5–M7 relationships, community stages, construction and votes; stage 3 M8–M9 weather and NPCs; stage 4 M10–M15 railway era, marketplace, operations, sharing, payments and legal, launch). Operator playtest after each stage; public opening only after M15. Current module M0.
+
+**Why:** Operator approved the module breakdown on 2026-12-09.
+
+**Previous (verbatim, the whole v3.0 file):**
+
+    # Development Plan — MakeCalgaryTalk
+
+    | Item | Value |
+    |---|---|
+    | Plan version | v3.0 |
+    | First written | 2026-11-16 |
+    | Last updated | 2026-12-09 |
+    | Based on | `requirement.md` v2.0 |
+    | Current module | — (v2 plan being written) |
+
+    The v1 plan (M0–M35) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`.
+
+    The v2 plan splits launch version v1.0 into the 4 development stages of `requirement.md` §21.2. It is written next and needs the operator's approval before any module starts.
+
+    ## Change Log
+
+    The full change history is in **[`changelog/plan.md`](changelog/plan.md)**, newest first.
+
+
+### 2026-12-09 — v3.0
+**Changed:** The v1 plan (M0–M35, voxel islands) is closed and archived; PLAN.md is reset to a short header based on `requirement.md` v2.0 while the v2 plan (4 development stages of launch version v1.0) is written. M16 Deploy & Playtest was paused and is not continued.
+
+**Why:** Requirement v2.0 redesign (2026-12-09); the v1 code is archived at git tag `v1-final` and a copy outside the repo, and v2 starts from a fresh codebase.
+
+**Previous (verbatim):** the whole v2.33 plan is kept unchanged in [`plan-v2.33.md`](plan-v2.33.md) (the paused M16 branch state, v2.34, is at git tag `v1-final`).
+
+
 ### 2026-12-07 — v2.33
 **Changed:** M33 🔁 → ✅ (operator played the map variety on the phone); new module **M35 Community Landmarks (ongoing)** ⬜ after launch (table row, order line, section); current module M16.
 
