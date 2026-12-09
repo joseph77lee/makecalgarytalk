@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.3 |
+| Plan version | v3.4 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
-| Based on | `requirement.md` v2.0 |
-| Current module | M1 Talk & Materials (🟨 ready for playtest) |
+| Based on | `requirement.md` v2.1 |
+| Current module | M1 Talk & Materials (🟦 reworked for requirement v2.1: one stream, buildings as windows) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -48,7 +48,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | Stage | # | Module | Area | Depends on | Status |
 |---|---|---|---|---|---|
 | 1 | M0 | Foundation | FE + BE | — | ✅ |
-| 1 | M1 | Talk & Materials | BE + FE | M0 | 🟨 |
+| 1 | M1 | Talk & Materials | BE + FE | M0 | 🟦 |
 | 1 | M2 | Houses | BE + FE | M1 | ⬜ |
 | 1 | M3 | Daily Question | BE + FE | M1, M2 | ⬜ |
 | 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | ⬜ |
@@ -103,27 +103,31 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** **Google sign-in** (no OAuth client configured locally; the button shows only with `VITE_GOOGLE_SIGNIN=true` — rename the old `VITE_GOOGLE_LINKING` key in `frontend/.env.local`), `npm run dev:phone` on a real phone, Calgary-midnight refresh in a live browser (logic unit-tested only).
 - **Follow-ups:** M1 adds the Playwright e2e suite (first real user flow) and CI for it; Google OAuth client setup belongs to M15 (production) or earlier if the operator wants to test it.
 
-### M1 — Talk & Materials 🟨
+### M1 — Talk & Materials 🟦
 **Goal:** residents can post, react and comment; every rewarded action lands in an append-only Materials ledger with server-enforced caps.
 
 **Scope**
 - [x] Schemas `talk` (posts, comments, reactions, reports) and `materials` (append-only ledger); idempotent client action IDs on every write
-- [x] Post types: news, question, event; market refused until M11 ("the market opens when the railway arrives"); destinations: community board (my community) and Calgary Square
-- [x] Feeds: Fort Commons, Calgary Square, My community, Neighbouring communities (neighbours computed with PostGIS from the community boundaries)
-- [x] Calgary Square posting: house Lv3 (30 Materials, read from the ledger) or verified (stub until M11), 1 post per Calgary day
-- [x] Helpful reaction, comments, reports; auto-promotion of community posts at 5 Helpful to Calgary Square ("News from <community>")
+- [x] Market posts refused until M11 ("the market opens when the railway arrives")
+- [ ] Categories General (default) / Question / Event (requirement v2.1 §7.2); one stream, no destination choice; optional group on each post for the [Update] group buildings
+- [x] ~~Feeds: Fort Commons, Calgary Square, My community, Neighbouring communities~~ (built, then replaced in v2.1; neighbours are still computed with PostGIS for later use)
+- [ ] Fort Calgary board: every post, category chips and scope chips (All Calgary / My community), Popular posts (5+ Helpful) first; hall windows by community (server ready; halls appear in M6); notice board (server function now, posting screen in M12)
+- [ ] No house-level limit for city-wide posts (v2.1 removes the Lv3 / one-post-a-day rule)
+- [x] Helpful reaction, comments, reports
+- [ ] Popular at 5 Helpful (replaces the promotion to Calgary Square)
 - [x] Materials §11 rows owned by M1 (post, event post, Helpful received and given, comment), daily caps reset at Calgary midnight
 - [x] Anti-abuse: < 20 characters earns nothing; own posts cannot be marked Helpful; same IP-hash reactions don't count; accounts < 24 h don't count; giving counted once per author per day; removal revokes Materials
 - [x] IP stored as salted hash with a daily 30-day purge (pg_cron)
 - [x] Moderation base: auto-hide at 3 reports from qualified residents (Lv3+ and 7+ days, or verified)
 - [x] Day-level public times only ("Today", "Yesterday", date)
-- [x] Write button flow: type → destination (my community or Calgary Square)
+- [ ] Write sheet (v2.1 §7.4): the top line says who reads it, category chips, the board opens with the new post highlighted
+- [ ] App shell (v2.1 §7.1): no Square tab; Map tab shows the places list until the real map arrives in M4; Market tab hidden; Home opens my account and Materials (my house comes in M2); boards open as sheets
 - [x] Per-user rate limits in server logic (posts 20, comments 100, Helpful 200, reports 20 per day)
 - [x] Playwright end-to-end suite in the repo (phone viewport) covering sign-in → post → react, run in CI (moved from M0)
 - [x] Choose community (moved from M2): picker with search, 90-day change rule
 
-**Out of scope:** houses, map, daily question, notifications.
-**Done when:** two users can post, react and comment across feeds; tests prove every cap and anti-abuse rule at the boundaries (Calgary midnight, 20 characters, 24 h, once per author, duplicate action IDs).
+**Out of scope:** houses, map, daily question, notifications, group buildings ([Update]).
+**Done when:** two users can post, react and comment on the Fort Calgary board (opened from the places list) with categories and scope chips; tests prove every cap and anti-abuse rule at the boundaries (Calgary midnight, 20 characters, 24 h, once per author, duplicate action IDs).
 
 **Handoff**
 - **Backend modules:** `communities` (223 communities with boundaries from `data/calgary`, generated by `data/calgary/source/build_communities_sql.py`; neighbours = boundaries within 60 m, or within 500 m for a community cut off by a highway — Osprey Hill; `independent_since` column for M6), `accounts` (community + 90-day rule, internal lookups), `materials` (append-only `entries`; grants unique per user/reason/ref, revocations are negative rows; caps count grants so revoking never frees room; each entry keeps the earner's community), `talk` (posts, comments, reactions, reports, `given_log`), `common.request_ip_hash()` (salted SHA-256; salt generated in the DB).
@@ -171,15 +175,16 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 **Scope**
 - [ ] Port the prototype to react-three-fiber (§19.7): terrain with Bow/Elbow from `data/calgary` map data, fort, tents, cabins, trees, horses, smoke, flag, labels as HTML overlays
 - [ ] Prologue (Mohkinstsis) intro and community choice entry point; Fort Era scene
-- [ ] First screen: top-third map banner with merged era-progress + crier card, feed below (§7.1); full map on tap
+- [ ] First screen: the map with one compact top card (era progress, crier question, ticker) (§7.1)
 - [ ] Fixed oblique camera, pan/zoom with clamps, closer default zoom; labels never under the top card or nav
 - [ ] Settlement around the fort: community areas on the side of their real direction; houses from M2 placed deterministically with their level and era style
-- [ ] Taps: house → bottom sheet (owner, level, recent Talk); fort notice board → Fort Commons
+- [ ] Taps: house → bottom sheet (owner, level, recent Talk); Fort Calgary → its board; notice board → notices (requirement v2.1 §7.3)
+- [ ] New-post badges and latest-post speech bubbles on buildings; Map tab marks the main places and flies there; Home flies to my house; after posting the map flies to the board; links open the map at the post's place with the post open
 - [ ] Era progress bar from server data (total residents, 50 for the Railway Era); next era silhouette
 - [ ] Polyfork pipeline: `npm run fetch-models` (free-plan kits, compress, self-host, git-ignored folder); tone mapping/exposure tuned so Polyfork and code-built shapes match
 - [ ] Custom fort landmark model
 - [ ] Season from the server (M0) for the palette; weather fixed to clear until M8
-- [ ] Market tab locked teaser
+- [ ] Market lot silhouette with teaser on the map (Market tab stays hidden)
 - [ ] Phone performance baseline (fps and draw calls) recorded
 
 **Out of scope:** weather sync and shaders (M8), NPCs and zoom levels (M9), independence (M6).
@@ -210,8 +215,8 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [ ] Stages: flag (1), alley (5 active), independent village (25 active incl. 5 verified once verification is open), growing village (60), town (150, slots only)
 - [ ] Alley look in the settlement; independence move to the community's real direction and rough distance on the city map (`data/calgary` anchors and boundaries); houses keep relative spots
 - [ ] Union villages for small neighbouring communities, with exit at own threshold
-- [ ] Default feed by stage (§7.3) and per-community daily question switch (M3)
-- [ ] "<community> independence: N to go" in the feed header
+- [ ] Small hall appears automatically at the alley stage as a window onto the community's posts; it becomes the village hall at independence; per-community daily question switch (M3) (requirement v2.1 §7.3, §7.6)
+- [ ] "<community> independence: N to go" in the hall (or next to the tag in Fort Calgary)
 - [ ] City zoom showing independent villages and community names/flags
 
 **Out of scope:** building votes and construction (M7).
@@ -288,7 +293,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 **Goal:** safe trades between verified neighbours.
 
 **Scope**
-- [ ] Operator switch (default on at 50 residents, earlier by operator); Market tab teaser when off
+- [ ] Operator switch (default on at 50 residents, earlier by operator); the market building and the Market tab appear when it opens
 - [ ] Location verification: 3 different Calgary days within 7 days inside the community; PostGIS point-in-polygon; coordinates discarded, community ID and day stored
 - [ ] 18+ self-declaration (time and wording version) for the marketplace
 - [ ] Listings: sell (verified only), free/giveaway, swap, looking for; scope my + neighbouring communities, widen to Calgary
@@ -307,7 +312,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [ ] Admin screen (operators only): reports queue, restore/remove, warn/suspend/ban
 - [ ] Marketplace switch control
 - [ ] Daily question scheduling (bulk import of reviewed drafts)
-- [ ] "Calgary Today" posts by the Town Crier account
+- [ ] "Calgary Today" posts by the Town Crier account; notices on the notice board
 - [ ] Building catalogue management
 - [ ] Metrics dashboard (§20.3), day-level own analytics events
 - [ ] Email notifications: new guestbook entry, trade reminders (day before, 1 hour before); per-type toggles; max 3 per day; transactional email service
@@ -357,7 +362,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 ## After launch — updates (not planned yet)
 
-Era 3+ models and features (role elections, events calendar, league, help board), local business buildings, sponsors, market boost, custom houses, era-limited and festival skins, paid gifts, photoreal cinematic layer, web push, weekly digest email, AI moderation, weekday fixed content, era slider and onboarding journey, private messages. Each needs the operator's go-ahead and a plan change.
+Era 3+ models and features (role elections, events calendar, league, help board), group buildings (requirement v2.1 §7.5), local business buildings, sponsors, market boost, custom houses, era-limited and festival skins, paid gifts, photoreal cinematic layer, web push, weekly digest email, AI moderation, weekday fixed content, era slider and onboarding journey, private messages. Each needs the operator's go-ahead and a plan change.
 
 ---
 

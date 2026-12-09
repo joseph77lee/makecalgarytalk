@@ -12,6 +12,34 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-09 — v3.4
+**Changed:** Based on requirement v2.1 (one stream of posts, buildings as windows). M1 goes back to 🟦: categories (General / Question / Event), the Fort Calgary board with category and scope chips and Popular posts instead of four feeds and Calgary Square, no house-level limit for city-wide posts, a write sheet without a place choice, an app shell without the Square tab; M4 links buildings to boards; M6 adds the small hall; M11 shows the market building and tab when the market opens; M12 posts notices; group buildings join the after-launch list.
+
+**Why:** Requirement v2.1 (operator review of the M1 screens, 2026-12-09).
+
+**Previous (verbatim):**
+- `| Plan version | v3.3 |`
+- `| Based on | `requirement.md` v2.0 |`
+- `| Current module | M1 Talk & Materials (🟨 ready for playtest) |`
+- `| 1 | M1 | Talk & Materials | BE + FE | M0 | 🟨 |`
+- `### M1 — Talk & Materials 🟨`
+- `- [x] Post types: news, question, event; market refused until M11 ("the market opens when the railway arrives"); destinations: community board (my community) and Calgary Square`
+- `- [x] Feeds: Fort Commons, Calgary Square, My community, Neighbouring communities (neighbours computed with PostGIS from the community boundaries)`
+- `- [x] Calgary Square posting: house Lv3 (30 Materials, read from the ledger) or verified (stub until M11), 1 post per Calgary day`
+- `- [x] Helpful reaction, comments, reports; auto-promotion of community posts at 5 Helpful to Calgary Square ("News from <community>")`
+- `- [x] Write button flow: type → destination (my community or Calgary Square)`
+- `**Out of scope:** houses, map, daily question, notifications.
+**Done when:** two users can post, react and comment across feeds;`
+- `- [ ] Taps: house → bottom sheet (owner, level, recent Talk); fort notice board → Fort Commons`
+- `- [ ] First screen: top-third map banner with merged era-progress + crier card, feed below (§7.1); full map on tap`
+- `- [ ] Market tab locked teaser`
+- `- [ ] Default feed by stage (§7.3) and per-community daily question switch (M3)`
+- `- [ ] "<community> independence: N to go" in the feed header`
+- `- [ ] Operator switch (default on at 50 residents, earlier by operator); Market tab teaser when off`
+- `- [ ] "Calgary Today" posts by the Town Crier account`
+- `Era 3+ models and features (role elections, events calendar, league, help board), local business buildings,`
+
+
 ### 2026-12-09 — v3.3
 **Changed:** M1 Talk & Materials 🟨 (checklist, handoff); choosing a community (with the 90-day rule) moved from M2 to M1.
 
