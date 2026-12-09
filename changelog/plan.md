@@ -12,6 +12,14 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-09 — v3.0
+**Changed:** The v1 plan (M0–M35, voxel islands) is closed and archived; PLAN.md is reset to a short header based on `requirement.md` v2.0 while the v2 plan (4 development stages of launch version v1.0) is written. M16 Deploy & Playtest was paused and is not continued.
+
+**Why:** Requirement v2.0 redesign (2026-12-09); the v1 code is archived at git tag `v1-final` and a copy outside the repo, and v2 starts from a fresh codebase.
+
+**Previous (verbatim):** the whole v2.33 plan is kept unchanged in [`plan-v2.33.md`](plan-v2.33.md) (the paused M16 branch state, v2.34, is at git tag `v1-final`).
+
+
 ### 2026-12-07 — v2.33
 **Changed:** M33 🔁 → ✅ (operator played the map variety on the phone); new module **M35 Community Landmarks (ongoing)** ⬜ after launch (table row, order line, section); current module M16.
 
