@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.1 |
+| Plan version | v3.2 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.0 |
-| Current module | M0 Foundation (⬜ next) |
+| Current module | M1 Talk & Materials (⬜ next; M0 ✅) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -47,7 +47,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 
 | Stage | # | Module | Area | Depends on | Status |
 |---|---|---|---|---|---|
-| 1 | M0 | Foundation | FE + BE | — | ⬜ |
+| 1 | M0 | Foundation | FE + BE | — | ✅ |
 | 1 | M1 | Talk & Materials | BE + FE | M0 | ⬜ |
 | 1 | M2 | Houses | BE + FE | M1 | ⬜ |
 | 1 | M3 | Daily Question | BE + FE | M1, M2 | ⬜ |
@@ -74,23 +74,34 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 ## Module details
 
-### M0 — Foundation ⬜
+### M0 — Foundation ✅
 **Goal:** a fresh, tested skeleton that every later module plugs into.
 
 **Scope**
-- [ ] Frontend scaffold in `frontend/`: React + Vite + TypeScript + Tailwind, react-three-fiber + drei on the project's three.js version, Zustand; ESLint, Vitest, Playwright (phone viewport); `npm run dev`, `dev:phone`, `lint`, `typecheck`, `test`, `build`
-- [ ] Module folder convention `frontend/src/modules/<module>/` with `index.ts` public APIs; `common` module (Supabase client, env, shared types)
-- [ ] Server time RPC `public.common_now()` (or equivalent) returning `calgary_day`, next Calgary midnight instant, season, today's sunrise and sunset instants (§15.1); built on the kept `common.calgary_day()`
-- [ ] Frontend guard test: no Calgary time zone or date math in the client (no `America/Edmonton`, no fixed offsets, no `getMonth()` for seasons)
-- [ ] Accounts: email-link sign-in and Google via Supabase Auth; local Auth settings match production (email confirmation on); sign out; account row with display name and community (choice UI comes in M2)
-- [ ] App shell: bottom navigation (Square, Map, Write, Market, Home) with placeholder screens; dark/light tokens; safe-area handling
-- [ ] CI frontend job runs again (lint, typecheck, test, build)
-- [ ] Turnstile on sign-up; edge rate limiting noted for deployment (M15)
+- [x] Frontend scaffold in `frontend/`: React + Vite + TypeScript + Tailwind, react-three-fiber + drei on the project's three.js version, Zustand; oxlint, Vitest; `npm run dev`, `dev:phone`, `lint`, `typecheck`, `test`, `build`
+- [ ] Playwright end-to-end suite in the repo (deferred to M1, see Handoff; screen checks done with Playwright MCP)
+- [x] Module folder convention `frontend/src/modules/<module>/` with `index.ts` public APIs; `common` module (Supabase client, env, shared types)
+- [x] Server time RPC `public.common_server_time()` returning `now`, `calgary_day`, next Calgary midnight, season, sunrise and sunset (§15.1); built on the kept `common.calgary_day()`
+- [x] Frontend guard test: no Calgary time zone or date math in the client (no `America/Edmonton`, no fixed offsets, no `getMonth()`-style date reads, no locale date formatting)
+- [x] Accounts: email-link sign-in (Turnstile) and Google button via Supabase Auth; local Auth settings match production (email confirmation on); sign out; profile row with display name (community choice UI comes in M2)
+- [x] App shell: bottom navigation (Square, Map, Write, Market, Home) with placeholder screens; dark/light tokens; safe-area handling
+- [x] CI frontend job runs again (lint, typecheck, test, build)
+- [x] Turnstile on sign-up; edge rate limiting noted for deployment (M15)
 
 **Out of scope:** any game rule, feed or map content.
 **Done when:** a user can sign in with an email link (via the local mail server) and with Google on a phone viewport, sees the empty app shell, and the server time values show in a dev panel; CI green.
+- [x] operator has played it (2026-12-09; Google sign-in left untested, no OAuth client yet)
 
-**Handoff:** _(written when the module reaches 🟨)_
+**Handoff**
+- **Backend:** `common.season(day)` (meteorological seasons) and `common.sun_times(day)` (sunrise equation at Calgary centre 51.0447 N, 114.0719 W; within 40 s of sunrise-sunset.org for June/December 2026) feed `public.common_server_time()`. New module schema `accounts` (`accounts.profiles`: display name only) with RPCs `accounts_me()` (creates the row on first call) and `accounts_set_display_name()`; name rules 2–24 chars, letters/digits/space and `. _ ' -`, mirrored in `frontend/src/modules/accounts/displayName.ts`.
+- **Anonymous sign-in is off** (`enable_anonymous_sign_ins = false`): browsing needs no account, writing needs email link or Google (requirement §6.1). The v1 email-confirmation setting stays on.
+- **Frontend:** modules `common` (env, Supabase client, `serverTime` parser, `useServerTime` store with clock offset, `useServerTimeRefresh` reloads just after Calgary midnight, `dayPhase()` for day/sunset/night) and `accounts` (store driven by `onAuthStateChange`, `AccountPanel`, Turnstile, `?devuser=1|2` dev sign-in). App shell in `src/app/`. Design tokens from `fort-era.html` in `src/index.css` (Outfit font, serge red accent, light/dark).
+- **Look and feel** follows `docs/references/fort-era.html`: frosted `panel` utility, prototype colours (media-query light/dark instead of `light-dark()` for older iPhones), 15px Outfit, top stack left-aligned max 440px with brand + era chip (fixed text "Ch. 1 · Fort Era 1875" until M4 reads the era), crier-style cards, tilt-shift blur bands, bottom nav max 560px.
+- **Dev panel** (`Dev` chip above the nav, right) exists only in development; checked absent from the production bundle.
+- **Fixes during M0:** Turnstile widget now removed through `turnstile.remove()` (no console warning); the empty `#` left after an email link is cleaned; dev sign-in signs out locally (a global sign-out returned 403).
+- **Tested:** 73 pgTAP tests (season boundaries incl. leap day, sunrise/sunset vs table, RPC consistency, name rules, auth checks, no direct table access, guardrails) after `db reset`; 73 Vitest tests (server time parser, clock offset, day-phase boundaries, name/email checks, architecture rules). Screen-checked at 390×844 (light and dark) and 1440×900: email link end to end through Mailpit for two new users, name validation, reload keeps the session, sign out, Write tab asks to sign in, dev users; no console errors or warnings left.
+- **Not tested:** **Google sign-in** (no OAuth client configured locally; the button shows only with `VITE_GOOGLE_SIGNIN=true` — rename the old `VITE_GOOGLE_LINKING` key in `frontend/.env.local`), `npm run dev:phone` on a real phone, Calgary-midnight refresh in a live browser (logic unit-tested only).
+- **Follow-ups:** M1 adds the Playwright e2e suite (first real user flow) and CI for it; Google OAuth client setup belongs to M15 (production) or earlier if the operator wants to test it.
 
 ### M1 — Talk & Materials ⬜
 **Goal:** residents can post, react and comment; every rewarded action lands in an append-only Materials ledger with server-enforced caps.
@@ -108,6 +119,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [ ] Day-level public times only ("Today", "Yesterday", date)
 - [ ] Write button flow: type → destination (default my community / Fort Commons)
 - [ ] Per-user rate limits in server logic
+- [ ] Playwright end-to-end suite in the repo (phone viewport) covering sign-in → post → react, run in CI (moved from M0)
 
 **Out of scope:** houses, map, daily question, notifications.
 **Done when:** two users can post, react and comment across feeds; tests prove every cap and anti-abuse rule at the boundaries (Calgary midnight, 20 characters, 24 h, once per author, duplicate action IDs).
