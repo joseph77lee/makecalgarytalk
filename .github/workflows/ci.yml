@@ -12,6 +12,8 @@ jobs:
   frontend:
     name: Frontend (lint, typecheck, test, build)
     runs-on: ubuntu-latest
+    # Skipped until the v2 frontend is scaffolded (first v2 module).
+    if: hashFiles('frontend/package.json') != ''
     defaults:
       run:
         working-directory: frontend
