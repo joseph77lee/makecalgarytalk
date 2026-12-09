@@ -30,6 +30,7 @@ docs/references/landmarks/
 docs/references/satellite/
 docs/references/persona_buildings_extra/
 docs/references/symbolic_buildings/
+docs/references/ctrain/
 
 # Overpass answers cached by data/calgary/source/build_anchors.py (large, rebuilt on demand)
 data/calgary/source/.overpass_cache.json

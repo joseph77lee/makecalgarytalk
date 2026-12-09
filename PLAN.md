@@ -2,15 +2,342 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.0 |
+| Plan version | v3.1 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.0 |
-| Current module | — (v2 plan being written) |
+| Current module | M0 Foundation (⬜ next) |
 
-The v1 plan (M0–M35) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`.
+The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
-The v2 plan splits launch version v1.0 into the 4 development stages of `requirement.md` §21.2. It is written next and needs the operator's approval before any module starts.
+---
+
+## 📌 How this plan works
+
+1. `requirement.md` defines **what** to build; this plan defines **in what order and in what pieces**. If they conflict, `requirement.md` wins — update one of them.
+2. Only **[v1.0]** features are planned here. **[Update]** features are listed at the end and are not started without the operator's go-ahead.
+3. v1.0 is built in **4 stages**. The operator playtests at the end of each stage. The site opens to the public **only after stage 4** (M15).
+4. **One module at a time.** Only one module is 🟦 In progress. A module is finished (✅) before the next one starts.
+5. Each module has a goal, scope, out-of-scope, dependencies, a checklist, and a **Definition of Done**. Tick each checkbox (`- [x]`) when that item is implemented and verified.
+6. A module is ✅ **Done only after the operator has played it and confirmed** (`CLAUDE.md` Rule 4).
+7. If something breaks later, **reopen only the module that owns it** (🔁) and log it.
+8. Before changing this plan, add an entry at the top of [`changelog/plan.md`](changelog/plan.md) (date, version, Changed, Why, Previous text verbatim), then edit the body.
+9. **No time estimates.**
+10. **One branch per module** (`module/m<number>-<name>`), merged to `main` (`--no-ff`) only after ✅, green CI, and this file already showing ✅ on the branch. Reopened modules use `fix/m<number>-<topic>`.
+11. **Each module ends with a Handoff note** in its section before it goes to 🟨: decisions not obvious from the code, deviations from the plan, known gaps / not tested, follow-ups for later modules, environment gotchas.
+
+### Status legend
+| Mark | Meaning |
+|---|---|
+| ⬜ | Not started |
+| 🟦 | In progress |
+| 🟨 | Ready for playtest |
+| ✅ | Done (operator confirmed) |
+| 🔁 | Reopened |
+
+### Every module's Definition of Done (in addition to its own)
+- Server rules validated on the server with pgTAP tests, including edge cases (`CLAUDE.md` Rule 3); frontend unit tests for its logic.
+- New backend schema added to the module-prefix list in `common_health.test.sql`; RLS on every table; only `public.<module>_*` RPCs exposed.
+- Screen checked on desktop and a phone-sized viewport (and two users in one browser where relationships are involved); no unexplained console errors.
+- Report lists what was tested and what was not; Handoff note written; this file updated.
+
+---
+
+## Module overview (launch version v1.0)
+
+| Stage | # | Module | Area | Depends on | Status |
+|---|---|---|---|---|---|
+| 1 | M0 | Foundation | FE + BE | — | ⬜ |
+| 1 | M1 | Talk & Materials | BE + FE | M0 | ⬜ |
+| 1 | M2 | Houses | BE + FE | M1 | ⬜ |
+| 1 | M3 | Daily Question | BE + FE | M1, M2 | ⬜ |
+| 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | ⬜ |
+| — | | **Stage 1 playtest** | | M0–M4 | |
+| 2 | M5 | Relationships | BE + FE | M4 | ⬜ |
+| 2 | M6 | Community Stages | BE + FE (R3F) | M4 | ⬜ |
+| 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | ⬜ |
+| — | | **Stage 2 playtest** | | M5–M7 | |
+| 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ⬜ |
+| 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
+| — | | **Stage 3 playtest** | | M8–M9 | |
+| 4 | M10 | Railway Era | BE + FE (R3F) | M9 | ⬜ |
+| 4 | M11 | Verification & Marketplace | BE + FE | M10 | ⬜ |
+| 4 | M12 | Operations | BE + FE | M11 | ⬜ |
+| 4 | M13 | Growth & Sharing | BE + FE | M10 | ⬜ |
+| 4 | M14 | Payments & Legal | BE + FE | M12 | ⬜ |
+| 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |
+| — | | **Stage 4 playtest → public opening** | | | |
+
+Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).
+
+---
+
+## Module details
+
+### M0 — Foundation ⬜
+**Goal:** a fresh, tested skeleton that every later module plugs into.
+
+**Scope**
+- [ ] Frontend scaffold in `frontend/`: React + Vite + TypeScript + Tailwind, react-three-fiber + drei on the project's three.js version, Zustand; ESLint, Vitest, Playwright (phone viewport); `npm run dev`, `dev:phone`, `lint`, `typecheck`, `test`, `build`
+- [ ] Module folder convention `frontend/src/modules/<module>/` with `index.ts` public APIs; `common` module (Supabase client, env, shared types)
+- [ ] Server time RPC `public.common_now()` (or equivalent) returning `calgary_day`, next Calgary midnight instant, season, today's sunrise and sunset instants (§15.1); built on the kept `common.calgary_day()`
+- [ ] Frontend guard test: no Calgary time zone or date math in the client (no `America/Edmonton`, no fixed offsets, no `getMonth()` for seasons)
+- [ ] Accounts: email-link sign-in and Google via Supabase Auth; local Auth settings match production (email confirmation on); sign out; account row with display name and community (choice UI comes in M2)
+- [ ] App shell: bottom navigation (Square, Map, Write, Market, Home) with placeholder screens; dark/light tokens; safe-area handling
+- [ ] CI frontend job runs again (lint, typecheck, test, build)
+- [ ] Turnstile on sign-up; edge rate limiting noted for deployment (M15)
+
+**Out of scope:** any game rule, feed or map content.
+**Done when:** a user can sign in with an email link (via the local mail server) and with Google on a phone viewport, sees the empty app shell, and the server time values show in a dev panel; CI green.
+
+**Handoff:** _(written when the module reaches 🟨)_
+
+### M1 — Talk & Materials ⬜
+**Goal:** residents can post, react and comment; every rewarded action lands in an append-only Materials ledger with server-enforced caps.
+
+**Scope**
+- [ ] Schemas `talk` (posts, comments, reactions, reports) and `materials` (append-only ledger); idempotent client action IDs on every write
+- [ ] Post types: news, question, market (placeholder until M11), event; destinations: Fort Commons, Calgary Square, community board
+- [ ] Feeds: Fort Commons, Calgary Square, My community, Neighbouring communities (community adjacency from `data/calgary`)
+- [ ] Calgary Square posting: house Lv3+ or verified, 1 post per Calgary day (level check wired when M2 lands; until then a server function stub)
+- [ ] Helpful reaction, comments, reports; auto-promotion of community posts with many Helpful to Calgary Square ("News from <community>")
+- [ ] Materials table §11 (all rows except those owned by later modules), daily caps reset at Calgary midnight
+- [ ] Anti-abuse: < 20 characters earns nothing; own-post and same device/IP-hash reactions don't count; accounts < 24 h don't count; giving counted once per author per day; removal revokes Materials
+- [ ] IP stored as salted hash with 30-day deletion job
+- [ ] Moderation base: auto-hide at 3 reports from qualified residents (Lv3+ and 7+ days, or verified) (§12.1)
+- [ ] Day-level public times only ("Today", "Yesterday", date)
+- [ ] Write button flow: type → destination (default my community / Fort Commons)
+- [ ] Per-user rate limits in server logic
+
+**Out of scope:** houses, map, daily question, notifications.
+**Done when:** two users can post, react and comment across feeds; tests prove every cap and anti-abuse rule at the boundaries (Calgary midnight, 20 characters, 24 h, once per author, duplicate action IDs).
+
+### M2 — Houses ⬜
+**Goal:** every resident owns a house that levels up from their Materials.
+
+**Scope**
+- [ ] Choose community at sign-up (all City of Calgary communities from `data/calgary`); community change once per 90 days, level kept
+- [ ] House levels Lv1–8 from cumulative Materials (Lv3 = 30) with Lv7 (verified) and Lv8 (top contributor of a completed community building) conditions stubbed until M7/M11
+- [ ] Era style asset keys per level (Fort Era and Railway Era keys defined; models come in M4/M10)
+- [ ] Deterministic placement inputs: house slot derived from resident ID within the community area (layout itself in M4/M6)
+- [ ] Dormant state after 30 Calgary days without Talk (vines flag); one Talk clears it
+- [ ] My house page: status line (~50 chars), "my Talk", badges list, level progress
+- [ ] Unlocks per level (house colour at Lv3, yard slots, name your house) as server-validated settings
+- [ ] Unlock Calgary Square posting at Lv3 (connect M1 stub)
+
+**Out of scope:** guestbook (M5), map rendering (M4), decorations from relationships (M5).
+**Done when:** levels follow Materials exactly at each threshold, the house page shows the right unlocks, and placement inputs are stable across reloads.
+
+### M3 — Daily Question ⬜
+**Goal:** one Town Crier question per Calgary day that turns answers into lasting community knowledge.
+
+**Scope**
+- [ ] Schema `questions`: schedule, answers, picks; seed from `data/calgary/questions/daily-questions.reviewed.csv` (format adapted to open answers)
+- [ ] Calgary-wide question until a community reaches the alley stage; per-community questions after (stage input from M6, Calgary-wide until then)
+- [ ] First Talk: the welcome question answered → tent becomes cabin (Lv2)
+- [ ] Answer Materials (5, cap 1); answer streak → lanterns count
+- [ ] Resident picks: answers ranked by Helpful, shown again when the topic returns; comments on old answers
+- [ ] Signposts: answers can name a public place (from the community's real places or free text reviewed by rules); stored as place name only
+- [ ] Crier card component for the first screen (used in M4)
+
+**Out of scope:** operator scheduling screen (M12; seed + SQL until then), sponsored questions (Update).
+**Done when:** a new user answers the welcome question and gets a cabin; the daily question changes at Calgary midnight; lanterns and picks are right in tests and on screen.
+
+### M4 — Fort Map & First Screen ⬜
+**Goal:** the low-poly Fort Era map from `docs/references/fort-era.html`, live on the first screen and driven by real data.
+
+**Scope**
+- [ ] Port the prototype to react-three-fiber (§19.7): terrain with Bow/Elbow from `data/calgary` map data, fort, tents, cabins, trees, horses, smoke, flag, labels as HTML overlays
+- [ ] Prologue (Mohkinstsis) intro and community choice entry point; Fort Era scene
+- [ ] First screen: top-third map banner with merged era-progress + crier card, feed below (§7.1); full map on tap
+- [ ] Fixed oblique camera, pan/zoom with clamps, closer default zoom; labels never under the top card or nav
+- [ ] Settlement around the fort: community areas on the side of their real direction; houses from M2 placed deterministically with their level and era style
+- [ ] Taps: house → bottom sheet (owner, level, recent Talk); fort notice board → Fort Commons
+- [ ] Era progress bar from server data (total residents, 50 for the Railway Era); next era silhouette
+- [ ] Polyfork pipeline: `npm run fetch-models` (free-plan kits, compress, self-host, git-ignored folder); tone mapping/exposure tuned so Polyfork and code-built shapes match
+- [ ] Custom fort landmark model
+- [ ] Season from the server (M0) for the palette; weather fixed to clear until M8
+- [ ] Market tab locked teaser
+- [ ] Phone performance baseline (fps and draw calls) recorded
+
+**Out of scope:** weather sync and shaders (M8), NPCs and zoom levels (M9), independence (M6).
+**Done when:** the first screen shows the live settlement with real residents' houses on a phone; reloading keeps every house in place; fps baseline noted.
+
+**Stage 1 playtest:** sign up, choose community, answer the welcome question, see the cabin on the map, post, react, comment, level to Lv3 with a second account.
+
+### M5 — Relationships ⬜
+**Goal:** reasons to visit each other's houses and come back.
+
+**Scope**
+- [ ] Guestbook (public entries, owner delete, block), Materials for writer and owner (cap rules §11)
+- [ ] Footprints: daily visitor count per house (no names, no times)
+- [ ] Housewarming banner for a day after a level-up; congratulation entries hang a wreath
+- [ ] Earned decorations (badges and items) and decoration gifts after a relationship exists (guestbook exchange; completed trade added in M11)
+- [ ] Neighbour favourites boosting feed order
+- [ ] Return summary card and "the town moved while you were away" line (from real Talk only)
+- [ ] Dormant vines rendered on the map
+
+**Out of scope:** email notifications (M12), paid gifts (Update), private messages (Update).
+**Done when:** two users exchange guestbook entries, see footprint counts, a wreath, a gift, and a correct return summary after a day away.
+
+### M6 — Community Stages ⬜
+**Goal:** communities grow from a flag to an independent village at their real place.
+
+**Scope**
+- [ ] Active residents (Talk in the last 30 Calgary days) per community, computed on read / snapshots
+- [ ] Stages: flag (1), alley (5 active), independent village (25 active incl. 5 verified once verification is open), growing village (60), town (150, slots only)
+- [ ] Alley look in the settlement; independence move to the community's real direction and rough distance on the city map (`data/calgary` anchors and boundaries); houses keep relative spots
+- [ ] Union villages for small neighbouring communities, with exit at own threshold
+- [ ] Default feed by stage (§7.3) and per-community daily question switch (M3)
+- [ ] "<community> independence: N to go" in the feed header
+- [ ] City zoom showing independent villages and community names/flags
+
+**Out of scope:** building votes and construction (M7).
+**Done when:** with seeded residents, a community passes each threshold exactly, moves out at independence, and feeds/questions switch as specified.
+
+### M7 — Construction & Votes ⬜
+**Goal:** residents decide and build together.
+
+**Scope**
+- [ ] Pre-made building catalogue (fort buildings, village buildings, persona buildings by community persona from `data/calgary`)
+- [ ] Weekly building vote: settlement-wide before independence, per village after; closes Sunday night Calgary; one vote per account
+- [ ] Live tally from snapshots (no WebSockets)
+- [ ] Construction progress from the community's active residents' Materials since construction start (compute on read); building appears on completion
+- [ ] Persona building vote for independent villages; union village shared goals
+- [ ] One-line polls (no reward)
+- [ ] Lv8 condition: top contributor of a completed community building (connect M2)
+
+**Out of scope:** role elections (Update).
+**Done when:** a full weekly cycle (propose → vote → close at Calgary Sunday midnight → construction → completion) works in tests and on screen.
+
+**Stage 2 playtest:** two or more accounts in two communities: guestbooks, gifts, alley, a vote, construction finishing, an independence move (seeded).
+
+### M8 — Weather & Time ⬜
+**Goal:** the map follows real Calgary weather, seasons and time of day.
+
+**Scope**
+- [ ] Scheduled Edge Function: ECCC Calgary current conditions → one of 7 states; one stored row; fallback rules (§15.2)
+- [ ] Chinook rule (draft) and snow cover state on the server
+- [ ] Client: season palette and snow dial, day/sunset/night from server sunrise/sunset instants, lit windows and lamps
+- [ ] Rain, snow and water waves as GPU shaders; lightning flash; chinook arch; frozen river
+- [ ] Winter deciduous trees as trunk and branches
+- [ ] Hold the Wall on severe-weather days (badge/decoration only)
+- [ ] Square ticker (weather, visitors today count, residents to next era); ECCC attribution
+- [ ] First-snow crier question hook (M3)
+
+**Out of scope:** NPC weather reactions (M9).
+**Done when:** each weather state and time of day renders correctly from server data (forced values in dev tools), the fetch job handles failures, and phone fps stays at or above the M4 baseline.
+
+### M9 — NPCs & Discovery ⬜
+**Goal:** a lively fort with people to watch and tap.
+
+**Scope**
+- [ ] Three zoom levels (city / community / alley) with LOD; NPCs and smoke animate only at alley zoom; caps (about 30 phone, 60 desktop)
+- [ ] Procedural walk cycle (legs, arms, head bob), kids run, elders slow, dogs follow
+- [ ] All Fort Era jobs with work spots and animations; era/season clothing
+- [ ] Daily schedule by Calgary time of day (server instants); social idles
+- [ ] Weather reactions (rain, snow, chinook, storm)
+- [ ] Tap reactions with emote bubbles and rotating reviewed lines; tap reactions for houses, trees, horses, dogs, flags, water
+- [ ] NPC journal and "Met everyone in the fort" badge
+- [ ] Density follows each community's active residents
+- [ ] December festival mode; hidden cat badge
+- [ ] Respectful depiction review (§4a)
+
+**Out of scope:** Railway Era jobs (M10).
+**Done when:** on a phone, NPCs can be tapped at alley zoom, follow schedules and weather, the journal fills, and fps stays within budget.
+
+**Stage 3 playtest:** a day/night cycle and several weather states on the phone; meet every Fort Era job; find the cat.
+
+### M10 — Railway Era ⬜
+**Goal:** the first era transition as a city-wide event.
+
+**Scope**
+- [ ] Era engine: total registered residents (never decreases), thresholds, teaser from 30, silhouette and progress for the next era, "coming soon" beyond implemented eras
+- [ ] Railway Era models (station, general store, post office, frame house styles) and NPC jobs (station master, porter, telegraph operator, shopkeeper)
+- [ ] Transition event: countdown in the Square, low-poly cutscene (first train arriving), fireworks, shareable clip
+- [ ] Original-resident badges for each era
+- [ ] Era Museum: snapshot of the whole city saved at each transition and viewable later
+- [ ] Opens the marketplace switch by default at 50 (connects to M11)
+
+**Out of scope:** eras 3+ (Update).
+**Done when:** a seeded city crossing 50 residents plays the transition once, switches styles, awards badges and saves a museum snapshot.
+
+### M11 — Verification & Marketplace ⬜
+**Goal:** safe trades between verified neighbours.
+
+**Scope**
+- [ ] Operator switch (default on at 50 residents, earlier by operator); Market tab teaser when off
+- [ ] Location verification: 3 different Calgary days within 7 days inside the community; PostGIS point-in-polygon; coordinates discarded, community ID and day stored
+- [ ] 18+ self-declaration (time and wording version) for the marketplace
+- [ ] Listings: sell (verified only), free/giveaway, swap, looking for; scope my + neighbouring communities, widen to Calgary
+- [ ] Appointment confirm, reminders (email in M12), no-show reports, trust score
+- [ ] Safe exchange spots on the map; scam pattern warnings
+- [ ] Completion by both sides, mutual reviews, trade Materials (§11), seller stall decorations
+- [ ] Lv7 verified condition (connect M2); independence verified condition (connect M6)
+
+**Out of scope:** market boost (Update).
+**Done when:** two verified test accounts complete a trade with reviews; unverified accounts can only post giveaways and looking-for; verification edge cases tested (day boundaries, 7-day window, outside boundary).
+
+### M12 — Operations ⬜
+**Goal:** the operator can run the site in 30–45 minutes a day.
+
+**Scope**
+- [ ] Admin screen (operators only): reports queue, restore/remove, warn/suspend/ban
+- [ ] Marketplace switch control
+- [ ] Daily question scheduling (bulk import of reviewed drafts)
+- [ ] "Calgary Today" posts by the Town Crier account
+- [ ] Building catalogue management
+- [ ] Metrics dashboard (§20.3), day-level own analytics events
+- [ ] Email notifications: new guestbook entry, trade reminders (day before, 1 hour before); per-type toggles; max 3 per day; transactional email service
+
+**Done when:** the operator handles a report, schedules a week of questions, posts Calgary Today and reads the metrics on a phone; emails arrive via the local mail server.
+
+### M13 — Growth & Sharing ⬜
+**Goal:** every resident can bring neighbours in.
+
+**Scope**
+- [ ] Invite links preselecting the inviter's community; invite Materials when the friend writes their first Talk (cap 10/month)
+- [ ] Era share card image ("Calgary: N residents until …") with invite link
+- [ ] OG previews for shared links (posts, houses, communities)
+- [ ] PWA: manifest, install prompt once after sign-up (iPhone "Add to Home Screen" guidance)
+
+**Done when:** a shared link previews correctly in common apps and an invited friend lands in the right community with the reward recorded once.
+
+### M14 — Payments & Legal ⬜
+**Goal:** support the site and meet legal duties before opening.
+
+**Scope**
+- [ ] Stripe Checkout: one-time support (from $3), monthly $3/$5, supporter packs ($4.99/$9.99/$19.99); Stripe Tax for GST; webhook → Edge Function, idempotent by Stripe event ID
+- [ ] 18+ check for payments; first offer only after 2 weeks and house Lv3
+- [ ] Supporters' Monument (opt-in), monthly supporter badge and lantern, "server costs N% covered" bar
+- [ ] Terms of Use (incl. trades, refunds, content removal), Privacy Policy (PIPEDA; Alberta PIPA check), credits page — rewritten from `docs/legal-drafts`
+- [ ] Account settings: delete account (self-serve) with the §18 retention rules; data export on request
+- [ ] Email consent handling (CASL)
+
+**Done when:** test-mode purchases of every item record correctly once (including webhook retries) and account deletion removes personal data as specified, tested end to end.
+
+### M15 — Launch Readiness ⬜
+**Goal:** open the finished v1.0 to the public.
+
+**Scope**
+- [ ] Production Supabase (Canada Central) and Cloudflare Pages/R2 setup; secrets in environment variables; edge rate limiting
+- [ ] Sentry error monitoring
+- [ ] Phone performance check on a low-end Android and an iPhone at all zoom levels, in snow and rain, at night
+- [ ] Historical facts and NPC lines checked against official sources
+- [ ] Polyfork licence re-check; credits
+- [ ] Seed content for 2–3 communities; first month of daily questions scheduled
+- [ ] Full end-to-end playtest by the operator on production
+- [ ] Public opening
+
+**Done when:** the operator has played the production site end to end and decides to open it.
+
+---
+
+## After launch — updates (not planned yet)
+
+Era 3+ models and features (role elections, events calendar, league, help board), local business buildings, sponsors, market boost, custom houses, era-limited and festival skins, paid gifts, photoreal cinematic layer, web push, weekly digest email, AI moderation, weekday fixed content, era slider and onboarding journey, private messages. Each needs the operator's go-ahead and a plan change.
+
+---
 
 ## Change Log
 

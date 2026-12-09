@@ -18,6 +18,15 @@ Real-world data the v2 map and communities are built from. Kept from the v1 proj
 
 Sources and licences: see `docs/data-sources.md` (City of Calgary Open Government Licence, OpenStreetMap ODbL).
 
+## `reference/`
+| File | Contents |
+|---|---|
+| `calgary_communities_enriched.csv` | Per-community notes: character, landmarks, housing, terrain, theme, growth stage (Korean text, operator research) |
+| `landmark_status.csv` | Per-community persona, representative landmark and reference-photo status (Korean text) |
+
+## `questions/`
+Daily question drafts (`daily-questions.csv`) and the reviewed set (`daily-questions.reviewed.csv`).
+
 ## `map/`
 City map base generators from v1 (`world_map*.py`) and their outputs in `generated/` (land, towns, CTrain sections, city outline).
 **Their paths still point to the v1 layout** (`supabase/data/…`, `frontend/public/worldmap/…`); update them when the map module first uses them.
