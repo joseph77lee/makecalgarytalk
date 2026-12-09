@@ -26,7 +26,7 @@ export async function isDevSession(client: SupabaseClient, user: DevUser): Promi
 
 export async function signInDevUser(client: SupabaseClient, user: DevUser, captchaToken: string): Promise<void> {
   const email = DEV_USERS[user];
-  await client.auth.signOut({ scope: 'local' });
+  // No sign-out first: signing in replaces the stored session (a sign-out call returned 403).
   const { error } = await client.auth.signInWithPassword({ email, password: DEV_PASSWORD, options: { captchaToken } });
   if (error) throw new Error(`Dev sign-in failed (${email}): ${error.message}. Run "supabase db reset" to seed dev users.`);
 }

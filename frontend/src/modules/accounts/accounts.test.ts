@@ -25,11 +25,23 @@ describe('looksLikeEmail', () => {
 });
 
 describe('parseProfile', () => {
-  it('parses a profile with and without a name', () => {
-    expect(parseProfile({ user_id: 'u1', display_name: null })).toEqual({ userId: 'u1', displayName: null });
-    expect(parseProfile({ user_id: 'u1', display_name: 'Mina' })).toEqual({ userId: 'u1', displayName: 'Mina' });
+  const base = { user_id: 'u1', display_name: null, community_code: null, community_name: null, community_change_from: null };
+  it('parses a new profile', () => {
+    expect(parseProfile(base)).toEqual({ userId: 'u1', displayName: null, communityCode: null, communityName: null, communityChangeFrom: null });
   });
-  it.each([null, {}, { user_id: 1, display_name: null }, { user_id: 'u1', display_name: 3 }])('rejects %j', (raw) => {
+  it('parses a profile with a community and a 90-day wait', () => {
+    const p = parseProfile({ ...base, display_name: 'Mina', community_code: 'MAH', community_name: 'Mahogany', community_change_from: '2027-03-09T18:00:00+00:00' });
+    expect(p.communityName).toBe('Mahogany');
+    expect(p.communityChangeFrom?.toISOString()).toBe('2027-03-09T18:00:00.000Z');
+  });
+  it.each([
+    null,
+    {},
+    { ...base, user_id: 1 },
+    { ...base, display_name: 3 },
+    { ...base, community_code: 5 },
+    { ...base, community_change_from: 'someday' },
+  ])('rejects %j', (raw) => {
     expect(() => parseProfile(raw)).toThrow(/profile/);
   });
 });

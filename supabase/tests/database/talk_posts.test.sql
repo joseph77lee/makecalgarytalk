@@ -1,6 +1,6 @@
 -- Module: talk — creating posts and reading feeds.
 begin;
-select plan(34);
+select plan(36);
 
 delete from talk.posts;
 delete from materials.entries;
@@ -134,6 +134,16 @@ reset role;
 set local role anon;
 select set_config('request.jwt.claims', '{"role": "anon"}', true);
 select ok(jsonb_array_length(public.talk_feed('fort_commons')) > 0, 'anon can read Fort Commons');
+select is_empty(
+  $$ select e from jsonb_array_elements(public.talk_feed('fort_commons', null, 50)) e
+     where jsonb_typeof(e -> 'mine') <> 'boolean' or jsonb_typeof(e -> 'i_helpful') <> 'boolean' $$,
+  'anon gets booleans (false), never null, for mine and i_helpful'
+);
+select is(
+  (select jsonb_typeof(c -> 'mine') from jsonb_array_elements(
+     public.talk_post((public.talk_feed('fort_commons') -> 0 ->> 'id')::uuid) -> 'comments') c limit 1),
+  null, 'post detail works for anon (no comments here)'
+);
 select throws_ok($$ select public.talk_feed('mine') $$, '42501', null, 'anon has no "My community" feed');
 reset role;
 

@@ -132,7 +132,7 @@ returns boolean
 language sql
 stable
 set search_path = ''
-as $$ select p.removed_at is null and (p.hidden_at is null or p.author_id = p_viewer) $$;
+as $$ select p.removed_at is null and (p.hidden_at is null or coalesce(p.author_id = p_viewer, false)) $$;
 
 create or replace function talk.post_json(p talk.posts, p_viewer uuid)
 returns jsonb
@@ -147,7 +147,8 @@ as $$
     'destination', p.destination,
     'body', p.body,
     'author_name', accounts.display_name_of(p.author_id),
-    'mine', p.author_id = p_viewer,
+    -- coalesce: anonymous viewers (null) get false, not null.
+    'mine', coalesce(p.author_id = p_viewer, false),
     'community_code', p.community_code,
     'community_name', communities.name_of(p.community_code),
     'day', p.calgary_day,
@@ -302,7 +303,7 @@ begin
         'id', c.id,
         'body', c.body,
         'author_name', accounts.display_name_of(c.author_id),
-        'mine', c.author_id = uid,
+        'mine', coalesce(c.author_id = uid, false),
         'day', c.calgary_day,
         'days_ago', common.calgary_day(now()) - c.calgary_day
       ) order by c.created_at, c.id)

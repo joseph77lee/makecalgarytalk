@@ -1,0 +1,196 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export type Feed = 'fort_commons' | 'square' | 'mine' | 'neighbours';
+export type PostType = 'news' | 'question' | 'event';
+export type Destination = 'square' | 'community';
+export type ReportReason = 'spam' | 'personal_info' | 'hate' | 'other';
+
+export interface Post {
+  id: string;
+  type: PostType | 'market';
+  destination: Destination;
+  body: string;
+  authorName: string | null;
+  mine: boolean;
+  communityCode: string;
+  communityName: string | null;
+  /** Calgary day `YYYY-MM-DD` (public data has days, never clock times). */
+  day: string;
+  daysAgo: number;
+  helpfulCount: number;
+  commentCount: number;
+  iHelpful: boolean;
+  promoted: boolean;
+  hidden: boolean;
+}
+
+export interface Comment {
+  id: string;
+  body: string;
+  authorName: string | null;
+  mine: boolean;
+  day: string;
+  daysAgo: number;
+}
+
+/** Posts and comments of 20+ characters earn Materials (requirement.md §11). */
+export const MIN_EARNING_CHARS = 20;
+export const POST_MAX = 2000;
+export const COMMENT_MAX = 1000;
+
+type Obj = Record<string, unknown>;
+
+function obj(raw: unknown, what: string): Obj {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error(`${what}: not an object`);
+  return raw as Obj;
+}
+function str(o: Obj, k: string, what: string): string {
+  if (typeof o[k] !== 'string') throw new Error(`${what}: bad ${k}`);
+  return o[k] as string;
+}
+function strOrNull(o: Obj, k: string, what: string): string | null {
+  if (o[k] === null || o[k] === undefined) return null;
+  return str(o, k, what);
+}
+function int(o: Obj, k: string, what: string): number {
+  if (typeof o[k] !== 'number' || !Number.isInteger(o[k])) throw new Error(`${what}: bad ${k}`);
+  return o[k] as number;
+}
+function bool(o: Obj, k: string, what: string): boolean {
+  if (typeof o[k] !== 'boolean') throw new Error(`${what}: bad ${k}`);
+  return o[k] as boolean;
+}
+function day(o: Obj, what: string): string {
+  const d = str(o, 'day', what);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error(`${what}: bad day`);
+  return d;
+}
+
+export function parsePost(raw: unknown): Post {
+  const o = obj(raw, 'post');
+  const type = str(o, 'type', 'post');
+  if (!['news', 'question', 'event', 'market'].includes(type)) throw new Error('post: bad type');
+  const destination = str(o, 'destination', 'post');
+  if (destination !== 'square' && destination !== 'community') throw new Error('post: bad destination');
+  return {
+    id: str(o, 'id', 'post'),
+    type: type as Post['type'],
+    destination,
+    body: str(o, 'body', 'post'),
+    authorName: strOrNull(o, 'author_name', 'post'),
+    mine: bool(o, 'mine', 'post'),
+    communityCode: str(o, 'community_code', 'post'),
+    communityName: strOrNull(o, 'community_name', 'post'),
+    day: day(o, 'post'),
+    daysAgo: int(o, 'days_ago', 'post'),
+    helpfulCount: int(o, 'helpful_count', 'post'),
+    commentCount: int(o, 'comment_count', 'post'),
+    iHelpful: bool(o, 'i_helpful', 'post'),
+    promoted: bool(o, 'promoted', 'post'),
+    hidden: bool(o, 'hidden', 'post'),
+  };
+}
+
+export function parseComment(raw: unknown): Comment {
+  const o = obj(raw, 'comment');
+  return {
+    id: str(o, 'id', 'comment'),
+    body: str(o, 'body', 'comment'),
+    authorName: strOrNull(o, 'author_name', 'comment'),
+    mine: bool(o, 'mine', 'comment'),
+    day: day(o, 'comment'),
+    daysAgo: int(o, 'days_ago', 'comment'),
+  };
+}
+
+export function parsePosts(raw: unknown): Post[] {
+  if (!Array.isArray(raw)) throw new Error('feed: not a list');
+  return raw.map(parsePost);
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * "Today", "Yesterday" or "Dec 3" (with the year when it is not this year). Works on the server's
+ * Calgary day labels only; no time zone or device-date math.
+ */
+export function dayLabel(dayText: string, daysAgo: number, todayText?: string): string {
+  if (daysAgo <= 0) return 'Today';
+  if (daysAgo === 1) return 'Yesterday';
+  const [y, m, d] = dayText.split('-');
+  const label = `${MONTHS[Number(m) - 1] ?? m} ${Number(d)}`;
+  return todayText && todayText.slice(0, 4) !== y ? `${label}, ${y}` : label;
+}
+
+export const TYPE_LABEL: Record<Post['type'], string> = {
+  news: 'News',
+  question: 'Question',
+  event: 'Event',
+  market: 'Market',
+};
+
+export const FEED_LABEL: Record<Feed, string> = {
+  fort_commons: 'Fort Commons',
+  square: 'Calgary Square',
+  mine: 'My community',
+  neighbours: 'Neighbours',
+};
+
+/** Hint under the composer about Materials for this length. */
+export function earningHint(text: string): string {
+  const n = text.trim().length;
+  return n >= MIN_EARNING_CHARS ? 'Long enough to earn Materials.' : `${MIN_EARNING_CHARS - n} more characters to earn Materials.`;
+}
+
+// --- API ---
+
+export async function fetchFeed(client: SupabaseClient, feed: Feed, before: string | null, pageSize = 20): Promise<Post[]> {
+  const { data, error } = await client.rpc('talk_feed', { feed, before, page_size: pageSize });
+  if (error) throw new Error(error.message);
+  return parsePosts(data);
+}
+
+export async function fetchPost(client: SupabaseClient, id: string): Promise<{ post: Post; comments: Comment[] }> {
+  const { data, error } = await client.rpc('talk_post', { post_id: id });
+  if (error) throw new Error(error.message);
+  const o = obj(data, 'post detail');
+  if (!Array.isArray(o.comments)) throw new Error('post detail: bad comments');
+  return { post: parsePost(o.post), comments: o.comments.map(parseComment) };
+}
+
+export async function createPost(
+  client: SupabaseClient,
+  input: { actionId: string; type: PostType; destination: Destination; body: string },
+): Promise<{ post: Post; earned: number }> {
+  const { data, error } = await client.rpc('talk_create_post', {
+    action_id: input.actionId,
+    type: input.type,
+    destination: input.destination,
+    body: input.body,
+  });
+  if (error) throw new Error(error.message);
+  const o = obj(data, 'create post');
+  return { post: parsePost(o.post), earned: int(o, 'earned', 'create post') };
+}
+
+export async function addComment(client: SupabaseClient, actionId: string, postId: string, body: string): Promise<number> {
+  const { data, error } = await client.rpc('talk_add_comment', { action_id: actionId, post_id: postId, body });
+  if (error) throw new Error(error.message);
+  return int(obj(data, 'comment'), 'earned', 'comment');
+}
+
+export async function setHelpful(
+  client: SupabaseClient,
+  postId: string,
+  helpful: boolean,
+): Promise<{ helpfulCount: number; iHelpful: boolean; earned: number }> {
+  const { data, error } = await client.rpc('talk_set_helpful', { post_id: postId, helpful });
+  if (error) throw new Error(error.message);
+  const o = obj(data, 'helpful');
+  return { helpfulCount: int(o, 'helpful_count', 'helpful'), iHelpful: bool(o, 'i_helpful', 'helpful'), earned: int(o, 'earned', 'helpful') };
+}
+
+export async function reportPost(client: SupabaseClient, postId: string, reason: ReportReason): Promise<void> {
+  const { error } = await client.rpc('talk_report', { post_id: postId, reason });
+  if (error) throw new Error(error.message);
+}

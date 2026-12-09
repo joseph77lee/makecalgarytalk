@@ -1,7 +1,9 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
-import { getSupabaseClient, readSupabaseConfig, useServerTimeRefresh } from '../modules/common';
+import { getSupabaseClient, readSupabaseConfig, Toaster, useServerTimeRefresh } from '../modules/common';
+import { MaterialsCard, useMyMaterials } from '../modules/materials';
+import { Composer, FeedScreen, useFeeds, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
 
 // Dev-only panel: the import is inside a DEV check so production builds leave it out.
@@ -33,13 +35,33 @@ function CrierCard({ caption, line }: { caption: string; line: string }) {
   );
 }
 
-function Screen({ tab, client }: { tab: Tab; client: SupabaseClient }) {
+function useViewer(): Viewer {
   const status = useAccount((s) => s.status);
+  const profile = useAccount((s) => s.profile);
+  if (status !== 'signedIn') return 'signedOut';
+  return profile?.displayName && profile.communityCode ? 'ready' : 'needsSetup';
+}
+
+/** Feeds and Materials follow the signed-in user and their community. */
+function useAccountChanges(client: SupabaseClient) {
+  const userId = useAccount((s) => s.profile?.userId ?? null);
+  const community = useAccount((s) => s.profile?.communityCode ?? null);
+  const invalidate = useFeeds((s) => s.invalidate);
+  const refreshMaterials = useMyMaterials((s) => s.refresh);
+  const clearMaterials = useMyMaterials((s) => s.clear);
+  useEffect(() => {
+    invalidate();
+    if (userId) void refreshMaterials(client);
+    else clearMaterials();
+  }, [client, userId, community, invalidate, refreshMaterials, clearMaterials]);
+}
+
+function Screen({ tab, client, onTab }: { tab: Tab; client: SupabaseClient; onTab: (t: Tab) => void }) {
+  const viewer = useViewer();
+  const communityName = useAccount((s) => s.profile?.communityName ?? '');
   switch (tab) {
     case 'square':
-      return (
-        <CrierCard caption="Calgary Square" line="News and questions from your neighbours will appear here." />
-      );
+      return <FeedScreen client={client} viewer={viewer} />;
     case 'map':
       return (
         <Card title="Map">
@@ -47,10 +69,8 @@ function Screen({ tab, client }: { tab: Tab; client: SupabaseClient }) {
         </Card>
       );
     case 'write':
-      return status === 'signedIn' ? (
-        <Card title="Write">
-          <p className="text-muted">Posting opens soon.</p>
-        </Card>
+      return viewer === 'ready' ? (
+        <Composer client={client} communityName={communityName} onPosted={() => onTab('square')} />
       ) : (
         <Card title="Write">
           <AccountPanel client={client} reason="Sign in to share news with your neighbours." />
@@ -62,9 +82,12 @@ function Screen({ tab, client }: { tab: Tab; client: SupabaseClient }) {
       );
     case 'home':
       return (
-        <Card title="Home">
-          <AccountPanel client={client} />
-        </Card>
+        <>
+          <Card title="Home">
+            <AccountPanel client={client} />
+          </Card>
+          {viewer !== 'signedOut' && <MaterialsCard client={client} />}
+        </>
       );
   }
 }
@@ -73,6 +96,7 @@ function Shell({ client }: { client: SupabaseClient }) {
   const [tab, setTab] = useState<Tab>('square');
   useAccountSession(client);
   useServerTimeRefresh(client);
+  useAccountChanges(client);
   const devError = useDevUser(client);
 
   return (
@@ -97,11 +121,12 @@ function Shell({ client }: { client: SupabaseClient }) {
             {devError}
           </p>
         )}
-        <Screen tab={tab} client={client} />
+        <Screen tab={tab} client={client} onTab={setTab} />
       </main>
       <footer className="relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
         <BottomNav active={tab} onChange={setTab} />
       </footer>
+      <Toaster />
       {DevPanel && (
         <Suspense fallback={null}>
           <DevPanel />

@@ -12,7 +12,7 @@ export function DevPanel() {
   const serverNow = new Date(now.getTime() + offsetMs);
 
   return (
-    <div className="fixed bottom-[calc(max(10px,env(safe-area-inset-bottom))+76px)] right-3 z-50 max-w-[calc(100vw-24px)] text-xs">
+    <div className="fixed bottom-[calc(max(10px,env(safe-area-inset-bottom))+76px)] right-3 z-30 max-w-[calc(100vw-24px)] text-xs">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
