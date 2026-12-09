@@ -1,14 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type Feed = 'fort_commons' | 'square' | 'mine' | 'neighbours';
-export type PostType = 'news' | 'question' | 'event';
-export type Destination = 'square' | 'community';
+export type Category = 'general' | 'question' | 'event';
 export type ReportReason = 'spam' | 'personal_info' | 'hate' | 'other';
 
 export interface Post {
   id: string;
-  type: PostType | 'market';
-  destination: Destination;
+  category: Category | 'market';
   body: string;
   authorName: string | null;
   mine: boolean;
@@ -20,8 +17,25 @@ export interface Post {
   helpfulCount: number;
   commentCount: number;
   iHelpful: boolean;
-  promoted: boolean;
+  popular: boolean;
   hidden: boolean;
+}
+
+export interface Notice {
+  id: string;
+  body: string;
+  day: string;
+  daysAgo: number;
+}
+
+/** Which posts a board shows: one community (a hall) or all (Fort Calgary), optionally one category. */
+export interface BoardQuery {
+  community: string | null;
+  category: Category | null;
+}
+
+export function boardKey(q: BoardQuery): string {
+  return `${q.community ?? 'all'}|${q.category ?? 'all'}`;
 }
 
 export interface Comment {
@@ -68,14 +82,11 @@ function day(o: Obj, what: string): string {
 
 export function parsePost(raw: unknown): Post {
   const o = obj(raw, 'post');
-  const type = str(o, 'type', 'post');
-  if (!['news', 'question', 'event', 'market'].includes(type)) throw new Error('post: bad type');
-  const destination = str(o, 'destination', 'post');
-  if (destination !== 'square' && destination !== 'community') throw new Error('post: bad destination');
+  const category = str(o, 'category', 'post');
+  if (!['general', 'question', 'event', 'market'].includes(category)) throw new Error('post: bad category');
   return {
     id: str(o, 'id', 'post'),
-    type: type as Post['type'],
-    destination,
+    category: category as Post['category'],
     body: str(o, 'body', 'post'),
     authorName: strOrNull(o, 'author_name', 'post'),
     mine: bool(o, 'mine', 'post'),
@@ -86,7 +97,7 @@ export function parsePost(raw: unknown): Post {
     helpfulCount: int(o, 'helpful_count', 'post'),
     commentCount: int(o, 'comment_count', 'post'),
     iHelpful: bool(o, 'i_helpful', 'post'),
-    promoted: bool(o, 'promoted', 'post'),
+    popular: bool(o, 'popular', 'post'),
     hidden: bool(o, 'hidden', 'post'),
   };
 }
@@ -101,6 +112,11 @@ export function parseComment(raw: unknown): Comment {
     day: day(o, 'comment'),
     daysAgo: int(o, 'days_ago', 'comment'),
   };
+}
+
+export function parseNotice(raw: unknown): Notice {
+  const o = obj(raw, 'notice');
+  return { id: str(o, 'id', 'notice'), body: str(o, 'body', 'notice'), day: day(o, 'notice'), daysAgo: int(o, 'days_ago', 'notice') };
 }
 
 export function parsePosts(raw: unknown): Post[] {
@@ -122,19 +138,14 @@ export function dayLabel(dayText: string, daysAgo: number, todayText?: string): 
   return todayText && todayText.slice(0, 4) !== y ? `${label}, ${y}` : label;
 }
 
-export const TYPE_LABEL: Record<Post['type'], string> = {
-  news: 'News',
+export const CATEGORY_LABEL: Record<Post['category'], string> = {
+  general: 'General',
   question: 'Question',
   event: 'Event',
   market: 'Market',
 };
 
-export const FEED_LABEL: Record<Feed, string> = {
-  fort_commons: 'Fort Commons',
-  square: 'Calgary Square',
-  mine: 'My community',
-  neighbours: 'Neighbours',
-};
+export const CATEGORIES: Category[] = ['general', 'question', 'event'];
 
 /** Hint under the composer about Materials for this length. */
 export function earningHint(text: string): string {
@@ -144,10 +155,23 @@ export function earningHint(text: string): string {
 
 // --- API ---
 
-export async function fetchFeed(client: SupabaseClient, feed: Feed, before: string | null, pageSize = 20): Promise<Post[]> {
-  const { data, error } = await client.rpc('talk_feed', { feed, before, page_size: pageSize });
+export async function fetchBoard(client: SupabaseClient, q: BoardQuery, before: string | null, pageSize = 20): Promise<Post[]> {
+  const { data, error } = await client.rpc('talk_board', { community: q.community, category: q.category, before, page_size: pageSize });
   if (error) throw new Error(error.message);
   return parsePosts(data);
+}
+
+export async function fetchPopular(client: SupabaseClient, community: string | null): Promise<Post[]> {
+  const { data, error } = await client.rpc('talk_popular', { community, page_size: 3 });
+  if (error) throw new Error(error.message);
+  return parsePosts(data);
+}
+
+export async function fetchNotices(client: SupabaseClient): Promise<Notice[]> {
+  const { data, error } = await client.rpc('talk_notices');
+  if (error) throw new Error(error.message);
+  if (!Array.isArray(data)) throw new Error('notices: not a list');
+  return data.map(parseNotice);
 }
 
 export async function fetchPost(client: SupabaseClient, id: string): Promise<{ post: Post; comments: Comment[] }> {
@@ -160,12 +184,11 @@ export async function fetchPost(client: SupabaseClient, id: string): Promise<{ p
 
 export async function createPost(
   client: SupabaseClient,
-  input: { actionId: string; type: PostType; destination: Destination; body: string },
+  input: { actionId: string; category: Category; body: string },
 ): Promise<{ post: Post; earned: number }> {
   const { data, error } = await client.rpc('talk_create_post', {
     action_id: input.actionId,
-    type: input.type,
-    destination: input.destination,
+    category: input.category,
     body: input.body,
   });
   if (error) throw new Error(error.message);

@@ -1,5 +1,8 @@
--- Module: talk — posts, feeds, comments, Helpful and reports (requirement.md v2.0 §7, §11, §12.1).
+-- Module: talk — the post stream, boards, comments, Helpful, reports and notices
+-- (requirement.md v2.1 §7, §11, §12.1).
 --
+-- All posts form one stream; boards are windows onto it (Fort Calgary: everything; a hall: one
+-- community's posts). Writing never chooses a place.
 -- Public data shows days only (`day`, `days_ago`), never clock times (§18).
 -- Writes carry a client action ID (idempotent); Helpful is set to a desired state (idempotent).
 -- Materials are granted through the materials module; caps and anti-abuse rules are checked here.
@@ -11,16 +14,18 @@ create table talk.posts (
   id uuid primary key default gen_random_uuid(),
   author_id uuid not null references auth.users (id) on delete cascade,
   action_id uuid not null,
-  type text not null check (type in ('news', 'question', 'event', 'market')),
-  destination text not null check (destination in ('square', 'community')),
-  -- The author's community when posting (a tag on Square posts, the board for community posts).
+  category text not null check (category in ('general', 'question', 'event', 'market')),
+  -- The author's community when posting (shown as a tag; a hall shows its community's posts).
   community_code text not null,
+  -- Group building of the post (requirement §7.5, an [Update]); null = the main stream.
+  group_id uuid,
   body text not null check (char_length(body) between 1 and 2000),
   ip_hash text,
   calgary_day date not null,
   -- clock_timestamp: posts written in one transaction still keep their order.
   created_at timestamptz not null default clock_timestamp(),
-  promoted_at timestamptz,
+  -- Set once when the post reaches 5 Helpful (Popular, §7.2).
+  popular_at timestamptz,
   hidden_at timestamptz,
   removed_at timestamptz,
   unique (author_id, action_id)
@@ -28,6 +33,8 @@ create table talk.posts (
 alter table talk.posts enable row level security;
 create index posts_order on talk.posts (created_at desc, id desc);
 create index posts_community on talk.posts (community_code, created_at desc);
+create index posts_category on talk.posts (category, created_at desc);
+create index posts_popular on talk.posts (popular_at desc) where popular_at is not null;
 create index posts_author_day on talk.posts (author_id, calgary_day);
 
 create table talk.comments (
@@ -80,11 +87,21 @@ create table talk.reports (
 );
 alter table talk.reports enable row level security;
 
+-- Operator notices on the notice board (§7.3). Written by the operator only (admin screen, M12).
+create table talk.notices (
+  id uuid primary key default gen_random_uuid(),
+  body text not null check (char_length(body) between 1 and 2000),
+  calgary_day date not null,
+  created_at timestamptz not null default clock_timestamp(),
+  removed_at timestamptz
+);
+alter table talk.notices enable row level security;
+
 -- ---------------------------------------------------------------------------------------------
 -- Rules (starting values, requirement.md §7.2, §11, §12.1)
 
 create or replace function talk.limits(
-  out min_earning_chars integer, out square_level_materials integer, out promote_helpful integer,
+  out min_earning_chars integer, out established_materials integer, out popular_helpful integer,
   out hide_reports integer, out posts_per_day integer, out comments_per_day integer,
   out reactions_per_day integer, out reports_per_day integer, out page_max integer)
 language sql
@@ -92,7 +109,7 @@ immutable
 set search_path = ''
 as $$ select 20, 30, 5, 3, 20, 100, 200, 20, 50 $$;
 
--- Lv3+ (30 Materials) or verified: may post in Calgary Square and their reports count.
+-- House Lv3+ (30 Materials) or verified: their reports count toward auto-hide.
 create or replace function talk.is_established(p_user uuid)
 returns boolean
 language sql
@@ -100,7 +117,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select accounts.is_verified(p_user) or materials.total_of(p_user) >= (select square_level_materials from talk.limits())
+  select accounts.is_verified(p_user) or materials.total_of(p_user) >= (select established_materials from talk.limits())
 $$;
 
 create or replace function talk.require_writer()
@@ -143,8 +160,7 @@ set search_path = ''
 as $$
   select jsonb_build_object(
     'id', p.id,
-    'type', p.type,
-    'destination', p.destination,
+    'category', p.category,
     'body', p.body,
     'author_name', accounts.display_name_of(p.author_id),
     -- coalesce: anonymous viewers (null) get false, not null.
@@ -156,7 +172,7 @@ as $$
     'helpful_count', (select count(*) from talk.reactions r where r.post_id = p.id),
     'comment_count', (select count(*) from talk.comments c where c.post_id = p.id and c.removed_at is null),
     'i_helpful', exists (select 1 from talk.reactions r where r.post_id = p.id and r.user_id = p_viewer),
-    'promoted', p.promoted_at is not null,
+    'popular', p.popular_at is not null,
     'hidden', p.hidden_at is not null
   )
 $$;
@@ -164,7 +180,7 @@ $$;
 -- ---------------------------------------------------------------------------------------------
 -- Posts
 
-create or replace function public.talk_create_post(action_id uuid, type text, destination text, body text)
+create or replace function public.talk_create_post(action_id uuid, category text, body text)
 returns jsonb
 language plpgsql
 volatile
@@ -185,14 +201,11 @@ begin
   if found then
     return jsonb_build_object('post', talk.post_json(existing, uid), 'earned', 0);
   end if;
-  if type = 'market' then
+  if category = 'market' then
     raise exception 'the market opens when the railway arrives' using errcode = '22023';
   end if;
-  if type not in ('news', 'question', 'event') then
-    raise exception 'unknown post type' using errcode = '22023';
-  end if;
-  if destination not in ('square', 'community') then
-    raise exception 'unknown destination' using errcode = '22023';
+  if category is null or category not in ('general', 'question', 'event') then
+    raise exception 'unknown category' using errcode = '22023';
   end if;
   if char_length(cleaned) < 1 or char_length(cleaned) > 2000 then
     raise exception 'a post is 1 to 2000 characters' using errcode = '22023';
@@ -201,32 +214,24 @@ begin
   if (select count(*) from talk.posts where author_id = uid and calgary_day = today) >= lim.posts_per_day then
     raise exception 'that is enough posts for today' using errcode = '54000';
   end if;
-  if destination = 'square' then
-    if not talk.is_established(uid) then
-      raise exception 'Calgary Square opens at house level 3' using errcode = '42501';
-    end if;
-    if exists (select 1 from talk.posts where author_id = uid and talk.posts.destination = 'square'
-               and calgary_day = today and removed_at is null) then
-      raise exception 'one Calgary Square post per day' using errcode = '54000';
-    end if;
-  end if;
 
-  insert into talk.posts (author_id, action_id, type, destination, community_code, body, ip_hash, calgary_day)
-  values (uid, talk_create_post.action_id, type, destination, accounts.community_of(uid), cleaned,
+  insert into talk.posts (author_id, action_id, category, community_code, body, ip_hash, calgary_day)
+  values (uid, talk_create_post.action_id, category, accounts.community_of(uid), cleaned,
           common.request_ip_hash(), today)
   returning * into p;
 
   if char_length(cleaned) >= lim.min_earning_chars then
-    earned := materials.grant(uid, case when type = 'event' then 'event_post' else 'post' end, p.id);
+    earned := materials.grant(uid, case when category = 'event' then 'event_post' else 'post' end, p.id);
   end if;
   return jsonb_build_object('post', talk.post_json(p, uid), 'earned', earned);
 end
 $$;
 
-comment on function public.talk_create_post(uuid, text, text, text) is
-  'Creates a post (news, question, event) in my community board or Calgary Square; returns the post and Materials earned.';
+comment on function public.talk_create_post(uuid, text, text) is
+  'Adds a post (general, question, event) to the stream, tagged with my community; returns the post and Materials earned.';
 
-create or replace function public.talk_feed(feed text, before uuid default null, page_size integer default 20)
+create or replace function public.talk_board(community text default null, category text default null,
+                                             before uuid default null, page_size integer default 20)
 returns jsonb
 language plpgsql
 stable
@@ -235,22 +240,15 @@ set search_path = ''
 as $$
 declare
   uid uuid := auth.uid();
-  mine text;
   cursor_at timestamptz;
   cursor_id uuid;
   n integer := least(greatest(coalesce(page_size, 20), 1), (select page_max from talk.limits()));
 begin
-  if feed not in ('fort_commons', 'square', 'mine', 'neighbours') then
-    raise exception 'unknown feed' using errcode = '22023';
+  if category is not null and category not in ('general', 'question', 'event') then
+    raise exception 'unknown category' using errcode = '22023';
   end if;
-  if feed in ('mine', 'neighbours') then
-    if uid is null then
-      raise exception 'sign in first' using errcode = '42501';
-    end if;
-    mine := accounts.community_of(uid);
-    if mine is null then
-      return '[]'::jsonb;
-    end if;
+  if community is not null and not communities.exists(community) then
+    raise exception 'unknown community' using errcode = '22023';
   end if;
   if before is not null then
     select created_at, id into cursor_at, cursor_id from talk.posts where id = before;
@@ -263,14 +261,11 @@ begin
       select q.id
       from talk.posts q
       where talk.visible(q, uid)
+        and q.group_id is null
+        and q.category <> 'market'
+        and (community is null or q.community_code = community)
+        and (talk_board.category is null or q.category = talk_board.category)
         and (cursor_at is null or (q.created_at, q.id) < (cursor_at, cursor_id))
-        and case feed
-          when 'fort_commons' then q.destination = 'community' and communities.in_settlement(q.community_code)
-          when 'square' then q.destination = 'square' or q.promoted_at is not null
-          when 'mine' then q.destination = 'community' and q.community_code = mine
-          when 'neighbours' then q.destination = 'community'
-            and q.community_code in (select communities.neighbours_of(mine))
-        end
       order by q.created_at desc, q.id desc
       limit n
     )
@@ -278,8 +273,67 @@ begin
 end
 $$;
 
-comment on function public.talk_feed(text, uuid, integer) is
-  'A page of a feed (fort_commons, square, mine, neighbours), newest first; `before` is the last post id of the previous page.';
+comment on function public.talk_board(text, text, uuid, integer) is
+  'A page of the main stream, newest first: all posts (Fort Calgary) or one community''s (its hall), optionally one category; `before` is the last post id of the previous page.';
+
+-- Popular posts of the last 3 Calgary days (5+ Helpful), most recently popular first.
+create or replace function public.talk_popular(community text default null, page_size integer default 3)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(talk.post_json(p, auth.uid()) order by p.popular_at desc, p.id desc), '[]'::jsonb)
+  from (
+    select *
+    from talk.posts q
+    where q.popular_at is not null
+      and talk.visible(q, auth.uid())
+      and q.group_id is null
+      and q.calgary_day >= common.calgary_day(now()) - 2
+      and (community is null or q.community_code = community)
+    order by q.popular_at desc, q.id desc
+    limit least(greatest(coalesce(page_size, 3), 1), 10)
+  ) p
+$$;
+
+-- Notices on the notice board, newest first.
+create or replace function public.talk_notices()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', n.id,
+    'body', n.body,
+    'day', n.calgary_day,
+    'days_ago', common.calgary_day(now()) - n.calgary_day
+  ) order by n.created_at desc, n.id desc), '[]'::jsonb)
+  from (select * from talk.notices where removed_at is null order by created_at desc limit 50) n
+$$;
+
+-- Internal (operator, M12): post a notice.
+create or replace function talk.post_notice(p_body text)
+returns uuid
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  cleaned text := btrim(coalesce(p_body, ''));
+  nid uuid;
+begin
+  if char_length(cleaned) < 1 or char_length(cleaned) > 2000 then
+    raise exception 'a notice is 1 to 2000 characters' using errcode = '22023';
+  end if;
+  insert into talk.notices (body, calgary_day) values (cleaned, common.calgary_day(now())) returning id into nid;
+  return nid;
+end
+$$;
 
 create or replace function public.talk_post(post_id uuid)
 returns jsonb
@@ -427,10 +481,10 @@ begin
           end if;
         end if;
       end if;
-      -- Community posts with many Helpful go up to Calgary Square (once).
-      if p.destination = 'community' and p.promoted_at is null
-         and (select count(*) from talk.reactions r where r.post_id = p.id) >= lim.promote_helpful then
-        update talk.posts set promoted_at = now() where id = p.id;
+      -- Posts with 5+ Helpful become Popular (once; they stay Popular).
+      if p.popular_at is null
+         and (select count(*) from talk.reactions r where r.post_id = p.id) >= lim.popular_helpful then
+        update talk.posts set popular_at = now() where id = p.id;
       end if;
     end if;
   else
@@ -515,7 +569,7 @@ begin
   if not found then
     raise exception 'post not found' using errcode = 'P0002';
   end if;
-  perform materials.revoke(p.author_id, case when p.type = 'event' then 'event_post' else 'post' end, p.id);
+  perform materials.revoke(p.author_id, case when p.category = 'event' then 'event_post' else 'post' end, p.id);
   for r in select user_id from talk.reactions where post_id = p.id loop
     perform materials.revoke(p.author_id, 'helpful_received', talk.received_ref(p.id, r.user_id));
   end loop;
@@ -543,16 +597,21 @@ select cron.schedule('talk-purge-ip-hashes', '17 9 * * *', 'select talk.purge_ip
 revoke all on all functions in schema talk from public;
 grant execute on function talk.remove_post(uuid) to service_role;
 grant execute on function talk.purge_ip_hashes() to service_role;
+grant execute on function talk.post_notice(text) to service_role;
 
-revoke all on function public.talk_create_post(uuid, text, text, text) from public;
-revoke all on function public.talk_feed(text, uuid, integer) from public;
+revoke all on function public.talk_create_post(uuid, text, text) from public;
+revoke all on function public.talk_board(text, text, uuid, integer) from public;
+revoke all on function public.talk_popular(text, integer) from public;
+revoke all on function public.talk_notices() from public;
 revoke all on function public.talk_post(uuid) from public;
 revoke all on function public.talk_add_comment(uuid, uuid, text) from public;
 revoke all on function public.talk_set_helpful(uuid, boolean) from public;
 revoke all on function public.talk_report(uuid, text) from public;
-grant execute on function public.talk_feed(text, uuid, integer) to anon, authenticated;
+grant execute on function public.talk_board(text, text, uuid, integer) to anon, authenticated;
+grant execute on function public.talk_popular(text, integer) to anon, authenticated;
+grant execute on function public.talk_notices() to anon, authenticated;
 grant execute on function public.talk_post(uuid) to anon, authenticated;
-grant execute on function public.talk_create_post(uuid, text, text, text) to authenticated;
+grant execute on function public.talk_create_post(uuid, text, text) to authenticated;
 grant execute on function public.talk_add_comment(uuid, uuid, text) to authenticated;
 grant execute on function public.talk_set_helpful(uuid, boolean) to authenticated;
 grant execute on function public.talk_report(uuid, text) to authenticated;

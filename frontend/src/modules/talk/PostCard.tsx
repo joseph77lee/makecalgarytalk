@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast, useServerTime } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
-import { useFeeds } from './feedStore';
-import { dayLabel, setHelpful, TYPE_LABEL, type Post } from './talk';
+import { useBoards } from './boardStore';
+import { CATEGORY_LABEL, dayLabel, setHelpful, type Post } from './talk';
 import { viewerBlockedText, type Viewer } from './viewer';
 
 interface Props {
@@ -13,10 +13,12 @@ interface Props {
   onOpen?: (id: string) => void;
   /** Show the whole text (in the post sheet) instead of a few lines. */
   full?: boolean;
+  /** Just posted: briefly outlined so the writer finds it. */
+  highlight?: boolean;
 }
 
-export function PostCard({ client, post, viewer, onOpen, full }: Props) {
-  const patch = useFeeds((s) => s.patch);
+export function PostCard({ client, post, viewer, onOpen, full, highlight }: Props) {
+  const patch = useBoards((s) => s.patch);
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const today = useServerTime((s) => s.value?.calgaryDay);
   const [busy, setBusy] = useState(false);
@@ -43,10 +45,10 @@ export function PostCard({ client, post, viewer, onOpen, full }: Props) {
   };
 
   return (
-    <article className="panel px-3 py-2.5">
+    <article className={`panel px-3 py-2.5 ${highlight ? 'outline-2 outline-accent' : ''}`}>
       <header className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px] text-muted">
-        <span className="rounded-full bg-chip px-2 py-0.5 font-semibold text-ink">{TYPE_LABEL[post.type]}</span>
-        {post.promoted && <span className="rounded-full bg-accent px-2 py-0.5 font-semibold text-on-accent">News from {post.communityName}</span>}
+        <span className="rounded-full bg-chip px-2 py-0.5 font-semibold text-ink">{CATEGORY_LABEL[post.category]}</span>
+        {post.popular && <span className="rounded-full bg-gold px-2 py-0.5 font-semibold text-black">Popular</span>}
         <span>
           <b className="text-ink">{post.mine ? 'You' : (post.authorName ?? 'A neighbour')}</b>
           {post.communityName && ` · ${post.communityName}`} · {dayLabel(post.day, post.daysAgo, today)}

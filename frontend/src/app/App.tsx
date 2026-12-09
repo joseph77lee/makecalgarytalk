@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
-import { getSupabaseClient, readSupabaseConfig, Toaster, useServerTimeRefresh } from '../modules/common';
+import { BottomSheet, getSupabaseClient, readSupabaseConfig, Toaster, useServerTimeRefresh } from '../modules/common';
 import { MaterialsCard, useMyMaterials } from '../modules/materials';
-import { Composer, FeedScreen, useFeeds, type Viewer } from '../modules/talk';
+import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
 
 // Dev-only panel: the import is inside a DEV check so production builds leave it out.
@@ -46,7 +46,7 @@ function useViewer(): Viewer {
 function useAccountChanges(client: SupabaseClient) {
   const userId = useAccount((s) => s.profile?.userId ?? null);
   const community = useAccount((s) => s.profile?.communityCode ?? null);
-  const invalidate = useFeeds((s) => s.invalidate);
+  const invalidate = useBoards((s) => s.invalidate);
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const clearMaterials = useMyMaterials((s) => s.clear);
   useEffect(() => {
@@ -56,30 +56,19 @@ function useAccountChanges(client: SupabaseClient) {
   }, [client, userId, community, invalidate, refreshMaterials, clearMaterials]);
 }
 
-function Screen({ tab, client, onTab }: { tab: Tab; client: SupabaseClient; onTab: (t: Tab) => void }) {
+interface OpenPlace {
+  place: Place;
+  highlightId?: string;
+}
+
+function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onOpen: (p: OpenPlace) => void }) {
   const viewer = useViewer();
-  const communityName = useAccount((s) => s.profile?.communityName ?? '');
   switch (tab) {
-    case 'square':
-      return <FeedScreen client={client} viewer={viewer} />;
     case 'map':
-      return (
-        <Card title="Map">
-          <p className="text-muted">The fort and its settlement are being built.</p>
-        </Card>
-      );
-    case 'write':
-      return viewer === 'ready' ? (
-        <Composer client={client} communityName={communityName} onPosted={() => onTab('square')} />
-      ) : (
-        <Card title="Write">
-          <AccountPanel client={client} reason="Sign in to share news with your neighbours." />
-        </Card>
-      );
+      // Until the map is built (M4) the places list is the way into the boards.
+      return <PlacesList onOpen={(place) => onOpen({ place })} />;
     case 'market':
-      return (
-        <CrierCard caption="Neighbour market" line="The market opens when the railway arrives." />
-      );
+      return <CrierCard caption="Neighbour market" line="The market opens when the railway arrives." />;
     case 'home':
       return (
         <>
@@ -92,8 +81,57 @@ function Screen({ tab, client, onTab }: { tab: Tab; client: SupabaseClient; onTa
   }
 }
 
+/** The sheets over the map: a board, the notices, or the write sheet. */
+function Sheets({
+  client,
+  open,
+  writing,
+  onOpen,
+  onWriting,
+  onPosted,
+}: {
+  client: SupabaseClient;
+  open: OpenPlace | null;
+  writing: boolean;
+  onOpen: (p: OpenPlace | null) => void;
+  onWriting: (on: boolean) => void;
+  onPosted: (postId: string) => void;
+}) {
+  const viewer = useViewer();
+  const profile = useAccount((s) => s.profile);
+  const myCommunity = profile?.communityCode && profile.communityName ? { code: profile.communityCode, name: profile.communityName } : null;
+  return (
+    <>
+      {open?.place === 'fort' && (
+        <BoardSheet
+          client={client}
+          viewer={viewer}
+          community={null}
+          title="Fort Calgary"
+          subtitle="Everything Calgary residents post"
+          myCommunity={myCommunity}
+          highlightId={open.highlightId}
+          onWrite={() => onWriting(true)}
+          onClose={() => onOpen(null)}
+        />
+      )}
+      {open?.place === 'notices' && <NoticeSheet client={client} onClose={() => onOpen(null)} />}
+      {writing &&
+        (viewer === 'ready' ? (
+          <WriteSheet client={client} hallName={null} onPosted={onPosted} onClose={() => onWriting(false)} />
+        ) : (
+          <BottomSheet title="Join your neighbours" onClose={() => onWriting(false)}>
+            <AccountPanel client={client} reason="Sign in to share news with your neighbours." />
+          </BottomSheet>
+        ))}
+    </>
+  );
+}
+
 function Shell({ client }: { client: SupabaseClient }) {
-  const [tab, setTab] = useState<Tab>('square');
+  const [tab, setTab] = useState<Tab>('map');
+  const [open, setOpen] = useState<OpenPlace | null>(null);
+  const [writing, setWriting] = useState(false);
   useAccountSession(client);
   useServerTimeRefresh(client);
   useAccountChanges(client);
@@ -121,11 +159,23 @@ function Shell({ client }: { client: SupabaseClient }) {
             {devError}
           </p>
         )}
-        <Screen tab={tab} client={client} onTab={setTab} />
+        <Screen tab={tab} client={client} onOpen={setOpen} />
       </main>
       <footer className="relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
-        <BottomNav active={tab} onChange={setTab} />
+        <BottomNav active={tab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={false} />
       </footer>
+      <Sheets
+        client={client}
+        open={open}
+        writing={writing}
+        onOpen={setOpen}
+        onWriting={setWriting}
+        onPosted={(postId) => {
+          setWriting(false);
+          setTab('map');
+          setOpen({ place: 'fort', highlightId: postId });
+        }}
+      />
       <Toaster />
       {DevPanel && (
         <Suspense fallback={null}>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
-import { useFeeds } from './feedStore';
+import { useBoards } from './boardStore';
 import { PostCard } from './PostCard';
 import { viewerBlockedText, type Viewer } from './viewer';
 import { addComment, COMMENT_MAX, dayLabel, earningHint, fetchPost, reportPost, type Comment, type Post, type ReportReason } from './talk';
@@ -22,7 +22,7 @@ interface Props {
 }
 
 export function PostSheet({ client, postId, viewer, onClose }: Props) {
-  const patch = useFeeds((s) => s.patch);
+  const patch = useBoards((s) => s.patch);
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const today = useServerTime((s) => s.value?.calgaryDay);
   const [post, setPost] = useState<Post | null>(null);
@@ -55,7 +55,7 @@ export function PostSheet({ client, postId, viewer, onClose }: Props) {
   }, [client, postId, apply]);
 
   // Keep the card in step with Helpful pressed inside the sheet.
-  const live = useFeeds((s) => Object.values(s.feeds).flatMap((f) => f.posts).find((p) => p.id === postId));
+  const live = useBoards((s) => Object.values(s.boards).flatMap((b) => b.posts).find((p) => p.id === postId));
   const shown = post && live ? { ...post, helpfulCount: live.helpfulCount, iHelpful: live.iHelpful } : post;
 
   const send = async (e: FormEvent) => {

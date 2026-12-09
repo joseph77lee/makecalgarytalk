@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.1 |
-| Current module | M1 Talk & Materials (🟦 reworked for requirement v2.1: one stream, buildings as windows) |
+| Current module | M1 Talk & Materials (🟨 ready for playtest, requirement v2.1) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -48,7 +48,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | Stage | # | Module | Area | Depends on | Status |
 |---|---|---|---|---|---|
 | 1 | M0 | Foundation | FE + BE | — | ✅ |
-| 1 | M1 | Talk & Materials | BE + FE | M0 | 🟦 |
+| 1 | M1 | Talk & Materials | BE + FE | M0 | 🟨 |
 | 1 | M2 | Houses | BE + FE | M1 | ⬜ |
 | 1 | M3 | Daily Question | BE + FE | M1, M2 | ⬜ |
 | 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | ⬜ |
@@ -103,25 +103,25 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** **Google sign-in** (no OAuth client configured locally; the button shows only with `VITE_GOOGLE_SIGNIN=true` — rename the old `VITE_GOOGLE_LINKING` key in `frontend/.env.local`), `npm run dev:phone` on a real phone, Calgary-midnight refresh in a live browser (logic unit-tested only).
 - **Follow-ups:** M1 adds the Playwright e2e suite (first real user flow) and CI for it; Google OAuth client setup belongs to M15 (production) or earlier if the operator wants to test it.
 
-### M1 — Talk & Materials 🟦
+### M1 — Talk & Materials 🟨
 **Goal:** residents can post, react and comment; every rewarded action lands in an append-only Materials ledger with server-enforced caps.
 
 **Scope**
-- [x] Schemas `talk` (posts, comments, reactions, reports) and `materials` (append-only ledger); idempotent client action IDs on every write
+- [x] Schemas `talk` (posts, comments, reactions, reports, notices) and `materials` (append-only ledger); idempotent client action IDs on every write
 - [x] Market posts refused until M11 ("the market opens when the railway arrives")
-- [ ] Categories General (default) / Question / Event (requirement v2.1 §7.2); one stream, no destination choice; optional group on each post for the [Update] group buildings
+- [x] Categories General (default) / Question / Event (requirement v2.1 §7.2); one stream, no destination choice; optional group on each post for the [Update] group buildings
 - [x] ~~Feeds: Fort Commons, Calgary Square, My community, Neighbouring communities~~ (built, then replaced in v2.1; neighbours are still computed with PostGIS for later use)
-- [ ] Fort Calgary board: every post, category chips and scope chips (All Calgary / My community), Popular posts (5+ Helpful) first; hall windows by community (server ready; halls appear in M6); notice board (server function now, posting screen in M12)
-- [ ] No house-level limit for city-wide posts (v2.1 removes the Lv3 / one-post-a-day rule)
+- [x] Fort Calgary board: every post, category chips and scope chips (All Calgary / My community), Popular posts (5+ Helpful) first; hall windows by community (server ready; halls appear in M6); notice board (server function now, posting screen in M12)
+- [x] No house-level limit for city-wide posts (v2.1 removes the Lv3 / one-post-a-day rule)
 - [x] Helpful reaction, comments, reports
-- [ ] Popular at 5 Helpful (replaces the promotion to Calgary Square)
+- [x] Popular at 5 Helpful (replaces the promotion to Calgary Square)
 - [x] Materials §11 rows owned by M1 (post, event post, Helpful received and given, comment), daily caps reset at Calgary midnight
 - [x] Anti-abuse: < 20 characters earns nothing; own posts cannot be marked Helpful; same IP-hash reactions don't count; accounts < 24 h don't count; giving counted once per author per day; removal revokes Materials
 - [x] IP stored as salted hash with a daily 30-day purge (pg_cron)
 - [x] Moderation base: auto-hide at 3 reports from qualified residents (Lv3+ and 7+ days, or verified)
 - [x] Day-level public times only ("Today", "Yesterday", date)
-- [ ] Write sheet (v2.1 §7.4): the top line says who reads it, category chips, the board opens with the new post highlighted
-- [ ] App shell (v2.1 §7.1): no Square tab; Map tab shows the places list until the real map arrives in M4; Market tab hidden; Home opens my account and Materials (my house comes in M2); boards open as sheets
+- [x] Write sheet (v2.1 §7.4): the top line says who reads it, category chips, the board opens with the new post highlighted
+- [x] App shell (v2.1 §7.1): no Square tab; Map tab shows the places list until the real map arrives in M4; Market tab hidden; Home opens my account and Materials (my house comes in M2); boards open as sheets
 - [x] Per-user rate limits in server logic (posts 20, comments 100, Helpful 200, reports 20 per day)
 - [x] Playwright end-to-end suite in the repo (phone viewport) covering sign-in → post → react, run in CI (moved from M0)
 - [x] Choose community (moved from M2): picker with search, 90-day change rule
@@ -130,13 +130,14 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 **Done when:** two users can post, react and comment on the Fort Calgary board (opened from the places list) with categories and scope chips; tests prove every cap and anti-abuse rule at the boundaries (Calgary midnight, 20 characters, 24 h, once per author, duplicate action IDs).
 
 **Handoff**
-- **Backend modules:** `communities` (223 communities with boundaries from `data/calgary`, generated by `data/calgary/source/build_communities_sql.py`; neighbours = boundaries within 60 m, or within 500 m for a community cut off by a highway — Osprey Hill; `independent_since` column for M6), `accounts` (community + 90-day rule, internal lookups), `materials` (append-only `entries`; grants unique per user/reason/ref, revocations are negative rows; caps count grants so revoking never frees room; each entry keeps the earner's community), `talk` (posts, comments, reactions, reports, `given_log`), `common.request_ip_hash()` (salted SHA-256; salt generated in the DB).
-- **Decisions:** promotion threshold 5 Helpful and the per-day rate limits are starting values in `talk.limits()`; own posts cannot be marked Helpful at all (stricter than "does not count"); Helpful is a desired-state call (idempotent) and its ledger refs are stable (`talk.received_ref`), so taking it back and giving again never earns twice; `created_at` uses `clock_timestamp()` so posts in one transaction keep their order; public JSON exposes `day`/`days_ago`, never timestamps.
-- **Frontend modules:** `communities` (list, accent-insensitive search, picker), `materials` (card on Home, reward toasts), `talk` (FeedScreen tabs, PostCard, PostSheet with comments and report, Composer); `common` gained toasts, `BottomSheet` (max height, own scroll, Escape) and `newActionId()`.
-- **Fixed during M1:** anonymous viewers got `null` instead of `false` for `mine` (signed-out feed failed to parse) → `coalesce`, anon tests added; the sheet's backdrop was a second "Close" button (blocked clicks, noisy for screen readers) → plain click area; dev sign-in no longer calls sign-out (403); Dev chip sits below sheets.
-- **Tested:** 185 pgTAP tests (communities and neighbours, 90-day rule at exactly 90 days, ledger caps and Calgary-day rollover, 19/20-character boundary, action-ID replays, Square at exactly 30 Materials, 21st post, feeds and cursor, hidden/removed visibility, independent communities leaving Fort Commons, anon reads, Helpful for < 24 h accounts / same IP / short posts / once per author / cap 30 / revoke and re-give, promotion at 5, comment cap 10, unqualified vs qualified reports, removal revocations, IP hash format and purge); 121 Vitest tests; 1 Playwright e2e (Ann posts in Mahogany, Ben in Auburn Bay finds it under Neighbours, marks it Helpful and comments, Ann sees both, a signed-out visitor reads and is asked to sign in) — green locally and in CI. Screen-checked at 390×844.
-- **Not tested / gaps:** device fingerprinting (only IP hashes; requirement says "device/IP"); production IP header (Cloudflare `cf-connecting-ip` assumed — verify in M15); pg_cron purge runs only as a function in tests (schedule not observed firing); operator removal has no UI until M12; Materials rows for daily answers, market, trades, guestbook and invites belong to later modules.
-- **Follow-ups:** M2 reads house level from `materials.total_of()`; M3 adds `daily_answer` grants; M6 sets `communities.independent_since` (Fort Commons already respects it); M11 replaces `accounts.is_verified()`.
+- **Backend modules:** `communities` (223 communities with boundaries from `data/calgary`, generated by `data/calgary/source/build_communities_sql.py`; neighbours = boundaries within 60 m, or within 500 m for a community cut off by a highway — Osprey Hill; `independent_since` column for M6), `accounts` (community + 90-day rule, internal lookups), `materials` (append-only `entries`; grants unique per user/reason/ref, revocations are negative rows; caps count grants so revoking never frees room; each entry keeps the earner's community), `talk` (posts with `category`, `community_code`, `group_id`, `popular_at`; comments, reactions, reports, `given_log`, `notices`), `common.request_ip_hash()` (salted SHA-256; salt generated in the DB).
+- **RPCs:** `talk_board(community, category, before, page_size)` (Fort Calgary = no community; a hall = its community), `talk_popular(community)`, `talk_notices()`, `talk_post`, `talk_create_post(action_id, category, body)`, `talk_add_comment`, `talk_set_helpful`, `talk_report`; internal `talk.post_notice()` and `talk.remove_post()` for the operator (M12).
+- **Decisions:** Popular at 5 Helpful and the per-day rate limits are starting values in `talk.limits()`; own posts cannot be marked Helpful at all (stricter than "does not count"); Helpful is a desired-state call (idempotent) with stable ledger refs (`talk.received_ref`), so taking it back and giving again never earns twice; `created_at` uses `clock_timestamp()` so posts in one transaction keep their order; public JSON exposes `day`/`days_ago`, never timestamps; group posts (`group_id` set) stay out of the main stream.
+- **Frontend modules:** `communities` (list, accent-insensitive search, picker), `materials` (card on Home, reward toasts), `talk` (PlacesList, BoardSheet with scope/category chips and Popular strip, PostCard, PostSheet with comments and report, NoticeSheet, WriteSheet); `common` gained toasts (above sheets), `BottomSheet` (max height, own scroll, Escape, backdrop click) and `newActionId()`. App shell: Map (places list) / Write (+) / Home; after posting the Fort Calgary board opens with the new post outlined.
+- **Fixed during M1:** anonymous viewers got `null` instead of `false` for `mine` → `coalesce`, anon tests; the sheet's backdrop was a second "Close" button → plain click area; dev sign-in no longer calls sign-out (403); Dev chip below sheets; reward toasts were hidden behind sheets → toasts above sheets.
+- **Tested:** 189 pgTAP tests (communities and neighbours, 90-day rule, ledger caps and Calgary-day rollover, 19/20-character boundary, action-ID replays, categories, 2000/2001 characters, no house-level limit, 21st post, board windows by community and category, cursor, group posts out of the stream, hidden/removed visibility, notices operator-only, anon reads with booleans, Helpful rules, Popular at 5 and staying Popular, comment cap 10, reports, removal revocations, IP hash format and purge); 124 Vitest tests; 1 Playwright e2e (Ann writes a Question without choosing a place and lands on Fort Calgary with it outlined; Ben opens Fort Calgary from the places list, narrows to Auburn Bay and back, filters Question, marks Helpful, comments; Ann sees both; a visitor reads and is asked to sign in) — green locally; screen-checked at 390×844.
+- **Not tested / gaps:** device fingerprinting (IP hashes only); production IP header (verify in M15); pg_cron purge schedule not observed firing; operator notice and removal screens come in M12; hall boards appear only when M6 creates halls; the Popular strip was not seen with real Popular posts on screen (covered by DB tests).
+- **Follow-ups:** M2 reads house level from `materials.total_of()`; M3 adds `daily_answer` grants; M4 replaces the places list with buildings (badges, bubbles, flying to places); M6 creates halls (the write sheet already takes a `hallName`); M11 replaces `accounts.is_verified()`.
 
 ### M2 — Houses ⬜
 **Goal:** every resident owns a house that levels up from their Materials.

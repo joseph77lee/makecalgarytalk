@@ -1,0 +1,88 @@
+import { useRef, useState, type FormEvent } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
+import { rewardText, useMyMaterials } from '../materials';
+import { useBoards } from './boardStore';
+import { CATEGORIES, CATEGORY_LABEL, createPost, earningHint, POST_MAX, type Category } from './talk';
+
+interface Props {
+  client: SupabaseClient;
+  /** My community's hall, once it exists (M6); null until then. */
+  hallName: string | null;
+  onPosted: (postId: string) => void;
+  onClose: () => void;
+}
+
+const PLACEHOLDER: Record<Category, string> = {
+  general: 'What is new in the neighbourhood?',
+  question: 'Ask your neighbours…',
+  event: 'What, where and when?',
+};
+
+const chip = (on: boolean) =>
+  `min-h-9 rounded-full border px-3 text-[13.5px] font-semibold ${
+    on ? 'border-transparent bg-ink text-white dark:text-black' : 'border-line bg-chip'
+  }`;
+
+/** The write sheet (requirement.md v2.1 §7.4): no place to choose; it says who reads the post. */
+export function WriteSheet({ client, hallName, onPosted, onClose }: Props) {
+  const invalidate = useBoards((s) => s.invalidate);
+  const refresh = useMyMaterials((s) => s.refresh);
+  const [category, setCategory] = useState<Category>('general');
+  const [body, setBody] = useState('');
+  const [sending, setSending] = useState(false);
+  // One action ID per draft: a retry after a network error never posts twice.
+  const actionId = useRef(newActionId());
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!body.trim()) return;
+    setSending(true);
+    try {
+      const r = await createPost(client, { actionId: actionId.current, category, body });
+      actionId.current = newActionId();
+      invalidate();
+      void refresh(client);
+      showToast(rewardText(r.earned) ?? 'Posted', r.earned > 0 ? 'reward' : 'info');
+      onPosted(r.post.id);
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <BottomSheet title="Write" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="rounded-xl bg-chip px-3 py-2 text-sm" data-testid="audience">
+          <b>Everyone in Calgary can read this</b> on the Fort Calgary board.
+          {hallName && <> It also shows in {hallName}.</>}
+        </p>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
+          {CATEGORIES.map((c) => (
+            <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>
+              {CATEGORY_LABEL[c]}
+            </button>
+          ))}
+        </div>
+        <textarea
+          className="min-h-32 w-full resize-y rounded-xl border border-line bg-chip px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
+          placeholder={PLACEHOLDER[category]}
+          aria-label="Post text"
+          maxLength={POST_MAX}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+        />
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-muted">
+            {body.trim() ? earningHint(body) : 'Be kind. No personal information.'} · {body.length}/{POST_MAX}
+          </span>
+          <button type="submit" disabled={sending || !body.trim()} className="min-h-11 flex-none rounded-xl bg-accent px-5 font-semibold text-on-accent disabled:opacity-60">
+            {sending ? 'Posting…' : 'Post'}
+          </button>
+        </div>
+      </form>
+    </BottomSheet>
+  );
+}

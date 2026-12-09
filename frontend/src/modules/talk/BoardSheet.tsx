@@ -1,0 +1,131 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { BottomSheet } from '../common';
+import { EMPTY_BOARD, useBoards } from './boardStore';
+import { PostCard } from './PostCard';
+import { PostSheet } from './PostSheet';
+import { boardKey, CATEGORIES, CATEGORY_LABEL, fetchPopular, type BoardQuery, type Category, type Post } from './talk';
+import type { Viewer } from './viewer';
+
+export interface MyCommunity {
+  code: string;
+  name: string;
+}
+
+interface Props {
+  client: SupabaseClient;
+  viewer: Viewer;
+  /** Null = Fort Calgary (every post); a code = that community's hall. */
+  community: string | null;
+  title: string;
+  subtitle: string;
+  myCommunity: MyCommunity | null;
+  /** A post to outline (just written). */
+  highlightId?: string | null;
+  onWrite: () => void;
+  onClose: () => void;
+}
+
+const chip = (on: boolean) =>
+  `min-h-9 flex-none whitespace-nowrap rounded-full border px-3 text-[13.5px] font-semibold ${
+    on ? 'border-transparent bg-ink text-white dark:text-black' : 'border-line bg-chip'
+  }`;
+
+/** A building's board: a window onto the stream (requirement.md v2.1 §7.3). */
+export function BoardSheet({ client, viewer, community, title, subtitle, myCommunity, highlightId, onWrite, onClose }: Props) {
+  // On Fort Calgary the scope chip can narrow to my community; a hall is always one community.
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [category, setCategory] = useState<Category | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [popular, setPopular] = useState<Post[]>([]);
+  const scope = community ?? (onlyMine && myCommunity ? myCommunity.code : null);
+  const query: BoardQuery = useMemo(() => ({ community: scope, category }), [scope, category]);
+  const key = boardKey(query);
+  const state = useBoards((s) => s.boards[key] ?? EMPTY_BOARD);
+  const load = useBoards((s) => s.load);
+
+  useEffect(() => {
+    if (state.posts.length === 0 && !state.done && !state.loading && !state.error) void load(client, query);
+  }, [client, query, state, load]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchPopular(client, scope)
+      .then((p) => alive && setPopular(p))
+      .catch(() => alive && setPopular([]));
+    return () => {
+      alive = false;
+    };
+  }, [client, scope]);
+
+  const popularIds = new Set(popular.map((p) => p.id));
+  const showPopular = category === null && popular.length > 0;
+
+  return (
+    <BottomSheet title={title} onClose={onClose}>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm text-muted">{subtitle}</p>
+          <button type="button" onClick={onWrite} className="min-h-9 flex-none rounded-full bg-accent px-3 text-[13.5px] font-semibold text-on-accent">
+            Write here
+          </button>
+        </div>
+
+        {community === null && myCommunity && (
+          <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Whose posts">
+            <button type="button" aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)} className={chip(!onlyMine)}>
+              All Calgary
+            </button>
+            <button type="button" aria-pressed={onlyMine} onClick={() => setOnlyMine(true)} className={chip(onlyMine)}>
+              {myCommunity.name}
+            </button>
+          </div>
+        )}
+        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Category">
+          <button type="button" aria-pressed={category === null} onClick={() => setCategory(null)} className={chip(category === null)}>
+            All
+          </button>
+          {CATEGORIES.map((c) => (
+            <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>
+              {CATEGORY_LABEL[c]}
+            </button>
+          ))}
+        </div>
+
+        {showPopular && (
+          <section aria-label="Popular" className="space-y-2">
+            <h3 className="text-[12.5px] font-semibold text-muted">Popular this week</h3>
+            {popular.map((p) => (
+              <PostCard key={p.id} client={client} post={p} viewer={viewer} onOpen={setOpenId} />
+            ))}
+            <h3 className="pt-1 text-[12.5px] font-semibold text-muted">Latest</h3>
+          </section>
+        )}
+
+        {state.posts
+          .filter((p) => !(showPopular && popularIds.has(p.id)))
+          .map((p) => (
+            <PostCard key={p.id} client={client} post={p} viewer={viewer} onOpen={setOpenId} highlight={p.id === highlightId} />
+          ))}
+        {state.error && (
+          <p className="text-sm text-accent" role="alert">
+            Could not load posts: {state.error}{' '}
+            <button type="button" className="font-semibold underline" onClick={() => void load(client, query, true)}>
+              Try again
+            </button>
+          </p>
+        )}
+        {!state.loading && state.done && state.posts.length === 0 && (
+          <p className="text-muted">No posts here yet. Be the first to say hello.</p>
+        )}
+        {state.loading && <p className="text-sm text-muted">Loading…</p>}
+        {!state.loading && !state.done && state.posts.length > 0 && (
+          <button type="button" onClick={() => void load(client, query)} className="min-h-11 w-full rounded-xl border border-line bg-chip text-[13.5px] font-semibold">
+            Show more
+          </button>
+        )}
+      </div>
+      {openId && <PostSheet client={client} postId={openId} viewer={viewer} onClose={() => setOpenId(null)} />}
+    </BottomSheet>
+  );
+}

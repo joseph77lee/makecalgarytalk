@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { mergePage, patchPosts } from './feedStore';
+import { mergePage, patchPosts } from './boardStore';
 import { viewerBlockedText } from './viewer';
-import { dayLabel, earningHint, parseComment, parsePost, parsePosts, type Post } from './talk';
+import { boardKey, dayLabel, earningHint, parseComment, parseNotice, parsePost, parsePosts, type Post } from './talk';
 
 const raw = {
   id: 'p1',
-  type: 'news',
-  destination: 'community',
+  category: 'general',
   body: 'The rink on 52 St is open again',
   author_name: 'Ann',
   mine: false,
@@ -17,7 +16,7 @@ const raw = {
   helpful_count: 2,
   comment_count: 1,
   i_helpful: true,
-  promoted: false,
+  popular: false,
   hidden: false,
 };
 
@@ -28,8 +27,8 @@ describe('parsePost', () => {
   });
   it('accepts a missing author name (deleted account)', () => expect(parsePost({ ...raw, author_name: null }).authorName).toBeNull());
   it.each([
-    ['type', { ...raw, type: 'poem' }],
-    ['destination', { ...raw, destination: 'moon' }],
+    ['category', { ...raw, category: 'news' }],
+    ['popular', { ...raw, popular: 'yes' }],
     ['day', { ...raw, day: 'Dec 9' }],
     ['days_ago', { ...raw, days_ago: 0.5 }],
     ['helpful_count', { ...raw, helpful_count: '2' }],
@@ -43,6 +42,20 @@ describe('parseComment', () => {
     expect(parseComment({ id: 'c1', body: 'hi', author_name: 'Ben', mine: true, day: '2026-12-08', days_ago: 1 })).toEqual({
       id: 'c1', body: 'hi', authorName: 'Ben', mine: true, day: '2026-12-08', daysAgo: 1,
     });
+  });
+});
+
+describe('parseNotice', () => {
+  it('parses a notice', () => {
+    expect(parseNotice({ id: 'n1', body: 'Welcome!', day: '2026-12-09', days_ago: 0 })).toEqual({ id: 'n1', body: 'Welcome!', day: '2026-12-09', daysAgo: 0 });
+  });
+  it('rejects a bad notice', () => expect(() => parseNotice({ id: 'n1' })).toThrow(/notice/));
+});
+
+describe('boardKey', () => {
+  it('names each window', () => {
+    expect(boardKey({ community: null, category: null })).toBe('all|all');
+    expect(boardKey({ community: 'MAH', category: 'event' })).toBe('MAH|event');
   });
 });
 

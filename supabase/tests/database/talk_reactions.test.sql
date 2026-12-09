@@ -1,6 +1,6 @@
 -- Module: talk — Helpful, comments, reports, removal and their Materials.
 begin;
-select plan(42);
+select plan(43);
 
 delete from talk.posts;
 delete from materials.entries;
@@ -21,9 +21,9 @@ select id, initcap(split_part(email, '@', 1)), 'MAH' from auth.users where email
 set local role authenticated;
 select set_config('request.headers', '{"x-real-ip": "10.0.0.1"}', true);
 select set_config('request.jwt.claims', '{"sub": "a0000000-0000-4000-8000-0000000000a1", "role": "authenticated"}', true);
-select set_config('t.p1', public.talk_create_post(gen_random_uuid(), 'news', 'community', 'The rink on 52 St is open again') -> 'post' ->> 'id', true);
-select set_config('t.p2', public.talk_create_post(gen_random_uuid(), 'news', 'community', 'Lost cat near the pond, grey') -> 'post' ->> 'id', true);
-select set_config('t.short', public.talk_create_post(gen_random_uuid(), 'news', 'community', 'short post') -> 'post' ->> 'id', true);
+select set_config('t.p1', public.talk_create_post(gen_random_uuid(), 'general', 'The rink on 52 St is open again') -> 'post' ->> 'id', true);
+select set_config('t.p2', public.talk_create_post(gen_random_uuid(), 'general', 'Lost cat near the pond, grey') -> 'post' ->> 'id', true);
+select set_config('t.short', public.talk_create_post(gen_random_uuid(), 'general', 'short post') -> 'post' ->> 'id', true);
 
 select throws_ok(format($$ select public.talk_set_helpful(%L, true) $$, current_setting('t.p1')),
   '22023', 'you cannot mark your own post helpful', 'own posts cannot be marked Helpful');
@@ -62,21 +62,19 @@ reset role;
 select is(materials.total_of('a0000000-0000-4000-8000-0000000000a1'), 3 + 3 + 1, 'the author lost the revoked Helpful and did not regain it');
 select is(materials.total_of('c0000000-0000-4000-8000-0000000000c1'), 0, 'the giver lost the revoked 1');
 
--- Promotion to Calgary Square at 5 Helpful (Newt, Ben, Cy so far on p1)
+-- Popular at 5 Helpful (Newt, Ben, Cy so far on p1)
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "d0000000-0000-4000-8000-0000000000d1", "role": "authenticated"}', true);
 select set_config('request.headers', '{"x-real-ip": "10.0.0.4"}', true);
 select is(public.talk_set_helpful(current_setting('t.p1')::uuid, true) ->> 'helpful_count', '4', 'four Helpful');
-select ok(not exists (select 1 from jsonb_array_elements(public.talk_feed('square')) e where e ->> 'id' = current_setting('t.p1')),
-  'four Helpful do not promote');
+select is(public.talk_post(current_setting('t.p1')::uuid) -> 'post' ->> 'popular', 'false', 'four Helpful are not Popular');
 select set_config('request.jwt.claims', '{"sub": "e0000000-0000-4000-8000-0000000000e1", "role": "authenticated"}', true);
 select set_config('request.headers', '{"x-real-ip": "10.0.0.5"}', true);
 select is(public.talk_set_helpful(current_setting('t.p1')::uuid, true) ->> 'helpful_count', '5', 'five Helpful');
-select is((select e ->> 'promoted' from jsonb_array_elements(public.talk_feed('square')) e where e ->> 'id' = current_setting('t.p1')),
-  'true', 'five Helpful promote a community post to Calgary Square');
+select is(public.talk_post(current_setting('t.p1')::uuid) -> 'post' ->> 'popular', 'true', 'five Helpful make a post Popular');
+select is(public.talk_popular() -> 0 ->> 'id', current_setting('t.p1'), 'Popular posts are listed for the top of Fort Calgary');
 select is(public.talk_set_helpful(current_setting('t.p1')::uuid, false) ->> 'helpful_count', '4', 'back to four');
-select ok(exists (select 1 from jsonb_array_elements(public.talk_feed('square')) e where e ->> 'id' = current_setting('t.p1')),
-  'a promoted post stays promoted');
+select is(public.talk_post(current_setting('t.p1')::uuid) -> 'post' ->> 'popular', 'true', 'a Popular post stays Popular');
 reset role;
 
 -- Helpful received cap (30 per day)
@@ -86,7 +84,7 @@ from generate_series(1, 30);
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub": "b0000000-0000-4000-8000-0000000000b1", "role": "authenticated"}', true);
 select set_config('request.headers', '{"x-real-ip": "10.0.0.2"}', true);
-select set_config('t.bp', public.talk_create_post(gen_random_uuid(), 'news', 'community', 'Ben asks: best pizza nearby?') -> 'post' ->> 'id', true);
+select set_config('t.bp', public.talk_create_post(gen_random_uuid(), 'general', 'Ben asks: best pizza nearby?') -> 'post' ->> 'id', true);
 select set_config('request.jwt.claims', '{"sub": "f0000000-0000-4000-8000-0000000000f1", "role": "authenticated"}', true);
 select set_config('request.headers', '{"x-real-ip": "10.0.0.6"}', true);
 select is(public.talk_set_helpful(current_setting('t.bp')::uuid, true) ->> 'earned', '1', 'the giver still earns');
@@ -121,11 +119,11 @@ select is(public.talk_report(current_setting('t.p2')::uuid, 'spam') ->> 'reporte
 select is(public.talk_report(current_setting('t.p2')::uuid, 'spam') ->> 'reported', 'true', 'reporting twice is idempotent');
 select set_config('request.jwt.claims', '{"sub": "d0000000-0000-4000-8000-0000000000d1", "role": "authenticated"}', true);
 select is(public.talk_report(current_setting('t.p2')::uuid, 'other') ->> 'reported', 'true', 'qualified report 2');
-select ok(exists (select 1 from jsonb_array_elements(public.talk_feed('fort_commons', null, 50)) e where e ->> 'id' = current_setting('t.p2')),
+select ok(exists (select 1 from jsonb_array_elements(public.talk_board(null, null, null, 50)) e where e ->> 'id' = current_setting('t.p2')),
   'two qualified reports (plus one unqualified) do not hide a post');
 select set_config('request.jwt.claims', '{"sub": "e0000000-0000-4000-8000-0000000000e1", "role": "authenticated"}', true);
 select is(public.talk_report(current_setting('t.p2')::uuid, 'hate') ->> 'reported', 'true', 'qualified report 3');
-select ok(not exists (select 1 from jsonb_array_elements(public.talk_feed('fort_commons', null, 50)) e where e ->> 'id' = current_setting('t.p2')),
+select ok(not exists (select 1 from jsonb_array_elements(public.talk_board(null, null, null, 50)) e where e ->> 'id' = current_setting('t.p2')),
   'three qualified reports hide the post');
 reset role;
 

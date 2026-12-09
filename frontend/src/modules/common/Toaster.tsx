@@ -12,7 +12,7 @@ export function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(max(10px,env(safe-area-inset-bottom))+80px)] z-40 flex flex-col items-center gap-2 px-3"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(max(10px,env(safe-area-inset-bottom))+80px)] z-[60] flex flex-col items-center gap-2 px-3"
     >
       {toasts.map((t) => (
         <p key={t.id} role={t.tone === 'error' ? 'alert' : 'status'} className={`panel px-4 py-2 text-sm font-semibold ${TONE[t.tone]}`}>

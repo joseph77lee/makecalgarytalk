@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * M1 user flow with two residents at once (seeded local dev users):
- * Ann (Mahogany) posts; Ben (Auburn Bay, a neighbour) finds it, marks it Helpful and comments;
- * Ann sees both; a signed-out visitor can read but is asked to sign in to react.
+ * M1 user flow with two residents at once (seeded local dev users), requirement v2.1 §7:
+ * Ann (Mahogany) writes without choosing a place; Ben (Auburn Bay) reads it in Fort Calgary,
+ * narrows by community and category, marks it Helpful and comments; Ann sees both; a signed-out
+ * visitor can read but is asked to sign in to react.
  */
 
 async function ready(page: Page, devuser: '1' | '2', name: string, community: string) {
@@ -25,7 +26,7 @@ async function ready(page: Page, devuser: '1' | '2', name: string, community: st
   await expect(page.getByText(`Community ${community}`)).toBeVisible();
 }
 
-test('residents post, mark Helpful and comment across neighbouring communities', async ({ browser }) => {
+test('residents write into one stream and read it through Fort Calgary', async ({ browser }) => {
   const text = `Rink by the lake is open again (${Date.now()})`;
   const ann = await (await browser.newContext()).newPage();
   const ben = await (await browser.newContext()).newPage();
@@ -33,20 +34,34 @@ test('residents post, mark Helpful and comment across neighbouring communities',
   const errors: string[] = [];
   for (const p of [ann, ben, visitor]) p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
-  // Ann posts in Mahogany
+  // Ann writes: no place to choose; the sheet says who reads it; Fort Calgary opens with her post
   await ready(ann, '1', 'Ann', 'Mahogany');
   await ann.getByRole('button', { name: 'Write' }).click();
-  await ann.getByLabel('Post text').fill(text);
-  await ann.getByRole('button', { name: 'Post', exact: true }).click();
-  const annCard = ann.locator('article', { hasText: text });
+  const write = ann.getByRole('dialog', { name: 'Write' });
+  await expect(write.getByTestId('audience')).toContainText('Everyone in Calgary can read this');
+  await write.getByRole('button', { name: 'Question' }).click();
+  await write.getByLabel('Post text').fill(text);
+  await write.getByRole('button', { name: 'Post', exact: true }).click();
+  const annBoard = ann.getByRole('dialog', { name: 'Fort Calgary' });
+  const annCard = annBoard.locator('article', { hasText: text });
   await expect(annCard).toBeVisible();
+  await expect(annCard.getByText('Question', { exact: true })).toBeVisible();
   await expect(annCard.getByText('You', { exact: true })).toBeVisible();
 
-  // Ben in Auburn Bay sees it under Neighbours, marks it Helpful and comments
+  // Ben (Auburn Bay) opens Fort Calgary from the places list, marks it Helpful and comments
   await ready(ben, '2', 'Ben', 'Auburn Bay');
-  await ben.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Square' }).click();
-  await ben.getByRole('tab', { name: 'Neighbours' }).click();
-  const benCard = ben.locator('article', { hasText: text });
+  await ben.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Map' }).click();
+  await ben.getByRole('button', { name: /Fort Calgary/ }).click();
+  const board = ben.getByRole('dialog', { name: 'Fort Calgary' });
+  const benCard = board.locator('article', { hasText: text });
+  await expect(benCard).toBeVisible();
+  // The scope chip narrows to Ben's own community (Ann's Mahogany post disappears) and back
+  await board.getByRole('button', { name: 'Auburn Bay' }).click();
+  await expect(benCard).toHaveCount(0);
+  await board.getByRole('button', { name: 'All Calgary' }).click();
+  await expect(benCard).toBeVisible();
+  // The category chip keeps questions
+  await board.getByRole('button', { name: 'Question', exact: true }).click();
   await expect(benCard).toBeVisible();
   await benCard.getByRole('button', { name: /Helpful/ }).click();
   await expect(benCard.getByRole('button', { name: 'Helpful · 1' })).toHaveAttribute('aria-pressed', 'true');
@@ -59,13 +74,15 @@ test('residents post, mark Helpful and comment across neighbouring communities',
 
   // Ann sees the Helpful and the comment
   await ann.reload();
-  const annCard2 = ann.locator('article', { hasText: text });
+  await ann.getByRole('button', { name: /Fort Calgary/ }).click();
+  const annCard2 = ann.getByRole('dialog', { name: 'Fort Calgary' }).locator('article', { hasText: text });
   await expect(annCard2.getByText('Helpful · 1')).toBeVisible();
   await expect(annCard2.getByRole('button', { name: 'Comments · 1' })).toBeVisible();
 
   // A signed-out visitor can read, and is asked to sign in to react
   await visitor.goto('/');
-  const visitorCard = visitor.locator('article', { hasText: text });
+  await visitor.getByRole('button', { name: /Fort Calgary/ }).click();
+  const visitorCard = visitor.getByRole('dialog', { name: 'Fort Calgary' }).locator('article', { hasText: text });
   await expect(visitorCard).toBeVisible();
   await visitorCard.getByRole('button', { name: /Helpful/ }).click();
   await expect(visitor.getByText('Sign in on Home to join in.')).toBeVisible();
