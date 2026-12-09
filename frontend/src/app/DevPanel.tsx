@@ -12,16 +12,16 @@ export function DevPanel() {
   const serverNow = new Date(now.getTime() + offsetMs);
 
   return (
-    <div className="fixed right-3 top-[max(12px,env(safe-area-inset-top))] z-50 max-w-[calc(100vw-24px)] text-xs">
+    <div className="fixed bottom-[calc(max(10px,env(safe-area-inset-bottom))+76px)] right-3 z-50 max-w-[calc(100vw-24px)] text-xs">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="ml-auto block rounded-full border border-line bg-panel px-3 py-1 font-semibold shadow backdrop-blur-md"
+        className="ml-auto block min-h-[34px] rounded-full border border-line bg-panel px-3 text-[13px] font-semibold backdrop-blur-md"
       >
         Dev
       </button>
       {open && (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl border border-line bg-panel p-3 shadow-lg backdrop-blur-md">
+        <dl className="panel mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 p-3">
           {error && <dd className="col-span-2 text-accent">{error}</dd>}
           {value && (
             <>

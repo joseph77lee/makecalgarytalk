@@ -1,24 +1,32 @@
 @import "tailwindcss";
 
-/* Design tokens from docs/references/fort-era.html: prairie sky, frosted panels, NWMP serge red. */
+/*
+ * Look and feel from docs/references/fort-era.html:
+ * VOICE warm, cozy small-town, a little playful · PICTURE the live low-poly map fills the screen
+ * COLOUR/TYPE prairie sky, frosted panels, NWMP serge red accent; Outfit
+ * LAYOUT map full-bleed; header and cards on top (left, max 440px); navigation at the bottom (max 560px)
+ */
 :root {
   color-scheme: light dark;
   --sky-top: #6fb3e6;
   --sky-bottom: #d8ecf7;
-  --panel: rgba(255, 253, 248, 0.88);
+  --panel: rgba(255, 253, 248, 0.86);
   --ink: #1d2529;
   --muted: #5b666b;
   --line: rgba(29, 37, 41, 0.12);
   --chip: rgba(29, 37, 41, 0.06);
   --accent: #c23b2c;
   --on-accent: #ffffff;
+  --gold: #d9a548;
 }
 
+/* Dark: the prototype's dark panels over its night sky. (Media query instead of light-dark() so
+   older iPhones get the same colours.) */
 @media (prefers-color-scheme: dark) {
   :root {
     --sky-top: #0a1530;
     --sky-bottom: #24365a;
-    --panel: rgba(22, 26, 31, 0.86);
+    --panel: rgba(22, 26, 31, 0.82);
     --ink: #eef1f2;
     --muted: #a9b3b7;
     --line: rgba(255, 255, 255, 0.14);
@@ -27,7 +35,7 @@
 }
 
 @theme {
-  --font-sans: Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: Outfit, system-ui, sans-serif;
   --color-panel: var(--panel);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
@@ -35,21 +43,71 @@
   --color-chip: var(--chip);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
+  --color-gold: var(--gold);
 }
 
-html,
-body,
-#root {
-  height: 100%;
+/* Base resets live in the base layer so Tailwind utilities can override them. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    font: 15px/1.4 var(--font-sans);
+    color: var(--ink);
+    overflow: hidden;
+    background: linear-gradient(var(--sky-top), var(--sky-bottom));
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+  }
 }
 
-body {
-  margin: 0;
-  color: var(--ink);
-  background: linear-gradient(var(--sky-top), var(--sky-bottom));
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent;
+/* Frosted panel: every card, sheet and bar floating over the map. */
+@utility panel {
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* Soft tilt-shift blur at the top and bottom edges of the scene. */
+@utility tilt-top {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 20vh;
+  pointer-events: none;
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  -webkit-mask-image: linear-gradient(#000, transparent);
+  mask-image: linear-gradient(#000, transparent);
+}
+
+@utility tilt-bottom {
+  position: fixed;
+  inset: auto 0 0 0;
+  height: 18vh;
+  pointer-events: none;
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  -webkit-mask-image: linear-gradient(transparent, #000);
+  mask-image: linear-gradient(transparent, #000);
 }
 
 @media (prefers-reduced-motion: reduce) {

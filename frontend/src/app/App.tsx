@@ -9,9 +9,26 @@ const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel').then((m) 
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-panel p-4 shadow-md backdrop-blur-md">
-      <h1 className="mb-2 text-xl font-bold">{title}</h1>
+    <section className="panel px-3 py-2.5">
+      <h1 className="mb-1.5 text-[17px] font-bold">{title}</h1>
       {children}
+    </section>
+  );
+}
+
+/** The Town Crier's card style from the prototype: red megaphone, small caption, one strong line. */
+function CrierCard({ caption, line }: { caption: string; line: string }) {
+  return (
+    <section className="panel flex items-center gap-2.5 px-3 py-2.5">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" className="flex-none">
+        <circle cx="17" cy="17" r="17" fill="#c23b2c" />
+        <path d="M9 15h5l7-5v14l-7-5H9z" fill="#fff" />
+        <path d="M24 13c1.6 1.2 1.6 6.8 0 8" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+      </svg>
+      <div>
+        <small className="block text-[12.5px] text-muted">{caption}</small>
+        <strong className="block text-[14.5px] leading-snug font-semibold">{line}</strong>
+      </div>
     </section>
   );
 }
@@ -21,9 +38,7 @@ function Screen({ tab, client }: { tab: Tab; client: SupabaseClient }) {
   switch (tab) {
     case 'square':
       return (
-        <Card title="Calgary Square">
-          <p className="text-muted">News and questions from your neighbours will appear here.</p>
-        </Card>
+        <CrierCard caption="Calgary Square" line="News and questions from your neighbours will appear here." />
       );
     case 'map':
       return (
@@ -43,9 +58,7 @@ function Screen({ tab, client }: { tab: Tab; client: SupabaseClient }) {
       );
     case 'market':
       return (
-        <Card title="Market">
-          <p className="text-muted">The neighbour market opens when the railway arrives.</p>
-        </Card>
+        <CrierCard caption="Neighbour market" line="The market opens when the railway arrives." />
       );
     case 'home':
       return (
@@ -64,22 +77,29 @@ function Shell({ client }: { client: SupabaseClient }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="mx-auto w-full max-w-[560px] px-3 pt-[max(12px,env(safe-area-inset-top))]">
-        <div className="flex items-center justify-between rounded-2xl border border-line bg-panel px-3 py-2.5 shadow-md backdrop-blur-md">
-          <span className="text-[19px] font-bold tracking-tight">
+      <div className="tilt-top" aria-hidden="true" />
+      <div className="tilt-bottom" aria-hidden="true" />
+      {/* Top stack, left on wide screens like the prototype (the map will fill the rest in M4). */}
+      <header className="relative w-full max-w-[440px] px-3 pt-[max(12px,env(safe-area-inset-top))]">
+        <div className="panel flex items-center justify-between gap-2 px-3 py-[9px]">
+          <span className="text-[19px] font-bold tracking-[-0.01em]">
             MakeCalgary<b className="text-accent">Talk</b>
+          </span>
+          {/* Era chip: fixed text until the era comes from the server (M4). */}
+          <span className="whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[12.5px] font-semibold text-on-accent">
+            Ch. 1 · Fort Era 1875
           </span>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[560px] flex-1 overflow-y-auto px-3 py-3">
+      <main className="relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
         {devError && (
-          <p className="mb-3 rounded-xl bg-panel p-3 text-sm text-accent" role="alert">
+          <p className="panel px-3 py-2.5 text-sm text-accent" role="alert">
             {devError}
           </p>
         )}
         <Screen tab={tab} client={client} />
       </main>
-      <footer className="px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
+      <footer className="relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
         <BottomNav active={tab} onChange={setTab} />
       </footer>
       {DevPanel && (

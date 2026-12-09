@@ -49,7 +49,7 @@ function SignInForm({ client, reason }: Props) {
   if (state === 'sent') {
     return (
       <div className="space-y-2" role="status">
-        <h2 className="text-lg font-bold">Check your email</h2>
+        <h2 className="text-[17px] font-bold">Check your email</h2>
         <p className="text-muted">
           We sent a sign-in link to <b className="text-ink">{email.trim()}</b>. Open it on this device to continue.
         </p>
@@ -62,7 +62,7 @@ function SignInForm({ client, reason }: Props) {
 
   return (
     <form className="space-y-3" onSubmit={submit} noValidate>
-      <h2 className="text-lg font-bold">Join your neighbours</h2>
+      <h2 className="text-[17px] font-bold">Join your neighbours</h2>
       {reason && <p className="text-muted">{reason}</p>}
       <label className="block space-y-1">
         <span className="text-sm font-semibold text-muted">Email</span>
@@ -124,7 +124,7 @@ function NameForm({ client }: { client: SupabaseClient }) {
 
   return (
     <form className="space-y-3" onSubmit={submit} noValidate>
-      <h2 className="text-lg font-bold">What should neighbours call you?</h2>
+      <h2 className="text-[17px] font-bold">What should neighbours call you?</h2>
       <p className="text-muted">Your name shows on your house and your posts.</p>
       <input
         className={inputClass}
@@ -165,7 +165,7 @@ export function AccountPanel({ client, reason }: Props) {
 
   return (
     <div className="space-y-3">
-      <h2 className="text-lg font-bold">Hi, {profile.displayName}</h2>
+      <h2 className="text-[17px] font-bold">Hi, {profile.displayName}</h2>
       {email && <p className="text-sm text-muted">Signed in as {email}</p>}
       {signOutError && (
         <p className="text-sm text-accent" role="alert">

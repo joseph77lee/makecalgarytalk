@@ -27,7 +27,7 @@ export function BottomNav({ active, onChange }: Props) {
   return (
     <nav
       aria-label="Main"
-      className="mx-auto grid w-full max-w-[560px] grid-cols-5 rounded-2xl border border-line bg-panel px-1 py-1.5 shadow-lg backdrop-blur-md"
+      className="panel grid w-full max-w-[560px] grid-cols-5 px-1 py-1.5"
     >
       {ORDER.map((tab) =>
         tab === 'write' ? (
@@ -37,9 +37,9 @@ export function BottomNav({ active, onChange }: Props) {
             aria-label={LABELS.write}
             aria-current={active === tab ? 'page' : undefined}
             onClick={() => onChange(tab)}
-            className="flex min-h-11 items-center justify-center focus-visible:outline-2 focus-visible:outline-accent"
+            className="flex min-h-11 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            <span className="grid size-10 place-items-center rounded-full bg-accent">
+            <span className="-mt-0.5 grid size-[38px] place-items-center rounded-full bg-accent">
               <svg width="20" height="20" viewBox="0 0 24 24" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
                 <path d="M12 5v14M5 12h14" />
               </svg>
@@ -51,7 +51,7 @@ export function BottomNav({ active, onChange }: Props) {
             type="button"
             aria-current={active === tab ? 'page' : undefined}
             onClick={() => onChange(tab)}
-            className={`flex min-h-11 flex-col items-center gap-0.5 text-[11.5px] font-semibold focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`flex min-h-11 flex-col items-center gap-0.5 text-[11.5px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               active === tab ? 'text-accent' : 'text-muted'
             }`}
           >
