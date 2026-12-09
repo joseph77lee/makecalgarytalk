@@ -12,6 +12,19 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-09 — v3.3
+**Changed:** M1 Talk & Materials 🟨 (checklist, handoff); choosing a community (with the 90-day rule) moved from M2 to M1.
+
+**Why:** Feeds ("My community", "Neighbours") and post destinations need the resident's community, so the choice had to exist in M1.
+
+**Previous (verbatim):**
+- `| Plan version | v3.2 |`
+- `| Current module | M1 Talk & Materials (⬜ next; M0 ✅) |`
+- `| 1 | M1 | Talk & Materials | BE + FE | M0 | ⬜ |`
+- `- [ ] Choose community at sign-up (all City of Calgary communities from `data/calgary`); community change once per 90 days, level kept`
+- `### M1 — Talk & Materials ⬜ (whole section, see git history)`
+
+
 ### 2026-12-09 — v3.2
 **Changed:** M0 Foundation 🟨 → ✅ (operator played it); current module M1; the Playwright end-to-end suite moves from M0 to M1's checklist.
 
