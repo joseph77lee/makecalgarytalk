@@ -1,0 +1,184 @@
+import { useState, type FormEvent } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { sendEmailLink, signInWithGoogle, signOut } from './api';
+import { checkDisplayName, looksLikeEmail, NAME_MAX } from './displayName';
+import { useAccount } from './store';
+import { getTurnstileToken } from './turnstile';
+
+interface Props {
+  client: SupabaseClient;
+  /** Short line above the sign-in form, e.g. why signing in is needed here. */
+  reason?: string;
+}
+
+const inputClass =
+  'w-full rounded-xl border border-line bg-chip px-3 py-2.5 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent';
+const primaryClass =
+  'min-h-11 w-full rounded-xl bg-accent px-4 font-semibold text-on-accent disabled:opacity-60';
+const secondaryClass = 'min-h-11 w-full rounded-xl border border-line bg-chip px-4 font-semibold disabled:opacity-60';
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+function SignInForm({ client, reason }: Props) {
+  const [email, setEmail] = useState('');
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const google = import.meta.env.VITE_GOOGLE_SIGNIN === 'true';
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!looksLikeEmail(email)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    setError(null);
+    setState('sending');
+    try {
+      const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+      if (!siteKey) throw new Error('Sign-in is not configured (missing Turnstile site key).');
+      await sendEmailLink(client, email, await getTurnstileToken(siteKey));
+      setState('sent');
+    } catch (err) {
+      setError(errorText(err));
+      setState('idle');
+    }
+  };
+
+  if (state === 'sent') {
+    return (
+      <div className="space-y-2" role="status">
+        <h2 className="text-lg font-bold">Check your email</h2>
+        <p className="text-muted">
+          We sent a sign-in link to <b className="text-ink">{email.trim()}</b>. Open it on this device to continue.
+        </p>
+        <button type="button" className={secondaryClass} onClick={() => setState('idle')}>
+          Use another email
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form className="space-y-3" onSubmit={submit} noValidate>
+      <h2 className="text-lg font-bold">Join your neighbours</h2>
+      {reason && <p className="text-muted">{reason}</p>}
+      <label className="block space-y-1">
+        <span className="text-sm font-semibold text-muted">Email</span>
+        <input
+          className={inputClass}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </label>
+      {error && (
+        <p className="text-sm text-accent" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className={primaryClass} disabled={state === 'sending'}>
+        {state === 'sending' ? 'Sending…' : 'Email me a sign-in link'}
+      </button>
+      {google && (
+        <button
+          type="button"
+          className={secondaryClass}
+          onClick={() => signInWithGoogle(client).catch((err: unknown) => setError(errorText(err)))}
+        >
+          Continue with Google
+        </button>
+      )}
+      <p className="text-xs text-muted">No password needed. We use your email only to sign you in.</p>
+    </form>
+  );
+}
+
+function NameForm({ client }: { client: SupabaseClient }) {
+  const setName = useAccount((s) => s.setName);
+  const [name, setNameInput] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const check = checkDisplayName(name);
+    if (!check.ok) {
+      setError(check.reason);
+      return;
+    }
+    setSaving(true);
+    try {
+      await setName(client, check.name);
+      setError(null);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="space-y-3" onSubmit={submit} noValidate>
+      <h2 className="text-lg font-bold">What should neighbours call you?</h2>
+      <p className="text-muted">Your name shows on your house and your posts.</p>
+      <input
+        className={inputClass}
+        autoComplete="nickname"
+        maxLength={NAME_MAX}
+        placeholder="e.g. Mina"
+        value={name}
+        onChange={(e) => setNameInput(e.target.value)}
+      />
+      {error && (
+        <p className="text-sm text-accent" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className={primaryClass} disabled={saving}>
+        {saving ? 'Saving…' : 'Save my name'}
+      </button>
+    </form>
+  );
+}
+
+/** Sign in, choose a name, or see who is signed in. */
+export function AccountPanel({ client, reason }: Props) {
+  const { status, email, profile, error } = useAccount();
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+
+  if (status === 'loading') return <p className="text-muted">Loading…</p>;
+  if (status === 'signedOut') return <SignInForm client={client} reason={reason} />;
+  if (error && !profile) {
+    return (
+      <p className="text-accent" role="alert">
+        Could not load your account: {error}
+      </p>
+    );
+  }
+  if (!profile) return <p className="text-muted">Loading your account…</p>;
+  if (!profile.displayName) return <NameForm client={client} />;
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-lg font-bold">Hi, {profile.displayName}</h2>
+      {email && <p className="text-sm text-muted">Signed in as {email}</p>}
+      {signOutError && (
+        <p className="text-sm text-accent" role="alert">
+          {signOutError}
+        </p>
+      )}
+      <button
+        type="button"
+        className={secondaryClass}
+        onClick={() => signOut(client).catch((err: unknown) => setSignOutError(errorText(err)))}
+      >
+        Sign out
+      </button>
+    </div>
+  );
+}

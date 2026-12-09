@@ -1,0 +1,49 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export interface Profile {
+  userId: string;
+  displayName: string | null;
+}
+
+export function parseProfile(raw: unknown): Profile {
+  if (typeof raw !== 'object' || raw === null) throw new Error('profile: not an object');
+  const r = raw as Record<string, unknown>;
+  if (typeof r.user_id !== 'string') throw new Error('profile: bad user_id');
+  if (r.display_name !== null && typeof r.display_name !== 'string') throw new Error('profile: bad display_name');
+  return { userId: r.user_id, displayName: r.display_name };
+}
+
+export async function fetchMe(client: SupabaseClient): Promise<Profile> {
+  const { data, error } = await client.rpc('accounts_me');
+  if (error) throw new Error(error.message);
+  return parseProfile(data);
+}
+
+export async function saveDisplayName(client: SupabaseClient, name: string): Promise<Profile> {
+  const { data, error } = await client.rpc('accounts_set_display_name', { name });
+  if (error) throw new Error(error.message);
+  return parseProfile(data);
+}
+
+/** Where email links and Google send the user back to: this page without query or hash. */
+export function returnUrl(): string {
+  return window.location.origin + window.location.pathname;
+}
+
+export async function sendEmailLink(client: SupabaseClient, email: string, captchaToken: string): Promise<void> {
+  const { error } = await client.auth.signInWithOtp({
+    email: email.trim(),
+    options: { shouldCreateUser: true, emailRedirectTo: returnUrl(), captchaToken },
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function signInWithGoogle(client: SupabaseClient): Promise<void> {
+  const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl() } });
+  if (error) throw new Error(error.message);
+}
+
+export async function signOut(client: SupabaseClient): Promise<void> {
+  const { error } = await client.auth.signOut({ scope: 'local' });
+  if (error) throw new Error(error.message);
+}

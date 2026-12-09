@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/* Design tokens from docs/references/fort-era.html: prairie sky, frosted panels, NWMP serge red. */
+:root {
+  color-scheme: light dark;
+  --sky-top: #6fb3e6;
+  --sky-bottom: #d8ecf7;
+  --panel: rgba(255, 253, 248, 0.88);
+  --ink: #1d2529;
+  --muted: #5b666b;
+  --line: rgba(29, 37, 41, 0.12);
+  --chip: rgba(29, 37, 41, 0.06);
+  --accent: #c23b2c;
+  --on-accent: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sky-top: #0a1530;
+    --sky-bottom: #24365a;
+    --panel: rgba(22, 26, 31, 0.86);
+    --ink: #eef1f2;
+    --muted: #a9b3b7;
+    --line: rgba(255, 255, 255, 0.14);
+    --chip: rgba(255, 255, 255, 0.08);
+  }
+}
+
+@theme {
+  --font-sans: Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-chip: var(--chip);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: linear-gradient(var(--sky-top), var(--sky-bottom));
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
