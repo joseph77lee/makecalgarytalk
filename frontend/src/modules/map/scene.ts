@@ -425,21 +425,52 @@ export interface TreeSpot {
  * Tree spots: broadleaf trees along the river banks, conifers on the north hill, kept clear of
  * the fort, the market lot and the inner settlement ring (so trees never jump when houses arrive).
  */
-export function treeSpots(count = 420, seed = 11): TreeSpot[] {
+export function treeSpots(count = 700, seed = 11): TreeSpot[] {
   const rnd = seeded(seed);
   const out: TreeSpot[] = [];
   for (let i = 0; i < count * 30 && out.length < count; i++) {
     const x = (rnd() - 0.5) * TERRAIN_SIZE * 0.9;
     const z = (rnd() - 0.5) * TERRAIN_SIZE * 0.9;
     const r = Math.hypot(x, z);
-    if (r < 34) continue;
+    // The fort's clearing stays open; beyond it groves thicken outward (houses clear their spot).
+    if (r < 24) continue;
     const bank = bankDistance(x, z);
     if (bank < 1.4) continue;
+    if (SETTLEMENT_LOTS.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < LOT_HALF + 2)) continue;
     const conifer = z < -40 && rnd() < 0.8;
     const nearWater = bank < 12;
-    if (!conifer && !nearWater && rnd() > 0.12) continue;
+    if (!conifer && !nearWater && rnd() > (r < 45 ? 0.18 : 0.3)) continue;
     if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 1.8)) continue;
     out.push({ x, z, scale: 0.8 + rnd() * 0.6, conifer, shade: rnd() });
+  }
+  return out;
+}
+
+/**
+ * Trees across the city view (beyond the fort square): woods along the river valleys, conifers
+ * toward the western foothills, scattered trees on the open prairie. Seeded, so always the same.
+ */
+export function cityTreeSpots(count = 2400, seed = 23): TreeSpot[] {
+  const rnd = seeded(seed);
+  const out: TreeSpot[] = [];
+  const cell = 4;
+  const grid = new Map<string, TreeSpot[]>();
+  const key = (x: number, z: number) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  for (let i = 0; i < count * 40 && out.length < count; i++) {
+    const x = (rnd() - 0.5) * (CITY_HALF * 2 - 20);
+    const z = (rnd() - 0.5) * (CITY_HALF * 2 - 20);
+    if (Math.max(Math.abs(x), Math.abs(z)) < TERRAIN_SIZE / 2 + 4) continue;
+    const bank = bankDistance(x, z);
+    if (bank < 3) continue;
+    const foothills = x < -320;
+    const chance = bank < 26 ? 0.9 : foothills ? 0.18 : 0.02;
+    if (rnd() > chance) continue;
+    const near = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dz) => grid.get(key(x + dx * cell, z + dz * cell)) ?? []));
+    if (near.some((t) => Math.hypot(t.x - x, t.z - z) < 3)) continue;
+    const t = { x, z, scale: 1.2 + rnd() * 0.8, conifer: foothills ? rnd() < 0.8 : rnd() < 0.25, shade: rnd() };
+    out.push(t);
+    const k = key(x, z);
+    grid.set(k, [...(grid.get(k) ?? []), t]);
   }
   return out;
 }

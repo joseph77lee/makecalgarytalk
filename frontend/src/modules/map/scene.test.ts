@@ -5,6 +5,7 @@ import {
   bubbleLine,
   CITY,
   CITY_HALF,
+  cityTreeSpots,
   COMMUNITY_PLACES,
   FORT_CLEAR,
   layoutMap,
@@ -214,9 +215,22 @@ describe('treeSpots', () => {
     const t = treeSpots(200);
     expect(t).toEqual(treeSpots(200));
     for (const s of t) {
-      expect(Math.hypot(s.x, s.z)).toBeGreaterThanOrEqual(34);
+      expect(Math.hypot(s.x, s.z)).toBeGreaterThanOrEqual(24);
       expect(bankDistance(s.x, s.z)).toBeGreaterThan(1.4);
     }
+  });
+});
+
+describe('cityTreeSpots', () => {
+  it('is stable, stays off water and out of the fort square, and favours the river valleys', () => {
+    const t = cityTreeSpots(800);
+    expect(t).toEqual(cityTreeSpots(800));
+    for (const s of t) {
+      expect(Math.max(Math.abs(s.x), Math.abs(s.z))).toBeGreaterThan(150);
+      expect(bankDistance(s.x, s.z)).toBeGreaterThan(2.5);
+    }
+    const nearRivers = t.filter((s) => bankDistance(s.x, s.z) < 26).length;
+    expect(nearRivers / t.length).toBeGreaterThan(0.3);
   });
 });
 

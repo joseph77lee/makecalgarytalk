@@ -44,6 +44,8 @@ import {
   terrainHeight,
   TERRAIN_SIZE,
   treeSpots,
+  cityTreeSpots,
+  type TreeSpot,
   WATER,
   WATER_Y,
   type MapSeason,
@@ -202,8 +204,7 @@ function CityRivers({ season }: { season: MapSeason }) {
   return <mesh geometry={geometry} material={material} />;
 }
 
-function Trees({ season }: { season: MapSeason }) {
-  const spots = useMemo(() => treeSpots(), []);
+function Trees({ season, spots }: { season: MapSeason; spots: TreeSpot[] }) {
   const broad = useMemo(() => spots.filter((s) => !s.conifer), [spots]);
   const conifers = useMemo(() => spots.filter((s) => s.conifer), [spots]);
   const trunks = useRef<THREE.InstancedMesh>(null);
@@ -577,6 +578,13 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
   const placed = layout.houses;
   const villageCodes = useMemo(() => new Set(layout.villages.flatMap((v) => v.codes)), [layout.villages]);
   const extent = useMemo(() => extentFor(layout.villages), [layout.villages]);
+  // Trees around the fort and across the city view, kept clear of houses and village squares.
+  const trees = useMemo(() => {
+    const all = [...treeSpots(), ...cityTreeSpots()];
+    return all.filter(
+      (t) => !placed.some((p) => Math.abs(p.x - t.x) < 3 && Math.abs(p.z - t.z) < 3) && !layout.villages.some((v) => Math.hypot(v.x - t.x, v.z - t.z) < 34),
+    );
+  }, [placed, layout.villages]);
   const placedBuildings = useMemo(() => placeBuildings(buildings, layout.villages, onOpenFort, onOpenHall), [buildings, layout.villages, onOpenFort, onOpenHall]);
   const setSpots = useMapData((s) => s.setSpots);
   useEffect(() => {
@@ -719,7 +727,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
           <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE]} />
           <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} transparent opacity={0.9} />
         </mesh>
-        <Trees season={season} />
+        <Trees season={season} spots={trees} />
         <group onClick={tapOnly(onOpenFort)}>
           <FortModel snow={snow} glow={l.glow} />
           <mesh position={[0, 2.5, 0]} visible={false}>
