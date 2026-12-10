@@ -12,6 +12,20 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-10 — v3.5
+**Changed:** M1 Talk & Materials 🟨 → ✅ (operator played it); current module M2; M1 handoff notes the dev sign-in skip.
+
+**Why:** Operator confirmed M1 on 2026-12-10.
+
+**Previous (verbatim):**
+- `| Plan version | v3.4 |`
+- `| Current module | M1 Talk & Materials (🟨 ready for playtest, requirement v2.1) |`
+- `| 1 | M1 | Talk & Materials | BE + FE | M0 | 🟨 |`
+- `### M1 — Talk & Materials 🟨`
+- `**Done when:** two users can post, react and comment on the Fort Calgary board (opened from the places list) with categories and scope chips; tests prove every cap and anti-abuse rule at the boundaries (Calgary midnight, 20 characters, 24 h, once per author, duplicate action IDs).`
+- `- **Follow-ups:** M2 reads house level from `materials.total_of()`;`
+
+
 ### 2026-12-09 — v3.4
 **Changed:** Based on requirement v2.1 (one stream of posts, buildings as windows). M1 goes back to 🟦: categories (General / Question / Event), the Fort Calgary board with category and scope chips and Popular posts instead of four feeds and Calgary Square, no house-level limit for city-wide posts, a write sheet without a place choice, an app shell without the Square tab; M4 links buildings to boards; M6 adds the small hall; M11 shows the market building and tab when the market opens; M12 posts notices; group buildings join the after-launch list.
 
