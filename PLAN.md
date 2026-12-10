@@ -335,7 +335,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 **Start here (next session):**
 - Read: requirement v2.3 principle 8, §4.5, §10.2; this module; M6 and M7A handoffs (layout lives in `frontend/src/modules/map/scene.ts` `layoutMap`, villages in `villagesFrom`, lots in `SETTLEMENT_LOTS`/`villageLots`; scene data from `data/calgary/map/build_fort_scene.py`, which also writes `cityWater.png`).
 - Data on hand: `data/calgary/source/community_anchors.json` (per community: `centre`, `places`, `roads` for 176 of 223, homes/open areas; see `build_anchors.py` header) and `community_anchors_override.json`; `calgary_boundaries.json`; `calgary_ctrain.json`; v1's layout ideas (`git show v1-final:frontend/scripts/island_plans.py`: roads joined to a plaza, Zhang–Suen thinning) — reuse ideas, not code.
-- Layouts may be regenerated freely before the public opening; seeded local data (`@stage.local` residents) must be recreated after `supabase db reset` (scripts are not committed; see M6/M7 handoffs for what was seeded).
+- Layouts may be regenerated freely before the public opening. Local screen-check data: after `supabase db reset` run `supabase/dev/dev-seed-stages.sql` then `supabase/dev/dev-seed-construction.sql` (local only; residents `@stage.local`).
 - Dev tools: `?devuser=1|2|visitor`, `?phase=day|sunset|night&season=…`, `?tilt=0.05` (top view), `?lookbook=1`; phone: `npm run dev:phone` → https://<LAN IP>:5181; run `npm run fetch-models` once per checkout.
 
 ### M8 — Weather & Time ⬜
