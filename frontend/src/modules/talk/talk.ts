@@ -19,6 +19,10 @@ export interface Post {
   iHelpful: boolean;
   popular: boolean;
   hidden: boolean;
+  /** For an answer: the question it answers. */
+  question: string | null;
+  /** A public place named in an answer (a signpost on the map later). */
+  placeName: string | null;
 }
 
 export interface Notice {
@@ -98,6 +102,8 @@ export function parsePost(raw: unknown): Post {
     commentCount: int(o, 'comment_count', 'post'),
     iHelpful: bool(o, 'i_helpful', 'post'),
     popular: bool(o, 'popular', 'post'),
+    question: strOrNull(o, 'question', 'post'),
+    placeName: strOrNull(o, 'place_name', 'post'),
     hidden: bool(o, 'hidden', 'post'),
   };
 }

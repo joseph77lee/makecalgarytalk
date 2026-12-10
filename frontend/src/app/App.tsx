@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, getSupabaseClient, readSupabaseConfig, Toaster, useServerTimeRefresh } from '../modules/common';
 import { MyHouseCard } from '../modules/houses';
+import { CrierCard } from '../modules/questions';
 import { useMyMaterials } from '../modules/materials';
 import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
@@ -20,7 +21,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The Town Crier's card style from the prototype: red megaphone, small caption, one strong line. */
-function CrierCard({ caption, line }: { caption: string; line: string }) {
+function CrierLine({ caption, line }: { caption: string; line: string }) {
   return (
     <section className="panel flex items-center gap-2.5 px-3 py-2.5">
       <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" className="flex-none">
@@ -68,9 +69,19 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
   switch (tab) {
     case 'map':
       // Until the map is built (M4) the places list is the way into the boards.
-      return <PlacesList onOpen={(place) => onOpen({ place })} />;
+      return (
+        <>
+          <CrierCard
+            client={client}
+            canAnswer={viewer === 'ready'}
+            blockedText={viewer === 'signedOut' ? 'Sign in on Home to answer.' : 'Choose your name and community on Home to answer.'}
+            userKey={userId ?? 'visitor'}
+          />
+          <PlacesList onOpen={(place) => onOpen({ place })} />
+        </>
+      );
     case 'market':
-      return <CrierCard caption="Neighbour market" line="The market opens when the railway arrives." />;
+      return <CrierLine caption="Neighbour market" line="The market opens when the railway arrives." />;
     case 'home':
       // Home: my house first, then my account (requirement.md v2.1 §7.1; the map flies here in M4).
       return viewer === 'ready' ? (

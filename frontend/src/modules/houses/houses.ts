@@ -46,6 +46,8 @@ export interface House {
   statusLine: string | null;
   dormant: boolean;
   slotSeed: number;
+  /** Answer-streak lanterns by the house. */
+  lanterns: number;
   posts: MyPost[];
 }
 
@@ -91,6 +93,7 @@ export function parseHouse(raw: unknown): House {
     statusLine: strOrNull(o, 'status_line'),
     dormant: bool(o, 'dormant'),
     slotSeed: int(o, 'slot_seed'),
+    lanterns: int(o, 'lanterns'),
     posts: o.posts === undefined ? [] : parsePosts(o.posts),
   };
 }

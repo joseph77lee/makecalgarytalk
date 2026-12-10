@@ -15,6 +15,7 @@ const base = {
   status_line: null,
   dormant: false,
   slot_seed: 12345,
+  lanterns: 0,
 };
 const mine = {
   ...base,

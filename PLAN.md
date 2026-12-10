@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.1 |
-| Current module | M3 Daily Question (🟦; M2 🟨 waiting for the operator's check) |
+| Current module | M4 Fort Map & First Screen (🟦; M2, M3 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -50,7 +50,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 1 | M0 | Foundation | FE + BE | — | ✅ |
 | 1 | M1 | Talk & Materials | BE + FE | M0 | ✅ |
 | 1 | M2 | Houses | BE + FE | M1 | 🟨 |
-| 1 | M3 | Daily Question | BE + FE | M1, M2 | ⬜ |
+| 1 | M3 | Daily Question | BE + FE | M1, M2 | 🟨 |
 | 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | ⬜ |
 | — | | **Stage 1 playtest** | | M0–M4 | |
 | 2 | M5 | Relationships | BE + FE | M4 | ⬜ |
@@ -166,20 +166,29 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested / gaps:** Lv7/Lv8 can't be reached until M11/M7; badges list waits for badges (M5); house rows exist only for residents who opened Home (`houses.ensure`) — M4 must create missing rows when it lays out the settlement.
 - **Follow-ups:** M3 adds daily answers to `talk.last_talk_day()` (or a shared Talk-activity function); M4 draws `asset_key` models at `slot_seed` spots and opens `houses_get` on tap.
 
-### M3 — Daily Question ⬜
+### M3 — Daily Question 🟨
 **Goal:** one Town Crier question per Calgary day that turns answers into lasting community knowledge.
 
 **Scope**
-- [ ] Schema `questions`: schedule, answers, picks; seed from `data/calgary/questions/daily-questions.reviewed.csv` (format adapted to open answers)
-- [ ] Calgary-wide question until a community reaches the alley stage; per-community questions after (stage input from M6, Calgary-wide until then)
-- [ ] First Talk: the welcome question answered → tent becomes cabin (Lv2)
-- [ ] Answer Materials (5, cap 1); answer streak → lanterns count
-- [ ] Resident picks: answers ranked by Helpful, shown again when the topic returns; comments on old answers
-- [ ] Signposts: answers can name a public place (from the community's real places or free text reviewed by rules); stored as place name only
-- [ ] Crier card component for the first screen (used in M4)
+- [x] Schema `questions`: bank (203 questions generated from `data/calgary/questions/daily-questions.reviewed.csv` by `build_questions_sql.py`, open questions with season), schedule (operator overrides), picks; answers are posts in the talk stream
+- [x] Calgary-wide question until a community reaches the alley stage (per-community questions wait for M6 stages)
+- [x] First Talk: the welcome question answered → tent becomes cabin (Lv2)
+- [x] Answer Materials (5, cap 1, 20+ characters); answer streak → lanterns count (on the house and the crier sheet)
+- [x] Resident picks: answers ranked by Helpful (then newest), optionally by community; comments on old answers work because answers are posts
+- [x] Signposts: answers can name a public place (free text; anything that looks like a street address or has 4+ digits is refused); stored as place name only
+- [x] Crier card component for the first screen (on the Map tab now; on the map's top card in M4)
 
 **Out of scope:** operator scheduling screen (M12; seed + SQL until then), sponsored questions (Update).
 **Done when:** a new user answers the welcome question and gets a cabin; the daily question changes at Calgary midnight; lanterns and picks are right in tests and on screen.
+
+**Handoff**
+- **Backend:** `questions.bank` (code, prompt, season `winter|spring|summer|autumn|any`, category; `WELCOME` is the first-Talk question), `questions.schedule` (day → code overrides). `questions.code_for(day)`: override, else rotation by Calgary day through the bank's current-season + all-year questions in code order — so the question changes exactly at Calgary midnight with no job. RPCs `questions_today()` (welcome until answered, answered flag, today's answer count, lanterns), `questions_answer(action_id, question_code, body, place)` (welcome once ever, today's question once a day, replays idempotent), `questions_picks(code, community)`. `talk` gained `question_code`, `prompt` (copied text) and `place_name` on posts, `talk.add_answer()` (answers earn `daily_answer`, not `post`, and count toward the 20-posts-a-day limit), `has_answered`, `action_seen`, `answer_days`, `answers_to`, `answer_count`; `houses.house_json` now includes `lanterns`.
+- **Decisions:** answers are ordinary posts (category General) so Helpful, comments, reports, Popular, Fort Calgary and Lv2 all work unchanged; the daily-answer Materials cap (1) is shared by the welcome and the daily answer on the same day; the 20-character earning rule applies to answers too (a short welcome answer still builds the cabin); lanterns = consecutive answer days ending today or yesterday; v1's multiple-choice options are dropped (open questions).
+- **Frontend module `questions`:** `CrierCard` (welcome or today's question; sheet with answer + optional place; after answering a "Thanks" sheet with the result, streak and Resident picks, then "Next: today's question"); post cards show "Answer to …" and the place; the house card shows lanterns.
+- **Fixed during M3:** after answering the welcome question the sheet jumped straight to the next question → the answered question's result and picks stay until closed.
+- **Tested:** 34 questions pgTAP tests (stable per day / changes next day / season filter / override, welcome first and once, cabin after welcome, replay, today-only and once-a-day, shared daily cap, address and long-number places refused, public place kept, short answer earns nothing but builds the cabin, answers in Fort Calgary with their question, picks order and community filter, lanterns 4 / broken / ending yesterday, house lanterns) — 265 DB tests in all; 155 Vitest; e2e 2 tests (talk flow + crier answer and picks). Screen-checked at 390×844.
+- **Not tested / gaps:** a live Calgary-midnight rollover in the browser (rotation is a pure function of the day, tested in SQL); per-community questions (M6); place names are not matched against the community's real places (data is in `data/calgary/source/community_real_places.json` if suggestions are wanted later).
+- **Follow-ups:** M4 puts the crier card in the map's top card and draws signposts for `place_name` answers; M12 adds the scheduling screen over `questions.schedule`.
 
 ### M4 — Fort Map & First Screen ⬜
 **Goal:** the low-poly Fort Era map from `docs/references/fort-era.html`, live on the first screen and driven by real data.

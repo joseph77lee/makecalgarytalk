@@ -18,6 +18,8 @@ const raw = {
   i_helpful: true,
   popular: false,
   hidden: false,
+  question: null,
+  place_name: null,
 };
 
 describe('parsePost', () => {

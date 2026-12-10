@@ -54,6 +54,7 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
           {post.communityName && ` · ${post.communityName}`} · {dayLabel(post.day, post.daysAgo, today)}
         </span>
       </header>
+      {post.question && <p className="mb-0.5 text-[12.5px] italic text-muted">Answer to “{post.question}”</p>}
       {post.hidden && (
         <p className="mb-1 rounded-lg bg-chip px-2 py-1 text-xs text-accent">Hidden after reports. The operator will review it.</p>
       )}
@@ -64,6 +65,7 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
       ) : (
         <p className={`whitespace-pre-wrap break-words ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
       )}
+      {post.placeName && <p className="mt-1 text-xs font-semibold text-accent">Place: {post.placeName}</p>}
       <footer className="mt-2 flex items-center gap-2">
         {!post.mine ? (
           <button

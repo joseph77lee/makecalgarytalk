@@ -97,6 +97,12 @@ export function MyHouseCard({ client }: { client: SupabaseClient }) {
           <h1 className="text-[17px] font-bold">{house.houseName ?? `${house.ownerName ?? 'My'}'s ${house.levelName.toLowerCase()}`}</h1>
           <p className="text-sm">
             <b className="text-gold">◆</b> {house.materials} Materials
+            {house.lanterns > 0 && (
+              <span className="text-muted">
+                {' '}
+                · <b className="text-gold">✦</b> {house.lanterns} lantern{house.lanterns === 1 ? '' : 's'}
+              </span>
+            )}
           </p>
         </div>
       </div>

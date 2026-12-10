@@ -95,3 +95,29 @@ test('residents write into one stream and read it through Fort Calgary', async (
 
   expect(errors).toEqual([]);
 });
+
+test('the town crier asks, a resident answers and sees the Resident picks', async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto('/?devuser=2');
+  await expect(page.getByText('Dev · Ben')).toBeVisible();
+  const card = page.getByRole('region', { name: "Today's question" });
+  await expect(card).toBeVisible();
+  await card.getByRole('button').click();
+  const answer = `The beach by the lake (${Date.now()})`;
+  const form = page.getByLabel('Your answer');
+  if (await form.isVisible()) {
+    await form.fill(answer);
+    await page.getByLabel('Place', { exact: true }).fill('Auburn Bay beach');
+    await page.getByRole('button', { name: 'Answer', exact: true }).last().click();
+    const thanks = page.getByRole('dialog', { name: 'Thanks for answering' });
+    await expect(thanks.getByRole('status')).toBeVisible();
+    await expect(thanks.getByRole('list', { name: 'Resident picks' }).getByText(answer)).toBeVisible();
+    await expect(thanks.getByText('Place: Auburn Bay beach').first()).toBeVisible();
+  } else {
+    // Already answered on this machine: the picks are shown instead.
+    await expect(page.getByText('Resident picks', { exact: false }).first()).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
