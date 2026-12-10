@@ -12,6 +12,21 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-10 — v3.7
+**Changed:** Based on requirement v2.3. New module **M7B Roads & Neighbourhood Layout** after M7A (still stage 2): era roads and reserved rail/CTrain corridors, settlement streets and lanes from the fort gate, independent villages laid out from their community's real outline, main roads, centre and residential areas ("recognisable, not exact"), fords/ferry crossings. M9 gains riders and carts on the trails; M10 gains the CPR line on its reserved corridor, trails becoming streets, bridges, the Railway Era house set and log drives. Current module: M7B (next session).
+
+**Why:** Operator review on 2026-12-10 (requirement v2.3): houses alone look empty; roads should grow by era and rail/CTrain areas must be reserved before houses take them (houses never move); villages should develop like the real communities without tying houses to real addresses.
+
+**Previous (verbatim):**
+- `| Plan version | v3.6 |`
+- `| Based on | `requirement.md` v2.2 |`
+- `| Current module | Stage 2 playtest (M2–M7A 🟨 waiting for the operator's check; next M8) |`
+- `| — | | **Stage 2 playtest** | | M5–M7A | |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).`
+- `- [ ] River traffic by era: ferry, canoes and rafts on the Bow and Elbow in the Fort Era (log drives arrive with the Railway Era in M10)` (M9; a travellers line is added after it)
+- `- [ ] Railway Era models (station, general store, post office, frame house styles) and NPC jobs (station master, porter, telegraph operator, shopkeeper)` (M10; road, rail and house-set lines are added after it)
+
+
 ### 2026-12-10 — v3.6
 **Changed:** Based on requirement v2.2 (free camera rotation with a compass). New module **M7A Look Pass** before M8 (stage 2 playtest feedback): continuous city rivers (M6 bug), free rotation and compass, a better house and cabin look chosen from side-by-side options, more trees (fort area and city ground). M8 gains clouds; M9 gains wandering and running animals and river traffic by era (ferries, canoes and rafts in the Fort Era; log drives arrive with the Railway Era in M10). M2–M7 handoffs were written while building on stacked branches (no plan version bump at the time).
 

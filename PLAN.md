@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.6 |
+| Plan version | v3.7 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-10 |
-| Based on | `requirement.md` v2.2 |
-| Current module | Stage 2 playtest (M2–M7A 🟨 waiting for the operator's check; next M8) |
+| Based on | `requirement.md` v2.3 |
+| Current module | M7B Roads & Neighbourhood Layout (⬜ next, start in a new session; M2–M7A 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -57,7 +57,8 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 2 | M6 | Community Stages | BE + FE (R3F) | M4 | 🟨 |
 | 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | 🟨 |
 | 2 | M7A | Look Pass | FE (R3F) + data | M7 | 🟨 |
-| — | | **Stage 2 playtest** | | M5–M7A | |
+| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | ⬜ |
+| — | | **Stage 2 playtest** | | M5–M7B | |
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ⬜ |
 | 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
 | — | | **Stage 3 playtest** | | M8–M9 | |
@@ -69,7 +70,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
-Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).
+Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).
 
 ---
 
@@ -317,6 +318,26 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not done / gaps:** tone mapping and exposure unchanged (Polyfork models looked right under the current lights; revisit if they look dark on phones); the fort's inner buildings, halls and community buildings are still code-built; Lv4 (false-front) has no glass faces, so no window glow; houses within one view do not switch LOD individually (zoom-based only).
 - **Not tested:** real phones (laptop: 120 fps, longest task 123 ms at map start; e2e locally slower with many seeded residents — local timeout 120 s); the fallback path in a browser (unit-tested only).
 
+### M7B — Roads & Neighbourhood Layout ⬜
+**Goal:** the settlement and villages look like places with streets, laid out like the real city but never tied to real addresses (requirement v2.3 principle 8, §4.5, §10.2).
+
+**Scope**
+- [ ] Data build (offline, committed script; same radial compression as the rivers): historic trail routes (Macleod Trail south, Edmonton Trail north, a trail west — routes checked against official sources), the CPR main line (City of Calgary Open Data if available, else traced from official maps), CTrain lines (`calgary_ctrain.json`), each community's main roads, centre and residential/open areas (`community_anchors.json` + overrides) and outline (`calgary_boundaries.json`), each line tagged with the era it appears in
+- [ ] Reserved corridors: no house, lot, hall or building ever on a trail, road, rail or CTrain corridor (also before the line appears)
+- [ ] Settlement: streets from the fort gate toward each community's quarter, lanes between houses, houses on street-side lots (deterministic, oldest first, never moving older houses)
+- [ ] Independent and union villages: smoothed real outline as land, real main roads as main streets, hall at the real centre, houses filling real residential areas from the centre outward with rule-made lanes and lots; parks/schools/shopping and corridors stay open; rule-made streets for communities without data; union villages join their members' outlines
+- [ ] Fort Era look: dirt trails with ruts and lanes drawn as merged meshes or decals through asset keys (`road.fort.trail`, `road.fort.lane`), fords and a ferry landing where trails meet rivers
+- [ ] Tests: corridors stay clear, layouts deterministic and never moving older houses, every village fits its residents, performance at city zoom
+
+**Out of scope:** NPCs, riders and carts on the roads (M9); Railway Era streets, rails, bridges (M10); CTrain and paved roads (later eras, Update); persona-specific street patterns (grid for mature suburbs, crescents for new ones) [Update].
+**Done when:** with seeded residents in several communities, the settlement shows streets and lanes, an independent and a union village show their community's recognisable shape with main streets and lanes, corridors are clear, and the operator has checked it on a phone.
+
+**Start here (next session):**
+- Read: requirement v2.3 principle 8, §4.5, §10.2; this module; M6 and M7A handoffs (layout lives in `frontend/src/modules/map/scene.ts` `layoutMap`, villages in `villagesFrom`, lots in `SETTLEMENT_LOTS`/`villageLots`; scene data from `data/calgary/map/build_fort_scene.py`, which also writes `cityWater.png`).
+- Data on hand: `data/calgary/source/community_anchors.json` (per community: `centre`, `places`, `roads` for 176 of 223, homes/open areas; see `build_anchors.py` header) and `community_anchors_override.json`; `calgary_boundaries.json`; `calgary_ctrain.json`; v1's layout ideas (`git show v1-final:frontend/scripts/island_plans.py`: roads joined to a plaza, Zhang–Suen thinning) — reuse ideas, not code.
+- Layouts may be regenerated freely before the public opening; seeded local data (`@stage.local` residents) must be recreated after `supabase db reset` (scripts are not committed; see M6/M7 handoffs for what was seeded).
+- Dev tools: `?devuser=1|2|visitor`, `?phase=day|sunset|night&season=…`, `?tilt=0.05` (top view), `?lookbook=1`; phone: `npm run dev:phone` → https://<LAN IP>:5181; run `npm run fetch-models` once per checkout.
+
 ### M8 — Weather & Time ⬜
 **Goal:** the map follows real Calgary weather, seasons and time of day.
 
@@ -345,6 +366,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [ ] Weather reactions (rain, snow, chinook, storm)
 - [ ] Animals wander and run across the land around the fort and villages (deer, horses, bison at the edges, dogs, birds), within the animated caps
 - [ ] River traffic by era: ferry, canoes and rafts on the Bow and Elbow in the Fort Era (log drives arrive with the Railway Era in M10)
+- [ ] Travellers on the trails (M7B roads): riders on horseback (NWMP officers, the mail rider) and carts (Red River carts, freight wagons), within the animated caps
 - [ ] Tap reactions with emote bubbles and rotating reviewed lines; tap reactions for houses, trees, horses, dogs, flags, water
 - [ ] NPC journal and "Met everyone in the fort" badge
 - [ ] Density follows each community's active residents
@@ -362,6 +384,8 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 **Scope**
 - [ ] Era engine: total registered residents (never decreases), thresholds, teaser from 30, silhouette and progress for the next era, "coming soon" beyond implemented eras
 - [ ] Railway Era models (station, general store, post office, frame house styles) and NPC jobs (station master, porter, telegraph operator, shopkeeper)
+- [ ] Railway Era house set (`house.railway.lv1`…`lv8`, Polyfork free models picked with the operator, same pipeline as M7A)
+- [ ] CPR main line on its reserved corridor (M7B), trails become graded streets with boardwalks, bridges replace fords and the ferry; log drives on the Bow
 - [ ] Transition event: countdown in the Square, low-poly cutscene (first train arriving), fireworks, shareable clip
 - [ ] Original-resident badges for each era
 - [ ] Era Museum: snapshot of the whole city saved at each transition and viewable later
