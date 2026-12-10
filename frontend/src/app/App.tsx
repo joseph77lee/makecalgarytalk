@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 're
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, getSupabaseClient, readSupabaseConfig, Toaster, useServerTimeRefresh } from '../modules/common';
-import { MaterialsCard, useMyMaterials } from '../modules/materials';
+import { MyHouseCard } from '../modules/houses';
+import { useMyMaterials } from '../modules/materials';
 import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
 
@@ -63,6 +64,7 @@ interface OpenPlace {
 
 function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onOpen: (p: OpenPlace) => void }) {
   const viewer = useViewer();
+  const userId = useAccount((s) => s.profile?.userId ?? null);
   switch (tab) {
     case 'map':
       // Until the map is built (M4) the places list is the way into the boards.
@@ -70,13 +72,19 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
     case 'market':
       return <CrierCard caption="Neighbour market" line="The market opens when the railway arrives." />;
     case 'home':
-      return (
+      // Home: my house first, then my account (requirement.md v2.1 §7.1; the map flies here in M4).
+      return viewer === 'ready' ? (
         <>
-          <Card title="Home">
+          {/* Keyed by user: a different signed-in user always loads their own house. */}
+          <MyHouseCard key={userId ?? 'none'} client={client} />
+          <Card title="Account">
             <AccountPanel client={client} />
           </Card>
-          {viewer !== 'signedOut' && <MaterialsCard client={client} />}
         </>
+      ) : (
+        <Card title="Home">
+          <AccountPanel client={client} />
+        </Card>
       );
   }
 }

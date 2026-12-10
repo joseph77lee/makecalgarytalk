@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.1 |
-| Current module | M2 Houses (⬜ next; M1 ✅) |
+| Current module | M3 Daily Question (🟦; M2 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -49,7 +49,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 |---|---|---|---|---|---|
 | 1 | M0 | Foundation | FE + BE | — | ✅ |
 | 1 | M1 | Talk & Materials | BE + FE | M0 | ✅ |
-| 1 | M2 | Houses | BE + FE | M1 | ⬜ |
+| 1 | M2 | Houses | BE + FE | M1 | 🟨 |
 | 1 | M3 | Daily Question | BE + FE | M1, M2 | ⬜ |
 | 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | ⬜ |
 | — | | **Stage 1 playtest** | | M0–M4 | |
@@ -141,21 +141,30 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Testing without sign-in:** in development the app signs in as Dev One (Ann, Mahogany) automatically; the Dev panel switches to Dev Two (Ben, Auburn Bay) or Visitor (`?devuser=1|2|visitor`, remembered on the device). Both dev accounts are seeded with profiles and dated 30 days back. Production builds contain none of it.
 - **Follow-ups:** M2 reads house level from `materials.total_of()`; M3 adds `daily_answer` grants; M4 replaces the places list with buildings (badges, bubbles, flying to places); M6 creates halls (the write sheet already takes a `hallName`); M11 replaces `accounts.is_verified()`.
 
-### M2 — Houses ⬜
+### M2 — Houses 🟨
 **Goal:** every resident owns a house that levels up from their Materials.
 
 **Scope**
 - [x] Choose community at sign-up; community change once per 90 days, level kept (moved to M1 and done there; M2 only checks that the level carries over)
-- [ ] House levels Lv1–8 from cumulative Materials (Lv3 = 30) with Lv7 (verified) and Lv8 (top contributor of a completed community building) conditions stubbed until M7/M11
-- [ ] Era style asset keys per level (Fort Era and Railway Era keys defined; models come in M4/M10)
-- [ ] Deterministic placement inputs: house slot derived from resident ID within the community area (layout itself in M4/M6)
-- [ ] Dormant state after 30 Calgary days without Talk (vines flag); one Talk clears it
-- [ ] My house page: status line (~50 chars), "my Talk", badges list, level progress
-- [ ] Unlocks per level (house colour at Lv3, yard slots, name your house) as server-validated settings
-- [ ] Unlock Calgary Square posting at Lv3 (connect M1 stub)
+- [x] House levels Lv1–8 from cumulative Materials (Lv3 = 30) with Lv7 (verified) and Lv8 (top contributor of a completed community building) conditions stubbed until M7/M11
+- [x] Era style asset keys per level (`house.<era>.lv<n>`; Fort Era now, Railway keys follow the same pattern; models come in M4/M10)
+- [x] Deterministic placement inputs: a stable seed from the public house id (layout itself in M4/M6)
+- [x] Dormant state after 30 Calgary days without Talk (vines flag); one Talk clears it
+- [x] My house page: status line (~50 chars), "my Talk", level progress (badges list waits for the first badges in M5)
+- [x] Unlocks per level (house colour at Lv3, yard slots, name your house) as server-validated settings
+- [x] ~~Unlock Calgary Square posting at Lv3~~ (dropped in requirement v2.1; Lv3 now unlocks proposing a group building, an [Update])
 
 **Out of scope:** guestbook (M5), map rendering (M4), decorations from relationships (M5).
 **Done when:** levels follow Materials exactly at each threshold, the house page shows the right unlocks, and placement inputs are stable across reloads.
+
+**Handoff**
+- **Backend module `houses`:** `houses.houses` (public `id`, `user_id`, `colour`, `house_name`, `status_line`); the level is computed on read by `houses.level_of()` from `materials.total_of()`, `talk.last_talk_day()` (Lv2 "first Talk"), `accounts.is_verified()` (Lv7, false until M11) and `houses.is_top_contributor()` (Lv8, false until M7). `houses.current_era()` returns `fort` until the era engine (M10). `houses.slot_seed(house_id)` is a stable 28-bit number for the map layout. RPCs: `houses_mine()` (creates the row; level, next level, unlocks, Materials, my posts), `houses_get(house_id)` (public, no user id), `houses_set_status/colour/name`. `talk` gained `last_talk_day()` and `posts_by()` (later Talk kinds — daily answers M3, guestbook M5 — must be added to `last_talk_day`).
+- **Decisions:** "first Talk" = any post or comment; dormant = last Talk more than 30 Calgary days ago, or an untouched account older than 30 days (younger accounts never dormant); a revocation can lower the level (computed, not stored); colours are 8 fixed keys; house names follow display-name rules; dev accounts are dated 20 days back so they are past the 24 h reward rule but not dormant.
+- **Frontend module `houses`:** `MyHouseCard` on Home (flat SVG `HouseIcon` per level, colour, vines; progress text per next-level need; status line; colour picker from Lv3; house name from Lv6; unlock list; My Talk), keyed by the signed-in user.
+- **Fixed during M2:** the house card kept the previous user's house after a sign-in change → remounted per user id.
+- **Tested:** 42 houses pgTAP tests (Lv1 without Talk, every threshold at and below, Lv7/Lv8 conditions, revocation lowering the level, community change keeping it, unlocks, dormant at 30/31 days and for untouched tents, settings locked/unlocked by level, 50/51-character status, public view without user id, seed stability) — 231 DB tests in all; 145 Vitest tests; e2e extended (the new post shows in My Talk, level ≥ 2). Screen-checked at 390×844: tent → cabin after the first post, Lv6 colour and house name.
+- **Not tested / gaps:** Lv7/Lv8 can't be reached until M11/M7; badges list waits for badges (M5); house rows exist only for residents who opened Home (`houses.ensure`) — M4 must create missing rows when it lays out the settlement.
+- **Follow-ups:** M3 adds daily answers to `talk.last_talk_day()` (or a shared Talk-activity function); M4 draws `asset_key` models at `slot_seed` spots and opens `houses_get` on tap.
 
 ### M3 — Daily Question ⬜
 **Goal:** one Town Crier question per Calgary day that turns answers into lasting community knowledge.

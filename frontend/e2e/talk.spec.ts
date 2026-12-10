@@ -47,6 +47,12 @@ test('residents write into one stream and read it through Fort Calgary', async (
   await expect(annCard).toBeVisible();
   await expect(annCard.getByText('Question', { exact: true })).toBeVisible();
   await expect(annCard.getByText('You', { exact: true })).toBeVisible();
+  // The post shows under "My Talk" in Ann's house on Home, and her tent is at least a cabin
+  await annBoard.getByRole('button', { name: 'Close' }).click();
+  await ann.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Home' }).click();
+  const house = ann.getByRole('region', { name: 'My house' });
+  await expect(house.getByText(text)).toBeVisible();
+  await expect(house.getByText(/^Level [2-8] · Mahogany$/)).toBeVisible();
 
   // Ben (Auburn Bay) opens Fort Calgary from the places list, marks it Helpful and comments
   await ready(ben, '2', 'Ben', 'Auburn Bay');
