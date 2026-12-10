@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.1 |
-| Current module | M5 Relationships (🟦; M2–M4 🟨 waiting for the operator's check) |
+| Current module | M6 Community Stages (🟦; M2–M5 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -53,8 +53,8 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 1 | M3 | Daily Question | BE + FE | M1, M2 | 🟨 |
 | 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | 🟨 |
 | — | | **Stage 1 playtest** | | M0–M4 | |
-| 2 | M5 | Relationships | BE + FE | M4 | ⬜ |
-| 2 | M6 | Community Stages | BE + FE (R3F) | M4 | ⬜ |
+| 2 | M5 | Relationships | BE + FE | M4 | 🟨 |
+| 2 | M6 | Community Stages | BE + FE (R3F) | M4 | 🟦 |
 | 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | ⬜ |
 | — | | **Stage 2 playtest** | | M5–M7 | |
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ⬜ |
@@ -223,22 +223,30 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 **Stage 1 playtest:** sign up, choose community, answer the welcome question, see the cabin on the map, post, react, comment, level to Lv3 with a second account.
 
-### M5 — Relationships ⬜
+### M5 — Relationships 🟨
 **Goal:** reasons to visit each other's houses and come back.
 
 **Scope**
-- [ ] Guestbook (public entries, owner delete, block), Materials for writer and owner (cap rules §11)
-- [ ] Footprints: daily visitor count per house (no names, no times)
-- [ ] Housewarming banner for a day after a level-up; congratulation entries hang a wreath
-- [ ] Earned decorations (badges and items) and decoration gifts after a relationship exists (guestbook exchange; completed trade added in M11)
-- [ ] Neighbour favourites boosting feed order
-- [ ] Return summary card and "the town moved while you were away" line (from real Talk only)
-- [ ] Dormant vines rendered on the map
+- [x] Guestbook (public entries, owner delete, block), Materials for writer and owner (cap rules §11)
+- [x] Footprints: daily visitor count per house (no names, no times)
+- [x] Housewarming banner for a day after a level-up; congratulation entries hang a wreath
+- [x] Earned decorations (badges and items) and decoration gifts after a relationship exists (guestbook exchange; completed trade added in M11)
+- [x] Neighbour favourites boosting feed order (a "Favourite neighbours" strip at the top of the Fort Calgary board)
+- [x] Return summary card and "the town moved while you were away" line (from real Talk only)
+- [x] Dormant vines rendered on the map
 
 **Out of scope:** email notifications (M12), paid gifts (Update), private messages (Update).
 **Done when:** two users exchange guestbook entries, see footprint counts, a wreath, a gift, and a correct return summary after a day away.
 
-### M6 — Community Stages ⬜
+**Handoff**
+- **Backend module `social`:** tables `guestbook`, `visits`, `blocks`, `favourites`, `badges`, `items`, `seen`; `social.badge_catalog()` maps badges to items (first_post→flower_bed, welcome→birdhouse, lanterns_3→lamp_post, lanterns_7→bench, helpful_10→well, guestbook_3→mailbox); badges are awarded on read in `social_mine()`. Guestbook: 20+ chars, once per writer/house/Calgary day, own house refused, blocked writers refused, 30 entries/day limit; 1 Material each to writer and owner (owner only when the writer's account is 24h+ old). Gifts need a relationship (either side signed the other's guestbook). Wreath = a guestbook entry on the owner's level-up day. Return summary records the day as seen on every call.
+- **Shared pieces in other modules (migration `relationships_base`):** `common.public_key(user)` (salted 20-hex key; posts and houses carry `author_key` / `owner_key` so favourites work without user ids), `talk.activity` + `talk.note_activity()` (guestbook counts as Talk for Lv2/dormancy/active days), `public.talk_by_authors(keys)`, `houses.max_level` / `level_up_day` noted by `houses_mine` and `houses_settlement`.
+- **Frontend module `social`:** `HouseSocial` (inside `HouseSheet` through its new `extra` slot), `MySocialCard` on Home (badges, decorations with yard placement — slots by level: Lv4 one, Lv6 three — and my guestbook with remove/block), `ReturnSummary` (called once per user per page load, because the call records the day as seen), `useFavourites` store. The map draws yard items (code-built `YardItemModel`), the wreath and a gold star over favourite neighbours' houses; the "You" label now sits by house height.
+- **Deviation:** "favourites boosting feed order" is a strip of their latest 3 posts above Popular/Latest (each post shows once), not a re-ranked feed — the feed stays chronological.
+- **Not tested:** e2e does not cover the guestbook (house taps are canvas clicks; covered by 37 DB tests and a manual two-user screen check); gifts and badge awarding only in DB tests; the wreath and yard items were checked with temporary local rows (Lv4+ is not reachable quickly).
+- **Follow-ups:** M11 adds completed trades as a relationship for gifts; M12 may email the return summary; the return summary's "new neighbours" counts only my community.
+
+### M6 — Community Stages 🟦
 **Goal:** communities grow from a flag to an independent village at their real place.
 
 **Scope**

@@ -5,6 +5,7 @@ import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, Toaster, 
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { layoutSettlement, loadMapView, useMapData } from '../modules/map';
 import { CrierCard } from '../modules/questions';
+import { HouseSocial, MySocialCard, ReturnSummary, useFavourites } from '../modules/social';
 import { useMyMaterials } from '../modules/materials';
 import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
@@ -167,6 +168,9 @@ function useFlyHome(tab: Tab) {
 function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onOpen: (p: OpenPlace) => void }) {
   const viewer = useViewer();
   const userId = useAccount((s) => s.profile?.userId ?? null);
+  const myLevel = useMapData((s) => s.houses.find((h) => h.mine)?.level ?? 1);
+  // Yard slots by level (requirement.md v2.1 §9): Lv4 one, Lv6 three; the server checks again.
+  const yardSlots = myLevel >= 6 ? 3 : myLevel >= 4 ? 1 : 0;
   switch (tab) {
     case 'map':
       // The map is behind; the crier card and a Places button float over it.
@@ -191,6 +195,7 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
         <>
           {/* Keyed by user: a different signed-in user always loads their own house. */}
           <MyHouseCard key={userId ?? 'none'} client={client} />
+          <MySocialCard key={`social-${userId ?? 'none'}`} client={client} yardSlots={yardSlots} />
           <Card title="Account">
             <AccountPanel client={client} />
           </Card>
@@ -221,6 +226,8 @@ function Sheets({
 }) {
   const viewer = useViewer();
   const profile = useAccount((s) => s.profile);
+  const houses = useMapData((s) => s.houses);
+  const favouriteKeys = useFavourites((s) => s.keys);
   const myCommunity = profile?.communityCode && profile.communityName ? { code: profile.communityCode, name: profile.communityName } : null;
   return (
     <>
@@ -229,7 +236,14 @@ function Sheets({
           <PlacesList onOpen={(place) => onOpen({ place })} />
         </BottomSheet>
       )}
-      {open?.place === 'house' && <HouseSheet client={client} houseId={open.houseId} onClose={() => onOpen(null)} />}
+      {open?.place === 'house' && (
+        <HouseSheet
+          client={client}
+          houseId={open.houseId}
+          extra={<HouseSocial client={client} houseId={open.houseId} mine={houses.some((h) => h.mine && h.id === open.houseId)} canWrite={viewer === 'ready'} />}
+          onClose={() => onOpen(null)}
+        />
+      )}
       {open?.place === 'fort' && (
         <BoardSheet
           client={client}
@@ -240,6 +254,7 @@ function Sheets({
           myCommunity={myCommunity}
           highlightId={'highlightId' in open ? open.highlightId : undefined}
           openPostId={'postId' in open ? open.postId : undefined}
+          favouriteKeys={favouriteKeys}
           onWrite={() => onWriting(true)}
           onClose={() => onOpen(null)}
         />
@@ -281,6 +296,9 @@ function Shell({ client }: { client: SupabaseClient }) {
   const { phase, season: shownSeason } = devMapOverride(livePhase, season);
   // The map reloads when the user changes, on tab changes, and after writing.
   useEffect(() => void loadMap(client), [client, loadMap, userId, tab, writing]);
+  const loadFavourites = useFavourites((s) => s.load);
+  useEffect(() => void loadFavourites(userId ? client : null), [client, loadFavourites, userId]);
+  const shellViewer = useViewer();
   const flyTo = useMapData((s) => s.flyTo);
   const openPlace = (p: OpenPlace | null) => {
     if (p?.place === 'fort') {
@@ -347,6 +365,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         }}
       />
       <Prologue />
+      {shellViewer === 'ready' && userId && <ReturnSummary key={userId} client={client} userKey={userId} />}
       <Toaster />
       {DevPanel && (
         <Suspense fallback={null}>

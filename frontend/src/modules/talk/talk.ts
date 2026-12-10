@@ -223,3 +223,11 @@ export async function reportPost(client: SupabaseClient, postId: string, reason:
   const { error } = await client.rpc('talk_report', { post_id: postId, reason });
   if (error) throw new Error(error.message);
 }
+
+/** The latest posts of some authors (public keys) — the favourite neighbours strip. */
+export async function fetchByAuthors(client: SupabaseClient, authorKeys: string[], pageSize = 3): Promise<Post[]> {
+  if (authorKeys.length === 0) return [];
+  const { data, error } = await client.rpc('talk_by_authors', { author_keys: authorKeys, page_size: pageSize });
+  if (error) throw new Error(error.message);
+  return parsePosts(data);
+}

@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import type { DayPhase } from '../common';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
 import { tapOnly } from './modelKit';
-import { FortModel, HouseModel, MarketLotModel, NoticeBoardModel, SignpostModel } from './models';
-import { useMapData, type MapHouse, type Signpost } from './mapStore';
+import { FavouriteStar, FortModel, HouseModel, MarketLotModel, NoticeBoardModel, SignpostModel, WreathModel, YardItemModel } from './models';
+import { houseSize } from './modelKit';
+import { useMapData, type MapHouse, type Signpost, type Yard } from './mapStore';
+import { useFavourites } from '../social';
 import {
   bankDistance,
   bubbleLine,
@@ -168,16 +170,67 @@ function Trees({ season }: { season: MapSeason }) {
   );
 }
 
-function Houses({ houses, placed, glow, snow, onOpen }: { houses: MapHouse[]; placed: PlacedHouse[]; glow: number; snow: number; onOpen: (id: string) => void }) {
+/** Height of a house's roof ridge (labels and the favourite star sit just above it). */
+function houseTop(level: number): number {
+  const size = houseSize(level);
+  return level <= 1 ? size.h : size.h + size.d * 0.55;
+}
+
+/** Yard slots sit in front of the house, left to right. */
+const YARD_SPOTS: [number, number][] = [
+  [-1.9, 1.9],
+  [1.9, 1.9],
+  [2.3, -0.6],
+];
+
+function Houses({
+  houses,
+  placed,
+  yards,
+  favourites,
+  glow,
+  snow,
+  onOpen,
+}: {
+  houses: MapHouse[];
+  placed: PlacedHouse[];
+  yards: Record<string, Yard>;
+  favourites: Set<string>;
+  glow: number;
+  snow: number;
+  onOpen: (id: string) => void;
+}) {
   const byId = useMemo(() => new Map(houses.map((h) => [h.id, h])), [houses]);
   return (
     <group>
       {placed.map((p) => {
         const h = byId.get(p.id);
         if (!h) return null;
+        const yard = yards[h.id];
+        const size = houseSize(h.level);
+        // The wreath hangs above the door; the star floats over the roof ridge.
+        const top = houseTop(h.level) + 0.5;
         return (
           <group key={p.id} position={[p.x, terrainHeight(p.x, p.z) - 0.05, p.z]} rotation={[0, p.rotation, 0]} onClick={tapOnly(() => onOpen(h.id))}>
             <HouseModel level={h.level} colour={h.colour} dormant={h.dormant} lanterns={h.lanterns} glow={glow} snow={snow} />
+            {yard?.items.map((y) => {
+              const spot = YARD_SPOTS[y.slot];
+              return spot ? (
+                <group key={y.slot} position={[spot[0], 0, spot[1]]}>
+                  <YardItemModel item={y.item} glow={glow} />
+                </group>
+              ) : null;
+            })}
+            {(yard?.wreath || h.housewarming) && (
+              <group position={h.level <= 1 ? [0, 0.55, size.d / 2 + 0.05] : [-size.w * 0.2, Math.min(1.25, size.h - 0.3), size.d / 2 + 0.06]}>
+                <WreathModel />
+              </group>
+            )}
+            {h.ownerKey && favourites.has(h.ownerKey) && (
+              <group position={[0, top, 0]}>
+                <FavouriteStar />
+              </group>
+            )}
             {/* An invisible, larger target so small houses are easy to tap on a phone. */}
             <mesh position={[0, 1.2, 0]} visible={false}>
               <boxGeometry args={[3.4, 2.6, 3.4]} />
@@ -288,6 +341,9 @@ function CameraRig() {
 export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse }: MapViewProps) {
   const houses = useMapData((s) => s.houses);
   const signposts = useMapData((s) => s.signposts);
+  const yards = useMapData((s) => s.yards);
+  const favouriteKeys = useFavourites((s) => s.keys);
+  const favourites = useMemo(() => new Set(favouriteKeys), [favouriteKeys]);
   const latest = useMapData((s) => s.latest);
   const newCount = useMapData((s) => s.newCount);
   const l = LIGHT[phase];
@@ -332,7 +388,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse 
     if (minePlaced) {
       out.push({
         id: 'me',
-        at: [minePlaced.x, terrainHeight(minePlaced.x, minePlaced.z) + 3.6, minePlaced.z],
+        at: [minePlaced.x, terrainHeight(minePlaced.x, minePlaced.z) + houseTop(mine.level) + 0.6, minePlaced.z],
         content: <span className="whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-on-accent shadow">You</span>,
       });
     }
@@ -386,7 +442,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse 
         <group position={[MARKET_LOT[0], terrainHeight(MARKET_LOT[0], MARKET_LOT[1]), MARKET_LOT[1]]}>
           <MarketLotModel half={MARKET_HALF} />
         </group>
-        <Houses houses={houses} placed={placed} glow={l.glow} snow={snow} onOpen={onOpenHouse} />
+        <Houses houses={houses} placed={placed} yards={yards} favourites={favourites} glow={l.glow} snow={snow} onOpen={onOpenHouse} />
         <group>
           {spots.map((s) => (
             <group key={`${s.communityCode}-${s.placeName}`} position={[s.x, terrainHeight(s.x, s.z), s.z]}>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage } from '../common';
 import { HouseIcon } from './HouseIcon';
@@ -11,7 +11,7 @@ async function fetchHouse(client: SupabaseClient, id: string): Promise<House> {
 }
 
 /** A resident's house, opened by tapping it on the map (requirement.md v2.1 §9). */
-export function HouseSheet({ client, houseId, onClose }: { client: SupabaseClient; houseId: string; onClose: () => void }) {
+export function HouseSheet({ client, houseId, extra, onClose }: { client: SupabaseClient; houseId: string; extra?: ReactNode; onClose: () => void }) {
   const [house, setHouse] = useState<House | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -60,6 +60,7 @@ export function HouseSheet({ client, houseId, onClose }: { client: SupabaseClien
               </p>
             ))}
           </div>
+          {extra}
         </div>
       )}
     </BottomSheet>

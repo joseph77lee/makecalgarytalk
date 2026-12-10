@@ -5,7 +5,7 @@
  */
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { HOUSE_COLOURS, PALETTE, prismGeometry } from './modelKit';
+import { HOUSE_COLOURS, houseSize, PALETTE, prismGeometry } from './modelKit';
 
 function Mat({ color, emissive, intensity = 0 }: { color: string; emissive?: string; intensity?: number }) {
   return <meshStandardMaterial color={color} flatShading roughness={0.9} emissive={emissive ?? '#000000'} emissiveIntensity={intensity} />;
@@ -23,10 +23,7 @@ interface HouseProps {
 
 /** A house by level: tent, cabin, small house … manor (asset keys `house.fort.lv1` … `lv8`). */
 export function HouseModel({ level, colour, dormant, lanterns, glow, snow }: HouseProps) {
-  const s = 0.85 + Math.min(level, 8) * 0.1;
-  const w = (level >= 6 ? 3.4 : level >= 5 ? 2.8 : 2.4) * s;
-  const h = (level >= 5 ? 2.4 : 1.5) * s;
-  const d = (level >= 6 ? 2.6 : 1.9) * s;
+  const { w, h, d } = houseSize(level);
   const wall = level >= 3 && colour ? (HOUSE_COLOURS[colour] ?? PALETTE.log) : PALETTE.log;
   const roofColour = useMemo(() => new THREE.Color(PALETTE.roof).lerp(new THREE.Color('#eef3f7'), snow * 0.9).getStyle(), [snow]);
   const tent = useMemo(() => prismGeometry(1.9, 1.7, 1.35), []);
@@ -252,5 +249,108 @@ export function SignpostModel() {
         <Mat color={PALETTE.canvas} />
       </mesh>
     </group>
+  );
+}
+
+/** Yard decorations by item key (asset keys `yard.<item>`); unknown keys draw a small crate. */
+export function YardItemModel({ item, glow }: { item: string; glow: number }) {
+  switch (item) {
+    case 'flower_bed':
+      return (
+        <group>
+          <mesh position={[0, 0.1, 0]} receiveShadow>
+            <boxGeometry args={[0.9, 0.2, 0.5]} />
+            <Mat color={PALETTE.log} />
+          </mesh>
+          {[-0.3, 0, 0.3].map((x, i) => (
+            <mesh key={x} position={[x, 0.3, 0]}>
+              <icosahedronGeometry args={[0.13, 0]} />
+              <Mat color={['#d9534f', '#f0c04a', '#c86fb4'][i]} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case 'birdhouse':
+    case 'mailbox':
+      return (
+        <group>
+          <mesh position={[0, 0.45, 0]}>
+            <boxGeometry args={[0.08, 0.9, 0.08]} />
+            <Mat color={PALETTE.dark} />
+          </mesh>
+          <mesh position={[0, 1, 0]} castShadow>
+            <boxGeometry args={item === 'mailbox' ? [0.45, 0.28, 0.28] : [0.3, 0.32, 0.3]} />
+            <Mat color={item === 'mailbox' ? PALETTE.flag : PALETTE.canvas} />
+          </mesh>
+        </group>
+      );
+    case 'lamp_post':
+      return (
+        <group>
+          <mesh position={[0, 0.7, 0]}>
+            <cylinderGeometry args={[0.05, 0.07, 1.4, 6]} />
+            <Mat color={PALETTE.dark} />
+          </mesh>
+          <mesh position={[0, 1.5, 0]}>
+            <octahedronGeometry args={[0.16, 0]} />
+            <Mat color={PALETTE.lantern} emissive={PALETTE.lantern} intensity={0.5 + glow} />
+          </mesh>
+        </group>
+      );
+    case 'bench':
+      return (
+        <group>
+          <mesh position={[0, 0.32, 0]} castShadow>
+            <boxGeometry args={[1, 0.08, 0.32]} />
+            <Mat color={PALETTE.log} />
+          </mesh>
+          {[-0.4, 0.4].map((x) => (
+            <mesh key={x} position={[x, 0.15, 0]}>
+              <boxGeometry args={[0.08, 0.3, 0.3]} />
+              <Mat color={PALETTE.dark} />
+            </mesh>
+          ))}
+        </group>
+      );
+    case 'well':
+      return (
+        <group>
+          <mesh position={[0, 0.25, 0]} castShadow>
+            <cylinderGeometry args={[0.4, 0.45, 0.5, 8]} />
+            <Mat color={PALETTE.stone} />
+          </mesh>
+          <mesh position={[0, 0.95, 0]}>
+            <coneGeometry args={[0.55, 0.4, 4]} />
+            <Mat color={PALETTE.roof} />
+          </mesh>
+        </group>
+      );
+    default:
+      return (
+        <mesh position={[0, 0.2, 0]}>
+          <boxGeometry args={[0.4, 0.4, 0.4]} />
+          <Mat color={PALETTE.log} />
+        </mesh>
+      );
+  }
+}
+
+/** A housewarming wreath on the front of a house. */
+export function WreathModel() {
+  return (
+    <mesh rotation={[0, 0, 0]}>
+      <torusGeometry args={[0.28, 0.08, 5, 10]} />
+      <Mat color={PALETTE.vine} emissive="#2d6a2a" intensity={0.15} />
+    </mesh>
+  );
+}
+
+/** A favourite neighbour's house: a small gold star above the roof. */
+export function FavouriteStar() {
+  return (
+    <mesh rotation={[0, Math.PI / 4, 0]}>
+      <octahedronGeometry args={[0.45, 0]} />
+      <Mat color="#f0c04a" emissive="#f0c04a" intensity={0.6} />
+    </mesh>
   );
 }

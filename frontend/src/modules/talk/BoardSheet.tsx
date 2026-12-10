@@ -4,7 +4,7 @@ import { BottomSheet } from '../common';
 import { EMPTY_BOARD, useBoards } from './boardStore';
 import { PostCard } from './PostCard';
 import { PostSheet } from './PostSheet';
-import { boardKey, CATEGORIES, CATEGORY_LABEL, fetchPopular, type BoardQuery, type Category, type Post } from './talk';
+import { boardKey, CATEGORIES, CATEGORY_LABEL, fetchByAuthors, fetchPopular, type BoardQuery, type Category, type Post } from './talk';
 import type { Viewer } from './viewer';
 
 export interface MyCommunity {
@@ -24,6 +24,8 @@ interface Props {
   highlightId?: string | null;
   /** A post to open right away (a shared link). */
   openPostId?: string | null;
+  /** Public keys of my favourite neighbours: their latest posts show in a strip. */
+  favouriteKeys?: string[];
   onWrite: () => void;
   onClose: () => void;
 }
@@ -34,7 +36,7 @@ const chip = (on: boolean) =>
   }`;
 
 /** A building's board: a window onto the stream (requirement.md v2.1 §7.3). */
-export function BoardSheet({ client, viewer, community, title, subtitle, myCommunity, highlightId, openPostId, onWrite, onClose }: Props) {
+export function BoardSheet({ client, viewer, community, title, subtitle, myCommunity, highlightId, openPostId, favouriteKeys, onWrite, onClose }: Props) {
   // On Fort Calgary the scope chip can narrow to my community; a hall is always one community.
   const [onlyMine, setOnlyMine] = useState(false);
   const [category, setCategory] = useState<Category | null>(null);
@@ -60,8 +62,23 @@ export function BoardSheet({ client, viewer, community, title, subtitle, myCommu
     };
   }, [client, scope]);
 
+  const [favPosts, setFavPosts] = useState<Post[]>([]);
+  const favKey = (favouriteKeys ?? []).join(',');
+  useEffect(() => {
+    let alive = true;
+    fetchByAuthors(client, favKey ? favKey.split(',') : [])
+      .then((p) => alive && setFavPosts(p))
+      .catch(() => alive && setFavPosts([]));
+    return () => {
+      alive = false;
+    };
+  }, [client, favKey]);
+  const showFavourites = category === null && scope === community && favPosts.length > 0;
+
   const popularIds = new Set(popular.map((p) => p.id));
-  const showPopular = category === null && popular.length > 0;
+  // A post shows once: in the favourites strip, else in Popular, else in Latest.
+  const favIds = new Set(showFavourites ? favPosts.map((p) => p.id) : []);
+  const showPopular = category === null && popular.some((p) => !favIds.has(p.id));
 
   return (
     <BottomSheet title={title} onClose={onClose}>
@@ -94,10 +111,19 @@ export function BoardSheet({ client, viewer, community, title, subtitle, myCommu
           ))}
         </div>
 
+        {showFavourites && (
+          <section aria-label="Favourite neighbours" className="space-y-2">
+            <h3 className="text-[12.5px] font-semibold text-muted">★ Favourite neighbours</h3>
+            {favPosts.map((p) => (
+              <PostCard key={p.id} client={client} post={p} viewer={viewer} onOpen={setOpenId} />
+            ))}
+          </section>
+        )}
+
         {showPopular && (
           <section aria-label="Popular" className="space-y-2">
             <h3 className="text-[12.5px] font-semibold text-muted">Popular this week</h3>
-            {popular.map((p) => (
+            {popular.filter((p) => !favIds.has(p.id)).map((p) => (
               <PostCard key={p.id} client={client} post={p} viewer={viewer} onOpen={setOpenId} />
             ))}
             <h3 className="pt-1 text-[12.5px] font-semibold text-muted">Latest</h3>
@@ -105,7 +131,7 @@ export function BoardSheet({ client, viewer, community, title, subtitle, myCommu
         )}
 
         {state.posts
-          .filter((p) => !(showPopular && popularIds.has(p.id)))
+          .filter((p) => !(showPopular && popularIds.has(p.id)) && !(showFavourites && favIds.has(p.id)))
           .map((p) => (
             <PostCard key={p.id} client={client} post={p} viewer={viewer} onOpen={setOpenId} highlight={p.id === highlightId} />
           ))}

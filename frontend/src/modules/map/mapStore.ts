@@ -11,6 +11,14 @@ export interface MapHouse {
   lanterns: number;
   slotSeed: number;
   mine: boolean;
+  ownerKey: string | null;
+  housewarming: boolean;
+}
+
+/** Decorations placed in a yard and the housewarming wreath (from social_yards). */
+export interface Yard {
+  items: { item: string; slot: number }[];
+  wreath: boolean;
 }
 
 export interface Signpost {
@@ -45,6 +53,8 @@ export function parseMapHouses(raw: unknown): MapHouse[] {
       lanterns: o.lanterns as number,
       slotSeed: o.slot_seed as number,
       mine: o.mine as boolean,
+      ownerKey: typeof o.owner_key === 'string' ? o.owner_key : null,
+      housewarming: o.housewarming === true,
     };
   });
 }
@@ -56,6 +66,20 @@ export function parseSignposts(raw: unknown): Signpost[] {
     if (typeof o.community_code !== 'string' || typeof o.place_name !== 'string') fail('signpost');
     return { communityCode: o.community_code as string, placeName: o.place_name as string };
   });
+}
+
+export function parseYards(raw: unknown): Record<string, Yard> {
+  if (!Array.isArray(raw)) return fail('yards');
+  const out: Record<string, Yard> = {};
+  for (const r of raw) {
+    const o = r as Obj;
+    if (typeof o.house_id !== 'string' || !Array.isArray(o.items)) fail('yard');
+    out[o.house_id as string] = {
+      wreath: o.wreath === true,
+      items: (o.items as Obj[]).filter((i) => typeof i.item === 'string' && typeof i.slot === 'number').map((i) => ({ item: i.item as string, slot: i.slot as number })),
+    };
+  }
+  return out;
 }
 
 const SEEN_KEY = 'mct.fortSeen';
@@ -77,6 +101,7 @@ export interface Focus {
 interface MapState {
   houses: MapHouse[];
   signposts: Signpost[];
+  yards: Record<string, Yard>;
   latest: LatestPost | null;
   newCount: number;
   residents: number;
@@ -92,6 +117,7 @@ interface MapState {
 export const useMapData = create<MapState>((set, get) => ({
   houses: [],
   signposts: [],
+  yards: {},
   latest: null,
   newCount: 0,
   residents: 0,
@@ -99,18 +125,20 @@ export const useMapData = create<MapState>((set, get) => ({
   focus: null,
   load: async (client) => {
     try {
-      const [houses, signposts, board, newCount, residents] = await Promise.all([
+      const [houses, signposts, board, newCount, residents, yards] = await Promise.all([
         client.rpc('houses_settlement'),
         client.rpc('questions_signposts'),
         client.rpc('talk_board', { community: null, category: null, before: null, page_size: 1 }),
         client.rpc('talk_new_count', { seen_post: readSeen() }),
         client.rpc('accounts_resident_count'),
+        client.rpc('social_yards'),
       ]);
-      for (const r of [houses, signposts, board, newCount, residents]) if (r.error) throw new Error(r.error.message);
+      for (const r of [houses, signposts, board, newCount, residents, yards]) if (r.error) throw new Error(r.error.message);
       const first = Array.isArray(board.data) && board.data.length > 0 ? (board.data[0] as Obj) : null;
       set({
         houses: parseMapHouses(houses.data),
         signposts: parseSignposts(signposts.data),
+        yards: parseYards(yards.data),
         latest: first && typeof first.id === 'string' && typeof first.body === 'string' ? { id: first.id, body: first.body } : null,
         newCount: typeof newCount.data === 'number' ? newCount.data : 0,
         residents: typeof residents.data === 'number' ? residents.data : 0,
