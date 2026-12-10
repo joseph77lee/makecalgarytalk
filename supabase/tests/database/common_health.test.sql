@@ -78,7 +78,7 @@ select is_empty(
     left join pg_depend d on d.objid = p.oid and d.deptype = 'e'
     where n.nspname = 'public'
       and d.objid is null
-      and p.proname !~ '^(common|accounts|communities|materials|talk|houses|questions|social)_'
+      and p.proname !~ '^(common|accounts|communities|materials|talk|houses|questions|social|construction|polls)_'
   $$,
   'every public function is prefixed with its module name'
 );
