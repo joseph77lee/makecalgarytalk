@@ -1,0 +1,37 @@
+{
+  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units. rotate = degrees about the vertical axis so the model's front faces +z (the fort or village square).",
+  "models": {
+    "house.fort.lv1": {
+      "polyfork": "canvas-wall-tent-de8a04",
+      "width": 2.0
+    },
+    "house.fort.lv2": {
+      "polyfork": "log-cabin-4fac3b",
+      "width": 2.4
+    },
+    "house.fort.lv3": {
+      "polyfork": "porch-log-cabin-d2f3ef",
+      "width": 2.9
+    },
+    "house.fort.lv4": {
+      "polyfork": "western-street-false-front-5af8e0",
+      "width": 2.8
+    },
+    "house.fort.lv5": {
+      "polyfork": "two-storey-family-house-c63c4a",
+      "width": 3.0
+    },
+    "house.fort.lv6": {
+      "polyfork": "farmhouse-0c3d8a",
+      "width": 3.8
+    },
+    "house.fort.lv7": {
+      "polyfork": "stone-farmhouse-billet-2dbbf2",
+      "width": 3.4
+    },
+    "house.fort.lv8": {
+      "polyfork": "hotel-b43f66",
+      "width": 3.8
+    }
+  }
+}

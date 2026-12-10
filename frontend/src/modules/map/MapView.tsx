@@ -7,12 +7,14 @@ import { BuildingModel, ScaffoldModel } from './buildings';
 import { Compass, CompassRig } from './compass';
 import cityWaterUrl from './cityWater.png';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
-import { flagColour, houseSize, tapOnly } from './modelKit';
+import { flagColour, HOUSE_COLOURS, houseSize, tapOnly } from './modelKit';
+import { houseKey } from './houseAssets';
+import { HouseInstances, type HouseInstance } from './houseInstances';
 import {
   CommunityFlag,
   FavouriteStar,
   FortModel,
-  HouseModel,
+  HouseExtras,
   MarketLotModel,
   NoticeBoardModel,
   SignpostModel,
@@ -301,8 +303,27 @@ function Houses({
   onOpen: (id: string) => void;
 }) {
   const byId = useMemo(() => new Map(houses.map((h) => [h.id, h])), [houses]);
+  const instances = useMemo<HouseInstance[]>(
+    () =>
+      placed.flatMap((p) => {
+        const h = byId.get(p.id);
+        if (!h) return [];
+        return [{
+          id: h.id,
+          // The settlement's era arrives with the era engine (M10); everything is Fort Era until then.
+          key: houseKey('fort', h.level),
+          x: p.x,
+          y: terrainHeight(p.x, p.z) - 0.05,
+          z: p.z,
+          rotation: p.rotation,
+          colour: h.level >= 3 && h.colour ? (HOUSE_COLOURS[h.colour] ?? null) : null,
+        }];
+      }),
+    [placed, byId],
+  );
   return (
     <group>
+      <HouseInstances items={instances} glow={glow} snow={snow} />
       {placed.map((p) => {
         const h = byId.get(p.id);
         if (!h) return null;
@@ -312,7 +333,7 @@ function Houses({
         const top = houseTop(h.level) + 0.5;
         return (
           <group key={p.id} position={[p.x, terrainHeight(p.x, p.z) - 0.05, p.z]} rotation={[0, p.rotation, 0]} onClick={tapOnly(() => onOpen(h.id))}>
-            <HouseModel level={h.level} colour={h.colour} dormant={h.dormant} lanterns={h.lanterns} glow={glow} snow={snow} />
+            <HouseExtras level={h.level} dormant={h.dormant} lanterns={h.lanterns} glow={glow} />
             {yard?.items.map((y) => {
               const spot = YARD_SPOTS[y.slot];
               return spot ? (

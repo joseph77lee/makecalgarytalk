@@ -38,7 +38,7 @@ export function Compass() {
   return (
     <button
       type="button"
-      aria-label="Compass: turn the map to face north"
+      aria-label="Compass: face north"
       onClick={() => {
         compassLink.turnNorth = true;
       }}

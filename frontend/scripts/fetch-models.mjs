@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+/**
+ * Downloads the Polyfork free models the map uses (src/modules/map/polyforkModels.json),
+ * compresses them (dedup, flatten, join, weld, prune, meshopt) and writes them to public/models/
+ * as <asset key>.glb. The folder is git-ignored: original Polyfork meshes are never committed
+ * (requirement.md §19.6). Run before `npm run dev`, builds and e2e:
+ *
+ *   npm run fetch-models            (skips files that already exist)
+ *   npm run fetch-models -- --force (downloads again)
+ */
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { NodeIO } from '@gltf-transform/core';
+import { EXTMeshoptCompression, KHRONOS_EXTENSIONS } from '@gltf-transform/extensions';
+import { dedup, flatten, join, meshopt, prune, weld } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const manifest = JSON.parse(await readFile(resolve(root, 'src/modules/map/polyforkModels.json'), 'utf8'));
+const outDir = resolve(root, 'public/models');
+const force = process.argv.includes('--force');
+
+await MeshoptEncoder.ready;
+await MeshoptDecoder.ready;
+const io = new NodeIO()
+  .registerExtensions([...KHRONOS_EXTENSIONS, EXTMeshoptCompression])
+  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+
+await mkdir(outDir, { recursive: true });
+let failed = 0;
+for (const [key, { polyfork }] of Object.entries(manifest.models)) {
+  const out = resolve(outDir, `${key}.glb`);
+  if (!force && (await stat(out).catch(() => null))) {
+    console.log(`= ${key} (already there)`);
+    continue;
+  }
+  try {
+    const res = await fetch(`https://polyfork.dev/cdn/${polyfork}.glb`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const doc = await io.readBinary(new Uint8Array(await res.arrayBuffer()));
+    await doc.transform(dedup(), flatten(), join(), weld(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+    const bytes = await io.writeBinary(doc);
+    await writeFile(out, bytes);
+    console.log(`+ ${key} ← ${polyfork} (${Math.round(bytes.byteLength / 1024)} KB)`);
+  } catch (e) {
+    failed++;
+    console.error(`! ${key} ← ${polyfork}: ${e instanceof Error ? e.message : e}`);
+  }
+}
+// The map falls back to code-built models for any key that is missing, so a failure is not fatal.
+if (failed) console.error(`${failed} model(s) not fetched; the map draws code-built houses for them.`);

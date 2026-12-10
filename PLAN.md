@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-10 |
 | Based on | `requirement.md` v2.2 |
-| Current module | M7A Look Pass (🟦; M2–M7 🟨 waiting for the operator's check) |
+| Current module | Stage 2 playtest (M2–M7A 🟨 waiting for the operator's check; next M8) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -56,7 +56,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 2 | M5 | Relationships | BE + FE | M4 | 🟨 |
 | 2 | M6 | Community Stages | BE + FE (R3F) | M4 | 🟨 |
 | 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | 🟨 |
-| 2 | M7A | Look Pass | FE (R3F) + data | M7 | 🟦 |
+| 2 | M7A | Look Pass | FE (R3F) + data | M7 | 🟨 |
 | — | | **Stage 2 playtest** | | M5–M7A | |
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ⬜ |
 | 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
@@ -295,17 +295,27 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 **Stage 2 playtest:** two or more accounts in two communities: guestbooks, gifts, alley, a vote, construction finishing, an independence move (seeded).
 
-### M7A — Look Pass 🟦
+### M7A — Look Pass 🟨
 **Goal:** the map looks the way the operator wants before more models are built on it (stage 2 feedback, 2026-12-10).
 
 **Scope**
-- [ ] City view rivers continuous (no gaps between river pieces) — M6 bug
-- [ ] Free camera rotation around the view centre (tilt fixed) and a compass (N/E/S/W; tap turns back to north) (requirement v2.2 §4.2); labels, pan bounds and shadows work at every angle
-- [ ] House and cabin look: two or three styles side by side (improved code-built, Polyfork free models, a mix) → operator picks → applied to Lv1–Lv8 through asset keys
-- [ ] More trees around the fort and across the city ground (instanced, off water, houses, lots and villages)
+- [x] City view rivers continuous (no gaps between river pieces) — M6 bug
+- [x] Free camera rotation around the view centre (tilt fixed) and a compass (N/E/S/W; tap turns back to north) (requirement v2.2 §4.2); labels, pan bounds and shadows work at every angle
+- [x] House and cabin look: two or three styles side by side (improved code-built, Polyfork free models, a mix) → operator picks → applied to Lv1–Lv8 through asset keys
+- [x] More trees around the fort and across the city ground (instanced, off water, houses, lots and villages)
 
 **Out of scope:** clouds (M8), animals and boats (M9).
 **Done when:** the operator has picked the house look and checked rotation, compass, rivers and trees on a phone.
+
+**Handoff**
+- **Operator decisions (2026-12-10):** Polyfork models for houses; a different house set per era (the level ladder stays the same). Fort Era set (`polyforkModels.json`): Lv1 canvas wall tent, Lv2 log cabin, Lv3 porch log cabin, Lv4 western false-front house, Lv5 two-storey family house, Lv6 farmhouse, Lv7 stone farmhouse, Lv8 two-storey balcony house (Polyfork "Hotel"). The Railway Era set comes with M10 (keys `house.railway.lv*`).
+- **Pipeline:** `npm run fetch-models` downloads the free GLBs, compresses them (dedup, flatten, join, weld, prune, meshopt; 23–33 KB each) into `frontend/public/models/` (git-ignored; never commit originals, requirement §19.6). CI runs it before e2e. A missing or failed model falls back to the code-built kit (`houseKit.ts`), so the map never breaks.
+- **Rendering:** `modelPrep.ts` merges each model into one geometry scaled to the level's footprint and marks roof faces (`paint`, the resident's colour keeps the roof's stripes; colour shows from Lv3 as roof colour) and bluish window faces (`glass`, glow at dusk/night); snow whitens upward faces in the shader (`houseMaterial`). `HouseInstances` draws one instanced mesh per model key (draw calls stay flat however many houses) and switches to block-and-roof stand-ins beyond camera distance 150 (LOD). Yards, wreaths, flags, lanterns, vines and stars stay per house (`HouseExtras`).
+- **Rivers:** the city view's water comes from a mask PNG (`cityWater.png`, from the unsimplified river shapes) drawn as one plane, and the coarse city distance field is computed from the same mask so river valleys match; the water level ramps from the fort square's carved rivers up over the city ground.
+- **Camera:** `MapControls` rotates (two fingers / right-drag) with the tilt fixed; `compass.tsx` follows the heading through a module-level link and turns back to north on tap.
+- **Dev tool:** `?lookbook=1` shows Lv1–Lv8 exactly as the map draws them, with `&glow=2&snow=1&paint=1` dials and a red arrow for each model's front.
+- **Not done / gaps:** tone mapping and exposure unchanged (Polyfork models looked right under the current lights; revisit if they look dark on phones); the fort's inner buildings, halls and community buildings are still code-built; Lv4 (false-front) has no glass faces, so no window glow; houses within one view do not switch LOD individually (zoom-based only).
+- **Not tested:** real phones (laptop: 120 fps, longest task 123 ms at map start; e2e locally slower with many seeded residents — local timeout 120 s); the fallback path in a browser (unit-tested only).
 
 ### M8 — Weather & Time ⬜
 **Goal:** the map follows real Calgary weather, seasons and time of day.

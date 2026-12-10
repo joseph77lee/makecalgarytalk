@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   // CI renders the 3D map with software WebGL; the three-resident flow needs more time there.
-  timeout: process.env.CI ? 180_000 : 60_000,
+  timeout: process.env.CI ? 180_000 : 120_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,

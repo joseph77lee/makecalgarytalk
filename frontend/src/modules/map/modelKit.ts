@@ -47,11 +47,15 @@ export function tapOnly(handler: () => void) {
   };
 }
 
-/** Wall width, height and depth of a house by level (a level-1 tent is about 1.9 × 1.35 × 1.7). */
+/**
+ * Footprint and wall height of a house by level, matching the Fort Era models (polyforkModels.json
+ * widths), for yards, wreaths, flags, labels and the favourite star.
+ */
+const HOUSE_W = [2.0, 2.4, 2.9, 2.8, 3.0, 3.8, 3.4, 3.8];
+const HOUSE_H = [1.0, 1.2, 1.3, 1.7, 2.4, 2.6, 2.6, 2.9];
 export function houseSize(level: number): { w: number; h: number; d: number } {
-  if (level <= 1) return { w: 1.9, h: 1.35, d: 1.7 };
-  const s = 0.85 + Math.min(level, 8) * 0.1;
-  return { w: (level >= 6 ? 3.4 : level >= 5 ? 2.8 : 2.4) * s, h: (level >= 5 ? 2.4 : 1.5) * s, d: (level >= 6 ? 2.6 : 1.9) * s };
+  const i = Math.min(8, Math.max(1, level)) - 1;
+  return { w: HOUSE_W[i], h: HOUSE_H[i], d: HOUSE_W[i] * 0.85 };
 }
 
 /** A stable flag colour per community (or union village). */

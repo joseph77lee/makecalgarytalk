@@ -101,6 +101,22 @@ function Fence({ w, d }: { w: number; d: number }) {
   );
 }
 
+/** What a house shows besides its model: vines when dormant, lanterns for an answer streak. */
+export function HouseExtras({ level, dormant, lanterns, glow }: { level: number; dormant: boolean; lanterns: number; glow: number }) {
+  const { w, h, d } = houseSize(level);
+  return (
+    <group>
+      {dormant && <Vines w={w} h={h} d={d} />}
+      {Array.from({ length: Math.min(lanterns, 5) }, (_, i) => (
+        <mesh key={i} position={[-w / 2 + 0.3 + i * 0.45, 0.12, d / 2 + 0.7]}>
+          <icosahedronGeometry args={[0.13, 0]} />
+          <Mat color={PALETTE.lantern} emissive={PALETTE.lantern} intensity={0.6 + glow} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 function Vines({ w, h, d }: { w: number; h: number; d: number }) {
   return (
     <group>
