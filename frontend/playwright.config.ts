@@ -12,7 +12,10 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5180',
     ...devices['Pixel 7'],
+    // Pixel ratio 1: several 3D map pages at once otherwise overload headless software WebGL.
+    deviceScaleFactor: 1,
     trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   outputDir: '../.playwright-mcp/e2e-results',
   webServer: {

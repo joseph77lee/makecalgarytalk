@@ -1,0 +1,253 @@
+/**
+ * Pure scene logic for the Fort Era map (no three.js here, so it is unit-tested):
+ * terrain height, rivers, the settlement layout and tree spots. 1 unit = 10 m; x east, z south;
+ * origin Fort Calgary (data from fortScene.json, built by data/calgary/map/build_fort_scene.py).
+ */
+import sceneData from './fortScene.json';
+
+export type Vec2 = [number, number];
+export interface River {
+  name: string;
+  ring: Vec2[];
+}
+export interface CommunityPlace {
+  bearing: number;
+  km: number;
+}
+
+export const RIVERS = sceneData.rivers as River[];
+export const COMMUNITY_PLACES = sceneData.communities as Record<string, CommunityPlace>;
+
+/** Terrain size (units) and the pan limit for the camera target. */
+export const TERRAIN_SIZE = 300;
+export const PAN_LIMIT = 110;
+export const WATER_Y = -0.28;
+/** Half the side of the fort's palisade, and the clear ground kept around it. */
+export const FORT_HALF = 4.5;
+export const FORT_CLEAR = 9;
+/** Notice board and market lot positions (outside the gate, which faces south). */
+export const NOTICE_BOARD: Vec2 = [3.2, 7.2];
+export const MARKET_LOT: Vec2 = [13, 4];
+export const MARKET_HALF = 3.2;
+
+// --- seeded randomness ---------------------------------------------------------------------
+
+/** mulberry32: small seeded random generator. */
+export function seeded(seed: number): () => number {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const hash = (x: number, z: number) => {
+  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+function noise(x: number, z: number): number {
+  const xi = Math.floor(x);
+  const zi = Math.floor(z);
+  const xf = x - xi;
+  const zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = zf * zf * (3 - 2 * zf);
+  const a = hash(xi, zi);
+  const b = hash(xi + 1, zi);
+  const c = hash(xi, zi + 1);
+  const d = hash(xi + 1, zi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const fbm = (x: number, z: number) => noise(x * 0.03, z * 0.03) + noise(x * 0.08 + 5, z * 0.08) * 0.4 + noise(x * 0.2, z * 0.2 + 9) * 0.12;
+
+// --- rivers ----------------------------------------------------------------------------------
+
+function insideRing(x: number, z: number, ring: Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i];
+    const [xj, zj] = ring[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function edgeDistance(x: number, z: number, ring: Vec2[]): number {
+  let best = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[j];
+    const [bx, bz] = ring[i];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len = dx * dx + dz * dz;
+    const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len));
+    const ex = ax + t * dx - x;
+    const ez = az + t * dz - z;
+    const d = ex * ex + ez * ez;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+
+const FIELD = sceneData.field as { half: number; step: number; size: number; cap: number; values: number[] };
+
+/**
+ * Signed distance to the river banks (negative in the water, positive on land), read from the
+ * precomputed 2-unit field with bilinear interpolation: O(1). Outside the field: far from water.
+ */
+export function bankDistance(x: number, z: number): number {
+  const fx = (x + FIELD.half) / FIELD.step;
+  const fz = (z + FIELD.half) / FIELD.step;
+  const n = FIELD.size;
+  if (fx < 0 || fz < 0 || fx > n - 1 || fz > n - 1) return FIELD.cap;
+  const ix = Math.min(n - 2, Math.floor(fx));
+  const iz = Math.min(n - 2, Math.floor(fz));
+  const tx = fx - ix;
+  const tz = fz - iz;
+  const v = FIELD.values;
+  const a = v[iz * n + ix];
+  const b = v[iz * n + ix + 1];
+  const c = v[(iz + 1) * n + ix];
+  const d = v[(iz + 1) * n + ix + 1];
+  return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+}
+
+/** The exact signed distance from the bank polygons (slow: every edge). Used to check the field. */
+export function bankDistanceExact(x: number, z: number, rivers: River[] = RIVERS): number {
+  let d = Infinity;
+  let wet = false;
+  for (const r of rivers) {
+    if (insideRing(x, z, r.ring)) wet = true;
+    d = Math.min(d, edgeDistance(x, z, r.ring));
+  }
+  return wet ? -d : d;
+}
+
+/** Terrain height: gentle rolling land, river beds below the water, the north hill, a flat fort. */
+export function terrainHeight(x: number, z: number, bank = bankDistance(x, z)): number {
+  let h = 0.6 + fbm(x, z) * 2.2 + smooth(-40, -110, z) * 5;
+  if (bank < 0) return -1.1;
+  h = -1.1 + (h + 1.1) * smooth(0, 6, bank);
+  const f = Math.max(Math.abs(x), Math.abs(z));
+  if (f < FORT_CLEAR + 1) h += (1.15 - h) * (1 - smooth(FORT_CLEAR - 2.5, FORT_CLEAR + 1, f));
+  return h;
+}
+
+// --- settlement ------------------------------------------------------------------------------
+
+export interface SettlementHouse {
+  id: string;
+  communityCode: string;
+  slotSeed: number;
+}
+
+export interface PlacedHouse {
+  id: string;
+  x: number;
+  z: number;
+  /** Turned to face the fort gate. */
+  rotation: number;
+}
+
+const HOUSE_GAP = 3.4;
+
+function blocked(x: number, z: number, placed: { x: number; z: number }[]): boolean {
+  if (Math.abs(x) > PAN_LIMIT || Math.abs(z) > PAN_LIMIT) return true;
+  if (Math.max(Math.abs(x), Math.abs(z)) < FORT_CLEAR + 1.5) return true;
+  if (Math.abs(x - MARKET_LOT[0]) < MARKET_HALF + 2 && Math.abs(z - MARKET_LOT[1]) < MARKET_HALF + 2) return true;
+  if (Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < 2.5) return true;
+  if (bankDistance(x, z) < 2.2) return true;
+  return placed.some((p) => Math.hypot(p.x - x, p.z - z) < HOUSE_GAP);
+}
+
+/**
+ * Lays houses out in the settlement around the fort (requirement.md v2.1 §9, §10.2): each
+ * community's houses sit on the side facing its real direction from the fort. Houses are placed
+ * oldest first and each takes the first free spot from its own seed, so a new house never moves an
+ * older one and the same data always gives the same layout.
+ */
+export function layoutSettlement(houses: SettlementHouse[], places: Record<string, CommunityPlace> = COMMUNITY_PLACES): PlacedHouse[] {
+  const placed: PlacedHouse[] = [];
+  for (const h of houses) {
+    const bearing = places[h.communityCode]?.bearing ?? 180;
+    const rnd = seeded(h.slotSeed);
+    const jitter = (rnd() - 0.5) * 34;
+    let radius = 14 + rnd() * 8;
+    let spot: PlacedHouse | null = null;
+    for (let i = 0; i < 400 && !spot; i++) {
+      // Spread sideways first, then step outward.
+      const side = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 4;
+      const a = ((bearing + jitter + side) * Math.PI) / 180;
+      const x = Math.sin(a) * radius;
+      const z = -Math.cos(a) * radius;
+      if (!blocked(x, z, placed)) spot = { id: h.id, x, z, rotation: Math.atan2(-x, -z) };
+      if (i % 12 === 11) radius += 2.6;
+    }
+    if (spot) placed.push(spot);
+  }
+  return placed;
+}
+
+// --- trees -----------------------------------------------------------------------------------
+
+export interface TreeSpot {
+  x: number;
+  z: number;
+  scale: number;
+  conifer: boolean;
+  shade: number;
+}
+
+/**
+ * Tree spots: broadleaf trees along the river banks, conifers on the north hill, kept clear of
+ * the fort, the market lot and the inner settlement ring (so trees never jump when houses arrive).
+ */
+export function treeSpots(count = 420, seed = 11): TreeSpot[] {
+  const rnd = seeded(seed);
+  const out: TreeSpot[] = [];
+  for (let i = 0; i < count * 30 && out.length < count; i++) {
+    const x = (rnd() - 0.5) * TERRAIN_SIZE * 0.9;
+    const z = (rnd() - 0.5) * TERRAIN_SIZE * 0.9;
+    const r = Math.hypot(x, z);
+    if (r < 34) continue;
+    const bank = bankDistance(x, z);
+    if (bank < 1.4) continue;
+    const conifer = z < -40 && rnd() < 0.8;
+    const nearWater = bank < 12;
+    if (!conifer && !nearWater && rnd() > 0.12) continue;
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 1.8)) continue;
+    out.push({ x, z, scale: 0.8 + rnd() * 0.6, conifer, shade: rnd() });
+  }
+  return out;
+}
+
+// --- seasons ---------------------------------------------------------------------------------
+
+export type MapSeason = 'spring' | 'summer' | 'autumn' | 'winter';
+
+/** Ground colours: [grass, grass on hills, bank, path, river bed]. */
+export const GROUND: Record<MapSeason, string[]> = {
+  spring: ['#8cc266', '#a3c978', '#9fb56a', '#a5865d', '#6b6852'],
+  summer: ['#76ab4c', '#93b55c', '#86a957', '#a5865d', '#6b6852'],
+  autumn: ['#d6a548', '#c4964a', '#b19a58', '#9c7a52', '#6b6852'],
+  winter: ['#eef3f7', '#e6edf2', '#dfe6ea', '#d3cdc2', '#6b6852'],
+};
+export const LEAVES: Record<MapSeason, string[]> = {
+  spring: ['#a5d36f', '#93c862', '#b8dd84'],
+  summer: ['#5f9e46', '#6aa84f', '#4f8f3c'],
+  autumn: ['#f2b233', '#e8892c', '#f4cf4a', '#d9622b'],
+  winter: ['#80705f', '#76695c'],
+};
+export const WATER: Record<MapSeason, string> = { spring: '#5b8aa3', summer: '#3f86b0', autumn: '#3d78a0', winter: '#a9c9da' };
+
+/** A short first line of a post for the speech bubble over a building. */
+export function bubbleLine(text: string, max = 42): string {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`;
+}

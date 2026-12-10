@@ -5,7 +5,9 @@ Builds the static data of the Fort Era map (requirement.md v2.1 §4, §10.2):
 - the real Bow and Elbow river banks around their confluence at Fort Calgary, projected to scene
   units (1 unit = 10 m, x east, z south, origin at the fort) and simplified;
 - each community's bearing and distance from the fort (from its boundary centroid), which places
-  its area in the settlement and, later, its independent village.
+  its area in the settlement and, later, its independent village;
+- a signed distance field to the river banks (negative in the water) on a 2-unit grid, so the app
+  reads bank distances in O(1) instead of testing every bank edge (that froze phones for seconds).
 
   python3 -I data/calgary/map/build_fort_scene.py frontend/src/modules/map/fortScene.json
 
@@ -66,6 +68,43 @@ def centroid(rings):
     return cx / (3 * a), cy / (3 * a)
 
 
+FIELD_HALF = 150.0  # scene units covered by the distance field (±)
+FIELD_STEP = 2.0
+FIELD_CAP = 25.0  # distances are clipped to ±25 units (only nearby banks matter)
+
+
+def inside(x, z, ring):
+    hit = False
+    j = len(ring) - 1
+    for i in range(len(ring)):
+        xi, zi = ring[i]
+        xj, zj = ring[j]
+        if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi:
+            hit = not hit
+        j = i
+    return hit
+
+
+def distance_field(rings):
+    n = int(FIELD_HALF * 2 / FIELD_STEP) + 1
+    # Only bank edges near the field matter.
+    edges = []
+    for ring in rings:
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            if min(abs(a[0]), abs(b[0])) < FIELD_HALF + FIELD_CAP and min(abs(a[1]), abs(b[1])) < FIELD_HALF + FIELD_CAP:
+                edges.append((a, b))
+    values = []
+    for iz in range(n):
+        z = -FIELD_HALF + iz * FIELD_STEP
+        for ix in range(n):
+            x = -FIELD_HALF + ix * FIELD_STEP
+            d = min((perp_dist((x, z), a, b) for a, b in edges), default=FIELD_CAP)
+            d = min(d, FIELD_CAP)
+            wet = any(inside(x, z, r) for r in rings)
+            values.append(round(-d if wet else d, 1))
+    return {"half": FIELD_HALF, "step": FIELD_STEP, "size": n, "cap": FIELD_CAP, "values": values}
+
+
 def main(out):
     water = json.loads((SRC / "calgary_water.json").read_text())["water"]
     limit = RADIUS_M / UNIT_M
@@ -82,6 +121,8 @@ def main(out):
             rivers.append({"name": "Bow River" if name.startswith("BOW") else "Elbow River",
                            "ring": [[round(x, 1), round(z, 1)] for x, z in ring]})
 
+    field = distance_field([r["ring"] for r in rivers])
+
     bounds = json.loads((SRC / "calgary_boundaries.json").read_text())["communities"]
     communities = {}
     for code, rings in sorted(bounds.items()):
@@ -95,6 +136,7 @@ def main(out):
                  "Rivers: City of Calgary Open Data (Open Government Licence – City of Calgary).",
         "unitMetres": UNIT_M,
         "rivers": rivers,
+        "field": field,
         "communities": communities,
     }
     Path(out).write_text(json.dumps(doc, separators=(",", ":")))

@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.1 |
-| Current module | M4 Fort Map & First Screen (🟦; M2, M3 🟨 waiting for the operator's check) |
+| Current module | M5 Relationships (🟦; M2–M4 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -51,7 +51,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 1 | M1 | Talk & Materials | BE + FE | M0 | ✅ |
 | 1 | M2 | Houses | BE + FE | M1 | 🟨 |
 | 1 | M3 | Daily Question | BE + FE | M1, M2 | 🟨 |
-| 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | ⬜ |
+| 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | 🟨 |
 | — | | **Stage 1 playtest** | | M0–M4 | |
 | 2 | M5 | Relationships | BE + FE | M4 | ⬜ |
 | 2 | M6 | Community Stages | BE + FE (R3F) | M4 | ⬜ |
@@ -190,26 +190,36 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested / gaps:** a live Calgary-midnight rollover in the browser (rotation is a pure function of the day, tested in SQL); per-community questions (M6); place names are not matched against the community's real places (data is in `data/calgary/source/community_real_places.json` if suggestions are wanted later).
 - **Follow-ups:** M4 puts the crier card in the map's top card and draws signposts for `place_name` answers; M12 adds the scheduling screen over `questions.schedule`.
 
-### M4 — Fort Map & First Screen ⬜
+### M4 — Fort Map & First Screen 🟨
 **Goal:** the low-poly Fort Era map from `docs/references/fort-era.html`, live on the first screen and driven by real data.
 
 **Scope**
-- [ ] Port the prototype to react-three-fiber (§19.7): terrain with Bow/Elbow from `data/calgary` map data, fort, tents, cabins, trees, horses, smoke, flag, labels as HTML overlays
-- [ ] Prologue (Mohkinstsis) intro and community choice entry point; Fort Era scene
-- [ ] First screen: the map with one compact top card (era progress, crier question, ticker) (§7.1)
-- [ ] Fixed oblique camera, pan/zoom with clamps, closer default zoom; labels never under the top card or nav
-- [ ] Settlement around the fort: community areas on the side of their real direction; houses from M2 placed deterministically with their level and era style
-- [ ] Taps: house → bottom sheet (owner, level, recent Talk); Fort Calgary → its board; notice board → notices (requirement v2.1 §7.3)
-- [ ] New-post badges and latest-post speech bubbles on buildings; Map tab marks the main places and flies there; Home flies to my house; after posting the map flies to the board; links open the map at the post's place with the post open
-- [ ] Era progress bar from server data (total residents, 50 for the Railway Era); next era silhouette
-- [ ] Polyfork pipeline: `npm run fetch-models` (free-plan kits, compress, self-host, git-ignored folder); tone mapping/exposure tuned so Polyfork and code-built shapes match
-- [ ] Custom fort landmark model
-- [ ] Season from the server (M0) for the palette; weather fixed to clear until M8
-- [ ] Market lot silhouette with teaser on the map (Market tab stays hidden)
-- [ ] Phone performance baseline (fps and draw calls) recorded
+- [x] Port the prototype to react-three-fiber (§19.7): terrain with the real Bow/Elbow banks from `data/calgary` (built by `data/calgary/map/build_fort_scene.py`), fort, tents, cabins, trees, flag; labels as DOM overlays (horses, smoke and walking people come with NPCs in M9)
+- [x] Prologue (Mohkinstsis) introduction on the first visit; community choice stays on Home
+- [x] First screen: the map with a top card (brand, era chip, era progress) and the crier card; full-screen map behind all panels
+- [x] Fixed oblique camera, pan/zoom with clamps, closer default zoom; labels sit under the panels (DOM layer behind them)
+- [x] Settlement around the fort: community areas on the side of their real direction; houses placed deterministically (oldest first, new houses never move old ones) with their level, colour, vines and lanterns
+- [x] Taps: house → house sheet (owner, level, status, recent Talk); Fort Calgary → its board; notice board → notices (requirement v2.1 §7.3)
+- [x] New-post badge and latest-post speech bubble on Fort Calgary; places list flies the map to the place; Home flies to my house; after posting the map flies to Fort Calgary; `?post=<id>` links open the board with the post
+- [x] Era progress bar from server data (registered residents, 50 for the Railway Era)
+- [ ] Polyfork pipeline (deferred to M9/M10: all M4 models are code-built through asset keys; the operator's picks list `docs/polyfork-picks-v2.json` is ready for the fetch script)
+- [x] Custom fort landmark model (code-built)
+- [x] Season from the server (M0) for the palette; time of day from server sunrise/sunset; weather fixed to clear until M8
+- [x] Market lot silhouette with teaser on the map (Market tab stays hidden)
+- [x] Phone performance baseline recorded (see Handoff)
 
 **Out of scope:** weather sync and shaders (M8), NPCs and zoom levels (M9), independence (M6).
 **Done when:** the first screen shows the live settlement with real residents' houses on a phone; reloading keeps every house in place; fps baseline noted.
+
+**Handoff**
+- **Data:** `frontend/src/modules/map/fortScene.json` (generated, 132 KB / 21 KB gzip): real river banks around the confluence (1 unit = 10 m, x east, z south, fort at the origin), a **signed distance field** to the banks on a 2-unit grid (O(1) lookups; exact polygon tests took ~3 s on a laptop) and every community's bearing/distance from the fort.
+- **Server reads:** `accounts_resident_count()`, `houses_settlement()` (all residents' houses oldest first, creates missing rows), `questions_signposts()` (≤3 places per community, 90 days), `talk_new_count(seen_post)`.
+- **Frontend module `map`:** `scene.ts` (pure, tested: bank distance, terrain height, `layoutSettlement`, tree spots, palettes), `models.tsx` + `modelKit.ts` (code-built house Lv1–8, fort, notice board, market lot, signpost — asset-key stand-ins), `MapView.tsx` (lazy-loaded chunk; MapControls without rotation, clamped target; lights by day phase; terrain coloured per season on a fresh copy), `labels.tsx` (DOM label layer projected each frame through refs — drei `Html` mounted a React root per label and unmounted mid-render under React 19), `mapStore.ts` (map data, fort badge via a last-seen post id in localStorage, `flyTo`). `HouseSheet` in `houses`. Panels take taps; the space around them goes to the map.
+- **Dev only:** `?phase=day|sunset|night` and `?season=…` override the server values for checking looks.
+- **Performance:** first bundle 640 KB (169 KB gzip), map chunk 950 KB (252 KB gzip); scene setup ~27 ms (was ~3.3 s before the distance field); 120 fps at 390×844 on an M3 Pro (headless) — **not measured on a real phone yet** (M15). e2e runs at pixel ratio 1: several 3D pages at once overload headless software WebGL.
+- **Fixed during M4:** drei `Html` label errors (replaced); main-thread freeze from per-vertex polygon tests (distance field); night too dark; frozen river invisible against snow.
+- **Not tested / gaps:** real phone fps; Home's fly-to is hidden behind the house card on phones; the top card is two panels (brand/era + crier) rather than one; tapping houses and the fort is screen-checked but not in e2e (e2e opens boards through the places list); a visitor reached by `?devuser=visitor` with a stale session can briefly see a "You" label (dev-only path); Polyfork models.
+- **Follow-ups:** M6 adds alleys/small halls inside community areas and moves independent villages out; M8 weather and shaders; M9 NPCs, smoke, horses, zoom levels; M10 Railway models; signposts could use real-place positions later.
 
 **Stage 1 playtest:** sign up, choose community, answer the welcome question, see the cabin on the map, post, react, comment, level to Lv3 with a second account.
 

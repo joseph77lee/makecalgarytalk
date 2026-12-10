@@ -1,14 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
-import { BottomSheet, getSupabaseClient, readSupabaseConfig, Toaster, useServerTimeRefresh } from '../modules/common';
-import { MyHouseCard } from '../modules/houses';
+import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
+import { HouseSheet, MyHouseCard } from '../modules/houses';
+import { layoutSettlement, loadMapView, useMapData } from '../modules/map';
 import { CrierCard } from '../modules/questions';
 import { useMyMaterials } from '../modules/materials';
 import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
 
 // Dev-only panel: the import is inside a DEV check so production builds leave it out.
+const MapView = lazy(loadMapView);
+
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel').then((m) => ({ default: m.DevPanel }))) : null;
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -58,9 +61,107 @@ function useAccountChanges(client: SupabaseClient) {
   }, [client, userId, community, invalidate, refreshMaterials, clearMaterials]);
 }
 
-interface OpenPlace {
-  place: Place;
-  highlightId?: string;
+type OpenPlace = { place: Place; highlightId?: string; postId?: string } | { place: 'house'; houseId: string } | { place: 'list' };
+
+/**
+ * Development only: `?phase=day|sunset|night` and `?season=…` override the server values to check
+ * the map's looks (requirement.md v2.1 §19.7: the test controls are dev-only).
+ */
+function devMapOverride<P extends string, S extends string>(phase: P, season: S): { phase: P; season: S } {
+  if (!import.meta.env.DEV) return { phase, season };
+  const q = new URLSearchParams(window.location.search);
+  const p = q.get('phase');
+  const ss = q.get('season');
+  return {
+    phase: (p === 'day' || p === 'sunset' || p === 'night' ? p : phase) as P,
+    season: (ss === 'spring' || ss === 'summer' || ss === 'autumn' || ss === 'winter' ? ss : season) as S,
+  };
+}
+
+/** The post id of a shared link (`?post=<uuid>`), if any. */
+function linkedPost(): string | null {
+  const id = new URLSearchParams(window.location.search).get('post');
+  return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
+const PROLOGUE_KEY = 'mct.prologueSeen';
+
+/**
+ * Prologue: Mohkinstsis (requirement.md v2.1 §5.1, §5.2): a short, respectful introduction of the
+ * land on the first visit, then the Fort Era. Facts to be checked against official sources (M15).
+ */
+function Prologue() {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(PROLOGUE_KEY) === null;
+    } catch {
+      return false;
+    }
+  });
+  if (!open) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(PROLOGUE_KEY, '1');
+    } catch {
+      // Private mode: shown again next time.
+    }
+    setOpen(false);
+  };
+  return (
+    <BottomSheet title="Mohkinstsis" onClose={close}>
+      <div className="space-y-3">
+        <p>
+          Long before the fort, the place where the Bow and Elbow rivers meet was <b>Mohkinstsis</b>, a meeting place of the
+          Blackfoot Confederacy, the Tsuut'ina and the Stoney Nakoda.
+        </p>
+        <p>
+          In 1875 the North-West Mounted Police built <b>Fort Calgary</b> here. A settlement grew around it, and from it, the city.
+        </p>
+        <p className="text-muted">Pitch your tent, share what's happening in your neighbourhood, and watch the town grow with every post.</p>
+        <button type="button" onClick={close} className="min-h-11 w-full rounded-xl bg-accent font-semibold text-on-accent">
+          Enter the Fort Era
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** Railway Era threshold (requirement.md v2.1 §5.1); the era engine arrives in M10. */
+const RAILWAY_AT = 50;
+
+/** Era progress under the brand (requirement.md v2.1 §7.1 top card). */
+function EraProgress() {
+  const residents = useMapData((s) => s.residents);
+  const left = Math.max(0, RAILWAY_AT - residents);
+  const pct = Math.min(100, Math.round((residents / RAILWAY_AT) * 100));
+  return (
+    <div className="mt-1.5">
+      <p className="mb-1 text-[13px]">
+        <b>
+          {residents} resident{residents === 1 ? '' : 's'}
+        </b>
+        {left > 0 ? ` · ${left} more until the railway arrives` : ' · the railway is on its way'}
+      </p>
+      <div className="h-1.5 overflow-hidden rounded-full bg-chip" role="progressbar" aria-label="Residents until the railway" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <i className="block h-full rounded-full bg-gradient-to-r from-gold to-accent" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** Flies the map to my house when Home opens. */
+function useFlyHome(tab: Tab) {
+  const houses = useMapData((s) => s.houses);
+  const flyTo = useMapData((s) => s.flyTo);
+  useEffect(() => {
+    if (tab !== 'home') return;
+    const placed = layoutSettlement(houses.map((h) => ({ id: h.id, communityCode: h.communityCode, slotSeed: h.slotSeed })));
+    const mine = houses.find((h) => h.mine);
+    const spot = mine && placed.find((p) => p.id === mine.id);
+    if (spot) flyTo(spot.x, spot.z + 4);
+    // Fly once per visit to Home, not on every map reload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, flyTo, houses.length]);
 }
 
 function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onOpen: (p: OpenPlace) => void }) {
@@ -68,7 +169,7 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
   const userId = useAccount((s) => s.profile?.userId ?? null);
   switch (tab) {
     case 'map':
-      // Until the map is built (M4) the places list is the way into the boards.
+      // The map is behind; the crier card and a Places button float over it.
       return (
         <>
           <CrierCard
@@ -77,7 +178,9 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
             blockedText={viewer === 'signedOut' ? 'Sign in on Home to answer.' : 'Choose your name and community on Home to answer.'}
             userKey={userId ?? 'visitor'}
           />
-          <PlacesList onOpen={(place) => onOpen({ place })} />
+          <button type="button" onClick={() => onOpen({ place: 'list' })} className="panel self-start px-3 py-1.5 text-[13px] font-semibold">
+            Places list
+          </button>
         </>
       );
     case 'market':
@@ -121,6 +224,12 @@ function Sheets({
   const myCommunity = profile?.communityCode && profile.communityName ? { code: profile.communityCode, name: profile.communityName } : null;
   return (
     <>
+      {open?.place === 'list' && (
+        <BottomSheet title="Places" onClose={() => onOpen(null)}>
+          <PlacesList onOpen={(place) => onOpen({ place })} />
+        </BottomSheet>
+      )}
+      {open?.place === 'house' && <HouseSheet client={client} houseId={open.houseId} onClose={() => onOpen(null)} />}
       {open?.place === 'fort' && (
         <BoardSheet
           client={client}
@@ -129,7 +238,8 @@ function Sheets({
           title="Fort Calgary"
           subtitle="Everything Calgary residents post"
           myCommunity={myCommunity}
-          highlightId={open.highlightId}
+          highlightId={'highlightId' in open ? open.highlightId : undefined}
+          openPostId={'postId' in open ? open.postId : undefined}
           onWrite={() => onWriting(true)}
           onClose={() => onOpen(null)}
         />
@@ -149,52 +259,94 @@ function Sheets({
 
 function Shell({ client }: { client: SupabaseClient }) {
   const [tab, setTab] = useState<Tab>('map');
-  const [open, setOpen] = useState<OpenPlace | null>(null);
+  // A shared link (?post=<id>) opens Fort Calgary with that post (requirement.md v2.1 §7.1).
+  const [open, setOpen] = useState<OpenPlace | null>(() => {
+    const id = linkedPost();
+    return id ? { place: 'fort', postId: id } : null;
+  });
   const [writing, setWriting] = useState(false);
   useAccountSession(client);
   useServerTimeRefresh(client);
   useAccountChanges(client);
   const devError = useDevUser(client);
+  useFlyHome(tab);
+  const loadMap = useMapData((s) => s.load);
+  const markFortSeen = useMapData((s) => s.markFortSeen);
+  const userId = useAccount((s) => s.profile?.userId ?? null);
+  const season = useServerTime((s) => s.value?.season ?? 'winter');
+  const sun = useServerTime((s) => s.value);
+  const offsetMs = useServerTime((s) => s.offsetMs);
+  const now = useNow(60_000);
+  const livePhase = sun ? dayPhase(new Date(now.getTime() + offsetMs), sun.sunrise, sun.sunset) : 'day';
+  const { phase, season: shownSeason } = devMapOverride(livePhase, season);
+  // The map reloads when the user changes, on tab changes, and after writing.
+  useEffect(() => void loadMap(client), [client, loadMap, userId, tab, writing]);
+  const flyTo = useMapData((s) => s.flyTo);
+  const openPlace = (p: OpenPlace | null) => {
+    if (p?.place === 'fort') {
+      markFortSeen();
+      flyTo(0, 4);
+    }
+    if (p?.place === 'notices') flyTo(3, 9);
+    setOpen(p);
+  };
+  useEffect(() => {
+    if (linkedPost()) flyTo(0, 4);
+  }, [flyTo]);
 
   return (
     <div className="flex h-full flex-col">
+      <Suspense fallback={null}>
+        <MapView
+        season={shownSeason}
+        phase={phase}
+        onOpenFort={() => openPlace({ place: 'fort' })}
+        onOpenNotices={() => openPlace({ place: 'notices' })}
+        onOpenHouse={(houseId) => openPlace({ place: 'house', houseId })}
+        />
+      </Suspense>
       <div className="tilt-top" aria-hidden="true" />
       <div className="tilt-bottom" aria-hidden="true" />
-      {/* Top stack, left on wide screens like the prototype (the map will fill the rest in M4). */}
-      <header className="relative w-full max-w-[440px] px-3 pt-[max(12px,env(safe-area-inset-top))]">
-        <div className="panel flex items-center justify-between gap-2 px-3 py-[9px]">
-          <span className="text-[19px] font-bold tracking-[-0.01em]">
-            MakeCalgary<b className="text-accent">Talk</b>
-          </span>
-          {/* Era chip: fixed text until the era comes from the server (M4). */}
-          <span className="whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[12.5px] font-semibold text-on-accent">
-            Ch. 1 · Fort Era 1875
-          </span>
+      {/* Top stack, left on wide screens like the prototype; the empty space lets taps reach the map. */}
+      <header className="pointer-events-none relative w-full max-w-[440px] px-3 pt-[max(12px,env(safe-area-inset-top))]">
+        <div className="panel px-3 py-[9px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[19px] font-bold tracking-[-0.01em]">
+              MakeCalgary<b className="text-accent">Talk</b>
+            </span>
+            {/* Era chip: fixed until the era engine (M10). */}
+            <span className="whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[12.5px] font-semibold text-on-accent">
+              Ch. 1 · Fort Era 1875
+            </span>
+          </div>
+          <EraProgress />
         </div>
       </header>
-      <main className="relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
+      <main className="pointer-events-none relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
         {devError && (
           <p className="panel px-3 py-2.5 text-sm text-accent" role="alert">
             {devError}
           </p>
         )}
-        <Screen tab={tab} client={client} onOpen={setOpen} />
+        <Screen tab={tab} client={client} onOpen={openPlace} />
       </main>
-      <footer className="relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
+      <footer className="pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
         <BottomNav active={tab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={false} />
       </footer>
       <Sheets
         client={client}
         open={open}
         writing={writing}
-        onOpen={setOpen}
+        onOpen={openPlace}
         onWriting={setWriting}
         onPosted={(postId) => {
           setWriting(false);
           setTab('map');
+          flyTo(0, 4);
           setOpen({ place: 'fort', highlightId: postId });
         }}
       />
+      <Prologue />
       <Toaster />
       {DevPanel && (
         <Suspense fallback={null}>

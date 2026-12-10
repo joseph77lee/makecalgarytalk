@@ -22,6 +22,8 @@ interface Props {
   myCommunity: MyCommunity | null;
   /** A post to outline (just written). */
   highlightId?: string | null;
+  /** A post to open right away (a shared link). */
+  openPostId?: string | null;
   onWrite: () => void;
   onClose: () => void;
 }
@@ -32,11 +34,11 @@ const chip = (on: boolean) =>
   }`;
 
 /** A building's board: a window onto the stream (requirement.md v2.1 §7.3). */
-export function BoardSheet({ client, viewer, community, title, subtitle, myCommunity, highlightId, onWrite, onClose }: Props) {
+export function BoardSheet({ client, viewer, community, title, subtitle, myCommunity, highlightId, openPostId, onWrite, onClose }: Props) {
   // On Fort Calgary the scope chip can narrow to my community; a hall is always one community.
   const [onlyMine, setOnlyMine] = useState(false);
   const [category, setCategory] = useState<Category | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(openPostId ?? null);
   const [popular, setPopular] = useState<Post[]>([]);
   const scope = community ?? (onlyMine && myCommunity ? myCommunity.code : null);
   const query: BoardQuery = useMemo(() => ({ community: scope, category }), [scope, category]);

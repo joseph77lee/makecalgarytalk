@@ -1,0 +1,134 @@
+import { create } from 'zustand';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export interface MapHouse {
+  id: string;
+  communityCode: string;
+  ownerName: string | null;
+  level: number;
+  colour: string | null;
+  dormant: boolean;
+  lanterns: number;
+  slotSeed: number;
+  mine: boolean;
+}
+
+export interface Signpost {
+  communityCode: string;
+  placeName: string;
+}
+
+interface LatestPost {
+  id: string;
+  body: string;
+}
+
+type Obj = Record<string, unknown>;
+const fail = (what: string): never => {
+  throw new Error(`map: bad ${what}`);
+};
+
+export function parseMapHouses(raw: unknown): MapHouse[] {
+  if (!Array.isArray(raw)) return fail('houses');
+  return raw.map((r) => {
+    const o = r as Obj;
+    if (typeof o.id !== 'string' || typeof o.community_code !== 'string') fail('house');
+    if (typeof o.level !== 'number' || typeof o.slot_seed !== 'number' || typeof o.lanterns !== 'number') fail('house numbers');
+    if (typeof o.dormant !== 'boolean' || typeof o.mine !== 'boolean') fail('house flags');
+    return {
+      id: o.id as string,
+      communityCode: o.community_code as string,
+      ownerName: typeof o.owner_name === 'string' ? o.owner_name : null,
+      level: o.level as number,
+      colour: typeof o.colour === 'string' ? o.colour : null,
+      dormant: o.dormant as boolean,
+      lanterns: o.lanterns as number,
+      slotSeed: o.slot_seed as number,
+      mine: o.mine as boolean,
+    };
+  });
+}
+
+export function parseSignposts(raw: unknown): Signpost[] {
+  if (!Array.isArray(raw)) return fail('signposts');
+  return raw.map((r) => {
+    const o = r as Obj;
+    if (typeof o.community_code !== 'string' || typeof o.place_name !== 'string') fail('signpost');
+    return { communityCode: o.community_code as string, placeName: o.place_name as string };
+  });
+}
+
+const SEEN_KEY = 'mct.fortSeen';
+function readSeen(): string | null {
+  try {
+    return localStorage.getItem(SEEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** A target the camera flies to (x, z), with a counter so the same spot can be asked again. */
+export interface Focus {
+  x: number;
+  z: number;
+  n: number;
+}
+
+interface MapState {
+  houses: MapHouse[];
+  signposts: Signpost[];
+  latest: LatestPost | null;
+  newCount: number;
+  residents: number;
+  error: string | null;
+  focus: Focus | null;
+  load: (client: SupabaseClient) => Promise<void>;
+  /** Opening the Fort Calgary board marks the newest post as seen (the badge resets). */
+  markFortSeen: () => void;
+  flyTo: (x: number, z: number) => void;
+}
+
+/** Everything the map shows, loaded together; reloaded after posting and on tab changes. */
+export const useMapData = create<MapState>((set, get) => ({
+  houses: [],
+  signposts: [],
+  latest: null,
+  newCount: 0,
+  residents: 0,
+  error: null,
+  focus: null,
+  load: async (client) => {
+    try {
+      const [houses, signposts, board, newCount, residents] = await Promise.all([
+        client.rpc('houses_settlement'),
+        client.rpc('questions_signposts'),
+        client.rpc('talk_board', { community: null, category: null, before: null, page_size: 1 }),
+        client.rpc('talk_new_count', { seen_post: readSeen() }),
+        client.rpc('accounts_resident_count'),
+      ]);
+      for (const r of [houses, signposts, board, newCount, residents]) if (r.error) throw new Error(r.error.message);
+      const first = Array.isArray(board.data) && board.data.length > 0 ? (board.data[0] as Obj) : null;
+      set({
+        houses: parseMapHouses(houses.data),
+        signposts: parseSignposts(signposts.data),
+        latest: first && typeof first.id === 'string' && typeof first.body === 'string' ? { id: first.id, body: first.body } : null,
+        newCount: typeof newCount.data === 'number' ? newCount.data : 0,
+        residents: typeof residents.data === 'number' ? residents.data : 0,
+        error: null,
+      });
+    } catch (e) {
+      set({ error: e instanceof Error ? e.message : String(e) });
+    }
+  },
+  markFortSeen: () => {
+    const latest = get().latest;
+    if (!latest) return;
+    try {
+      localStorage.setItem(SEEN_KEY, latest.id);
+    } catch {
+      // Private mode: the badge just comes back next time.
+    }
+    set({ newCount: 0 });
+  },
+  flyTo: (x, z) => set((s) => ({ focus: { x, z, n: (s.focus?.n ?? 0) + 1 } })),
+}));

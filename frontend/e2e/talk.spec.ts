@@ -7,8 +7,17 @@ import { expect, test, type Page } from '@playwright/test';
  * visitor can read but is asked to sign in to react.
  */
 
+/** First visit: the Mohkinstsis prologue shows once; enter the Fort Era. */
+async function enter(page: Page, url: string) {
+  await page.goto(url);
+  const prologue = page.getByRole('dialog', { name: 'Mohkinstsis' });
+  await expect(prologue).toBeVisible();
+  await prologue.getByRole('button', { name: 'Enter the Fort Era' }).click();
+  await expect(prologue).toHaveCount(0);
+}
+
 async function ready(page: Page, devuser: '1' | '2', name: string, community: string) {
-  await page.goto(`/?devuser=${devuser}`);
+  await enter(page, `/?devuser=${devuser}`);
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Home' }).click();
   const nameForm = page.getByText('What should neighbours call you?');
   const communityForm = page.getByText('Which community do you live in?');
@@ -26,13 +35,24 @@ async function ready(page: Page, devuser: '1' | '2', name: string, community: st
   await expect(page.getByText(`Community ${community}`)).toBeVisible();
 }
 
+/** Opens the Fort Calgary board through the places list (the accessible way in). */
+async function openFort(page: Page) {
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Map' }).click();
+  await page.getByRole('button', { name: 'Places list' }).click();
+  await page.getByRole('dialog', { name: 'Places' }).getByRole('button', { name: /Fort Calgary/ }).click();
+}
+
 test('residents write into one stream and read it through Fort Calgary', async ({ browser }) => {
   const text = `Rink by the lake is open again (${Date.now()})`;
   const ann = await (await browser.newContext()).newPage();
   const ben = await (await browser.newContext()).newPage();
   const visitor = await (await browser.newContext()).newPage();
   const errors: string[] = [];
-  for (const p of [ann, ben, visitor]) p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  for (const p of [ann, ben, visitor]) {
+    p.on('console', (m) => m.type() === 'error' && errors.push(`${m.text()} @ ${m.location().url}`));
+    p.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
+    p.on('crash', () => errors.push('page crashed'));
+  }
 
   // Ann writes: no place to choose; the sheet says who reads it; Fort Calgary opens with her post
   await ready(ann, '1', 'Ann', 'Mahogany');
@@ -56,8 +76,7 @@ test('residents write into one stream and read it through Fort Calgary', async (
 
   // Ben (Auburn Bay) opens Fort Calgary from the places list, marks it Helpful and comments
   await ready(ben, '2', 'Ben', 'Auburn Bay');
-  await ben.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Map' }).click();
-  await ben.getByRole('button', { name: /Fort Calgary/ }).click();
+  await openFort(ben);
   const board = ben.getByRole('dialog', { name: 'Fort Calgary' });
   const benCard = board.locator('article', { hasText: text });
   await expect(benCard).toBeVisible();
@@ -80,14 +99,17 @@ test('residents write into one stream and read it through Fort Calgary', async (
 
   // Ann sees the Helpful and the comment
   await ann.reload();
-  await ann.getByRole('button', { name: /Fort Calgary/ }).click();
+  await openFort(ann);
   const annCard2 = ann.getByRole('dialog', { name: 'Fort Calgary' }).locator('article', { hasText: text });
   await expect(annCard2.getByText('Helpful · 1')).toBeVisible();
   await expect(annCard2.getByRole('button', { name: 'Comments · 1' })).toBeVisible();
 
-  // A signed-out visitor can read, and is asked to sign in to react
-  await visitor.goto('/?devuser=visitor');
-  await visitor.getByRole('button', { name: /Fort Calgary/ }).click();
+  // A signed-out visitor can read, and is asked to sign in to react. (The other pages close first:
+  // three 3D maps at once exhaust headless WebGL; a real visitor has one page.)
+  await ann.context().close();
+  await ben.context().close();
+  await enter(visitor, '/?devuser=visitor');
+  await openFort(visitor);
   const visitorCard = visitor.getByRole('dialog', { name: 'Fort Calgary' }).locator('article', { hasText: text });
   await expect(visitorCard).toBeVisible();
   await visitorCard.getByRole('button', { name: /Helpful/ }).click();
@@ -100,7 +122,7 @@ test('the town crier asks, a resident answers and sees the Resident picks', asyn
   const page = await (await browser.newContext()).newPage();
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto('/?devuser=2');
+  await enter(page, '/?devuser=2');
   await expect(page.getByText('Dev · Ben')).toBeVisible();
   const card = page.getByRole('region', { name: "Today's question" });
   await expect(card).toBeVisible();
