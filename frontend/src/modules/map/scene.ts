@@ -144,17 +144,30 @@ export function bankDistanceExact(x: number, z: number, rivers: River[] = RIVERS
   return wet ? -d : d;
 }
 
-/** Terrain height: gentle rolling land, river beds below the water, the north hill, a flat fort. */
+/** True inside the fort's detailed square, where riverbeds are carved from the fine 2-unit field. */
+export function inFortSquare(x: number, z: number): boolean {
+  return Math.abs(x) < FIELD.half - 2 && Math.abs(z) < FIELD.half - 2;
+}
+
+/**
+ * Terrain height. Around the fort: gentle rolling land, riverbeds carved below the water, the
+ * north hill, a flat fort. Beyond, the city view: lower, gentler ground with a shallow valley
+ * along each river (from the coarse city field); the rivers themselves are drawn on top from the
+ * water mask at the water level (CITY_RIVER_Y), so they stay exact and continuous.
+ */
 export function terrainHeight(x: number, z: number, bank = bankDistance(x, z)): number {
   const r = Math.hypot(x, z);
-  // The city view: low, gentle ground whose rivers are drawn as flat shapes above it (CITY_RIVER_Y);
-  // compressed rivers are too narrow for the coarse field to carve.
   const far = smooth(OUTER_FROM, OUTER_TO, r);
-  const low = Math.min(CITY_RIVER_Y - 0.2, Math.max(0, 0.3 + fbm(x, z) * 0.2));
-  if (far >= 1) return low;
-  let h = 0.6 + fbm(x, z) * 2.2 + smooth(-40, -110, z) * 5;
-  if (bank < 0) h = -1.1;
-  else h = -1.1 + (h + 1.1) * smooth(0, 6, bank);
+  const land = 0.6 + fbm(x, z) * 2.2 + smooth(-40, -110, z) * 5;
+  const low = Math.max(0, 0.3 + fbm(x, z) * 0.2);
+  if (!inFortSquare(x, z)) {
+    const ground = land * (1 - far) + low * far;
+    // Keep a wide band along each river below the river shapes (the city ground mesh is coarse,
+    // so a narrow valley would miss its vertices and the ground would cover the river).
+    const cap = cityRiverY(x, z) - 0.3;
+    return ground - Math.max(0, ground - cap) * (1 - smooth(14, 34, bank));
+  }
+  let h = bank < 0 ? -1.1 : -1.1 + (land + 1.1) * smooth(0, 6, bank);
   const f = Math.max(Math.abs(x), Math.abs(z));
   if (f < FORT_CLEAR + 1) h += (1.15 - h) * (1 - smooth(FORT_CLEAR - 2.5, FORT_CLEAR + 1, f));
   return h * (1 - far) + low * far;
@@ -163,8 +176,16 @@ export function terrainHeight(x: number, z: number, bank = bankDistance(x, z)): 
 /** Where the fort's detailed land gives way to the city view's low ground (radius, units). */
 export const OUTER_FROM = 175;
 export const OUTER_TO = 215;
-/** Height of the city view's flat river shapes (above its low ground, below the fort land). */
+/**
+ * Height of the city view's river shapes: at the water level where they meet the fort square's
+ * carved rivers, rising over a short ramp to stay above the city's low ground.
+ */
 export const CITY_RIVER_Y = 0.95;
+export const RIVER_RAMP: [number, number] = [148, 178];
+export function cityRiverY(x: number, z: number): number {
+  const start = WATER_Y + 0.02;
+  return start + (CITY_RIVER_Y - start) * smooth(RIVER_RAMP[0], RIVER_RAMP[1], Math.max(Math.abs(x), Math.abs(z)));
+}
 
 // --- settlement ------------------------------------------------------------------------------
 

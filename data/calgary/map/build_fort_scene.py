@@ -12,7 +12,13 @@ Builds the static data of the Fort Era map (requirement.md v2.1 §4, §10.2):
   Reservoir across the whole city and each community's village spot, both drawn with one radial
   compression (true scale within 1.5 km of the fort, then distances shrink to 22 %), so villages
   keep their real direction and rough distance and still fit one map; plus a coarse 8-unit
-  distance field for the city ground.
+  distance field for the city ground;
+- a water mask PNG of the city view (MASK_SIZE², from the unsimplified rings, thin rivers widened
+  to a minimum width), which the map draws the city rivers from: simplifying long thin river
+  polygons let their banks cross, and triangulating them then left gaps.
+
+  python3 -I data/calgary/map/build_fort_scene.py frontend/src/modules/map/fortScene.json
+  (the mask is written next to it as cityWater.png)
 
   python3 -I data/calgary/map/build_fort_scene.py frontend/src/modules/map/fortScene.json
 
@@ -20,7 +26,9 @@ Static data, served with the app (no server cost). Re-run when the source data c
 """
 import json
 import math
+import struct
 import sys
+import zlib
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "source"
@@ -125,27 +133,101 @@ def distance_field(rings):
     return {"half": FIELD_HALF, "step": FIELD_STEP, "size": n, "cap": FIELD_CAP, "values": values}
 
 
-def city_field(rings):
-    """Coarse signed distance field over the city view; edges bucketed so each point checks only nearby ones."""
+MASK_SIZE = 2048
+MASK_MIN_WIDTH_PX = 3  # thin rivers are widened to at least this many pixels
+
+
+def water_mask(rings):
+    """Even-odd scanline fill of each ring, OR-ed together, then a small dilation."""
+    n = MASK_SIZE
+    scale = n / (CITY_HALF * 2)
+    grid = bytearray(n * n)
+    for ring in rings:
+        pts = [((x + CITY_HALF) * scale, (z + CITY_HALF) * scale) for x, z in ring]
+        edges = list(zip(pts, pts[1:] + pts[:1]))
+        zmin = max(0, int(min(p[1] for p in pts)))
+        zmax = min(n - 1, int(max(p[1] for p in pts)) + 1)
+        for row in range(zmin, zmax + 1):
+            zc = row + 0.5
+            xs = sorted(ax + (zc - az) * (bx - ax) / (bz - az) for (ax, az), (bx, bz) in edges if (az > zc) != (bz > zc))
+            for i in range(0, len(xs) - 1, 2):
+                for col in range(max(0, int(xs[i] + 0.5)), min(n, int(xs[i + 1] + 0.5))):
+                    grid[row * n + col] = 255
+            # Always mark the ring's own outline so slivers thinner than a pixel survive.
+        for (ax, az), (bx, bz) in edges:
+            steps = int(max(abs(bx - ax), abs(bz - az))) + 1
+            for k in range(steps + 1):
+                c = int(ax + (bx - ax) * k / steps)
+                r = int(az + (bz - az) * k / steps)
+                if 0 <= c < n and 0 <= r < n:
+                    grid[r * n + c] = 255
+    for _ in range(MASK_MIN_WIDTH_PX // 2):
+        src = bytes(grid)
+        for r in range(1, n - 1):
+            base = r * n
+            for c in range(1, n - 1):
+                if not src[base + c] and (src[base + c - 1] or src[base + c + 1] or src[base - n + c] or src[base + n + c]):
+                    grid[base + c] = 255
+    return grid
+
+
+def mask_field(grid):
+    """The coarse city distance field, from the water mask (so river valleys match the drawn rivers):
+    a two-pass chamfer distance transform on a half-resolution copy, then sampled on the field grid."""
+    n2 = MASK_SIZE // 2
+    small = bytearray(n2 * n2)
+    for r in range(n2):
+        for c in range(n2):
+            i = 2 * r * MASK_SIZE + 2 * c
+            if grid[i] or grid[i + 1] or grid[i + MASK_SIZE] or grid[i + MASK_SIZE + 1]:
+                small[r * n2 + c] = 1
+    inf = 1e9
+    d = [0.0 if v else inf for v in small]
+    s2 = 1.41421356
+    for r in range(n2):
+        for c in range(n2):
+            i = r * n2 + c
+            v = d[i]
+            if v == 0.0:
+                continue
+            if c > 0 and d[i - 1] + 1 < v: v = d[i - 1] + 1
+            if r > 0:
+                if d[i - n2] + 1 < v: v = d[i - n2] + 1
+                if c > 0 and d[i - n2 - 1] + s2 < v: v = d[i - n2 - 1] + s2
+                if c < n2 - 1 and d[i - n2 + 1] + s2 < v: v = d[i - n2 + 1] + s2
+            d[i] = v
+    for r in range(n2 - 1, -1, -1):
+        for c in range(n2 - 1, -1, -1):
+            i = r * n2 + c
+            v = d[i]
+            if v == 0.0:
+                continue
+            if c < n2 - 1 and d[i + 1] + 1 < v: v = d[i + 1] + 1
+            if r < n2 - 1:
+                if d[i + n2] + 1 < v: v = d[i + n2] + 1
+                if c < n2 - 1 and d[i + n2 + 1] + s2 < v: v = d[i + n2 + 1] + s2
+                if c > 0 and d[i + n2 - 1] + s2 < v: v = d[i + n2 - 1] + s2
+            d[i] = v
+    unit = CITY_HALF * 2 / n2
     n = int(CITY_HALF * 2 / CITY_STEP) + 1
-    cell = CITY_CAP
-    buckets = {}
-    for ri, ring in enumerate(rings):
-        for a, b in zip(ring, ring[1:] + ring[:1]):
-            for cx in range(int((min(a[0], b[0]) - cell) // cell), int((max(a[0], b[0]) + cell) // cell) + 1):
-                for cz in range(int((min(a[1], b[1]) - cell) // cell), int((max(a[1], b[1]) + cell) // cell) + 1):
-                    buckets.setdefault((cx, cz), []).append((a, b))
     values = []
     for iz in range(n):
         z = -CITY_HALF + iz * CITY_STEP
+        r = min(n2 - 1, max(0, int((z + CITY_HALF) / unit)))
         for ix in range(n):
             x = -CITY_HALF + ix * CITY_STEP
-            near = buckets.get((int(x // cell), int(z // cell)), [])
-            d = min((perp_dist((x, z), a, b) for a, b in near), default=CITY_CAP)
-            d = min(d, CITY_CAP)
-            wet = d < CITY_CAP and any(inside(x, z, r) for r in rings)
-            values.append(round(-d if wet else d, 1))
+            c = min(n2 - 1, max(0, int((x + CITY_HALF) / unit)))
+            v = d[r * n2 + c]
+            values.append(-1.0 if v == 0.0 else round(min(CITY_CAP, v * unit), 1))
     return {"half": CITY_HALF, "step": CITY_STEP, "size": n, "cap": CITY_CAP, "values": values}
+
+
+def write_png(path, grid, n):
+    raw = b"".join(b"\x00" + bytes(grid[r * n:(r + 1) * n]) for r in range(n))
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+    Path(path).write_bytes(png)
 
 
 def main(out):
@@ -167,6 +249,7 @@ def main(out):
     field = distance_field([r["ring"] for r in rivers])
 
     city_rivers = []
+    mask_rings = []
     for w in water:
         name = (w.get("name") or "").upper()
         if name not in ("BOW RIVER", "ELBOW RIVER", "GLENMORE RESERVOIR"):
@@ -174,10 +257,13 @@ def main(out):
         pts = [compress(*to_scene(lon, lat)) for lon, lat in w["ring"]]
         if not any(abs(x) < CITY_HALF and abs(z) < CITY_HALF for x, z in pts):
             continue
+        mask_rings.append(pts)
         ring = simplify(pts, 0.8)
         if len(ring) >= 3:
             city_rivers.append({"name": name.title(), "ring": [[round(x, 1), round(z, 1)] for x, z in ring]})
-    city = {"r0": CITY_R0, "k": CITY_K, "rivers": city_rivers, "field": city_field([r["ring"] for r in city_rivers])}
+    mask = water_mask(mask_rings)
+    write_png(Path(out).with_name("cityWater.png"), mask, MASK_SIZE)
+    city = {"r0": CITY_R0, "maskSize": MASK_SIZE, "k": CITY_K, "rivers": city_rivers, "field": mask_field(mask)}
 
     bounds = json.loads((SRC / "calgary_boundaries.json").read_text())["communities"]
     communities = {}

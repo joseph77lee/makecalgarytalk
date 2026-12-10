@@ -4,6 +4,8 @@ import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { DayPhase } from '../common';
 import { BuildingModel, ScaffoldModel } from './buildings';
+import { Compass, CompassRig } from './compass';
+import cityWaterUrl from './cityWater.png';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
 import { flagColour, houseSize, tapOnly } from './modelKit';
 import {
@@ -25,17 +27,16 @@ import { useFavourites } from '../social';
 import {
   bankDistance,
   bubbleLine,
-  CITY,
   CITY_HALF,
-  CITY_RIVER_Y,
+  cityRiverY,
   COMMUNITY_PLACES,
   GROUND,
   LEAVES,
   layoutMap,
   MARKET_HALF,
   MARKET_LOT,
+  inFortSquare,
   NOTICE_BOARD,
-  OUTER_FROM,
   SETTLEMENT_LOTS,
   villageLots,
   PAN_LIMIT,
@@ -68,6 +69,8 @@ type MapControlsImpl = { target: THREE.Vector3 };
 const SEGMENTS = 100;
 /** Default camera offset from its target (oblique, no rotation); closer than the prototype so people can be tapped. */
 const CAMERA_OFFSET = new THREE.Vector3(24, 34, 42);
+/** The fixed tilt (angle from straight down) kept while rotating. */
+const CAMERA_POLAR = CAMERA_OFFSET.angleTo(new THREE.Vector3(0, 1, 0));
 
 const LIGHT: Record<DayPhase, { sun: number; sunColour: string; hemi: number; dir: [number, number, number]; glow: number; sky: [string, string] }> = {
   day: { sun: 2.7, sunColour: '#fff1dc', hemi: 1.15, dir: [0.45, 1, 0.55], glow: 0, sky: ['#6fb3e6', '#d8ecf7'] },
@@ -125,7 +128,8 @@ function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }
       y /= 3;
       z /= 3;
       const bank = bankDistance(x, z);
-      kind[f] = y < WATER_Y + 0.05 ? 4 : bank < 2.2 ? 2 : y > 3.2 ? 1 : 0;
+      // Beyond the fort square the water comes from the river mask; low ground there is riverbank.
+      kind[f] = y < WATER_Y + 0.05 ? (inFortSquare(x, z) ? 4 : 2) : bank < 2.2 ? 2 : y > 3.2 ? 1 : 0;
       jitter[f] = 0.9 + (Math.abs(Math.sin(x * 3.1 + z * 1.7)) % 1) * 0.2;
     }
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
@@ -152,36 +156,50 @@ function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }
   );
 }
 
-/** The city view's rivers: flat shapes from the compressed city rings, beyond the fort's land. */
+/**
+ * The city view's rivers, drawn from a water mask built offline from the unsimplified river shapes
+ * (cityWater.png): one flat plane, no triangulation, so the rivers stay continuous. Near the fort,
+ * where the riverbeds are carved into the land, the fragment shader leaves it out.
+ */
 function CityRivers({ season }: { season: MapSeason }) {
   const geometry = useMemo(() => {
-    const out: number[] = [];
-    for (const r of CITY.rivers) {
-      const shape = new THREE.Shape(r.ring.map(([x, z]) => new THREE.Vector2(x, z)));
-      const g = new THREE.ShapeGeometry(shape);
-      const pos = g.attributes.position;
-      const index = g.index;
-      const count = index ? index.count : pos.count;
-      for (let i = 0; i < count; i += 3) {
-        const ids = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
-        const cx = ids.reduce((t, id) => t + pos.getX(id), 0) / 3;
-        const cz = ids.reduce((t, id) => t + pos.getY(id), 0) / 3;
-        // Near the fort the carved riverbeds show the water.
-        if (Math.hypot(cx, cz) < OUTER_FROM + 10) continue;
-        for (const id of ids) out.push(pos.getX(id), CITY_RIVER_Y, pos.getY(id));
-      }
-      g.dispose();
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-    g.computeVertexNormals();
+    // Segmented so each vertex can follow the water-level ramp at the fort square's edge.
+    const g = new THREE.PlaneGeometry(CITY_HALF * 2, CITY_HALF * 2, 180, 180);
+    g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, cityRiverY(p.getX(i), p.getZ(i)));
     return g;
   }, []);
-  return (
-    <mesh geometry={geometry}>
-      <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} side={THREE.DoubleSide} />
-    </mesh>
+  const material = useMemo(() => {
+    const mask = new THREE.TextureLoader().load(cityWaterUrl);
+    mask.colorSpace = THREE.NoColorSpace;
+    // No mipmaps: far away at a low angle they average thin rivers below the alpha test.
+    mask.generateMipmaps = false;
+    mask.minFilter = THREE.LinearFilter;
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, alphaMap: mask, alphaTest: 0.5 });
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.innerHalf = { value: TERRAIN_SIZE / 2 - 2 };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vCityXZ;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityXZ = (modelMatrix * vec4(position, 1.0)).xz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vCityXZ;\nuniform float innerHalf;')
+        .replace('void main() {', 'void main() {\n  if (max(abs(vCityXZ.x), abs(vCityXZ.y)) < innerHalf) discard;');
+    };
+    return m;
+  }, []);
+  useEffect(() => {
+    material.color.set(WATER[season]);
+  }, [material, season]);
+  useEffect(
+    () => () => {
+      material.alphaMap?.dispose();
+      material.dispose();
+      geometry.dispose();
+    },
+    [material, geometry],
   );
+  return <mesh geometry={geometry} material={material} />;
 }
 
 function Trees({ season }: { season: MapSeason }) {
@@ -680,7 +698,11 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
         <MapControls
           makeDefault
           target={[0, 0, 4]}
-          enableRotate={false}
+          // Free rotation around the view centre with the tilt fixed (requirement.md v2.2 §4.2):
+          // two fingers on a phone, right-drag with a mouse.
+          enableRotate
+          minPolarAngle={CAMERA_POLAR}
+          maxPolarAngle={CAMERA_POLAR}
           enableDamping
           dampingFactor={0.08}
           screenSpacePanning={false}
@@ -688,12 +710,13 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
           maxDistance={extent.maxDistance}
         />
         <CameraRig pan={extent.pan} />
+        <CompassRig />
         <Lights phase={phase} />
         <Terrain season={season} />
         <Terrain season={season} city />
         <CityRivers season={season} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_Y, 0]} receiveShadow>
-          <planeGeometry args={[CITY_HALF * 2, CITY_HALF * 2]} />
+          <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE]} />
           <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} transparent opacity={0.9} />
         </mesh>
         <Trees season={season} />
@@ -725,6 +748,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
         <LabelProjector labels={labels} refs={labelRefs} />
       </Canvas>
       <LabelLayer labels={labels} refs={labelRefs} />
+      <Compass />
     </div>
   );
 }
