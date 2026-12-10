@@ -80,7 +80,7 @@ test('residents write into one stream and read it through Fort Calgary', async (
   await expect(annCard2.getByRole('button', { name: 'Comments · 1' })).toBeVisible();
 
   // A signed-out visitor can read, and is asked to sign in to react
-  await visitor.goto('/');
+  await visitor.goto('/?devuser=visitor');
   await visitor.getByRole('button', { name: /Fort Calgary/ }).click();
   const visitorCard = visitor.getByRole('dialog', { name: 'Fort Calgary' }).locator('article', { hasText: text });
   await expect(visitorCard).toBeVisible();

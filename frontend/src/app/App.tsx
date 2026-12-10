@@ -179,7 +179,7 @@ function Shell({ client }: { client: SupabaseClient }) {
       <Toaster />
       {DevPanel && (
         <Suspense fallback={null}>
-          <DevPanel />
+          <DevPanel client={client} />
         </Suspense>
       )}
     </div>

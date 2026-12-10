@@ -1,5 +1,6 @@
 export { AccountPanel } from './AccountPanel';
 export { useAccountSession } from './useAccountSession';
 export { useAccount } from './store';
-export { useDevUser } from './useDevUser';
+export { switchDevUser, useDevUser } from './useDevUser';
+export type { DevChoice } from './devSession';
 export type { Profile } from './api';

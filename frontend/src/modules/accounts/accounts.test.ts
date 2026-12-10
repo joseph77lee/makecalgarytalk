@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseProfile } from './api';
 import { checkDisplayName, looksLikeEmail } from './displayName';
-import { devUserFromSearch } from './devSession';
+import { devUserFromSearch, resolveDevChoice } from './devSession';
 
 describe('checkDisplayName (mirrors accounts.clean_display_name)', () => {
   it.each([
@@ -50,7 +50,21 @@ describe('devUserFromSearch', () => {
   it.each([
     ['?devuser=1', '1'],
     ['?devuser=2', '2'],
+    ['?devuser=visitor', 'visitor'],
     ['?devuser=3', null],
     ['', null],
   ])('%s → %s', (search, user) => expect(devUserFromSearch(search)).toBe(user));
+});
+
+describe('resolveDevChoice', () => {
+  it.each([
+    [null, null, '1'],
+    [null, '2', '2'],
+    [null, 'visitor', 'visitor'],
+    [null, 'junk', '1'],
+    ['2', 'visitor', '2'],
+    ['visitor', '1', 'visitor'],
+  ] as const)('url %s, remembered %s → %s', (url, remembered, choice) => {
+    expect(resolveDevChoice(url, remembered)).toBe(choice);
+  });
 });
