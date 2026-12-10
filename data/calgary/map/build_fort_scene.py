@@ -171,6 +171,78 @@ def water_mask(rings):
     return grid
 
 
+def rasterize(rings, half, n):
+    """Even-odd scanline fill of each ring (OR-ed) on an n×n grid covering ±half, plus outlines."""
+    scale = n / (half * 2)
+    grid = bytearray(n * n)
+    for ring in rings:
+        pts = [((x + half) * scale, (z + half) * scale) for x, z in ring]
+        edges = list(zip(pts, pts[1:] + pts[:1]))
+        zmin = max(0, int(min(p[1] for p in pts)))
+        zmax = min(n - 1, int(max(p[1] for p in pts)) + 1)
+        for row in range(zmin, zmax + 1):
+            zc = row + 0.5
+            xs = sorted(ax + (zc - az) * (bx - ax) / (bz - az) for (ax, az), (bx, bz) in edges if (az > zc) != (bz > zc))
+            for i in range(0, len(xs) - 1, 2):
+                for col in range(max(0, int(xs[i] + 0.5)), min(n, int(xs[i + 1] + 0.5))):
+                    grid[row * n + col] = 1
+    return grid
+
+
+def chamfer(grid, n):
+    """Distance (pixels) from each cell to the nearest set cell: two-pass chamfer transform."""
+    inf = 1e9
+    d = [0.0 if v else inf for v in grid]
+    s2 = 1.41421356
+    for r in range(n):
+        for c in range(n):
+            i = r * n + c
+            v = d[i]
+            if v == 0.0:
+                continue
+            if c > 0 and d[i - 1] + 1 < v: v = d[i - 1] + 1
+            if r > 0:
+                if d[i - n] + 1 < v: v = d[i - n] + 1
+                if c > 0 and d[i - n - 1] + s2 < v: v = d[i - n - 1] + s2
+                if c < n - 1 and d[i - n + 1] + s2 < v: v = d[i - n + 1] + s2
+            d[i] = v
+    for r in range(n - 1, -1, -1):
+        for c in range(n - 1, -1, -1):
+            i = r * n + c
+            v = d[i]
+            if v == 0.0:
+                continue
+            if c < n - 1 and d[i + 1] + 1 < v: v = d[i + 1] + 1
+            if r < n - 1:
+                if d[i + n] + 1 < v: v = d[i + n] + 1
+                if c < n - 1 and d[i + n + 1] + s2 < v: v = d[i + n + 1] + s2
+                if c > 0 and d[i + n - 1] + s2 < v: v = d[i + n - 1] + s2
+            d[i] = v
+    return d
+
+
+FINE_PX = 0.25  # scene units per pixel of the detailed square's mask
+
+
+def fine_field(rings):
+    """The detailed square's signed distance field, from a high-resolution mask of the unsimplified
+    river shapes (simplifying long thin river polygons let their banks cross and widened rivers)."""
+    half = FIELD_HALF + FIELD_STEP
+    n = int(half * 2 / FINE_PX)
+    wet = rasterize(rings, half, n)
+    to_water = chamfer(wet, n)
+    to_land = chamfer(bytearray(1 - v for v in wet), n)
+    size = int(FIELD_HALF * 2 / FIELD_STEP) + 1
+    values = []
+    for iz in range(size):
+        r = min(n - 1, int((-FIELD_HALF + iz * FIELD_STEP + half) / FINE_PX))
+        for ix in range(size):
+            c = min(n - 1, int((-FIELD_HALF + ix * FIELD_STEP + half) / FINE_PX))
+            i = r * n + c
+            values.append(round(-min(FIELD_CAP, max(0.2, to_land[i] * FINE_PX)) if wet[i] else min(FIELD_CAP, to_water[i] * FINE_PX), 1))
+    return {"half": FIELD_HALF, "step": FIELD_STEP, "size": size, "cap": FIELD_CAP, "values": values}
+
+
 def mask_field(grid):
     """The coarse city distance field, from the water mask (so river valleys match the drawn rivers):
     a two-pass chamfer distance transform on a half-resolution copy, then sampled on the field grid."""
@@ -234,19 +306,25 @@ def main(out):
     water = json.loads((SRC / "calgary_water.json").read_text())["water"]
     limit = RADIUS_M / UNIT_M
     rivers = []
+    inner_full = []
     for w in water:
         name = (w.get("name") or "").upper()
         if w["type"] != "water course" or name not in ("BOW RIVER", "ELBOW RIVER"):
             continue
-        pts = [to_scene(lon, lat) for lon, lat in w["ring"]]
-        if not any(math.hypot(x, z) < limit for x, z in pts):
+        # The same radial compression as the city view (identity within CITY_R0), so the detailed
+        # square's rivers meet the city rivers exactly at its edges and corners.
+        pts = [compress(*to_scene(lon, lat)) for lon, lat in w["ring"]]
+        # Every piece that touches the fort's detailed square (its corners reach past RADIUS_M).
+        reach = FIELD_HALF + FIELD_CAP
+        if not any(math.hypot(x, z) < limit or (abs(x) < reach and abs(z) < reach) for x, z in pts):
             continue
+        inner_full.append(pts)
         ring = simplify(pts, 0.6)
         if len(ring) >= 3:
             rivers.append({"name": "Bow River" if name.startswith("BOW") else "Elbow River",
                            "ring": [[round(x, 1), round(z, 1)] for x, z in ring]})
 
-    field = distance_field([r["ring"] for r in rivers])
+    field = fine_field(inner_full)
 
     city_rivers = []
     mask_rings = []

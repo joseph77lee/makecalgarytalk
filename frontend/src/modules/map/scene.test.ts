@@ -29,7 +29,7 @@ const houses = (n: number, community = 'MAH'): SettlementHouse[] =>
   Array.from({ length: n }, (_, i) => ({ id: `h${i}`, communityCode: community, slotSeed: (i * 2654435761) % 268435456 }));
 
 describe('scene data', () => {
-  it('has the Bow and the Elbow', () => expect(RIVERS.map((r) => r.name).sort()).toEqual(['Bow River', 'Elbow River']));
+  it('has the Bow and the Elbow', () => expect(new Set(RIVERS.map((r) => r.name))).toEqual(new Set(['Bow River', 'Elbow River'])));
   it('puts the fort on dry land', () => expect(bankDistance(0, 0)).toBeGreaterThan(2));
   it('has the real direction of communities (Mahogany to the south-east)', () => {
     expect(COMMUNITY_PLACES.MAH.bearing).toBeGreaterThan(120);

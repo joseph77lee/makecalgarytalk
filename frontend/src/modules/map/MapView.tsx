@@ -74,7 +74,11 @@ const SEGMENTS = 100;
 /** Default camera offset from its target (oblique, no rotation); closer than the prototype so people can be tapped. */
 const CAMERA_OFFSET = new THREE.Vector3(24, 34, 42);
 /** The fixed tilt (angle from straight down) kept while rotating. */
-const CAMERA_POLAR = CAMERA_OFFSET.angleTo(new THREE.Vector3(0, 1, 0));
+const CAMERA_POLAR = (() => {
+  // Development only: `?tilt=0.05` looks almost straight down (to check the whole map's layout).
+  const tilt = import.meta.env.DEV && typeof window !== 'undefined' ? Number(new URLSearchParams(window.location.search).get('tilt')) : 0;
+  return tilt > 0 ? tilt : CAMERA_OFFSET.angleTo(new THREE.Vector3(0, 1, 0));
+})();
 
 const LIGHT: Record<DayPhase, { sun: number; sunColour: string; hemi: number; dir: [number, number, number]; glow: number; sky: [string, string] }> = {
   day: { sun: 2.7, sunColour: '#fff1dc', hemi: 1.15, dir: [0.45, 1, 0.55], glow: 0, sky: ['#6fb3e6', '#d8ecf7'] },
@@ -99,16 +103,32 @@ function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }
     let g: THREE.BufferGeometry = new THREE.PlaneGeometry(size, size, segments, segments);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, terrainHeight(p.getX(i), p.getZ(i)) - (city ? 0.25 : 0));
+    if (city) {
+      // Snap the grid lines nearest the detailed square's edges onto them, so the city ground meets
+      // the square edge to edge (an overlap let coarse city triangles cover the square's rivers).
+      const edge = TERRAIN_SIZE / 2;
+      const step = size / segments;
+      const snap = (v: number) => (Math.abs(Math.abs(v) - edge) < step / 2 ? Math.sign(v) * edge : v);
+      for (let i = 0; i < p.count; i++) {
+        p.setX(i, snap(p.getX(i)));
+        p.setZ(i, snap(p.getZ(i)));
+      }
+    }
+    for (let i = 0; i < p.count; i++) p.setY(i, terrainHeight(p.getX(i), p.getZ(i)) - (city ? 0.02 : 0));
     g = g.toNonIndexed();
     if (city) {
-      // Drop faces wholly under the detailed square (keep a strip of overlap at its edge).
-      const inner = TERRAIN_SIZE / 2 - 18;
+      // Drop the faces under the detailed square.
+      const edge = TERRAIN_SIZE / 2;
       const src = g.attributes.position;
       const keep: number[] = [];
       for (let f = 0; f < src.count / 3; f++) {
-        let under = true;
-        for (let k = 0; k < 3; k++) if (Math.abs(src.getX(f * 3 + k)) > inner || Math.abs(src.getZ(f * 3 + k)) > inner) under = false;
+        let cx = 0;
+        let cz = 0;
+        for (let k = 0; k < 3; k++) {
+          cx += src.getX(f * 3 + k) / 3;
+          cz += src.getZ(f * 3 + k) / 3;
+        }
+        const under = Math.abs(cx) < edge && Math.abs(cz) < edge;
         if (!under) for (let k = 0; k < 3; k++) keep.push(src.getX(f * 3 + k), src.getY(f * 3 + k), src.getZ(f * 3 + k));
       }
       g = new THREE.BufferGeometry();

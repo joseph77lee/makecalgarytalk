@@ -167,10 +167,14 @@ export function terrainHeight(x: number, z: number, bank = bankDistance(x, z)): 
     const cap = cityRiverY(x, z) - 0.3;
     return ground - Math.max(0, ground - cap) * (1 - smooth(14, 34, bank));
   }
-  let h = bank < 0 ? -1.1 : -1.1 + (land + 1.1) * smooth(0, 6, bank);
+  // Riverbeds stay below the water everywhere in the square, also in its corners where the land
+  // blends into the city's low ground (otherwise the rivers break at the corners).
+  if (bank < 0) return -1.1;
+  const ground = land * (1 - far) + low * far;
+  let h = -1.1 + (ground + 1.1) * smooth(0, 6, bank);
   const f = Math.max(Math.abs(x), Math.abs(z));
   if (f < FORT_CLEAR + 1) h += (1.15 - h) * (1 - smooth(FORT_CLEAR - 2.5, FORT_CLEAR + 1, f));
-  return h * (1 - far) + low * far;
+  return h;
 }
 
 /** Where the fort's detailed land gives way to the city view's low ground (radius, units). */
