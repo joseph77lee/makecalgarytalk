@@ -3,15 +3,22 @@ import {
   bankDistance,
   bankDistanceExact,
   bubbleLine,
+  CITY,
+  CITY_HALF,
   COMMUNITY_PLACES,
   FORT_CLEAR,
+  layoutMap,
   layoutSettlement,
   RIVERS,
+  unionName,
+  VILLAGE_SQUARE,
+  villagesFrom,
   seeded,
   terrainHeight,
   treeSpots,
   WATER_Y,
   type SettlementHouse,
+  type StageInfo,
 } from './scene';
 
 const houses = (n: number, community = 'MAH'): SettlementHouse[] =>
@@ -84,6 +91,99 @@ describe('layoutSettlement', () => {
     const [p] = layoutSettlement(houses(1));
     expect(p.x).toBeGreaterThan(0);
     expect(p.z).toBeGreaterThan(0);
+  });
+});
+
+describe('city view', () => {
+  it('has the Bow, the Elbow and the Glenmore Reservoir across the city', () => {
+    expect(new Set(CITY.rivers.map((r) => r.name))).toEqual(new Set(['Bow River', 'Elbow River', 'Glenmore Reservoir']));
+  });
+  it('keeps true scale near the fort and fits every community on the city ground', () => {
+    for (const [code, p] of Object.entries(COMMUNITY_PLACES)) {
+      const r = Math.hypot(...p.village);
+      if (p.km * 100 <= CITY.r0) expect(r).toBeCloseTo(p.km * 100, 0);
+      expect(Math.max(Math.abs(p.village[0]), Math.abs(p.village[1])), code).toBeLessThan(CITY_HALF - 20);
+    }
+  });
+  it('keeps real directions (Mahogany south-east, Tuxedo Park north)', () => {
+    const [mx, mz] = COMMUNITY_PLACES.MAH.village;
+    expect(mx).toBeGreaterThan(0);
+    expect(mz).toBeGreaterThan(0);
+    expect(COMMUNITY_PLACES.TUX.village[1]).toBeLessThan(0);
+  });
+  it('reads the city field outside the fort field (the Bow west of downtown is water)', () => {
+    const bow = CITY.rivers.find((r) => r.name === 'Bow River')!;
+    const far = bow.ring.find(([x, z]) => Math.hypot(x, z) > 250)!;
+    expect(far).toBeDefined();
+    // Somewhere within 12 units of a far bank vertex is water.
+    let wet = false;
+    for (let dx = -12; dx <= 12 && !wet; dx += 2) for (let dz = -12; dz <= 12 && !wet; dz += 2) wet = bankDistance(far[0] + dx, far[1] + dz) < 0;
+    expect(wet).toBe(true);
+  });
+});
+
+const stage = (code: string, name: string, s: StageInfo['stage'], unionId: string | null = null): StageInfo => ({ code, name, stage: s, unionId });
+
+describe('villages', () => {
+  it('names union villages', () => {
+    expect(unionName(['Mahogany', 'Auburn Bay'])).toBe('Mahogany & Auburn Bay');
+    expect(unionName(['A', 'B', 'C'])).toBe('A, B & C');
+    expect(unionName(['A', 'B', 'C', 'D'])).toBe('A, B & 2 more');
+  });
+  it('makes villages only from independence on, and one village per union', () => {
+    const v = villagesFrom([
+      stage('EVN', 'Evanston', 'flag'),
+      stage('TUX', 'Tuxedo Park', 'alley'),
+      stage('HIL', 'Hillhurst', 'village'),
+      stage('MAH', 'Mahogany', 'alley', 'u1'),
+      stage('AUB', 'Auburn Bay', 'alley', 'u1'),
+    ]);
+    expect(v.map((x) => x.id).sort()).toEqual(['HIL', 'u1']);
+    expect(v.find((x) => x.id === 'u1')).toMatchObject({ codes: ['AUB', 'MAH'], name: 'Auburn Bay & Mahogany' });
+  });
+  it('puts villages on dry land at their real side', () => {
+    for (const code of ['MAH', 'HIL', 'TUX', 'BRI', 'EVN']) {
+      const [v] = villagesFrom([stage(code, code, 'village')]);
+      expect(bankDistance(v.x, v.z)).toBeGreaterThan(VILLAGE_SQUARE);
+      const real = COMMUNITY_PLACES[code].village;
+      expect(Math.sign(v.x)).toBe(Math.sign(real[0]));
+    }
+  });
+});
+
+describe('layoutMap', () => {
+  const stages = [stage('MAH', 'Mahogany', 'village'), stage('BNF', 'Banff Trail', 'alley')];
+  const all = () => [...houses(12), ...houses(6, 'BNF').map((h) => ({ ...h, id: `b${h.id}` }))];
+  it('moves an independent community out to its village, around the square', () => {
+    const { houses: placed, villages } = layoutMap(all(), stages);
+    const v = villages[0];
+    const mah = placed.filter((p) => p.id.startsWith('h'));
+    expect(mah).toHaveLength(12);
+    for (const p of mah) {
+      const d = Math.hypot(p.x - v.x, p.z - v.z);
+      expect(d).toBeGreaterThan(VILLAGE_SQUARE);
+      expect(d).toBeLessThan(40);
+      expect(bankDistance(p.x, p.z)).toBeGreaterThan(2);
+    }
+    // Banff Trail stays in the settlement around the fort.
+    for (const p of placed.filter((q) => q.id.startsWith('b'))) expect(Math.hypot(p.x, p.z)).toBeLessThan(60);
+  });
+  it('is deterministic and never moves older village houses', () => {
+    expect(layoutMap(all(), stages)).toEqual(layoutMap(all(), stages));
+    const before = layoutMap(houses(10), stages).houses;
+    const after = layoutMap(houses(11), stages).houses;
+    expect(after.slice(0, 10)).toEqual(before);
+  });
+  it('gives an alley community a small hall in its area, clear of its houses', () => {
+    const { halls, houses: placed } = layoutMap(all(), stages);
+    expect(halls.map((h) => h.code)).toEqual(['BNF']);
+    const hall = halls[0];
+    for (const p of placed) expect(Math.hypot(p.x - hall.x, p.z - hall.z)).toBeGreaterThan(4);
+    expect(bankDistance(hall.x, hall.z)).toBeGreaterThan(3);
+  });
+  it('gives no small hall to flag communities or union members', () => {
+    const { halls } = layoutMap(houses(3), [stage('MAH', 'Mahogany', 'flag'), stage('AUB', 'Auburn Bay', 'alley', 'u1'), stage('CRA', 'Cranston', 'alley', 'u1')]);
+    expect(halls).toEqual([]);
   });
 });
 

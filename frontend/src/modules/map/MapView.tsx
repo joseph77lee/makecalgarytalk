@@ -4,21 +4,36 @@ import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { DayPhase } from '../common';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
-import { tapOnly } from './modelKit';
-import { FavouriteStar, FortModel, HouseModel, MarketLotModel, NoticeBoardModel, SignpostModel, WreathModel, YardItemModel } from './models';
-import { houseSize } from './modelKit';
+import { flagColour, houseSize, tapOnly } from './modelKit';
+import {
+  CommunityFlag,
+  FavouriteStar,
+  FortModel,
+  HouseModel,
+  MarketLotModel,
+  NoticeBoardModel,
+  SignpostModel,
+  SmallHallModel,
+  VillageHallModel,
+  WreathModel,
+  YardItemModel,
+} from './models';
 import { useMapData, type MapHouse, type Signpost, type Yard } from './mapStore';
 import { useFavourites } from '../social';
 import {
   bankDistance,
   bubbleLine,
+  CITY,
+  CITY_HALF,
+  CITY_RIVER_Y,
   COMMUNITY_PLACES,
   GROUND,
   LEAVES,
-  layoutSettlement,
+  layoutMap,
   MARKET_HALF,
   MARKET_LOT,
   NOTICE_BOARD,
+  OUTER_FROM,
   PAN_LIMIT,
   RIVERS,
   terrainHeight,
@@ -28,6 +43,9 @@ import {
   WATER_Y,
   type MapSeason,
   type PlacedHouse,
+  type SmallHall,
+  type StageInfo,
+  type Village,
 } from './scene';
 
 export interface MapViewProps {
@@ -36,6 +54,8 @@ export interface MapViewProps {
   onOpenFort: () => void;
   onOpenNotices: () => void;
   onOpenHouse: (houseId: string) => void;
+  /** A small hall or a village hall: the board of its community (or its union's communities). */
+  onOpenHall: (codes: string[], name: string) => void;
 }
 
 /** The part of drei's MapControls this file uses. */
@@ -51,16 +71,38 @@ const LIGHT: Record<DayPhase, { sun: number; sunColour: string; hemi: number; di
   night: { sun: 0.75, sunColour: '#9fb4ff', hemi: 0.6, dir: [0.35, 0.9, -0.4], glow: 1.9, sky: ['#0a1530', '#24365a'] },
 };
 
+/** Settlement details (notice board, market, signposts, small halls) hide beyond this camera distance. */
+const DETAIL_DISTANCE = 140;
+
 const pill = 'whitespace-nowrap rounded-full border border-line bg-panel px-2.5 py-0.5 text-[12px] font-semibold text-ink shadow';
 const waterText = 'whitespace-nowrap text-[13px] font-semibold italic text-white [text-shadow:0_1px_3px_rgba(0,30,60,.7)]';
 
-function Terrain({ season }: { season: MapSeason }) {
+/**
+ * Ground: the detailed square around the fort, or (city) the coarse city ground around it, which
+ * skips the faces under the fort square and sits a little lower so the detailed ground wins.
+ */
+function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }) {
   const built = useMemo(() => {
-    let g: THREE.BufferGeometry = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, SEGMENTS, SEGMENTS);
+    const size = city ? CITY_HALF * 2 : TERRAIN_SIZE;
+    const segments = city ? 90 : SEGMENTS;
+    let g: THREE.BufferGeometry = new THREE.PlaneGeometry(size, size, segments, segments);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, terrainHeight(p.getX(i), p.getZ(i)));
+    for (let i = 0; i < p.count; i++) p.setY(i, terrainHeight(p.getX(i), p.getZ(i)) - (city ? 0.25 : 0));
     g = g.toNonIndexed();
+    if (city) {
+      // Drop faces wholly under the detailed square (keep a strip of overlap at its edge).
+      const inner = TERRAIN_SIZE / 2 - 18;
+      const src = g.attributes.position;
+      const keep: number[] = [];
+      for (let f = 0; f < src.count / 3; f++) {
+        let under = true;
+        for (let k = 0; k < 3; k++) if (Math.abs(src.getX(f * 3 + k)) > inner || Math.abs(src.getZ(f * 3 + k)) > inner) under = false;
+        if (!under) for (let k = 0; k < 3; k++) keep.push(src.getX(f * 3 + k), src.getY(f * 3 + k), src.getZ(f * 3 + k));
+      }
+      g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+    }
     g.computeVertexNormals();
     const pos = g.attributes.position;
     const faces = pos.count / 3;
@@ -84,7 +126,7 @@ function Terrain({ season }: { season: MapSeason }) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
     return { g, kind, jitter };
-  }, []);
+  }, [city]);
 
   // Colours are painted on a fresh copy per season (no mutation after render).
   const geometry = useMemo(() => {
@@ -100,8 +142,40 @@ function Terrain({ season }: { season: MapSeason }) {
   }, [built, season]);
 
   return (
-    <mesh geometry={geometry} receiveShadow>
+    <mesh geometry={geometry} receiveShadow={!city}>
       <meshStandardMaterial vertexColors flatShading roughness={1} />
+    </mesh>
+  );
+}
+
+/** The city view's rivers: flat shapes from the compressed city rings, beyond the fort's land. */
+function CityRivers({ season }: { season: MapSeason }) {
+  const geometry = useMemo(() => {
+    const out: number[] = [];
+    for (const r of CITY.rivers) {
+      const shape = new THREE.Shape(r.ring.map(([x, z]) => new THREE.Vector2(x, z)));
+      const g = new THREE.ShapeGeometry(shape);
+      const pos = g.attributes.position;
+      const index = g.index;
+      const count = index ? index.count : pos.count;
+      for (let i = 0; i < count; i += 3) {
+        const ids = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+        const cx = ids.reduce((t, id) => t + pos.getX(id), 0) / 3;
+        const cz = ids.reduce((t, id) => t + pos.getY(id), 0) / 3;
+        // Near the fort the carved riverbeds show the water.
+        if (Math.hypot(cx, cz) < OUTER_FROM + 10) continue;
+        for (const id of ids) out.push(pos.getX(id), CITY_RIVER_Y, pos.getY(id));
+      }
+      g.dispose();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  return (
+    <mesh geometry={geometry}>
+      <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -188,6 +262,7 @@ function Houses({
   placed,
   yards,
   favourites,
+  villageCodes,
   glow,
   snow,
   onOpen,
@@ -196,6 +271,8 @@ function Houses({
   placed: PlacedHouse[];
   yards: Record<string, Yard>;
   favourites: Set<string>;
+  /** Communities that moved out to a village (their houses fly no settlement flag). */
+  villageCodes: Set<string>;
   glow: number;
   snow: number;
   onOpen: (id: string) => void;
@@ -221,6 +298,12 @@ function Houses({
                 </group>
               ) : null;
             })}
+            {/* Flag stage: the community's flag on each house in the settlement (requirement.md v2.1 §10.1). */}
+            {!villageCodes.has(h.communityCode) && (
+              <group position={[size.w / 2 + 0.45, 0, size.d / 2 - 0.2]}>
+                <CommunityFlag colour={flagColour(h.communityCode)} />
+              </group>
+            )}
             {(yard?.wreath || h.housewarming) && (
               <group position={h.level <= 1 ? [0, 0.55, size.d / 2 + 0.05] : [-size.w * 0.2, Math.min(1.25, size.h - 0.3), size.d / 2 + 0.06]}>
                 <WreathModel />
@@ -240,6 +323,59 @@ function Houses({
       })}
     </group>
   );
+}
+
+function Halls({ halls, villages, glow, snow, onOpen }: { halls: SmallHall[]; villages: Village[]; glow: number; snow: number; onOpen: (codes: string[], name: string) => void }) {
+  return (
+    <group>
+      {halls.map((h) => (
+        <group
+          key={h.code}
+          position={[h.x, terrainHeight(h.x, h.z) - 0.05, h.z]}
+          rotation={[0, Math.atan2(-h.x, -h.z), 0]}
+          onClick={tapOnly(() => onOpen([h.code], h.name))}
+        >
+          <SmallHallModel colour={flagColour(h.code)} glow={glow} snow={snow} />
+          <mesh position={[0, 1.5, 0]} visible={false}>
+            <boxGeometry args={[5, 3.4, 4]} />
+          </mesh>
+        </group>
+      ))}
+      {villages.map((v) => (
+        <group key={v.id} position={[v.x, terrainHeight(v.x, v.z) - 0.05, v.z]} rotation={[0, Math.atan2(-v.x, -v.z), 0]} onClick={tapOnly(() => onOpen(v.codes, v.name))}>
+          <VillageHallModel colour={flagColour(v.id)} glow={glow} snow={snow} />
+          <mesh position={[0, 2.5, -1.5]} visible={false}>
+            <boxGeometry args={[7, 6, 6]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** How far the camera may pan and zoom out: the settlement, or every village once there are some (city zoom). */
+interface Extent {
+  pan: number;
+  maxDistance: number;
+}
+function extentFor(villages: Village[]): Extent {
+  const far = villages.reduce((m, v) => Math.max(m, Math.abs(v.x), Math.abs(v.z)), 0);
+  if (far === 0) return { pan: PAN_LIMIT, maxDistance: 130 };
+  return { pan: Math.min(CITY_HALF - 30, Math.max(PAN_LIMIT, far + 40)), maxDistance: Math.min(900, Math.max(130, far * 1.3)) };
+}
+
+/** Fog follows the zoom: close up it hides the far edge, zoomed out to the city it pulls back. */
+function FogRig({ colour }: { colour: string }) {
+  useFrame((state) => {
+    const t = (state.controls as unknown as MapControlsImpl | null)?.target;
+    const fog = state.scene.fog as THREE.Fog | null;
+    if (!t || !fog) return;
+    const d = state.camera.position.distanceTo(t);
+    fog.color.set(colour);
+    fog.near = Math.max(120, d * 2.2);
+    fog.far = Math.max(340, d * 6);
+  });
+  return null;
 }
 
 interface SignSpot extends Signpost {
@@ -308,11 +444,11 @@ function Lights({ phase }: { phase: DayPhase }) {
 }
 
 /** Keeps the camera inside the map and flies to a requested spot (Map places, Home). */
-function CameraRig() {
+function CameraRig({ pan }: { pan: number }) {
   const focus = useMapData((s) => s.focus);
-  const goal = useRef<THREE.Vector3 | null>(null);
+  const goal = useRef<{ at: THREE.Vector3; distance?: number } | null>(null);
   useEffect(() => {
-    if (focus) goal.current = new THREE.Vector3(focus.x, 0, focus.z);
+    if (focus) goal.current = { at: new THREE.Vector3(focus.x, 0, focus.z), distance: focus.distance };
   }, [focus]);
   useFrame((state, dt) => {
     const controls = state.controls as unknown as MapControlsImpl | null;
@@ -320,13 +456,24 @@ function CameraRig() {
     const camera = state.camera;
     const t = controls.target;
     if (goal.current) {
-      const step = new THREE.Vector3().subVectors(goal.current, t).multiplyScalar(Math.min(1, dt * 4));
+      const k = Math.min(1, dt * 4);
+      const step = new THREE.Vector3().subVectors(goal.current.at, t).multiplyScalar(k);
       t.add(step);
       camera.position.add(step);
-      if (step.lengthSq() < 0.0004) goal.current = null;
+      let settled = step.lengthSq() < 0.0004;
+      const want = goal.current.distance;
+      if (want !== undefined) {
+        // Zoom along the fixed viewing direction (no rotation).
+        const offset = new THREE.Vector3().subVectors(camera.position, t);
+        const d = offset.length();
+        const next = d + (Math.min(d, want) - d) * k;
+        camera.position.copy(t).addScaledVector(offset.normalize(), next);
+        if (Math.abs(next - Math.min(d, want)) > 0.5) settled = false;
+      }
+      if (settled) goal.current = null;
     }
-    const cx = Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, t.x)) - t.x;
-    const cz = Math.max(-PAN_LIMIT, Math.min(PAN_LIMIT, t.z)) - t.z;
+    const cx = Math.max(-pan, Math.min(pan, t.x)) - t.x;
+    const cz = Math.max(-pan, Math.min(pan, t.z)) - t.z;
     if (cx || cz) {
       t.x += cx;
       t.z += cz;
@@ -338,8 +485,9 @@ function CameraRig() {
 }
 
 /** The Fort Era map (requirement.md v2.1 §4, §7.1): the first screen, under the panels. */
-export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse }: MapViewProps) {
+export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall }: MapViewProps) {
   const houses = useMapData((s) => s.houses);
+  const stages = useMapData((s) => s.stages);
   const signposts = useMapData((s) => s.signposts);
   const yards = useMapData((s) => s.yards);
   const favouriteKeys = useFavourites((s) => s.keys);
@@ -352,10 +500,23 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse 
   const k = portrait ? 1.25 : 1;
   const labelRefs = useRef<LabelRefs>(new Map());
 
-  const placed = useMemo(
-    () => layoutSettlement(houses.map((h) => ({ id: h.id, communityCode: h.communityCode, slotSeed: h.slotSeed }))),
-    [houses],
+  const stageInfo = useMemo<StageInfo[]>(() => stages.map((s) => ({ code: s.code, name: s.name, stage: s.stage, unionId: s.unionId })), [stages]);
+  const layout = useMemo(
+    () => layoutMap(houses.map((h) => ({ id: h.id, communityCode: h.communityCode, slotSeed: h.slotSeed })), stageInfo),
+    [houses, stageInfo],
   );
+  const placed = layout.houses;
+  const villageCodes = useMemo(() => new Set(layout.villages.flatMap((v) => v.codes)), [layout.villages]);
+  const extent = useMemo(() => extentFor(layout.villages), [layout.villages]);
+  const setSpots = useMapData((s) => s.setSpots);
+  useEffect(() => {
+    const mine = houses.find((h) => h.mine);
+    const spot = mine && placed.find((p) => p.id === mine.id);
+    const halls: Record<string, [number, number]> = {};
+    for (const h of layout.halls) halls[h.code] = [h.x, h.z];
+    for (const v of layout.villages) for (const c of v.codes) halls[c] = [v.x, v.z];
+    setSpots({ mine: spot ? [spot.x, spot.z] : null, halls });
+  }, [houses, placed, layout, setSpots]);
   const spots = useMemo(() => signpostSpots(signposts), [signposts]);
 
   const labels = useMemo<MapLabel[]>(() => {
@@ -378,8 +539,13 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse 
           </button>
         ),
       },
-      { id: 'notice', at: [NOTICE_BOARD[0], 3.3, NOTICE_BOARD[1]], content: <span className={pill}>Notice board</span> },
-      { id: 'market', at: [MARKET_LOT[0], 3.4, MARKET_LOT[1]], content: <span className={`${pill} font-normal text-muted`}>Market · opens with the railway</span> },
+      { id: 'notice', at: [NOTICE_BOARD[0], 3.3, NOTICE_BOARD[1]], maxDistance: DETAIL_DISTANCE, content: <span className={pill}>Notice board</span> },
+      {
+        id: 'market',
+        at: [MARKET_LOT[0], 3.4, MARKET_LOT[1]],
+        maxDistance: DETAIL_DISTANCE,
+        content: <span className={`${pill} font-normal text-muted`}>Market · opens with the railway</span>,
+      },
       { id: 'bow', at: riverLabelSpot('Bow River'), content: <span className={waterText}>Bow River</span> },
       { id: 'elbow', at: riverLabelSpot('Elbow River'), content: <span className={waterText}>Elbow River</span> },
     ];
@@ -395,12 +561,39 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse 
     for (const s of spots) {
       out.push({
         id: `sign-${s.communityCode}-${s.placeName}`,
+        maxDistance: DETAIL_DISTANCE,
         at: [s.x, terrainHeight(s.x, s.z) + 1.5, s.z],
         content: <span className="whitespace-nowrap rounded bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-ink shadow">{s.placeName}</span>,
       });
     }
+    for (const h of layout.halls) {
+      out.push({
+        id: `hall-${h.code}`,
+        maxDistance: DETAIL_DISTANCE * 1.6,
+        at: [h.x, terrainHeight(h.x, h.z) + 4.6, h.z],
+        interactive: true,
+        content: (
+          <button type="button" onClick={() => onOpenHall([h.code], h.name)} className={pill}>
+            {h.name} hall
+          </button>
+        ),
+      });
+    }
+    for (const v of layout.villages) {
+      out.push({
+        id: `village-${v.id}`,
+        at: [v.x, terrainHeight(v.x, v.z) + 7.5, v.z],
+        interactive: true,
+        content: (
+          <button type="button" onClick={() => onOpenHall(v.codes, v.name)} className={`${pill} flex items-center gap-1.5`}>
+            <i className="inline-block h-2.5 w-3.5 rounded-[2px]" style={{ background: flagColour(v.id) }} aria-hidden="true" />
+            {v.name}
+          </button>
+        ),
+      });
+    }
     return out;
-  }, [houses, placed, spots, latest, newCount, onOpenFort]);
+  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout]);
 
   useEffect(() => {
     document.body.style.background = `linear-gradient(${l.sky[0]}, ${l.sky[1]})`;
@@ -414,16 +607,28 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse 
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ fov: portrait ? 50 : 38, near: 0.5, far: 600, position: [CAMERA_OFFSET.x * k, CAMERA_OFFSET.y * k, 4 + CAMERA_OFFSET.z * k] }}
+        camera={{ fov: portrait ? 50 : 38, near: 0.5, far: 2600, position: [CAMERA_OFFSET.x * k, CAMERA_OFFSET.y * k, 4 + CAMERA_OFFSET.z * k] }}
         gl={{ antialias: true, alpha: true }}
       >
         <fog attach="fog" args={[l.sky[1], 120, 340]} />
-        <MapControls makeDefault target={[0, 0, 4]} enableRotate={false} enableDamping dampingFactor={0.08} screenSpacePanning={false} minDistance={12} maxDistance={130} />
-        <CameraRig />
+        <FogRig colour={l.sky[1]} />
+        <MapControls
+          makeDefault
+          target={[0, 0, 4]}
+          enableRotate={false}
+          enableDamping
+          dampingFactor={0.08}
+          screenSpacePanning={false}
+          minDistance={12}
+          maxDistance={extent.maxDistance}
+        />
+        <CameraRig pan={extent.pan} />
         <Lights phase={phase} />
         <Terrain season={season} />
+        <Terrain season={season} city />
+        <CityRivers season={season} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_Y, 0]} receiveShadow>
-          <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE]} />
+          <planeGeometry args={[CITY_HALF * 2, CITY_HALF * 2]} />
           <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} transparent opacity={0.9} />
         </mesh>
         <Trees season={season} />
@@ -442,7 +647,8 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse 
         <group position={[MARKET_LOT[0], terrainHeight(MARKET_LOT[0], MARKET_LOT[1]), MARKET_LOT[1]]}>
           <MarketLotModel half={MARKET_HALF} />
         </group>
-        <Houses houses={houses} placed={placed} yards={yards} favourites={favourites} glow={l.glow} snow={snow} onOpen={onOpenHouse} />
+        <Houses houses={houses} placed={placed} yards={yards} favourites={favourites} villageCodes={villageCodes} glow={l.glow} snow={snow} onOpen={onOpenHouse} />
+        <Halls halls={layout.halls} villages={layout.villages} glow={l.glow} snow={snow} onOpen={onOpenHall} />
         <group>
           {spots.map((s) => (
             <group key={`${s.communityCode}-${s.placeName}`} position={[s.x, terrainHeight(s.x, s.z), s.z]}>

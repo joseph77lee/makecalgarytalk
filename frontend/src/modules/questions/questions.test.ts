@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { answeredLine, parsePicks, parseToday } from './questions';
+import { answeredLine, crierCaption, parsePicks, parseToday } from './questions';
 
 describe('parseToday', () => {
   const raw = { code: 'WELCOME', prompt: "What's your favourite spot?", welcome: true, answered: false, answer_count: 3, lanterns: 0 };
-  it('parses', () => expect(parseToday(raw)).toEqual({ code: 'WELCOME', prompt: "What's your favourite spot?", welcome: true, answered: false, answerCount: 3, lanterns: 0 }));
+  it('parses', () =>
+    expect(parseToday(raw)).toEqual({
+      code: 'WELCOME', prompt: "What's your favourite spot?", welcome: true, answered: false, answerCount: 3, lanterns: 0, scope: 'calgary', communityName: null,
+    }));
+  it('reads a community question', () =>
+    expect(parseToday({ ...raw, welcome: false, scope: 'community', community_name: 'Mahogany' })).toMatchObject({ scope: 'community', communityName: 'Mahogany' }));
   it.each([null, { ...raw, welcome: 'yes' }, { ...raw, answer_count: 1.5 }, { ...raw, prompt: null }])('rejects %j', (r) => {
     expect(() => parseToday(r)).toThrow(/question/);
+  });
+});
+
+describe('crierCaption', () => {
+  it('welcomes first, then asks Calgary or my community', () => {
+    expect(crierCaption({ welcome: true, scope: 'community', communityName: 'Mahogany' })).toBe('The town crier welcomes you');
+    expect(crierCaption({ welcome: false, scope: 'calgary', communityName: null })).toBe('The town crier asks');
+    expect(crierCaption({ welcome: false, scope: 'community', communityName: 'Mahogany' })).toBe('The town crier asks Mahogany');
   });
 });
 

@@ -354,3 +354,89 @@ export function FavouriteStar() {
     </mesh>
   );
 }
+
+/** A community flag on a pole (asset key `flag.community`), coloured per community. */
+export function CommunityFlag({ colour }: { colour: string }) {
+  return (
+    <group>
+      <mesh position={[0, 0.9, 0]}>
+        <cylinderGeometry args={[0.035, 0.035, 1.8, 5]} />
+        <Mat color={PALETTE.dark} />
+      </mesh>
+      <mesh position={[0.28, 1.55, 0]}>
+        <boxGeometry args={[0.55, 0.34, 0.03]} />
+        <Mat color={colour} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A small hall (asset key `hall.small`): a log hall with a porch and a board, at the alley stage. */
+export function SmallHallModel({ colour, glow, snow }: { colour: string; glow: number; snow: number }) {
+  const roof = useMemo(() => prismGeometry(4.4, 3.6, 1.7), []);
+  const roofColour = useMemo(() => new THREE.Color(PALETTE.roof).lerp(new THREE.Color('#eef3f7'), snow * 0.9).getStyle(), [snow]);
+  return (
+    <group>
+      <mesh position={[0, 1.1, 0]} castShadow receiveShadow>
+        <boxGeometry args={[4, 2.2, 3.2]} />
+        <Mat color={PALETTE.log} />
+      </mesh>
+      <mesh geometry={roof} position={[0, 2.2, 0]} castShadow>
+        <meshStandardMaterial color={roofColour} flatShading roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.6, 1.62]}>
+        <boxGeometry args={[0.7, 1.2, 0.05]} />
+        <Mat color={PALETTE.dark} />
+      </mesh>
+      {[-1.2, 1.2].map((x) => (
+        <mesh key={x} position={[x, 1.3, 1.62]}>
+          <boxGeometry args={[0.55, 0.45, 0.05]} />
+          <Mat color={PALETTE.window} emissive="#ffc46b" intensity={glow} />
+        </mesh>
+      ))}
+      <group position={[2.6, 0, 1.2]}>
+        <CommunityFlag colour={colour} />
+      </group>
+    </group>
+  );
+}
+
+/** A village hall on its square (asset key `hall.village`): larger, with a bell cupola. */
+export function VillageHallModel({ colour, glow, snow }: { colour: string; glow: number; snow: number }) {
+  const roof = useMemo(() => prismGeometry(6.4, 4.8, 2.2), []);
+  const roofColour = useMemo(() => new THREE.Color(PALETTE.roof).lerp(new THREE.Color('#eef3f7'), snow * 0.9).getStyle(), [snow]);
+  return (
+    <group>
+      <mesh position={[0, 0.04, 0]} receiveShadow>
+        <cylinderGeometry args={[6, 6, 0.08, 10]} />
+        <Mat color={PALETTE.stone} />
+      </mesh>
+      <group position={[0, 0, -1.5]}>
+        <mesh position={[0, 1.5, 0]} castShadow receiveShadow>
+          <boxGeometry args={[5.8, 3, 4.2]} />
+          <Mat color={PALETTE.canvas} />
+        </mesh>
+        <mesh geometry={roof} position={[0, 3, 0]} castShadow>
+          <meshStandardMaterial color={roofColour} flatShading roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 5.4, 0]} castShadow>
+          <boxGeometry args={[0.9, 1.1, 0.9]} />
+          <Mat color={PALETTE.canvas} />
+        </mesh>
+        <mesh position={[0, 0.75, 2.12]}>
+          <boxGeometry args={[1, 1.5, 0.05]} />
+          <Mat color={PALETTE.dark} />
+        </mesh>
+        {[-1.8, 1.8].map((x) => (
+          <mesh key={x} position={[x, 1.8, 2.12]}>
+            <boxGeometry args={[0.7, 0.6, 0.05]} />
+            <Mat color={PALETTE.window} emissive="#ffc46b" intensity={glow} />
+          </mesh>
+        ))}
+      </group>
+      <group position={[3.6, 0, 2.6]}>
+        <CommunityFlag colour={colour} />
+      </group>
+    </group>
+  );
+}

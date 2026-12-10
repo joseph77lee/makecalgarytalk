@@ -24,6 +24,8 @@ interface Props {
   highlightId?: string | null;
   /** A post to open right away (a shared link). */
   openPostId?: string | null;
+  /** A union village hall: its member communities, one board each (chips switch between them). */
+  members?: MyCommunity[];
   /** Public keys of my favourite neighbours: their latest posts show in a strip. */
   favouriteKeys?: string[];
   onWrite: () => void;
@@ -36,13 +38,15 @@ const chip = (on: boolean) =>
   }`;
 
 /** A building's board: a window onto the stream (requirement.md v2.1 §7.3). */
-export function BoardSheet({ client, viewer, community, title, subtitle, myCommunity, highlightId, openPostId, favouriteKeys, onWrite, onClose }: Props) {
+export function BoardSheet({ client, viewer, community, title, subtitle, myCommunity, highlightId, openPostId, members, favouriteKeys, onWrite, onClose }: Props) {
   // On Fort Calgary the scope chip can narrow to my community; a hall is always one community.
   const [onlyMine, setOnlyMine] = useState(false);
   const [category, setCategory] = useState<Category | null>(null);
   const [openId, setOpenId] = useState<string | null>(openPostId ?? null);
   const [popular, setPopular] = useState<Post[]>([]);
-  const scope = community ?? (onlyMine && myCommunity ? myCommunity.code : null);
+  const [member, setMember] = useState<string | null>(null);
+  const hall = member ?? community;
+  const scope = hall ?? (onlyMine && myCommunity ? myCommunity.code : null);
   const query: BoardQuery = useMemo(() => ({ community: scope, category }), [scope, category]);
   const key = boardKey(query);
   const state = useBoards((s) => s.boards[key] ?? EMPTY_BOARD);
@@ -73,7 +77,7 @@ export function BoardSheet({ client, viewer, community, title, subtitle, myCommu
       alive = false;
     };
   }, [client, favKey]);
-  const showFavourites = category === null && scope === community && favPosts.length > 0;
+  const showFavourites = category === null && community === null && scope === null && favPosts.length > 0;
 
   const popularIds = new Set(popular.map((p) => p.id));
   // A post shows once: in the favourites strip, else in Popular, else in Latest.
@@ -98,6 +102,15 @@ export function BoardSheet({ client, viewer, community, title, subtitle, myCommu
             <button type="button" aria-pressed={onlyMine} onClick={() => setOnlyMine(true)} className={chip(onlyMine)}>
               {myCommunity.name}
             </button>
+          </div>
+        )}
+        {members && members.length > 1 && (
+          <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Community">
+            {members.map((m) => (
+              <button key={m.code} type="button" aria-pressed={hall === m.code} onClick={() => setMember(m.code)} className={chip(hall === m.code)}>
+                {m.name}
+              </button>
+            ))}
           </div>
         )}
         <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Category">

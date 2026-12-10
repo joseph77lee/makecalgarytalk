@@ -13,10 +13,24 @@ export interface River {
 export interface CommunityPlace {
   bearing: number;
   km: number;
+  /** Where its independent village stands on the city view (radially compressed real position). */
+  village: Vec2;
 }
 
 export const RIVERS = sceneData.rivers as River[];
-export const COMMUNITY_PLACES = sceneData.communities as Record<string, CommunityPlace>;
+export const COMMUNITY_PLACES = sceneData.communities as unknown as Record<string, CommunityPlace>;
+
+interface Field {
+  half: number;
+  step: number;
+  size: number;
+  cap: number;
+  values: number[];
+}
+/** The city view: rivers across the whole city and a coarse distance field (same compression as villages). */
+export const CITY = sceneData.city as unknown as { r0: number; k: number; rivers: River[]; field: Field };
+/** Half the side of the city ground. */
+export const CITY_HALF = CITY.field.half;
 
 /** Terrain size (units) and the pan limit for the camera target. */
 export const TERRAIN_SIZE = 300;
@@ -95,27 +109,28 @@ function edgeDistance(x: number, z: number, ring: Vec2[]): number {
   return Math.sqrt(best);
 }
 
-const FIELD = sceneData.field as { half: number; step: number; size: number; cap: number; values: number[] };
+const FIELD = sceneData.field as Field;
 
-/**
- * Signed distance to the river banks (negative in the water, positive on land), read from the
- * precomputed 2-unit field with bilinear interpolation: O(1). Outside the field: far from water.
- */
-export function bankDistance(x: number, z: number): number {
-  const fx = (x + FIELD.half) / FIELD.step;
-  const fz = (z + FIELD.half) / FIELD.step;
-  const n = FIELD.size;
-  if (fx < 0 || fz < 0 || fx > n - 1 || fz > n - 1) return FIELD.cap;
+/** Bilinear read of a distance field; null outside it. */
+function readField(f: Field, x: number, z: number): number | null {
+  const fx = (x + f.half) / f.step;
+  const fz = (z + f.half) / f.step;
+  const n = f.size;
+  if (fx < 0 || fz < 0 || fx > n - 1 || fz > n - 1) return null;
   const ix = Math.min(n - 2, Math.floor(fx));
   const iz = Math.min(n - 2, Math.floor(fz));
   const tx = fx - ix;
   const tz = fz - iz;
-  const v = FIELD.values;
-  const a = v[iz * n + ix];
-  const b = v[iz * n + ix + 1];
-  const c = v[(iz + 1) * n + ix];
-  const d = v[(iz + 1) * n + ix + 1];
-  return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+  const v = f.values;
+  return (v[iz * n + ix] * (1 - tx) + v[iz * n + ix + 1] * tx) * (1 - tz) + (v[(iz + 1) * n + ix] * (1 - tx) + v[(iz + 1) * n + ix + 1] * tx) * tz;
+}
+
+/**
+ * Signed distance to the river banks (negative in the water, positive on land), read from the
+ * precomputed 2-unit field near the fort and the coarse 8-unit city field beyond it: O(1).
+ */
+export function bankDistance(x: number, z: number): number {
+  return readField(FIELD, x, z) ?? readField(CITY.field, x, z) ?? CITY.field.cap;
 }
 
 /** The exact signed distance from the bank polygons (slow: every edge). Used to check the field. */
@@ -131,13 +146,25 @@ export function bankDistanceExact(x: number, z: number, rivers: River[] = RIVERS
 
 /** Terrain height: gentle rolling land, river beds below the water, the north hill, a flat fort. */
 export function terrainHeight(x: number, z: number, bank = bankDistance(x, z)): number {
+  const r = Math.hypot(x, z);
+  // The city view: low, gentle ground whose rivers are drawn as flat shapes above it (CITY_RIVER_Y);
+  // compressed rivers are too narrow for the coarse field to carve.
+  const far = smooth(OUTER_FROM, OUTER_TO, r);
+  const low = Math.min(CITY_RIVER_Y - 0.2, Math.max(0, 0.3 + fbm(x, z) * 0.2));
+  if (far >= 1) return low;
   let h = 0.6 + fbm(x, z) * 2.2 + smooth(-40, -110, z) * 5;
-  if (bank < 0) return -1.1;
-  h = -1.1 + (h + 1.1) * smooth(0, 6, bank);
+  if (bank < 0) h = -1.1;
+  else h = -1.1 + (h + 1.1) * smooth(0, 6, bank);
   const f = Math.max(Math.abs(x), Math.abs(z));
   if (f < FORT_CLEAR + 1) h += (1.15 - h) * (1 - smooth(FORT_CLEAR - 2.5, FORT_CLEAR + 1, f));
-  return h;
+  return h * (1 - far) + low * far;
 }
+
+/** Where the fort's detailed land gives way to the city view's low ground (radius, units). */
+export const OUTER_FROM = 175;
+export const OUTER_TO = 215;
+/** Height of the city view's flat river shapes (above its low ground, below the fort land). */
+export const CITY_RIVER_Y = 0.95;
 
 // --- settlement ------------------------------------------------------------------------------
 
@@ -166,32 +193,170 @@ function blocked(x: number, z: number, placed: { x: number; z: number }[]): bool
   return placed.some((p) => Math.hypot(p.x - x, p.z - z) < HOUSE_GAP);
 }
 
+export type Stage = 'flag' | 'alley' | 'village' | 'growing' | 'town';
+const STAGE_RANK: Record<Stage, number> = { flag: 0, alley: 1, village: 2, growing: 3, town: 4 };
+
+/** A community's stage as the map needs it (from communities_stages). */
+export interface StageInfo {
+  code: string;
+  name: string;
+  stage: Stage;
+  unionId: string | null;
+}
+
+/** An independent village (one community) or a union village (several) on the city view. */
+export interface Village {
+  id: string;
+  codes: string[];
+  name: string;
+  stage: Stage;
+  x: number;
+  z: number;
+}
+
+/** A small hall in a community's area of the settlement (alley stage). */
+export interface SmallHall {
+  code: string;
+  name: string;
+  x: number;
+  z: number;
+}
+
+export interface MapLayout {
+  houses: PlacedHouse[];
+  villages: Village[];
+  halls: SmallHall[];
+}
+
+/** Clear ground kept around a village's hall and square. */
+export const VILLAGE_SQUARE = 6;
+const HALL_GAP = 4.5;
+
+/** A union village's name: "Mahogany & Auburn Bay", or "Mahogany, Auburn Bay & 2 more". */
+export function unionName(names: string[]): string {
+  if (names.length <= 2) return names.join(' & ');
+  if (names.length === 3) return `${names[0]}, ${names[1]} & ${names[2]}`;
+  return `${names[0]}, ${names[1]} & ${names.length - 2} more`;
+}
+
+/** A village spot on dry land: moved outward from the fort until it is clear of water. */
+function dryVillageSpot(x: number, z: number): Vec2 {
+  const r = Math.hypot(x, z) || 1;
+  const ux = x / r;
+  const uz = z / r;
+  for (let i = 0; i < 40; i++) {
+    const px = x + ux * i * 6;
+    const pz = z + uz * i * 6;
+    if (bankDistance(px, pz) > VILLAGE_SQUARE + 4) return [px, pz];
+  }
+  return [x, z];
+}
+
+/** Villages from the stages: independent communities and union villages, at their real direction. */
+export function villagesFrom(stages: StageInfo[], places: Record<string, CommunityPlace> = COMMUNITY_PLACES): Village[] {
+  const out: Village[] = [];
+  const unions = new Map<string, StageInfo[]>();
+  for (const s of stages) {
+    if (!places[s.code]) continue;
+    if (s.unionId && STAGE_RANK[s.stage] < 2) {
+      unions.set(s.unionId, [...(unions.get(s.unionId) ?? []), s]);
+    } else if (STAGE_RANK[s.stage] >= 2) {
+      const [x, z] = dryVillageSpot(...places[s.code].village);
+      out.push({ id: s.code, codes: [s.code], name: s.name, stage: s.stage, x, z });
+    }
+  }
+  for (const [id, members] of unions) {
+    const sorted = [...members].sort((a, b) => a.code.localeCompare(b.code));
+    const mx = sorted.reduce((t, m) => t + places[m.code].village[0], 0) / sorted.length;
+    const mz = sorted.reduce((t, m) => t + places[m.code].village[1], 0) / sorted.length;
+    const [x, z] = dryVillageSpot(mx, mz);
+    out.push({ id, codes: sorted.map((m) => m.code), name: unionName(sorted.map((m) => m.name)), stage: 'village', x, z });
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function placeInVillage(h: SettlementHouse, v: Village, placed: PlacedHouse[]): PlacedHouse | null {
+  const rnd = seeded(h.slotSeed);
+  const start = rnd() * 360;
+  let radius = VILLAGE_SQUARE + 2.5 + rnd() * 3;
+  for (let i = 0; i < 400; i++) {
+    const a = ((start + i * 37) * Math.PI) / 180;
+    const x = v.x + Math.sin(a) * radius;
+    const z = v.z - Math.cos(a) * radius;
+    const clear = bankDistance(x, z) >= 2.2 && !placed.some((p) => Math.hypot(p.x - x, p.z - z) < HOUSE_GAP);
+    if (clear) return { id: h.id, x, z, rotation: Math.atan2(v.x - x, v.z - z) };
+    if (i % 10 === 9) radius += 2.6;
+  }
+  return null;
+}
+
+function placeInSettlement(h: SettlementHouse, places: Record<string, CommunityPlace>, placed: PlacedHouse[]): PlacedHouse | null {
+  const bearing = places[h.communityCode]?.bearing ?? 180;
+  const rnd = seeded(h.slotSeed);
+  const jitter = (rnd() - 0.5) * 34;
+  let radius = 14 + rnd() * 8;
+  for (let i = 0; i < 400; i++) {
+    // Spread sideways first, then step outward.
+    const side = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 4;
+    const a = ((bearing + jitter + side) * Math.PI) / 180;
+    const x = Math.sin(a) * radius;
+    const z = -Math.cos(a) * radius;
+    if (!blocked(x, z, placed)) return { id: h.id, x, z, rotation: Math.atan2(-x, -z) };
+    if (i % 12 === 11) radius += 2.6;
+  }
+  return null;
+}
+
+/** A small hall at the fort-facing edge of its community's area, clear of houses and other halls. */
+function placeHall(s: StageInfo, places: Record<string, CommunityPlace>, houses: PlacedHouse[], halls: SmallHall[]): SmallHall | null {
+  const bearing = places[s.code]?.bearing ?? 180;
+  let radius = 13;
+  for (let i = 0; i < 300; i++) {
+    const side = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 5;
+    const a = ((bearing + side) * Math.PI) / 180;
+    const x = Math.sin(a) * radius;
+    const z = -Math.cos(a) * radius;
+    const clear =
+      !blocked(x, z, []) &&
+      bankDistance(x, z) > 3 &&
+      !houses.some((p) => Math.hypot(p.x - x, p.z - z) < HALL_GAP) &&
+      !halls.some((p) => Math.hypot(p.x - x, p.z - z) < HALL_GAP * 1.6);
+    if (clear) return { code: s.code, name: s.name, x, z };
+    if (i % 10 === 9) radius += 3;
+  }
+  return null;
+}
+
 /**
- * Lays houses out in the settlement around the fort (requirement.md v2.1 §9, §10.2): each
- * community's houses sit on the side facing its real direction from the fort. Houses are placed
- * oldest first and each takes the first free spot from its own seed, so a new house never moves an
- * older one and the same data always gives the same layout.
+ * Lays the map out (requirement.md v2.1 §9, §10.2). Houses of communities still in the settlement
+ * sit around the fort on the side facing their real direction; houses of independent and union
+ * villages sit around their village's square at its real direction on the city view. Houses are
+ * placed oldest first and each takes the first free spot from its own seed, so a new house never
+ * moves an older one and the same data always gives the same layout. Small halls come after the
+ * houses, at the fort-facing edge of each alley community's area.
  */
-export function layoutSettlement(houses: SettlementHouse[], places: Record<string, CommunityPlace> = COMMUNITY_PLACES): PlacedHouse[] {
+export function layoutMap(houses: SettlementHouse[], stages: StageInfo[] = [], places: Record<string, CommunityPlace> = COMMUNITY_PLACES): MapLayout {
+  const villages = villagesFrom(stages, places);
+  const villageOf = new Map<string, Village>();
+  for (const v of villages) for (const c of v.codes) villageOf.set(c, v);
   const placed: PlacedHouse[] = [];
   for (const h of houses) {
-    const bearing = places[h.communityCode]?.bearing ?? 180;
-    const rnd = seeded(h.slotSeed);
-    const jitter = (rnd() - 0.5) * 34;
-    let radius = 14 + rnd() * 8;
-    let spot: PlacedHouse | null = null;
-    for (let i = 0; i < 400 && !spot; i++) {
-      // Spread sideways first, then step outward.
-      const side = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 4;
-      const a = ((bearing + jitter + side) * Math.PI) / 180;
-      const x = Math.sin(a) * radius;
-      const z = -Math.cos(a) * radius;
-      if (!blocked(x, z, placed)) spot = { id: h.id, x, z, rotation: Math.atan2(-x, -z) };
-      if (i % 12 === 11) radius += 2.6;
-    }
+    const v = villageOf.get(h.communityCode);
+    const spot = v ? placeInVillage(h, v, placed) : placeInSettlement(h, places, placed);
     if (spot) placed.push(spot);
   }
-  return placed;
+  const halls: SmallHall[] = [];
+  for (const s of [...stages].sort((a, b) => a.code.localeCompare(b.code))) {
+    if (s.stage !== 'alley' || s.unionId || villageOf.has(s.code)) continue;
+    const hall = placeHall(s, places, placed, halls);
+    if (hall) halls.push(hall);
+  }
+  return { houses: placed, villages, halls };
+}
+
+/** The settlement alone (every community still around the fort). */
+export function layoutSettlement(houses: SettlementHouse[], places: Record<string, CommunityPlace> = COMMUNITY_PLACES): PlacedHouse[] {
+  return layoutMap(houses, [], places).houses;
 }
 
 // --- trees -----------------------------------------------------------------------------------

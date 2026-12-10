@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-09 |
 | Based on | `requirement.md` v2.1 |
-| Current module | M6 Community Stages (🟦; M2–M5 🟨 waiting for the operator's check) |
+| Current module | M7 Construction & Votes (🟦; M2–M6 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -54,8 +54,8 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | 🟨 |
 | — | | **Stage 1 playtest** | | M0–M4 | |
 | 2 | M5 | Relationships | BE + FE | M4 | 🟨 |
-| 2 | M6 | Community Stages | BE + FE (R3F) | M4 | 🟦 |
-| 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | ⬜ |
+| 2 | M6 | Community Stages | BE + FE (R3F) | M4 | 🟨 |
+| 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | 🟦 |
 | — | | **Stage 2 playtest** | | M5–M7 | |
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ⬜ |
 | 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
@@ -246,22 +246,30 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** e2e does not cover the guestbook (house taps are canvas clicks; covered by 37 DB tests and a manual two-user screen check); gifts and badge awarding only in DB tests; the wreath and yard items were checked with temporary local rows (Lv4+ is not reachable quickly).
 - **Follow-ups:** M11 adds completed trades as a relationship for gifts; M12 may email the return summary; the return summary's "new neighbours" counts only my community.
 
-### M6 — Community Stages 🟦
+### M6 — Community Stages 🟨
 **Goal:** communities grow from a flag to an independent village at their real place.
 
 **Scope**
-- [ ] Active residents (Talk in the last 30 Calgary days) per community, computed on read / snapshots
-- [ ] Stages: flag (1), alley (5 active), independent village (25 active incl. 5 verified once verification is open), growing village (60), town (150, slots only)
-- [ ] Alley look in the settlement; independence move to the community's real direction and rough distance on the city map (`data/calgary` anchors and boundaries); houses keep relative spots
-- [ ] Union villages for small neighbouring communities, with exit at own threshold
-- [ ] Small hall appears automatically at the alley stage as a window onto the community's posts; it becomes the village hall at independence; per-community daily question switch (M3) (requirement v2.1 §7.3, §7.6)
-- [ ] "<community> independence: N to go" in the hall (or next to the tag in Fort Calgary)
-- [ ] City zoom showing independent villages and community names/flags
+- [x] Active residents (Talk in the last 30 Calgary days) per community, computed on read / snapshots
+- [x] Stages: flag (1), alley (5 active), independent village (25 active incl. 5 verified once verification is open), growing village (60), town (150, slots only)
+- [x] Alley look in the settlement; independence move to the community's real direction and rough distance on the city map (`data/calgary` anchors and boundaries); houses keep relative spots
+- [x] Union villages for small neighbouring communities, with exit at own threshold
+- [x] Small hall appears automatically at the alley stage as a window onto the community's posts; it becomes the village hall at independence; per-community daily question switch (M3) (requirement v2.1 §7.3, §7.6)
+- [x] "<community> independence: N to go" in the hall (or next to the tag in Fort Calgary)
+- [x] City zoom showing independent villages and community names/flags
 
 **Out of scope:** building votes and construction (M7).
 **Done when:** with seeded residents, a community passes each threshold exactly, moves out at independence, and feeds/questions switch as specified.
 
-### M7 — Construction & Votes ⬜
+**Handoff**
+- **Backend (`communities`):** `communities.stages` (stage, union, counts, the day each stage was first reached), `communities.unions`, `communities.refreshed`. `communities.refresh(force)` recounts at most once a minute (the snapshot) from `accounts.community_members()` and `talk.active_users(since)` (posts, comments, answers, guestbook in the last 30 Calgary days), then forms unions. `public.communities_stages()` (anon too) returns every community with residents: stage, counts, union members, `to_independence`, `next_stage`, `to_next`. Independence needs 5 verified only when `accounts.verification_open()` (false until M11). `questions.code_for_user()` gives an alley+ community its own question (same bank, per-community rotation offset); `questions_today` returns `scope` and `community_name`.
+- **Decisions to review (not in requirement.md yet):** (1) **stages never go down** — a village does not move back when activity drops; (2) **union villages** form when an alley community and its alley neighbours (one hop, not yet in a union or village) reach 25 active together; larger communities lead; communities do not join a union after it forms; a member leaves when it reaches its own 25, the rest stay; (3) **city view** compresses distance beyond 1.5 km of the fort to 22 % (true scale near the fort), so Calgary fits one map; (4) union village name = member names ("Auburn Bay & Mahogany").
+- **Frontend:** scene data gained the whole-city Bow, Elbow and Glenmore Reservoir and each community's village spot (`build_fort_scene.py`, same compression); far ground is low and flat with rivers drawn as flat shapes (`CityRivers`), the fort area keeps the carved riverbeds. `layoutMap(houses, stages)` places settlement houses as before, village houses around their village square (oldest first, never moving older houses), and small halls after the houses. Houses in the settlement fly their community flag; small halls and village halls carry flags (`flagColour`). Camera: pan and zoom-out grow to cover villages (city zoom); fog follows the zoom; settlement labels hide when zoomed out; flying to a hall, home or the fort also zooms in. The map view reports spots (my house, halls) to the store, so `App` no longer imports the scene data (first chunk 651 → 522 KB; the map chunk 1.28 MB / 296 KB gzip).
+- **Boards:** halls open `BoardSheet` for the community; a union village hall shows member chips (one board each). The places list lists halls. The write sheet says the post also shows in my hall once there is one. The crier says "The town crier asks <community>".
+- **Not done / gaps:** "N to go" is shown in halls only (not next to tags in Fort Calgary, not in invite links — invites come later); no alley paths or community sign model beyond the hall flag; village area does not draw paths to a gate; no trees on the city ground; a growing village/town looks the same as a village until M7 buildings; operators cannot see or override unions yet (M12 admin).
+- **Not tested:** phone performance at city zoom (laptop long tasks 85 ms at map start); verification-gated independence (switch is false until M11); many villages at once on screen; e2e does not cover halls (DB tests: 39 stage cases incl. exact thresholds, 30-day window, never down, snapshot, union form/exit, questions by stage; Vitest: layout and city data).
+
+### M7 — Construction & Votes 🟦
 **Goal:** residents decide and build together.
 
 **Scope**

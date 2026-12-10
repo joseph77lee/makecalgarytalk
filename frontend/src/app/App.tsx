@@ -3,11 +3,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
-import { layoutSettlement, loadMapView, useMapData } from '../modules/map';
+import { loadMapView, useMapData } from '../modules/map';
+import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard } from '../modules/questions';
 import { HouseSocial, MySocialCard, ReturnSummary, useFavourites } from '../modules/social';
 import { useMyMaterials } from '../modules/materials';
-import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type Place, type Viewer } from '../modules/talk';
+import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type HallPlace, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
 
 // Dev-only panel: the import is inside a DEV check so production builds leave it out.
@@ -62,7 +63,11 @@ function useAccountChanges(client: SupabaseClient) {
   }, [client, userId, community, invalidate, refreshMaterials, clearMaterials]);
 }
 
-type OpenPlace = { place: Place; highlightId?: string; postId?: string } | { place: 'house'; houseId: string } | { place: 'list' };
+type OpenPlace =
+  | { place: Place; highlightId?: string; postId?: string }
+  | { place: 'house'; houseId: string }
+  | { place: 'hall'; codes: string[]; name: string }
+  | { place: 'list' };
 
 /**
  * Development only: `?phase=day|sunset|night` and `?season=…` override the server values to check
@@ -152,17 +157,15 @@ function EraProgress() {
 
 /** Flies the map to my house when Home opens. */
 function useFlyHome(tab: Tab) {
-  const houses = useMapData((s) => s.houses);
+  const mine = useMapData((s) => s.spots.mine);
   const flyTo = useMapData((s) => s.flyTo);
+  const known = mine !== null;
   useEffect(() => {
-    if (tab !== 'home') return;
-    const placed = layoutSettlement(houses.map((h) => ({ id: h.id, communityCode: h.communityCode, slotSeed: h.slotSeed })));
-    const mine = houses.find((h) => h.mine);
-    const spot = mine && placed.find((p) => p.id === mine.id);
-    if (spot) flyTo(spot.x, spot.z + 4);
-    // Fly once per visit to Home, not on every map reload.
+    if (tab !== 'home' || !mine) return;
+    flyTo(mine[0], mine[1] + 4, 70);
+    // Fly once per visit to Home (and once the map has placed my house), not on every map reload.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, flyTo, houses.length]);
+  }, [tab, flyTo, known]);
 }
 
 function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onOpen: (p: OpenPlace) => void }) {
@@ -208,6 +211,40 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
   }
 }
 
+/** Halls on the map, for the places list: small halls (alley) and village halls (one per union). */
+function hallsFrom(stages: CommunityStage[]): HallPlace[] {
+  const out: HallPlace[] = [];
+  const unions = new Set<string>();
+  for (const s of stages) {
+    if (s.unionId) {
+      if (unions.has(s.unionId)) continue;
+      unions.add(s.unionId);
+      const members = stages.filter((m) => m.unionId === s.unionId).sort((a, b) => a.code.localeCompare(b.code));
+      const name = members.map((m) => m.name).join(' & ');
+      out.push({ id: s.unionId, codes: members.map((m) => m.code), name, line: 'Union village hall' });
+    } else if (s.stage !== 'flag') {
+      out.push({ id: s.code, codes: [s.code], name: s.name, line: s.stage === 'alley' ? 'Small hall' : 'Village hall' });
+    }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Where my posts also show: my community's hall once it has one (requirement.md v2.1 §7.6). */
+function myHallName(stages: CommunityStage[], code: string | null): string | null {
+  const s = code ? stages.find((x) => x.code === code) : undefined;
+  if (!s || s.stage === 'flag') return null;
+  if (s.unionId) return 'your union village hall';
+  return s.stage === 'alley' ? `the ${s.name} hall` : `the ${s.name} village hall`;
+}
+
+/** A hall's subtitle: whose posts, and how far to the next stage. */
+function hallSubtitle(stages: CommunityStage[], codes: string[]): string {
+  const lines = codes.map((c) => stages.find((s) => s.code === c)).filter((s): s is CommunityStage => !!s);
+  if (lines.length === 0) return 'Posts by residents of this community';
+  if (lines.length === 1) return `Posts by ${lines[0].name} residents · ${progressLine(lines[0])}`;
+  return `A union village · ${lines.map((s) => `${s.name}: ${Math.max(0, 25 - s.active)} to its own independence`).join(' · ')}`;
+}
+
 /** The sheets over the map: a board, the notices, or the write sheet. */
 function Sheets({
   client,
@@ -227,13 +264,15 @@ function Sheets({
   const viewer = useViewer();
   const profile = useAccount((s) => s.profile);
   const houses = useMapData((s) => s.houses);
+  const stages = useMapData((s) => s.stages);
+  const hallPlaces = useMemo(() => hallsFrom(stages), [stages]);
   const favouriteKeys = useFavourites((s) => s.keys);
   const myCommunity = profile?.communityCode && profile.communityName ? { code: profile.communityCode, name: profile.communityName } : null;
   return (
     <>
       {open?.place === 'list' && (
         <BottomSheet title="Places" onClose={() => onOpen(null)}>
-          <PlacesList onOpen={(place) => onOpen({ place })} />
+          <PlacesList onOpen={(place) => onOpen({ place })} halls={hallPlaces} onOpenHall={(codes, name) => onOpen({ place: 'hall', codes, name })} />
         </BottomSheet>
       )}
       {open?.place === 'house' && (
@@ -259,10 +298,24 @@ function Sheets({
           onClose={() => onOpen(null)}
         />
       )}
+      {open?.place === 'hall' && (
+        <BoardSheet
+          client={client}
+          viewer={viewer}
+          community={open.codes[0]}
+          members={open.codes.length > 1 ? open.codes.map((c) => ({ code: c, name: stages.find((s) => s.code === c)?.name ?? c })) : undefined}
+          title={open.codes.length > 1 ? `${open.name} village hall` : `${open.name} hall`}
+          subtitle={hallSubtitle(stages, open.codes)}
+          myCommunity={myCommunity}
+          favouriteKeys={favouriteKeys}
+          onWrite={() => onWriting(true)}
+          onClose={() => onOpen(null)}
+        />
+      )}
       {open?.place === 'notices' && <NoticeSheet client={client} onClose={() => onOpen(null)} />}
       {writing &&
         (viewer === 'ready' ? (
-          <WriteSheet client={client} hallName={null} onPosted={onPosted} onClose={() => onWriting(false)} />
+          <WriteSheet client={client} hallName={myHallName(stages, profile?.communityCode ?? null)} onPosted={onPosted} onClose={() => onWriting(false)} />
         ) : (
           <BottomSheet title="Join your neighbours" onClose={() => onWriting(false)}>
             <AccountPanel client={client} reason="Sign in to share news with your neighbours." />
@@ -303,9 +356,13 @@ function Shell({ client }: { client: SupabaseClient }) {
   const openPlace = (p: OpenPlace | null) => {
     if (p?.place === 'fort') {
       markFortSeen();
-      flyTo(0, 4);
+      flyTo(0, 4, 90);
     }
     if (p?.place === 'notices') flyTo(3, 9);
+    if (p?.place === 'hall') {
+      const spot = useMapData.getState().spots.halls[p.codes[0]];
+      if (spot) flyTo(spot[0], spot[1] + 4, 80);
+    }
     setOpen(p);
   };
   useEffect(() => {
@@ -321,6 +378,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         onOpenFort={() => openPlace({ place: 'fort' })}
         onOpenNotices={() => openPlace({ place: 'notices' })}
         onOpenHouse={(houseId) => openPlace({ place: 'house', houseId })}
+        onOpenHall={(codes, name) => openPlace({ place: 'hall', codes, name })}
         />
       </Suspense>
       <div className="tilt-top" aria-hidden="true" />

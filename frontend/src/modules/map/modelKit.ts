@@ -53,3 +53,11 @@ export function houseSize(level: number): { w: number; h: number; d: number } {
   const s = 0.85 + Math.min(level, 8) * 0.1;
   return { w: (level >= 6 ? 3.4 : level >= 5 ? 2.8 : 2.4) * s, h: (level >= 5 ? 2.4 : 1.5) * s, d: (level >= 6 ? 2.6 : 1.9) * s };
 }
+
+/** A stable flag colour per community (or union village). */
+const FLAG_COLOURS = ['#c23b2c', '#2f6fa0', '#3f8a4a', '#c9963a', '#7a3f6b', '#2f8a8a', '#b5602a', '#4a4f9a'];
+export function flagColour(key: string): string {
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return FLAG_COLOURS[h % FLAG_COLOURS.length];
+}

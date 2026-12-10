@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
-import { ANSWER_MAX, answeredLine, fetchPicks, PLACE_MAX, sendAnswer, type Pick } from './questions';
+import { ANSWER_MAX, answeredLine, crierCaption, fetchPicks, PLACE_MAX, sendAnswer, type Pick } from './questions';
 import { useToday } from './store';
 
 interface Props {
@@ -91,7 +91,7 @@ export function CrierCard({ client, canAnswer, blockedText, userKey }: Props) {
           <path d="M24 13c1.6 1.2 1.6 6.8 0 8" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" />
         </svg>
         <div className="min-w-0 flex-1">
-          <small className="block text-[12.5px] text-muted">{today.welcome ? 'The town crier welcomes you' : 'The town crier asks'}</small>
+          <small className="block text-[12.5px] text-muted">{crierCaption(today)}</small>
           <strong className="block text-[14.5px] leading-snug font-semibold">{today.prompt}</strong>
         </div>
         <button

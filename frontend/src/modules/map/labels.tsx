@@ -15,6 +15,8 @@ export interface MapLabel {
   content: ReactNode;
   /** Takes taps (e.g. the fort's speech bubble); other labels let taps through to the map. */
   interactive?: boolean;
+  /** Hidden when the camera is farther than this from its target (settlement details at city zoom). */
+  maxDistance?: number;
 }
 
 /** Shared between the DOM layer and the projector inside the canvas. */
@@ -43,12 +45,15 @@ export function LabelLayer({ labels, refs }: { labels: MapLabel[]; refs: React.R
 /** Inside the canvas: projects each label anchor to the screen every frame. */
 export function LabelProjector({ labels, refs }: { labels: MapLabel[]; refs: React.RefObject<LabelRefs> }) {
   const v = useRef(new THREE.Vector3());
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size, controls }) => {
+    const target = (controls as unknown as { target?: THREE.Vector3 } | null)?.target;
+    const distance = target ? camera.position.distanceTo(target) : 0;
     for (const l of labels) {
       const el = refs.current?.get(l.id);
       if (!el) continue;
       v.current.set(l.at[0], l.at[1], l.at[2]).project(camera);
-      const on = v.current.z < 1 && Math.abs(v.current.x) < 1.15 && Math.abs(v.current.y) < 1.15;
+      const near = l.maxDistance === undefined || distance <= l.maxDistance;
+      const on = near && v.current.z < 1 && Math.abs(v.current.x) < 1.15 && Math.abs(v.current.y) < 1.15;
       el.style.display = on ? '' : 'none';
       if (on) {
         const x = (v.current.x * 0.5 + 0.5) * size.width;

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchStages, type CommunityStage } from '../communities';
 
 export interface MapHouse {
   id: string;
@@ -96,21 +97,34 @@ export interface Focus {
   x: number;
   z: number;
   n: number;
+  /** Camera distance to settle at (zooms in from the city view); undefined keeps the zoom. */
+  distance?: number;
+}
+
+/** Spots the map laid out, for flying there from the panels (set by the map view). */
+export interface Spots {
+  mine: [number, number] | null;
+  /** Small halls and village halls by community code. */
+  halls: Record<string, [number, number]>;
 }
 
 interface MapState {
   houses: MapHouse[];
   signposts: Signpost[];
   yards: Record<string, Yard>;
+  /** Communities with residents: stage, counts, union village (communities_stages). */
+  stages: CommunityStage[];
   latest: LatestPost | null;
   newCount: number;
   residents: number;
   error: string | null;
   focus: Focus | null;
+  spots: Spots;
+  setSpots: (spots: Spots) => void;
   load: (client: SupabaseClient) => Promise<void>;
   /** Opening the Fort Calgary board marks the newest post as seen (the badge resets). */
   markFortSeen: () => void;
-  flyTo: (x: number, z: number) => void;
+  flyTo: (x: number, z: number, distance?: number) => void;
 }
 
 /** Everything the map shows, loaded together; reloaded after posting and on tab changes. */
@@ -118,20 +132,24 @@ export const useMapData = create<MapState>((set, get) => ({
   houses: [],
   signposts: [],
   yards: {},
+  stages: [],
   latest: null,
   newCount: 0,
   residents: 0,
   error: null,
   focus: null,
+  spots: { mine: null, halls: {} },
+  setSpots: (spots) => set({ spots }),
   load: async (client) => {
     try {
-      const [houses, signposts, board, newCount, residents, yards] = await Promise.all([
+      const [houses, signposts, board, newCount, residents, yards, stages] = await Promise.all([
         client.rpc('houses_settlement'),
         client.rpc('questions_signposts'),
         client.rpc('talk_board', { community: null, category: null, before: null, page_size: 1 }),
         client.rpc('talk_new_count', { seen_post: readSeen() }),
         client.rpc('accounts_resident_count'),
         client.rpc('social_yards'),
+        fetchStages(client),
       ]);
       for (const r of [houses, signposts, board, newCount, residents, yards]) if (r.error) throw new Error(r.error.message);
       const first = Array.isArray(board.data) && board.data.length > 0 ? (board.data[0] as Obj) : null;
@@ -139,6 +157,7 @@ export const useMapData = create<MapState>((set, get) => ({
         houses: parseMapHouses(houses.data),
         signposts: parseSignposts(signposts.data),
         yards: parseYards(yards.data),
+        stages,
         latest: first && typeof first.id === 'string' && typeof first.body === 'string' ? { id: first.id, body: first.body } : null,
         newCount: typeof newCount.data === 'number' ? newCount.data : 0,
         residents: typeof residents.data === 'number' ? residents.data : 0,
@@ -158,5 +177,5 @@ export const useMapData = create<MapState>((set, get) => ({
     }
     set({ newCount: 0 });
   },
-  flyTo: (x, z) => set((s) => ({ focus: { x, z, n: (s.focus?.n ?? 0) + 1 } })),
+  flyTo: (x, z, distance) => set((s) => ({ focus: { x, z, n: (s.focus?.n ?? 0) + 1, distance } })),
 }));

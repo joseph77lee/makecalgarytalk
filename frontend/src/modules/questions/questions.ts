@@ -8,6 +8,9 @@ export interface Today {
   answered: boolean;
   answerCount: number;
   lanterns: number;
+  /** 'community' once my community reaches the alley stage: its own question (requirement.md v2.1 §7.6). */
+  scope: 'calgary' | 'community';
+  communityName: string | null;
 }
 
 export interface Pick {
@@ -43,7 +46,16 @@ export function parseToday(raw: unknown): Today {
     answered: bool(o, 'answered'),
     answerCount: int(o, 'answer_count'),
     lanterns: int(o, 'lanterns'),
+    scope: o.scope === 'community' ? 'community' : 'calgary',
+    communityName: strOrNull(o, 'community_name'),
   };
+}
+
+/** The crier card's caption line. */
+export function crierCaption(t: { welcome: boolean; scope: Today['scope']; communityName: string | null }): string {
+  if (t.welcome) return 'The town crier welcomes you';
+  if (t.scope === 'community' && t.communityName) return `The town crier asks ${t.communityName}`;
+  return 'The town crier asks';
 }
 
 export function parsePicks(raw: unknown): Pick[] {

@@ -1,6 +1,6 @@
 export { BoardSheet, type MyCommunity } from './BoardSheet';
 export { useBoards } from './boardStore';
 export { NoticeSheet } from './NoticeSheet';
-export { PlacesList, type Place } from './PlacesList';
+export { PlacesList, type HallPlace, type Place } from './PlacesList';
 export type { Viewer } from './viewer';
 export { WriteSheet } from './WriteSheet';
