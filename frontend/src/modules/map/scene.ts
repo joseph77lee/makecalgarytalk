@@ -184,8 +184,38 @@ export interface PlacedHouse {
 
 const HOUSE_GAP = 3.4;
 
+/** Building lots around the fort (requirement.md v2.1 §12.2): fixed, so houses never take them. */
+export const LOT_HALF = 2.6;
+export const SETTLEMENT_LOTS: Vec2[] = (() => {
+  const out: Vec2[] = [];
+  for (const radius of [13.5, 19]) {
+    for (let b = 0; b < 360 && out.length < 12; b += 24) {
+      const a = (b * Math.PI) / 180;
+      const x = Math.round(Math.sin(a) * radius * 10) / 10;
+      const z = Math.round(-Math.cos(a) * radius * 10) / 10;
+      const nearMarket = Math.abs(x - MARKET_LOT[0]) < MARKET_HALF + LOT_HALF + 1 && Math.abs(z - MARKET_LOT[1]) < MARKET_HALF + LOT_HALF + 1;
+      const nearBoard = Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < LOT_HALF + 5;
+      const nearLot = out.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < LOT_HALF * 2 + 1);
+      if (!nearMarket && !nearBoard && !nearLot && bankDistance(x, z) > LOT_HALF + 2) out.push([x, z]);
+    }
+  }
+  return out;
+})();
+
+/** Building lots around a village square, in the order buildings take them. */
+export function villageLots(v: { x: number; z: number }): Vec2[] {
+  const out: Vec2[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = ((30 + i * 36) * Math.PI) / 180;
+    out.push([v.x + Math.sin(a) * VILLAGE_LOT_RADIUS, v.z - Math.cos(a) * VILLAGE_LOT_RADIUS]);
+  }
+  return out;
+}
+const VILLAGE_LOT_RADIUS = 11;
+
 function blocked(x: number, z: number, placed: { x: number; z: number }[]): boolean {
   if (Math.abs(x) > PAN_LIMIT || Math.abs(z) > PAN_LIMIT) return true;
+  if (SETTLEMENT_LOTS.some(([lx, lz]) => Math.abs(x - lx) < LOT_HALF + 1.2 && Math.abs(z - lz) < LOT_HALF + 1.2)) return true;
   if (Math.max(Math.abs(x), Math.abs(z)) < FORT_CLEAR + 1.5) return true;
   if (Math.abs(x - MARKET_LOT[0]) < MARKET_HALF + 2 && Math.abs(z - MARKET_LOT[1]) < MARKET_HALF + 2) return true;
   if (Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < 2.5) return true;
@@ -278,7 +308,8 @@ export function villagesFrom(stages: StageInfo[], places: Record<string, Communi
 function placeInVillage(h: SettlementHouse, v: Village, placed: PlacedHouse[]): PlacedHouse | null {
   const rnd = seeded(h.slotSeed);
   const start = rnd() * 360;
-  let radius = VILLAGE_SQUARE + 2.5 + rnd() * 3;
+  // Houses ring the village outside its building lots.
+  let radius = VILLAGE_LOT_RADIUS + LOT_HALF + 2.5 + rnd() * 3;
   for (let i = 0; i < 400; i++) {
     const a = ((start + i * 37) * Math.PI) / 180;
     const x = v.x + Math.sin(a) * radius;

@@ -2,6 +2,8 @@
 begin;
 select plan(34);
 
+-- Stages decide whether a community has its own question (M6); start from no stages.
+delete from communities.stages; delete from communities.unions;
 delete from talk.posts;
 delete from materials.entries;
 delete from accounts.profiles;

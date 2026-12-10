@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchStages, type CommunityStage } from '../communities';
+import { fetchMapBuildings, type MapBuilding } from '../construction';
 
 export interface MapHouse {
   id: string;
@@ -114,6 +115,8 @@ interface MapState {
   yards: Record<string, Yard>;
   /** Communities with residents: stage, counts, union village (communities_stages). */
   stages: CommunityStage[];
+  /** Community buildings, built and under construction (construction_map). */
+  buildings: MapBuilding[];
   latest: LatestPost | null;
   newCount: number;
   residents: number;
@@ -133,6 +136,7 @@ export const useMapData = create<MapState>((set, get) => ({
   signposts: [],
   yards: {},
   stages: [],
+  buildings: [],
   latest: null,
   newCount: 0,
   residents: 0,
@@ -142,7 +146,7 @@ export const useMapData = create<MapState>((set, get) => ({
   setSpots: (spots) => set({ spots }),
   load: async (client) => {
     try {
-      const [houses, signposts, board, newCount, residents, yards, stages] = await Promise.all([
+      const [houses, signposts, board, newCount, residents, yards, stages, buildings] = await Promise.all([
         client.rpc('houses_settlement'),
         client.rpc('questions_signposts'),
         client.rpc('talk_board', { community: null, category: null, before: null, page_size: 1 }),
@@ -150,6 +154,7 @@ export const useMapData = create<MapState>((set, get) => ({
         client.rpc('accounts_resident_count'),
         client.rpc('social_yards'),
         fetchStages(client),
+        fetchMapBuildings(client),
       ]);
       for (const r of [houses, signposts, board, newCount, residents, yards]) if (r.error) throw new Error(r.error.message);
       const first = Array.isArray(board.data) && board.data.length > 0 ? (board.data[0] as Obj) : null;
@@ -158,6 +163,7 @@ export const useMapData = create<MapState>((set, get) => ({
         signposts: parseSignposts(signposts.data),
         yards: parseYards(yards.data),
         stages,
+        buildings,
         latest: first && typeof first.id === 'string' && typeof first.body === 'string' ? { id: first.id, body: first.body } : null,
         newCount: typeof newCount.data === 'number' ? newCount.data : 0,
         residents: typeof residents.data === 'number' ? residents.data : 0,

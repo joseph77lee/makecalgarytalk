@@ -6,6 +6,8 @@ import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { loadMapView, useMapData } from '../modules/map';
 import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard } from '../modules/questions';
+import { BuildSection } from '../modules/construction';
+import { PollsStrip } from '../modules/polls';
 import { HouseSocial, MySocialCard, ReturnSummary, useFavourites } from '../modules/social';
 import { useMyMaterials } from '../modules/materials';
 import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type HallPlace, type Place, type Viewer } from '../modules/talk';
@@ -237,6 +239,14 @@ function myHallName(stages: CommunityStage[], code: string | null): string | nul
   return s.stage === 'alley' ? `the ${s.name} hall` : `the ${s.name} village hall`;
 }
 
+/** Who builds at a hall: an independent or union village builds its own; a small hall builds with the fort. */
+function hallPolity(stages: CommunityStage[], codes: string[]): string | null {
+  const s = stages.find((x) => x.code === codes[0]);
+  if (!s) return null;
+  if (s.unionId) return `u:${s.unionId}`;
+  return s.stage === 'flag' || s.stage === 'alley' ? null : `c:${s.code}`;
+}
+
 /** A hall's subtitle: whose posts, and how far to the next stage. */
 function hallSubtitle(stages: CommunityStage[], codes: string[]): string {
   const lines = codes.map((c) => stages.find((s) => s.code === c)).filter((s): s is CommunityStage => !!s);
@@ -294,6 +304,12 @@ function Sheets({
           highlightId={'highlightId' in open ? open.highlightId : undefined}
           openPostId={'postId' in open ? open.postId : undefined}
           favouriteKeys={favouriteKeys}
+          header={
+            <>
+              <BuildSection client={client} polity="settlement" canVote={viewer === 'ready'} />
+              <PollsStrip client={client} canVote={viewer === 'ready'} />
+            </>
+          }
           onWrite={() => onWriting(true)}
           onClose={() => onOpen(null)}
         />
@@ -306,6 +322,7 @@ function Sheets({
           members={open.codes.length > 1 ? open.codes.map((c) => ({ code: c, name: stages.find((s) => s.code === c)?.name ?? c })) : undefined}
           title={open.codes.length > 1 ? `${open.name} village hall` : `${open.name} hall`}
           subtitle={hallSubtitle(stages, open.codes)}
+          header={hallPolity(stages, open.codes) && <BuildSection client={client} polity={hallPolity(stages, open.codes)!} canVote={viewer === 'ready'} />}
           myCommunity={myCommunity}
           favouriteKeys={favouriteKeys}
           onWrite={() => onWriting(true)}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet } from '../common';
 import { EMPTY_BOARD, useBoards } from './boardStore';
@@ -26,6 +26,8 @@ interface Props {
   openPostId?: string | null;
   /** A union village hall: its member communities, one board each (chips switch between them). */
   members?: MyCommunity[];
+  /** Shown above the posts (the building vote and construction, quick polls). */
+  header?: ReactNode;
   /** Public keys of my favourite neighbours: their latest posts show in a strip. */
   favouriteKeys?: string[];
   onWrite: () => void;
@@ -38,7 +40,7 @@ const chip = (on: boolean) =>
   }`;
 
 /** A building's board: a window onto the stream (requirement.md v2.1 §7.3). */
-export function BoardSheet({ client, viewer, community, title, subtitle, myCommunity, highlightId, openPostId, members, favouriteKeys, onWrite, onClose }: Props) {
+export function BoardSheet({ client, viewer, community, title, subtitle, myCommunity, highlightId, openPostId, members, header, favouriteKeys, onWrite, onClose }: Props) {
   // On Fort Calgary the scope chip can narrow to my community; a hall is always one community.
   const [onlyMine, setOnlyMine] = useState(false);
   const [category, setCategory] = useState<Category | null>(null);
@@ -93,6 +95,8 @@ export function BoardSheet({ client, viewer, community, title, subtitle, myCommu
             Write here
           </button>
         </div>
+
+        {header}
 
         {community === null && myCommunity && (
           <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Whose posts">

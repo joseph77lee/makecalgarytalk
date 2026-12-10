@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { DayPhase } from '../common';
+import { BuildingModel, ScaffoldModel } from './buildings';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
 import { flagColour, houseSize, tapOnly } from './modelKit';
 import {
@@ -19,6 +20,7 @@ import {
   YardItemModel,
 } from './models';
 import { useMapData, type MapHouse, type Signpost, type Yard } from './mapStore';
+import type { MapBuilding } from '../construction';
 import { useFavourites } from '../social';
 import {
   bankDistance,
@@ -34,6 +36,8 @@ import {
   MARKET_LOT,
   NOTICE_BOARD,
   OUTER_FROM,
+  SETTLEMENT_LOTS,
+  villageLots,
   PAN_LIMIT,
   RIVERS,
   terrainHeight,
@@ -353,6 +357,52 @@ function Halls({ halls, villages, glow, snow, onOpen }: { halls: SmallHall[]; vi
   );
 }
 
+interface PlacedBuilding {
+  building: MapBuilding;
+  x: number;
+  z: number;
+  /** Faces the fort (settlement) or the village square. */
+  rotation: number;
+  /** Opens this polity's board. */
+  open: () => void;
+}
+
+/** Where each community building stands: settlement lots around the fort, village lots around its square. */
+function placeBuildings(buildings: MapBuilding[], villages: Village[], onOpenFort: () => void, onOpenHall: (codes: string[], name: string) => void): PlacedBuilding[] {
+  const out: PlacedBuilding[] = [];
+  for (const b of buildings) {
+    if (b.polity === 'settlement') {
+      const lot = SETTLEMENT_LOTS[b.lot];
+      if (lot) out.push({ building: b, x: lot[0], z: lot[1], rotation: Math.atan2(-lot[0], -lot[1]), open: onOpenFort });
+      continue;
+    }
+    const id = b.polity.slice(2);
+    const v = villages.find((x) => x.id === id);
+    const lot = v && villageLots(v)[b.lot];
+    if (v && lot) out.push({ building: b, x: lot[0], z: lot[1], rotation: Math.atan2(v.x - lot[0], v.z - lot[1]), open: () => onOpenHall(v.codes, v.name) });
+  }
+  return out;
+}
+
+function Buildings({ placed, glow, snow }: { placed: PlacedBuilding[]; glow: number; snow: number }) {
+  return (
+    <group>
+      {placed.map((p) => (
+        <group key={p.building.id} position={[p.x, terrainHeight(p.x, p.z) - 0.05, p.z]} rotation={[0, p.rotation, 0]} onClick={tapOnly(p.open)}>
+          {p.building.done ? (
+            <BuildingModel buildingKey={p.building.key} glow={glow} snow={snow} />
+          ) : (
+            <ScaffoldModel progress={p.building.earned / Math.max(1, p.building.goal)} />
+          )}
+          <mesh position={[0, 1.4, 0]} visible={false}>
+            <boxGeometry args={[4, 2.8, 3.4]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 /** How far the camera may pan and zoom out: the settlement, or every village once there are some (city zoom). */
 interface Extent {
   pan: number;
@@ -488,6 +538,7 @@ function CameraRig({ pan }: { pan: number }) {
 export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall }: MapViewProps) {
   const houses = useMapData((s) => s.houses);
   const stages = useMapData((s) => s.stages);
+  const buildings = useMapData((s) => s.buildings);
   const signposts = useMapData((s) => s.signposts);
   const yards = useMapData((s) => s.yards);
   const favouriteKeys = useFavourites((s) => s.keys);
@@ -508,6 +559,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
   const placed = layout.houses;
   const villageCodes = useMemo(() => new Set(layout.villages.flatMap((v) => v.codes)), [layout.villages]);
   const extent = useMemo(() => extentFor(layout.villages), [layout.villages]);
+  const placedBuildings = useMemo(() => placeBuildings(buildings, layout.villages, onOpenFort, onOpenHall), [buildings, layout.villages, onOpenFort, onOpenHall]);
   const setSpots = useMapData((s) => s.setSpots);
   useEffect(() => {
     const mine = houses.find((h) => h.mine);
@@ -579,6 +631,19 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
         ),
       });
     }
+    for (const p of placedBuildings) {
+      if (p.building.done) continue;
+      out.push({
+        id: `build-${p.building.id}`,
+        at: [p.x, terrainHeight(p.x, p.z) + 3.4, p.z],
+        maxDistance: DETAIL_DISTANCE,
+        content: (
+          <span className={`${pill} font-normal`}>
+            Building: {p.building.name} · {Math.min(100, Math.round((p.building.earned / Math.max(1, p.building.goal)) * 100))}%
+          </span>
+        ),
+      });
+    }
     for (const v of layout.villages) {
       out.push({
         id: `village-${v.id}`,
@@ -593,7 +658,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
       });
     }
     return out;
-  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout]);
+  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings]);
 
   useEffect(() => {
     document.body.style.background = `linear-gradient(${l.sky[0]}, ${l.sky[1]})`;
@@ -648,6 +713,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
           <MarketLotModel half={MARKET_HALF} />
         </group>
         <Houses houses={houses} placed={placed} yards={yards} favourites={favourites} villageCodes={villageCodes} glow={l.glow} snow={snow} onOpen={onOpenHouse} />
+        <Buildings placed={placedBuildings} glow={l.glow} snow={snow} />
         <Halls halls={layout.halls} villages={layout.villages} glow={l.glow} snow={snow} onOpen={onOpenHall} />
         <group>
           {spots.map((s) => (

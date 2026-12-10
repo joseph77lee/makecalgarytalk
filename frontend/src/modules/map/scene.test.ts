@@ -9,6 +9,9 @@ import {
   FORT_CLEAR,
   layoutMap,
   layoutSettlement,
+  LOT_HALF,
+  SETTLEMENT_LOTS,
+  villageLots,
   RIVERS,
   unionName,
   VILLAGE_SQUARE,
@@ -184,6 +187,25 @@ describe('layoutMap', () => {
   it('gives no small hall to flag communities or union members', () => {
     const { halls } = layoutMap(houses(3), [stage('MAH', 'Mahogany', 'flag'), stage('AUB', 'Auburn Bay', 'alley', 'u1'), stage('CRA', 'Cranston', 'alley', 'u1')]);
     expect(halls).toEqual([]);
+  });
+});
+
+describe('building lots', () => {
+  it('reserves at least 8 dry lots around the fort, clear of each other and the fort', () => {
+    expect(SETTLEMENT_LOTS.length).toBeGreaterThanOrEqual(8);
+    for (const [x, z] of SETTLEMENT_LOTS) {
+      expect(bankDistance(x, z)).toBeGreaterThan(LOT_HALF + 2);
+      expect(Math.max(Math.abs(x), Math.abs(z))).toBeGreaterThan(FORT_CLEAR);
+    }
+  });
+  it('never lets a house sit on a lot', () => {
+    const placed = layoutSettlement([...houses(40), ...houses(40, 'BNF').map((h) => ({ ...h, id: `b${h.id}` })), ...houses(30, 'TUX').map((h) => ({ ...h, id: `t${h.id}` }))]);
+    for (const p of placed) for (const [x, z] of SETTLEMENT_LOTS) expect(Math.abs(p.x - x) < LOT_HALF + 1 && Math.abs(p.z - z) < LOT_HALF + 1).toBe(false);
+  });
+  it('keeps village houses outside the village lots', () => {
+    const { houses: placed, villages } = layoutMap(houses(20), [stage('MAH', 'Mahogany', 'village')]);
+    const lots = villageLots(villages[0]);
+    for (const p of placed) for (const [x, z] of lots) expect(Math.hypot(p.x - x, p.z - z)).toBeGreaterThan(LOT_HALF + 1);
   });
 });
 
