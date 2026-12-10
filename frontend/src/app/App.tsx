@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
-import { loadMapView, useMapData } from '../modules/map';
+import { loadLookbook, loadMapView, useMapData } from '../modules/map';
 import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard } from '../modules/questions';
 import { BuildSection } from '../modules/construction';
@@ -16,6 +16,7 @@ import { BottomNav, type Tab } from './BottomNav';
 // Dev-only panel: the import is inside a DEV check so production builds leave it out.
 const MapView = lazy(loadMapView);
 
+const Lookbook = import.meta.env.DEV ? lazy(loadLookbook) : null;
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel').then((m) => ({ default: m.DevPanel }))) : null;
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -460,6 +461,13 @@ export function App() {
           <p className="text-muted">Missing settings: {config.missing.join(', ')}. See frontend/.env.example.</p>
         </Card>
       </div>
+    );
+  }
+  if (Lookbook && new URLSearchParams(window.location.search).has('lookbook')) {
+    return (
+      <Suspense fallback={null}>
+        <Lookbook />
+      </Suspense>
     );
   }
   return <Shell client={getSupabaseClient(config.config)} />;
