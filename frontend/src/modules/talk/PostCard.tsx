@@ -1,0 +1,95 @@
+import { useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { errorMessage, showToast, useServerTime } from '../common';
+import { rewardText, useMyMaterials } from '../materials';
+import { useBoards } from './boardStore';
+import { CATEGORY_LABEL, dayLabel, setHelpful, type Post } from './talk';
+import { viewerBlockedText, type Viewer } from './viewer';
+
+interface Props {
+  client: SupabaseClient;
+  post: Post;
+  viewer: Viewer;
+  onOpen?: (id: string) => void;
+  /** Show the whole text (in the post sheet) instead of a few lines. */
+  full?: boolean;
+  /** Just posted: briefly outlined so the writer finds it. */
+  highlight?: boolean;
+}
+
+export function PostCard({ client, post, viewer, onOpen, full, highlight }: Props) {
+  const patch = useBoards((s) => s.patch);
+  const refreshMaterials = useMyMaterials((s) => s.refresh);
+  const today = useServerTime((s) => s.value?.calgaryDay);
+  const [busy, setBusy] = useState(false);
+
+  const toggleHelpful = async () => {
+    const blocked = viewerBlockedText(viewer);
+    if (blocked) return showToast(blocked);
+    setBusy(true);
+    const want = !post.iHelpful;
+    // Optimistic; the server's answer replaces it.
+    patch(post.id, { iHelpful: want, helpfulCount: post.helpfulCount + (want ? 1 : -1) });
+    try {
+      const r = await setHelpful(client, post.id, want);
+      patch(post.id, { iHelpful: r.iHelpful, helpfulCount: r.helpfulCount });
+      const reward = rewardText(r.earned);
+      if (reward) showToast(reward, 'reward');
+      if (r.earned !== 0) void refreshMaterials(client);
+    } catch (e) {
+      patch(post.id, { iHelpful: post.iHelpful, helpfulCount: post.helpfulCount });
+      showToast(errorMessage(e), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className={`panel px-3 py-2.5 ${highlight ? 'outline-2 outline-accent' : ''}`}>
+      <header className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px] text-muted">
+        <span className="rounded-full bg-chip px-2 py-0.5 font-semibold text-ink">{CATEGORY_LABEL[post.category]}</span>
+        {post.popular && <span className="rounded-full bg-gold px-2 py-0.5 font-semibold text-black">Popular</span>}
+        <span>
+          <b className="text-ink">{post.mine ? 'You' : (post.authorName ?? 'A neighbour')}</b>
+          {post.communityName && ` · ${post.communityName}`} · {dayLabel(post.day, post.daysAgo, today)}
+        </span>
+      </header>
+      {post.hidden && (
+        <p className="mb-1 rounded-lg bg-chip px-2 py-1 text-xs text-accent">Hidden after reports. The operator will review it.</p>
+      )}
+      {onOpen ? (
+        <button type="button" onClick={() => onOpen(post.id)} className="block w-full text-left">
+          <p className={`whitespace-pre-wrap break-words ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
+        </button>
+      ) : (
+        <p className={`whitespace-pre-wrap break-words ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
+      )}
+      <footer className="mt-2 flex items-center gap-2">
+        {!post.mine ? (
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={post.iHelpful}
+            onClick={toggleHelpful}
+            className={`min-h-9 rounded-full border px-3 text-[13.5px] font-semibold disabled:opacity-70 ${
+              post.iHelpful ? 'border-transparent bg-ink text-white dark:text-black' : 'border-line bg-chip'
+            }`}
+          >
+            Helpful · {post.helpfulCount}
+          </button>
+        ) : (
+          <span className="px-1 text-[13.5px] text-muted">Helpful · {post.helpfulCount}</span>
+        )}
+        {onOpen && (
+          <button
+            type="button"
+            onClick={() => onOpen(post.id)}
+            className="min-h-9 rounded-full border border-line bg-chip px-3 text-[13.5px] font-semibold"
+          >
+            Comments · {post.commentCount}
+          </button>
+        )}
+      </footer>
+    </article>
+  );
+}

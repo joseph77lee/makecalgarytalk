@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchMe, saveDisplayName, type Profile } from './api';
+import { fetchMe, saveCommunity, saveDisplayName, type Profile } from './api';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -12,6 +12,7 @@ interface AccountState {
   /** Subscribes to Supabase Auth once; returns the unsubscribe function. */
   start: (client: SupabaseClient) => () => void;
   setName: (client: SupabaseClient, name: string) => Promise<void>;
+  setCommunity: (client: SupabaseClient, code: string) => Promise<void>;
 }
 
 export const useAccount = create<AccountState>((set) => ({
@@ -46,6 +47,10 @@ export const useAccount = create<AccountState>((set) => ({
   },
   setName: async (client, name) => {
     const profile = await saveDisplayName(client, name);
+    set({ profile, error: null });
+  },
+  setCommunity: async (client, code) => {
+    const profile = await saveCommunity(client, code);
     set({ profile, error: null });
   },
 }));

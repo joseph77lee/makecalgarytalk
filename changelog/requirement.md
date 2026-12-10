@@ -12,6 +12,74 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-09 — v2.1
+**Changed:** Talk is read through the map. All posts form one stream and buildings are windows onto it: Fort Calgary (later the city hall) shows every post with category and scope chips; a small hall appears automatically at the alley stage and shows that community's posts (it becomes the village hall at independence); the market building appears when the marketplace opens; the notice board in the square holds operator notices only. Writing never asks for a place: the write sheet says who reads the post and offers three categories (General, Question, Event). Posts with 5+ Helpful are Popular and lead the Fort Calgary board (no promotion to a separate Square). No all-posts feed: the first screen is the map with new-post badges and speech bubbles on buildings, plus a places list for accessibility. Bottom navigation: Map, Write (+), Market (only once the market exists), Home (flies to my house). Group buildings (resident-proposed sub-boards: 10 supporters in 14 days, operator approval, dormant after 60 days, closed after 120) are added as an [Update]; v1.0 keeps an optional group on each post. The house-Lv3 / one-post-a-day limit for city-wide posts is removed. §2, §5.1, §5.3, §6, §7 (rewritten), §9, §10, §12.2, §13.1, §14, §17, §19.4, §19.7, §20.1, §21.2, §21.3, §23.
+
+**Why:** Operator review of the M1 screens (2026-12-09): four feed tabs split the talk from the start and left the map, buildings and NPCs with nothing to do; splitting posts by place (like subreddits) would leave early boards empty and make people post in the wrong place. One stream with buildings as windows keeps activity together and makes the map the way into the talk; sub-boards come only when residents ask for them.
+
+**Previous (verbatim):**
+
+- `| Document version | v2.0 |`
+- `2. **The feed comes first.** The first screen is a map banner on the top third with the feed below it (§7.1). The full map is one tap away.`
+- `| 1 | Fort Era | 1875–1882 | start | Log fort, tents, cabins | My house, fort notice board | [v1.0] |`
+- `| 3 | Sandstone City | 1894–1911 | 300 | Sandstone city hall, bank, school | Verified-resident crest visuals, weekly role elections | [Update] |`
+- `- Transition event: countdown in the Square, a cutscene`
+- `Reading the Square and the map needs no account; writing, reacting and owning a house need one.`
+- `2. **Browse without login:** map banner + feed; show "N residents of <community> are talking". [v1.0]`
+```
+## 7. Talk spaces and feeds
+
+### 7.1 First screen [v1.0]
+- **Top third: map banner** showing the settlement (or my village) with the era progress and today's Town Crier question merged into one compact card. Tapping the banner opens the full map.
+- **Below: the feed** (default tab by stage, §7.3).
+- Bottom navigation: Square (feed), Map, Write (+), Market, Home. The Market tab shows a **locked teaser** ("The market opens when the railway arrives — N residents to go") while the marketplace switch is off.
+
+### 7.2 Spaces
+
+| Space | Who sees | Content | Who can write | On the map | Tag |
+| --- | --- | --- | --- | --- | --- |
+| **Fort Commons** | Everyone | Posts from all communities that are not yet independent, tagged by community | Everyone after sign-up | Fort notice board | [v1.0] |
+| **Calgary Square** | Everyone | City-wide topics, promoted community posts, "Calgary Today", big events | House Lv3+ or verified, 1 post/day | Central square board | [v1.0] |
+| **Community board** | Anyone can read | Community news, questions, market, events | Everyone after sign-up | Alley sign or village hall board | [v1.0] |
+| **My house** | Visitors | Status line (~50 chars), guestbook, "my Talk" (auto-collected posts) | Owner (status), signed-in visitors (guestbook) | Mailbox and sign in front of the house | [v1.0] |
+
+- One write button: pick type (news / question / market / event), then destination (default: my community; it lands in Fort Commons while my community is not independent). [v1.0]
+- Community posts with many "Helpful" reactions are automatically promoted to Calgary Square as "News from <community>". [v1.0]
+- Reactions in v1.0: **Helpful**, comments, report. [v1.0]
+- Public post times are shown at **day level only** ("Today", "Yesterday", "Dec 3"), never as clock times (§18). [v1.0]
+- Feed tabs: Fort Commons or My community (by stage) / Calgary Square / Neighbouring communities. [v1.0]
+
+### 7.3 Default feed by stage [v1.0]
+
+| My community's stage | Default feed | Daily question |
+| --- | --- | --- |
+| Flag (< 5 active) | Fort Commons | One Calgary-wide question |
+| Alley (5 active) | Fort Commons; My community tab opens | Per-community question starts |
+| Independent village (25 active) | My village feed | Per-community question |
+```
+- `| 3 | Small house | **30** | House colour; can post in Calgary Square |`
+- `| Alley | 5 active | Community sign and alley in the settlement | Community tab, per-community daily question |`
+- `- Show "<community> independence: 7 to go" in the feed header and inside invite links.`
+- `- **One-line polls:** quick questions in the feed; no rewards.`
+- `together with the Railway Era cutscene, and is celebrated in the Square.`
+- `- While off: the Market tab shows a locked teaser; location verification is hidden.`
+- `- **Neighbour favourites** [v1.0]: favourite residents' posts and house news float to the top of the feed.`
+- `- **Square ticker** [v1.0]:`
+- `| Display ads | Ad network | Per impression | Last resort | Labelled "Ad"; max 1 per 15 feed items |`
+- `3. Map state, feeds' counters, vote tallies and rankings`
+- `- Market tab shows the locked teaser while the switch is off.`
+- `- "Calgary Today" posts by the Town Crier account (public sources with links; never copy Facebook group posts).`
+- `| 1 | Feeds (Fort Commons, Calgary Square, My community, Neighbouring), writing, Helpful, comments, reports; houses Lv1–8 with era styles; daily question with Resident picks, signposts and lanterns; fort map (Prologue + Fort Era) with the first-screen banner, server time/season |`
+- `Era 3+ models and features (role elections, events calendar, league, help board), local business buildings,`
+- `| Helpful | The main reaction on a post; drives Materials, promotion to Calgary Square and Resident picks |`
+```
+| Fort Commons | The default feed of all communities that are not yet independent |
+| Calgary Square | The city-wide board: promoted posts, Calgary Today, city-wide topics |
+| Community board | A community's own board (news, questions, market, events) |
+```
+- `| One-line poll | A quick feed poll with no reward |`
+
+
 ### 2026-12-09 — v2.0
 **Changed:** Full redesign. The site is now a Calgary community (feeds, daily question, guestbooks, safe neighbour marketplace) visualised as a shared low-poly city map that grows through historical eras (Prologue, Fort Era, Railway & Town, …). Voxel floating islands, energy, Vitality, streaks, avatar and the v1 build map are removed. New: Talk-only Materials economy, house levels 1–8, community stages (flag → alley → independent village) in a settlement around the fort, NPCs, real weather (ECCC), Hold the Wall, marketplace and verification behind an operator switch (default at 50 residents), Stripe support and supporter packs. Every feature is tagged [v1.0] (launch version) or [Update]; v1.0 is built in 4 stages and opened to the public once. Engineering, privacy and cost principles from v1 are kept (server validation, append-only, idempotent action IDs, Calgary midnight on the server, day-level public data) and extended (IP hash kept 30 days, 18+ for marketplace and payments, server-sent season and sunrise/sunset).
 

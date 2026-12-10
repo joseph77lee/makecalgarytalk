@@ -3,14 +3,32 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export interface Profile {
   userId: string;
   displayName: string | null;
+  communityCode: string | null;
+  communityName: string | null;
+  /** When the community can next be changed; null = it can be changed now. */
+  communityChangeFrom: Date | null;
+}
+
+function optionalText(value: unknown, field: string): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') throw new Error(`profile: bad ${field}`);
+  return value;
 }
 
 export function parseProfile(raw: unknown): Profile {
   if (typeof raw !== 'object' || raw === null) throw new Error('profile: not an object');
   const r = raw as Record<string, unknown>;
   if (typeof r.user_id !== 'string') throw new Error('profile: bad user_id');
-  if (r.display_name !== null && typeof r.display_name !== 'string') throw new Error('profile: bad display_name');
-  return { userId: r.user_id, displayName: r.display_name };
+  const changeFrom = optionalText(r.community_change_from, 'community_change_from');
+  const changeDate = changeFrom === null ? null : new Date(changeFrom);
+  if (changeDate && Number.isNaN(changeDate.getTime())) throw new Error('profile: bad community_change_from');
+  return {
+    userId: r.user_id,
+    displayName: optionalText(r.display_name, 'display_name'),
+    communityCode: optionalText(r.community_code, 'community_code'),
+    communityName: optionalText(r.community_name, 'community_name'),
+    communityChangeFrom: changeDate,
+  };
 }
 
 export async function fetchMe(client: SupabaseClient): Promise<Profile> {
@@ -21,6 +39,12 @@ export async function fetchMe(client: SupabaseClient): Promise<Profile> {
 
 export async function saveDisplayName(client: SupabaseClient, name: string): Promise<Profile> {
   const { data, error } = await client.rpc('accounts_set_display_name', { name });
+  if (error) throw new Error(error.message);
+  return parseProfile(data);
+}
+
+export async function saveCommunity(client: SupabaseClient, code: string): Promise<Profile> {
+  const { data, error } = await client.rpc('accounts_set_community', { code });
   if (error) throw new Error(error.message);
   return parseProfile(data);
 }

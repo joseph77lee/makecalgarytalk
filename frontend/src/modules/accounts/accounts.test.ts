@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseProfile } from './api';
 import { checkDisplayName, looksLikeEmail } from './displayName';
-import { devUserFromSearch } from './devSession';
+import { devUserFromSearch, resolveDevChoice } from './devSession';
 
 describe('checkDisplayName (mirrors accounts.clean_display_name)', () => {
   it.each([
@@ -25,11 +25,23 @@ describe('looksLikeEmail', () => {
 });
 
 describe('parseProfile', () => {
-  it('parses a profile with and without a name', () => {
-    expect(parseProfile({ user_id: 'u1', display_name: null })).toEqual({ userId: 'u1', displayName: null });
-    expect(parseProfile({ user_id: 'u1', display_name: 'Mina' })).toEqual({ userId: 'u1', displayName: 'Mina' });
+  const base = { user_id: 'u1', display_name: null, community_code: null, community_name: null, community_change_from: null };
+  it('parses a new profile', () => {
+    expect(parseProfile(base)).toEqual({ userId: 'u1', displayName: null, communityCode: null, communityName: null, communityChangeFrom: null });
   });
-  it.each([null, {}, { user_id: 1, display_name: null }, { user_id: 'u1', display_name: 3 }])('rejects %j', (raw) => {
+  it('parses a profile with a community and a 90-day wait', () => {
+    const p = parseProfile({ ...base, display_name: 'Mina', community_code: 'MAH', community_name: 'Mahogany', community_change_from: '2027-03-09T18:00:00+00:00' });
+    expect(p.communityName).toBe('Mahogany');
+    expect(p.communityChangeFrom?.toISOString()).toBe('2027-03-09T18:00:00.000Z');
+  });
+  it.each([
+    null,
+    {},
+    { ...base, user_id: 1 },
+    { ...base, display_name: 3 },
+    { ...base, community_code: 5 },
+    { ...base, community_change_from: 'someday' },
+  ])('rejects %j', (raw) => {
     expect(() => parseProfile(raw)).toThrow(/profile/);
   });
 });
@@ -38,7 +50,21 @@ describe('devUserFromSearch', () => {
   it.each([
     ['?devuser=1', '1'],
     ['?devuser=2', '2'],
+    ['?devuser=visitor', 'visitor'],
     ['?devuser=3', null],
     ['', null],
   ])('%s → %s', (search, user) => expect(devUserFromSearch(search)).toBe(user));
+});
+
+describe('resolveDevChoice', () => {
+  it.each([
+    [null, null, '1'],
+    [null, '2', '2'],
+    [null, 'visitor', 'visitor'],
+    [null, 'junk', '1'],
+    ['2', 'visitor', '2'],
+    ['visitor', '1', 'visitor'],
+  ] as const)('url %s, remembered %s → %s', (url, remembered, choice) => {
+    expect(resolveDevChoice(url, remembered)).toBe(choice);
+  });
 });

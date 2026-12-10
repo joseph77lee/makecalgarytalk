@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { BottomSheet, msUntil, useNow } from '../common';
+import { CommunityPicker } from '../communities';
 import { sendEmailLink, signInWithGoogle, signOut } from './api';
 import { checkDisplayName, looksLikeEmail, NAME_MAX } from './displayName';
 import { useAccount } from './store';
@@ -146,6 +148,79 @@ function NameForm({ client }: { client: SupabaseClient }) {
   );
 }
 
+function CommunityStep({ client }: { client: SupabaseClient }) {
+  const setCommunity = useAccount((s) => s.setCommunity);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pick = async (code: string) => {
+    setBusy(true);
+    try {
+      await setCommunity(client, code);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <h2 className="text-[17px] font-bold">Which community do you live in?</h2>
+      <p className="text-muted">Your tent goes up in its corner of the settlement. You can change it once every 90 days.</p>
+      {error && (
+        <p className="text-sm text-accent" role="alert">
+          {error}
+        </p>
+      )}
+      <CommunityPicker client={client} busy={busy} onPick={pick} />
+    </div>
+  );
+}
+
+function ChangeCommunity({ client, current, changeFrom }: { client: SupabaseClient; current: string; changeFrom: Date | null }) {
+  const setCommunity = useAccount((s) => s.setCommunity);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const now = useNow();
+  if (changeFrom) {
+    const days = Math.ceil(msUntil(changeFrom, now) / 86_400_000);
+    return <p className="text-xs text-muted">You can change your community again in {days} day{days === 1 ? '' : 's'}.</p>;
+  }
+  const pick = async (code: string) => {
+    if (code === current) {
+      setOpen(false);
+      return;
+    }
+    setBusy(true);
+    try {
+      await setCommunity(client, code);
+      setOpen(false);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button type="button" className="text-sm font-semibold text-accent underline-offset-2 hover:underline" onClick={() => setOpen(true)}>
+        Change community
+      </button>
+      {open && (
+        <BottomSheet title="Change community" onClose={() => setOpen(false)}>
+          <p className="mb-2 text-sm text-muted">After a change you can change again in 90 days. Your house level stays.</p>
+          {error && (
+            <p className="mb-2 text-sm text-accent" role="alert">
+              {error}
+            </p>
+          )}
+          <CommunityPicker client={client} current={current} busy={busy} onPick={pick} />
+        </BottomSheet>
+      )}
+    </>
+  );
+}
+
 /** Sign in, choose a name, or see who is signed in. */
 export function AccountPanel({ client, reason }: Props) {
   const { status, email, profile, error } = useAccount();
@@ -162,10 +237,18 @@ export function AccountPanel({ client, reason }: Props) {
   }
   if (!profile) return <p className="text-muted">Loading your account…</p>;
   if (!profile.displayName) return <NameForm client={client} />;
+  if (!profile.communityCode) return <CommunityStep client={client} />;
 
   return (
     <div className="space-y-3">
       <h2 className="text-[17px] font-bold">Hi, {profile.displayName}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p>
+          <span className="text-muted">Community </span>
+          <b>{profile.communityName}</b>
+        </p>
+        <ChangeCommunity client={client} current={profile.communityCode} changeFrom={profile.communityChangeFrom} />
+      </div>
       {email && <p className="text-sm text-muted">Signed in as {email}</p>}
       {signOutError && (
         <p className="text-sm text-accent" role="alert">
