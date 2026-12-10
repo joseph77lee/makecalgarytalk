@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.1 |
+| Document version | v2.2 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-09 |
+| Last updated | 2026-12-10 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
 
 **How this document changes:** follow `CLAUDE.md` (changelog entry at the top of `changelog/requirement.md` first, with the previous text, then edit the body and bump the version). The full v1 text (v1.65) is kept verbatim in `changelog/requirement-v1.65.md` and at git tag `v1-final`.
@@ -53,7 +53,7 @@ Every Material earned counts for all three layers at once.
 - **Tone mapping and exposure are set once for the whole scene** so Polyfork models and code-built shapes look like one set (Polyfork models come out about a third darker under ACES tone mapping at exposure 1). Check side by side before adding a new model source.
 
 ### 4.2 Camera and zoom [v1.0]
-- Fixed oblique aerial perspective, no rotation, drag to pan, pinch/scroll to zoom, clamped pan bounds.
+- Oblique aerial perspective with **free rotation** around the view centre (tilt stays fixed); a **compass** shows north, east, south and west and turns the view back to north when tapped. Drag to pan, pinch/scroll to zoom, clamped pan bounds.
 - The default zoom is close enough that people (about 1.6 m) can be tapped on a phone.
 - Three zoom levels (LOD):
 

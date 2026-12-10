@@ -73,7 +73,7 @@ These rules apply to every task in this repository. Read this file and `requirem
 
 ### Rendering (react-three-fiber low-poly map)
 - Stack: React + react-three-fiber + drei. Use drei helpers before writing custom code (`Instances`, `Html`, controls).
-- Visual reference: `docs/references/fort-era.html` (low-poly, flat-shaded, vertex colours, season and snow dials, fixed oblique perspective camera without rotation). If unsure about a visual choice, ask.
+- Visual reference: `docs/references/fort-era.html` (low-poly, flat-shaded, vertex colours, season and snow dials, oblique perspective camera; since requirement v2.2 it rotates freely with a compass, tilt fixed). If unsure about a visual choice, ask.
 - Keep rendering separate from game logic. Game objects are drawn through **asset keys**; an asset key maps to a Polyfork model, a custom landmark model, or a code-built model. Never hardcode models or meshes inside game logic.
 - **Polyfork:** free plan only. Never commit Polyfork `.mjs` sources or original mesh files (the Polyfork folder is git-ignored; only the fetch script is committed). Self-host compressed models by default. Set tone mapping and exposure once for the whole scene so Polyfork models and code-built shapes match (Polyfork models look about a third darker under ACES at exposure 1).
 - **Per-frame updates (NPCs, animation, effects) go in `useFrame` with refs, never React state.** Avoid re-rendering the scene every frame.

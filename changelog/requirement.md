@@ -12,6 +12,17 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-10 — v2.2
+**Changed:** §4.2 camera: free rotation around the view centre (tilt stays fixed) with a compass that shows north, east, south and west and turns the view back to north when tapped.
+
+**Why:** Operator review of stage 2 (2026-12-10): residents want to see the map from every side; a compass keeps the directions clear (communities sit at their real direction from the fort).
+
+**Previous (verbatim):**
+- `| Document version | v2.1 |`
+- `| Last updated | 2026-12-09 |`
+- `- Fixed oblique aerial perspective, no rotation, drag to pan, pinch/scroll to zoom, clamped pan bounds.`
+
+
 ### 2026-12-09 — v2.1
 **Changed:** Talk is read through the map. All posts form one stream and buildings are windows onto it: Fort Calgary (later the city hall) shows every post with category and scope chips; a small hall appears automatically at the alley stage and shows that community's posts (it becomes the village hall at independence); the market building appears when the marketplace opens; the notice board in the square holds operator notices only. Writing never asks for a place: the write sheet says who reads the post and offers three categories (General, Question, Event). Posts with 5+ Helpful are Popular and lead the Fort Calgary board (no promotion to a separate Square). No all-posts feed: the first screen is the map with new-post badges and speech bubbles on buildings, plus a places list for accessibility. Bottom navigation: Map, Write (+), Market (only once the market exists), Home (flies to my house). Group buildings (resident-proposed sub-boards: 10 supporters in 14 days, operator approval, dormant after 60 days, closed after 120) are added as an [Update]; v1.0 keeps an optional group on each post. The house-Lv3 / one-post-a-day limit for city-wide posts is removed. §2, §5.1, §5.3, §6, §7 (rewritten), §9, §10, §12.2, §13.1, §14, §17, §19.4, §19.7, §20.1, §21.2, §21.3, §23.
 

@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.5 |
+| Plan version | v3.6 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-09 |
-| Based on | `requirement.md` v2.1 |
-| Current module | Stage 2 playtest (M2–M7 🟨 waiting for the operator's check; next M8) |
+| Last updated | 2026-12-10 |
+| Based on | `requirement.md` v2.2 |
+| Current module | M7A Look Pass (🟦; M2–M7 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -56,7 +56,8 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 2 | M5 | Relationships | BE + FE | M4 | 🟨 |
 | 2 | M6 | Community Stages | BE + FE (R3F) | M4 | 🟨 |
 | 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | 🟨 |
-| — | | **Stage 2 playtest** | | M5–M7 | |
+| 2 | M7A | Look Pass | FE (R3F) + data | M7 | 🟦 |
+| — | | **Stage 2 playtest** | | M5–M7A | |
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ⬜ |
 | 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
 | — | | **Stage 3 playtest** | | M8–M9 | |
@@ -68,7 +69,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
-Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).
+Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).
 
 ---
 
@@ -294,6 +295,18 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 **Stage 2 playtest:** two or more accounts in two communities: guestbooks, gifts, alley, a vote, construction finishing, an independence move (seeded).
 
+### M7A — Look Pass 🟦
+**Goal:** the map looks the way the operator wants before more models are built on it (stage 2 feedback, 2026-12-10).
+
+**Scope**
+- [ ] City view rivers continuous (no gaps between river pieces) — M6 bug
+- [ ] Free camera rotation around the view centre (tilt fixed) and a compass (N/E/S/W; tap turns back to north) (requirement v2.2 §4.2); labels, pan bounds and shadows work at every angle
+- [ ] House and cabin look: two or three styles side by side (improved code-built, Polyfork free models, a mix) → operator picks → applied to Lv1–Lv8 through asset keys
+- [ ] More trees around the fort and across the city ground (instanced, off water, houses, lots and villages)
+
+**Out of scope:** clouds (M8), animals and boats (M9).
+**Done when:** the operator has picked the house look and checked rotation, compass, rivers and trees on a phone.
+
 ### M8 — Weather & Time ⬜
 **Goal:** the map follows real Calgary weather, seasons and time of day.
 
@@ -303,6 +316,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [ ] Client: season palette and snow dial, day/sunset/night from server sunrise/sunset instants, lit windows and lamps
 - [ ] Rain, snow and water waves as GPU shaders; lightning flash; chinook arch; frozen river
 - [ ] Winter deciduous trees as trunk and branches
+- [ ] Drifting low-poly clouds and their shadows, following the weather state (more and darker on cloudy and rainy days)
 - [ ] Hold the Wall on severe-weather days (badge/decoration only)
 - [ ] Square ticker (weather, visitors today count, residents to next era); ECCC attribution
 - [ ] First-snow crier question hook (M3)
@@ -319,6 +333,8 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [ ] All Fort Era jobs with work spots and animations; era/season clothing
 - [ ] Daily schedule by Calgary time of day (server instants); social idles
 - [ ] Weather reactions (rain, snow, chinook, storm)
+- [ ] Animals wander and run across the land around the fort and villages (deer, horses, bison at the edges, dogs, birds), within the animated caps
+- [ ] River traffic by era: ferry, canoes and rafts on the Bow and Elbow in the Fort Era (log drives arrive with the Railway Era in M10)
 - [ ] Tap reactions with emote bubbles and rotating reviewed lines; tap reactions for houses, trees, horses, dogs, flags, water
 - [ ] NPC journal and "Met everyone in the fort" badge
 - [ ] Density follows each community's active residents

@@ -12,6 +12,21 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-10 — v3.6
+**Changed:** Based on requirement v2.2 (free camera rotation with a compass). New module **M7A Look Pass** before M8 (stage 2 playtest feedback): continuous city rivers (M6 bug), free rotation and compass, a better house and cabin look chosen from side-by-side options, more trees (fort area and city ground). M8 gains clouds; M9 gains wandering and running animals and river traffic by era (ferries, canoes and rafts in the Fort Era; log drives arrive with the Railway Era in M10). M2–M7 handoffs were written while building on stacked branches (no plan version bump at the time).
+
+**Why:** Operator review of stage 2 on 2026-12-10: wants to see the map from every side, dislikes the cabin and house look, wants more trees, animals, clouds and boats on the rivers, and saw the city rivers broken. Look direction is fixed now so later modules build in the chosen style.
+
+**Previous (verbatim):**
+- `| Plan version | v3.5 |`
+- `| Last updated | 2026-12-09 |`
+- `| Based on | `requirement.md` v2.1 |`
+- `| Current module | Stage 2 playtest (M2–M7 🟨 waiting for the operator's check; next M8) |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).`
+- `- [ ] Winter deciduous trees as trunk and branches` (M8; the clouds line is added after it)
+- `- [ ] Weather reactions (rain, snow, chinook, storm)` (M9; animal and river traffic lines are added after it)
+
+
 ### 2026-12-10 — v3.5
 **Changed:** M1 Talk & Materials 🟨 → ✅ (operator played it); current module M2; M1 handoff notes the dev sign-in skip.
 
