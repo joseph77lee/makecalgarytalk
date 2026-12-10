@@ -42,18 +42,18 @@ export function Compass() {
       onClick={() => {
         compassLink.turnNorth = true;
       }}
-      className="pointer-events-auto fixed right-3 top-[max(196px,calc(env(safe-area-inset-top)+184px))] z-10 grid size-14 place-items-center rounded-full border border-line bg-panel/90 shadow-md"
+      className="pointer-events-auto fixed right-3 top-[max(196px,calc(env(safe-area-inset-top)+184px))] z-10 grid size-16 place-items-center rounded-full border-2 border-ink/25 bg-panel shadow-lg"
     >
       <div
         ref={(el) => {
           compassLink.needle = el;
         }}
-        className="relative size-12"
+        className="relative size-14"
       >
-        <span className="absolute left-1/2 top-0 -translate-x-1/2 text-[11px] font-extrabold leading-none text-accent">N</span>
-        <span className="absolute right-0.5 top-1/2 -translate-y-1/2 text-[9px] font-bold leading-none text-muted">E</span>
-        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[9px] font-bold leading-none text-muted">S</span>
-        <span className="absolute left-0.5 top-1/2 -translate-y-1/2 text-[9px] font-bold leading-none text-muted">W</span>
+        <span className="absolute left-1/2 top-0 -translate-x-1/2 text-[13px] font-extrabold leading-none text-accent">N</span>
+        <span className="absolute right-0.5 top-1/2 -translate-y-1/2 text-[11px] font-bold leading-none text-ink">E</span>
+        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[11px] font-bold leading-none text-ink">S</span>
+        <span className="absolute left-0.5 top-1/2 -translate-y-1/2 text-[11px] font-bold leading-none text-ink">W</span>
         <svg viewBox="0 0 24 24" className="absolute inset-3" aria-hidden="true">
           <path d="M12 2 L15 12 L12 11 L9 12 Z" fill="var(--color-accent, #b5322a)" />
           <path d="M12 22 L15 12 L12 13 L9 12 Z" fill="currentColor" opacity="0.45" />
