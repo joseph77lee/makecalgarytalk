@@ -4,7 +4,7 @@
  * network is a few draw calls (requirement.md v2.3 §4.5).
  */
 import type { DrawnRoad } from './layout';
-import { roadStyle } from './roadAssets';
+import { roadStyle, seasonColour } from './roadAssets';
 import { bankDistance, bankDistanceExact, groundHeight, RIVERS, waterLevel, type MapSeason, type Vec2 } from './scene';
 import { smoothLine } from './network';
 
@@ -157,7 +157,7 @@ export function addRoad(mesh: StripMesh, points: Vec2[], half: number, surface: 
 }
 
 /** One mesh per asset key for the roads of a season (smoothed, uneven width and colour, rounded ends, fords). */
-export function roadMeshes(roads: DrawnRoad[], season: MapSeason): Map<string, StripMesh> {
+export function roadMeshes(roads: DrawnRoad[], season: MapSeason, snow = season === 'winter' ? 1 : 0): Map<string, StripMesh> {
   const out = new Map<string, StripMesh>();
   for (const road of roads) {
     const style = roadStyle(road.key);
@@ -168,7 +168,7 @@ export function roadMeshes(roads: DrawnRoad[], season: MapSeason): Map<string, S
     // Coarse link roads get more smoothing; house paths stay straight.
     const smooth = road.key === 'road.fort.path' ? road.points : smoothLine(road.points, 0.75, road.width >= 1.3 ? 2.6 : 1);
     // Across a river the road dips under the water (a ford); stepping stones mark it.
-    addRoad(mesh, smooth, h, roadSurface(style.lift), style.colour[season], ford.colour[season], 0.8, road.key === 'road.fort.path' ? 0.05 : 0.12);
+    addRoad(mesh, smooth, h, roadSurface(style.lift), seasonColour(style.colour, season, snow), seasonColour(ford.colour, season, snow), 0.8, road.key === 'road.fort.path' ? 0.05 : 0.12);
   }
   return out;
 }

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { DrawnRoad, VillagePlan } from './layout';
 import { PALETTE } from './modelKit';
-import { roadStyle, STONE_LAYER } from './roadAssets';
+import { roadStyle, seasonColour, STONE_LAYER } from './roadAssets';
 import { addStrip, crossings, emptyMesh, fordStones, roadMeshes, type Crossing, type StripMesh, type WetTest } from './roadMesh';
 import { PLAZA } from './cityData';
 import { PLAZA_RADIUS } from './layout';
@@ -38,8 +38,8 @@ function GroundMesh({ mesh, layer = 1 }: { mesh: StripMesh; layer?: number }) {
 }
 
 /** Trails, streets and lanes: one mesh per road asset key. */
-export function RoadNetwork({ roads, season }: { roads: DrawnRoad[]; season: MapSeason }) {
-  const meshes = useMemo(() => [...roadMeshes(roads, season).entries()], [roads, season]);
+export function RoadNetwork({ roads, season, snow }: { roads: DrawnRoad[]; season: MapSeason; snow: number }) {
+  const meshes = useMemo(() => [...roadMeshes(roads, season, snow).entries()], [roads, season, snow]);
   return (
     <group>
       {meshes.map(([key, mesh]) => (
@@ -129,11 +129,11 @@ export function Crossings({ roads, wet }: { roads: DrawnRoad[]; wet?: WetTest })
  * The plaza in front of the fort gate: a disc of trodden earth with a softly irregular edge,
  * lying on the ground (the root of every road, requirement v2.4 §10.2).
  */
-export function Plaza({ season }: { season: MapSeason }) {
+export function Plaza({ season, snow }: { season: MapSeason; snow: number }) {
   const mesh = useMemo(() => {
     const m = emptyMesh();
     const style = roadStyle('road.fort.plaza');
-    const c = new THREE.Color(style.colour[season]);
+    const c = new THREE.Color(seasonColour(style.colour, season, snow));
     const rings = 5;
     const around = 40;
     const at = (ring: number, k: number): number => {
@@ -159,7 +159,7 @@ export function Plaza({ season }: { season: MapSeason }) {
       prev = row;
     }
     return m;
-  }, [season]);
+  }, [season, snow]);
   return <GroundMesh mesh={mesh} layer={2} />;
 }
 
@@ -190,13 +190,13 @@ function subdivide(a: Vec2, b: Vec2, c: Vec2, max: number, out: Vec2[]) {
 }
 
 /** Each village's real outline as its own land, with a darker edge (requirement.md v2.3 §10.2). */
-export function VillageLand({ plans, season }: { plans: VillagePlan[]; season: MapSeason }) {
+export function VillageLand({ plans, season, snow }: { plans: VillagePlan[]; season: MapSeason; snow: number }) {
   const meshes = useMemo(() => {
     const fill = emptyMesh();
     const edge = emptyMesh();
     const land = roadStyle('land.fort.village');
     const rim = roadStyle('land.fort.village.edge');
-    const colour = new THREE.Color(land.colour[season]);
+    const colour = new THREE.Color(seasonColour(land.colour, season, snow));
     for (const plan of plans)
       for (const m of plan.members)
         for (const ring of m.outline) {
@@ -210,7 +210,7 @@ export function VillageLand({ plans, season }: { plans: VillagePlan[]; season: M
             fill.colours.push(colour.r, colour.g, colour.b);
           }
           for (let i = 0; i < pts.length; i++) fill.indices.push(base + i);
-          addStrip(edge, [...ring, ring[0]], -0.18, 0.18, (x, z) => groundHeight(x, z) + rim.lift, rim.colour[season], 1.5);
+          addStrip(edge, [...ring, ring[0]], -0.18, 0.18, (x, z) => groundHeight(x, z) + rim.lift, seasonColour(rim.colour, season, snow), 1.5);
         }
     // Triangles are wound by the triangulator; make them face up.
     for (let t = 0; t < fill.indices.length; t += 3) {
@@ -223,7 +223,7 @@ export function VillageLand({ plans, season }: { plans: VillagePlan[]; season: M
       }
     }
     return { fill, edge };
-  }, [plans, season]);
+  }, [plans, season, snow]);
   return (
     <group>
       <GroundMesh mesh={meshes.fill} layer={1} />
