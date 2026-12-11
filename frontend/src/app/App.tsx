@@ -385,6 +385,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         onOpenNotices={() => openPlace({ place: 'notices' })}
         onOpenHouse={(houseId) => openPlace({ place: 'house', houseId })}
         onOpenHall={(codes, name) => openPlace({ place: 'hall', codes, name })}
+        paused={open !== null || writing}
         />
       </Suspense>
       <div className="tilt-top" aria-hidden="true" />

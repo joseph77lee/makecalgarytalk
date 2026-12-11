@@ -60,6 +60,8 @@ export interface MapViewProps {
   onOpenHouse: (houseId: string) => void;
   /** A small hall or a village hall: the board of its community. */
   onOpenHall: (codes: string[], name: string) => void;
+  /** A sheet or dialog covers the map: stop drawing frames (saves the phone's battery) until it closes. */
+  paused?: boolean;
 }
 
 /** The part of drei's MapControls this file uses. */
@@ -508,7 +510,7 @@ function CameraRig({ pan }: { pan: number }) {
 }
 
 /** The Fort Era map (requirement.md v2.1 §4, §7.1): the first screen, under the panels. */
-export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall }: MapViewProps) {
+export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false }: MapViewProps) {
   const houses = useMapData((s) => s.houses);
   const stages = useMapData((s) => s.stages);
   const buildings = useMapData((s) => s.buildings);
@@ -659,6 +661,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
     <div className="fixed inset-0" aria-label="Map of the settlement around Fort Calgary">
       <Canvas
         shadows
+        frameloop={paused ? 'never' : 'always'}
         dpr={[1, 2]}
         camera={{ fov: portrait ? 50 : 38, near: 0.5, far: 2600, position: [CAMERA_OFFSET.x * k, CAMERA_OFFSET.y * k, 4 + CAMERA_OFFSET.z * k] }}
         gl={{ antialias: true, alpha: true }}
