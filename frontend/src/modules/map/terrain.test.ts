@@ -80,6 +80,9 @@ describe('one terrain and one water surface', () => {
     const p = g.attributes.position;
     const n = MESH_LINES.length;
     expect(p.count).toBe(n * n);
+    // Shaded as flat water everywhere.
+    const nm = g.attributes.normal;
+    for (let k = 0; k < nm.count; k += 97) expect([nm.getX(k), nm.getY(k), nm.getZ(k)]).toEqual([0, 1, 0]);
     // Only the triangles near the water are kept.
     expect(g.index!.count / 3).toBeLessThan((n - 1) * (n - 1) * 2 * 0.3);
     for (let k = 0; k < p.count; k += 7) {

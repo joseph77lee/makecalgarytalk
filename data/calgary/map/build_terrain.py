@@ -46,10 +46,11 @@ CITY_R0, CITY_K = 150.0, 0.22  # the radial compression of fortScene.json
 FORT_HALF, FORT_SIZE = 160.0, 401  # fine grid: 0.8 units a cell
 CITY_SIZE = 361  # coarse grid over ±CITY_HALF: 4 units a cell
 MASK_SIZE = 2048
-MASK_MIN_WIDTH_PX = 3  # thin rivers are drawn at least this many mask pixels wide
+MASK_MIN_WIDTH_PX = 2  # thin rivers are drawn at least this many mask pixels wide (more merged the Elbow's compressed loops)
 CREEK_WIDTH_PX = 2  # creeks (a few metres wide) are drawn this many pixels wide: thinner than any river
-RIVER_CLOSE_PX = 2  # river gaps and false land slivers up to about 4 pixels are filled
+RIVER_CLOSE_PX = 1  # seams between river pieces up to about 2 pixels are filled
 CREEK_CLOSE_PX = 4  # creek gaps (dropped pieces) up to about 8 pixels are joined
+MIN_RIVER_PIECE_PX = 400  # Bow/Elbow pieces smaller than this, apart from the river, are left out
 MIN_POND_AREA = 5.0  # lakes and ponds smaller than this (scene units²) are left out
 WATER_DEPTH = 0.55  # carved channel depth below the surface (scene units)
 CREEK_DEPTH = 0.2  # ... for a creek
@@ -181,16 +182,16 @@ RIVERS = ('BOW RIVER', 'ELBOW RIVER')
 
 
 def water_rings(kind):
-    """The water rings (compressed): kind 'river' = the Bow, the Elbow and every lake or reservoir;
-    'creek' = every other water course (Nose Creek, West Nose Creek, canals ...), a few metres wide."""
+    """The water rings (compressed): kind 'river' = the Bow and the Elbow; 'lake' = every lake or
+    reservoir; 'creek' = every other water course (Nose Creek, West Nose Creek ...), a few metres wide."""
     water = json.loads((SRC / 'calgary_water.json').read_text())['water']
     out = []
     for w in water:
         name = (w.get('name') or '').upper()
         if 'CANAL' in name:
             continue  # irrigation canals (1900s) read as a second river beside the Bow
-        creek = w['type'] == 'water course' and name not in RIVERS
-        if creek != (kind == 'creek'):
+        own = 'lake' if w['type'] == 'lake' else 'river' if name in RIVERS else 'creek'
+        if own != kind:
             continue
         pts = [compress(*to_scene(lon, lat)) for lon, lat in w['ring']]
         if not any(abs(x) < CITY_HALF and abs(z) < CITY_HALF for x, z in pts):
@@ -283,6 +284,30 @@ def _erode(rows, n, k):
     full = (1 << n) - 1
     inv = [(~v) & full for v in rows]
     return [(~v) & full for v in _dilate(inv, n, k)]
+
+
+def drop_small_pieces(grid, n, min_px):
+    """Clears connected pieces (4-neighbour) smaller than min_px pixels."""
+    seen = bytearray(n * n)
+    out = bytearray(grid)
+    for s in range(n * n):
+        if not grid[s] or seen[s]:
+            continue
+        piece = [s]
+        seen[s] = 1
+        k = 0
+        while k < len(piece):
+            v = piece[k]
+            k += 1
+            r, c = divmod(v, n)
+            for w in (v - 1 if c else -1, v + 1 if c < n - 1 else -1, v - n if r else -1, v + n if r < n - 1 else -1):
+                if w >= 0 and grid[w] and not seen[w]:
+                    seen[w] = 1
+                    piece.append(w)
+        if len(piece) < min_px:
+            for v in piece:
+                out[v] = 0
+    return out
 
 
 def close_mask(grid, n, k):
@@ -468,12 +493,22 @@ def main(argv):
     print('water mask ...', flush=True)
     land = rasterise(island_rings(), MASK_SIZE, CITY_HALF)
     river = rasterise(water_rings('river'), MASK_SIZE, CITY_HALF, outline=MASK_MIN_WIDTH_PX)
+    # Bits of the Bow and the Elbow that end up apart from their river (side channels a few pixels
+    # off once compressed) read as a split river: they are left out.
+    river = drop_small_pieces(river, MASK_SIZE, MIN_RIVER_PIECE_PX)
+    lake = rasterise(water_rings('lake'), MASK_SIZE, CITY_HALF, outline=MASK_MIN_WIDTH_PX)
+    river = bytearray(r or l for r, l in zip(river, lake))
     creek = rasterise(water_rings('creek'), MASK_SIZE, CITY_HALF, outline=CREEK_WIDTH_PX)
     # The City data drops pieces under 800 m² and its river pieces leave thin gaps between them:
     # closing joins a creek's pieces (and the creek to its river) and fills slivers of false land.
+    # Only small closings: beyond the fort square the meanders are compressed to a few pixels
+    # apart, and a wider closing filled the land inside the Elbow's loops (it looked like lakes).
     print('closing gaps ...', flush=True)
     river = close_mask(river, MASK_SIZE, RIVER_CLOSE_PX)
     joined = close_mask(bytearray(r or c for r, c in zip(river, creek)), MASK_SIZE, CREEK_CLOSE_PX)
+    # The creek closing may only add water next to a creek (never between river loops).
+    near_creek = _from_rows(_dilate(_to_rows(creek, MASK_SIZE), MASK_SIZE, CREEK_CLOSE_PX + 2), MASK_SIZE)
+    joined = bytearray(r or c or (j and k) for r, c, j, k in zip(river, creek, joined, near_creek))
     river = bytearray(m and not l for m, l in zip(river, land))
     mask = bytearray(j and not l for j, l in zip(joined, land))
     write_png_grey(out / 'water.png', mask, MASK_SIZE)

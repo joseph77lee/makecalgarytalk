@@ -140,6 +140,8 @@ export function buildWaterGeometry(wet?: (x: number, z: number) => boolean): THR
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geometry.setIndex(index);
-  geometry.computeVertexNormals();
+  // Normals straight up: where the water is lifted over uneven ground its triangles tilt a little,
+  // and their own normals shaded lakes and wide rivers in stripes.
+  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * n * 3).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
   return geometry;
 }
