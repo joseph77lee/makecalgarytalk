@@ -186,3 +186,56 @@ export function communityArea(code: string): CommunityArea | null {
   areas.set(code, area);
   return area;
 }
+
+// --- links: the roads from villages to the fort plaza ---------------------------------------------
+
+/** The plaza in front of the fort gate: the root of every road. */
+export const PLAZA = layoutData.plaza as unknown as Vec2;
+
+export interface CityLink {
+  code: string;
+  parent: number;
+  join: number;
+  joinPoint: Vec2;
+  points: Vec2[];
+}
+export const LINKS = layoutData.links as unknown as CityLink[];
+const LINK_BY_CODE = new Map(LINKS.map((l, i) => [l.code, i]));
+
+/**
+ * The link roads reserve their ground too (houses and lots keep off them), from the start, so a
+ * road can appear when a village does without moving anyone (requirement v2.4 §4.5).
+ */
+export const LINK_HALF = 1.3;
+export const LINK_INDEX = new SegmentIndex();
+for (const l of LINKS) LINK_INDEX.add(l.points, LINK_HALF);
+
+/**
+ * The stretches of link road to draw for these communities' villages: each village's own link and
+ * its parents down to the plaza (the part of a parent route between its start and the junction).
+ */
+export function linkStretches(codes: string[]): Vec2[][] {
+  const reach = new Map<number, { index: number; point: Vec2 | null }>();
+  const stack: { link: number; index: number; point: Vec2 | null }[] = [];
+  for (const c of codes) {
+    const i = LINK_BY_CODE.get(c);
+    if (i !== undefined) stack.push({ link: i, index: LINKS[i].points.length - 1, point: null });
+  }
+  while (stack.length) {
+    const n = stack.pop()!;
+    const cur = reach.get(n.link);
+    const l = LINKS[n.link];
+    const dist = (p: Vec2 | null, idx: number) => (p ? Math.hypot(p[0] - l.points[idx][0], p[1] - l.points[idx][1]) : 0);
+    if (cur && (cur.index > n.index || (cur.index === n.index && dist(cur.point, cur.index) >= dist(n.point, n.index)))) continue;
+    const first = !cur;
+    reach.set(n.link, { index: n.index, point: n.point });
+    if (first && l.parent >= 0) stack.push({ link: l.parent, index: l.join, point: l.joinPoint });
+  }
+  const out: Vec2[][] = [];
+  for (const [i, r] of [...reach.entries()].sort((a, b) => a[0] - b[0])) {
+    const pts = LINKS[i].points.slice(0, r.index + 1);
+    if (r.point) pts.push(r.point);
+    if (pts.length >= 2) out.push(pts);
+  }
+  return out;
+}

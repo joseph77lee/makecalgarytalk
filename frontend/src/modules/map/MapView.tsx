@@ -28,7 +28,8 @@ import type { MapBuilding } from '../construction';
 import { useFavourites } from '../social';
 import { SegmentIndex } from './cityData';
 import { layoutMap, villageLots, villagePlan, VILLAGE_SQUARE, type PlacedHouse, type SmallHall, type StageInfo, type Village, type VillagePlan } from './layout';
-import { Crossings, RoadNetwork, VillageLand } from './roads';
+import { Crossings, Plaza, RoadNetwork, VillageLand } from './roads';
+import { useWaterMask } from './waterMask';
 import {
   bankDistance,
   bubbleLine,
@@ -609,6 +610,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
   const portrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight;
   const k = portrait ? 1.25 : 1;
   const labelRefs = useRef<LabelRefs>(new Map());
+  const waterMask = useWaterMask();
 
   const stageInfo = useMemo<StageInfo[]>(() => stages.map((s) => ({ code: s.code, name: s.name, stage: s.stage, unionId: s.unionId })), [stages]);
   const layout = useMemo(
@@ -775,8 +777,9 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
           <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} transparent opacity={0.9} />
         </mesh>
         <VillageLand plans={plans} season={season} />
-        <RoadNetwork roads={layout.roads} season={season} />
-        <Crossings />
+        <RoadNetwork roads={layout.roads} season={season} wet={waterMask ?? undefined} />
+        <Crossings roads={layout.roads} />
+        <Plaza season={season} />
         <Trees season={season} spots={trees} />
         <group onClick={tapOnly(onOpenFort)}>
           <FortModel snow={snow} glow={l.glow} />

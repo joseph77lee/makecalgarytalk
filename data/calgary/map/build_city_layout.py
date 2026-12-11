@@ -13,6 +13,9 @@ fort; true scale within 1.5 km, then distances shrink to 22 %):
     road    each community's one or two real main roads (community_anchors.json), drawn as its
             village's main streets once it is independent
   Every line is kept out of the fort clearing (pushed onto a circle around it).
+- links: the road from each community's village to the plaza in front of the fort gate, as one
+  tree found by cost-based grid pathfinding (prefers trails and earlier links, fords rivers);
+  drawn only for villages that exist (requirement v2.4 §4.5).
 - communities: each community's outline (calgary_boundaries.json, smoothed), its centre (the
   community hall from community_anchors.json, else the outline's centroid), and its residential
   (`homes`) and open (`open`: parks, schools, shopping, ...) areas.
@@ -30,11 +33,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # build_fort_scene sits next to this script
-from build_fort_scene import CITY_HALF, FORT, M_PER_DEG_LAT, M_PER_DEG_LON, UNIT_M, centroid, compress, simplify, to_scene  # noqa: E402
+from build_fort_scene import CITY_HALF, FORT, M_PER_DEG_LAT, M_PER_DEG_LON, UNIT_M, centroid, chamfer, compress, simplify, to_scene  # noqa: E402
+import struct  # noqa: E402
+import zlib  # noqa: E402
 
 SRC = HERE.parent / 'source'
-FORT_KEEP = 10.5
-GRID_CELL = 2.0  # units per cell of a community's area grid  # lines stay this far from the fort's centre (FORT_CLEAR 9 plus a margin)
+FORT_KEEP = 10.5  # lines stay this far from the fort's centre (FORT_CLEAR 9 plus a margin)
+PLAZA = (0.0, 13.5)  # the plaza in front of the fort gate (south): the root of every road
+LINK_STEP = 6.0  # grid step of the city links' pathfinding (scene units)
+SETTLEMENT_HALF = 110.0  # the settlement's square around the fort (PAN_LIMIT in scene.ts)
+GRID_CELL = 2.0  # units per cell of a community's area grid
 
 # Where each trail heads beyond the city (lon, lat): it is extended toward it to the edge of the city view.
 TRAIL_TOWARD = {
@@ -256,6 +264,236 @@ def dense(lines, step=0.5):
     return out
 
 
+class WaterDistance:
+    """Distance (scene units) to the drawn city water, from cityWater.png (written by
+    build_fort_scene.py, the mask the map draws the rivers from), at half its resolution."""
+
+    def __init__(self, png_path):
+        data = Path(png_path).read_bytes()
+        pos, idat, size = 8, b'', 0
+        while pos < len(data):
+            length = struct.unpack('>I', data[pos:pos + 4])[0]
+            kind = data[pos + 4:pos + 8]
+            body = data[pos + 8:pos + 8 + length]
+            if kind == b'IHDR':
+                size = struct.unpack('>I', body[:4])[0]
+            elif kind == b'IDAT':
+                idat += body
+            pos += 12 + length
+        raw = zlib.decompress(idat)
+        n2 = size // 2
+        grid = bytearray(n2 * n2)
+        row = size + 1  # each row starts with filter byte 0 (written that way)
+        for r in range(n2):
+            a = raw[2 * r * row + 1:2 * r * row + 1 + size]
+            b = raw[(2 * r + 1) * row + 1:(2 * r + 1) * row + 1 + size]
+            for c in range(n2):
+                if a[2 * c] or a[2 * c + 1] or b[2 * c] or b[2 * c + 1]:
+                    grid[r * n2 + c] = 1
+        self.n = n2
+        self.unit = CITY_HALF * 2 / n2
+        self.d = chamfer(grid, n2)
+
+    def at(self, x, z):
+        c = int((x + CITY_HALF) / self.unit)
+        r = int((z + CITY_HALF) / self.unit)
+        if c < 0 or r < 0 or c >= self.n or r >= self.n:
+            return 99.0
+        return self.d[r * self.n + c] * self.unit
+
+
+def keep_off_water(points, water, clear=2.0, keep_ends=True):
+    """Pushes points that lie on or next to the drawn water out to `clear` units (down the
+    distance gradient), so a road never runs over the river where the coarse field calls it land.
+    Points that cross a river (deep inside it) are left alone: those are fords."""
+    out = []
+    for i, (x, z) in enumerate(points):
+        if keep_ends and i in (0, len(points) - 1):
+            out.append([x, z])
+            continue
+        d = water.at(x, z)
+        if d == 0 or d >= clear:
+            out.append([x, z])
+            continue
+        for _ in range(8):
+            gx = water.at(x + 1.5, z) - water.at(x - 1.5, z)
+            gz = water.at(x, z + 1.5) - water.at(x, z - 1.5)
+            g = math.hypot(gx, gz)
+            if g == 0:
+                break
+            x += gx / g * (clear - d + 0.3)
+            z += gz / g * (clear - d + 0.3)
+            d = water.at(x, z)
+            if d >= clear:
+                break
+        out.append([round(x, 1), round(z, 1)])
+    return out
+
+
+def read_field(f, x, z):
+    """Bilinear read of a fortScene distance field (as scene.ts readField); None outside it."""
+    fx = (x + f['half']) / f['step']
+    fz = (z + f['half']) / f['step']
+    n = f['size']
+    if fx < 0 or fz < 0 or fx > n - 1 or fz > n - 1:
+        return None
+    ix = min(n - 2, int(fx))
+    iz = min(n - 2, int(fz))
+    tx, tz = fx - ix, fz - iz
+    v = f['values']
+    return (v[iz * n + ix] * (1 - tx) + v[iz * n + ix + 1] * tx) * (1 - tz) + (v[(iz + 1) * n + ix] * (1 - tx) + v[(iz + 1) * n + ix + 1] * tx) * tz
+
+
+def kept_indices(points, tol):
+    """Douglas–Peucker, returning the indices it keeps."""
+    keep = {0, len(points) - 1}
+    stack = [(0, len(points) - 1)]
+    while stack:
+        a, b = stack.pop()
+        if b - a < 2:
+            continue
+        (ax, az), (bx, bz) = points[a], points[b]
+        best, at = -1.0, a
+        for i in range(a + 1, b):
+            px, pz = points[i]
+            dx, dz = bx - ax, bz - az
+            l2 = dx * dx + dz * dz
+            t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (pz - az) * dz) / l2))
+            d = math.hypot(px - ax - t * dx, pz - az - t * dz)
+            if d > best:
+                best, at = d, i
+        if best > tol:
+            keep.add(at)
+            stack += [(a, at), (at, b)]
+    return sorted(keep)
+
+
+def city_links(communities, lines, scene):
+    """
+    The road that would link each community's village to the fort plaza, as one tree (§4.5,
+    requirement v2.4): communities nearest the fort first; each route is a cost-based path on a
+    coarse grid that prefers the historic trails and earlier routes (so roads merge and branch),
+    crosses rivers only where it must (fords) and stops where it meets the network. Fixed by the
+    data, so a road never moves when villages appear; the map draws only the routes of villages
+    that exist.
+    """
+    import heapq
+    fine, coarse = scene['field'], scene['city']['field']
+    bank = lambda x, z: (read_field(fine, x, z) if read_field(fine, x, z) is not None else read_field(coarse, x, z) or coarse['cap'])
+    n = int(CITY_HALF * 2 / LINK_STEP) + 1
+    pos = lambda i: (-CITY_HALF + (i % n) * LINK_STEP, -CITY_HALF + (i // n) * LINK_STEP)
+    cell = lambda x, z: int(round((z + CITY_HALF) / LINK_STEP)) * n + int(round((x + CITY_HALF) / LINK_STEP))
+    factor = [1.0] * (n * n)
+    blocked = bytearray(n * n)
+    def mark(points, radius, fn):
+        for (ax, az), (bx, bz) in zip(points, points[1:]):
+            k = max(1, int(math.hypot(bx - ax, bz - az) / 2))
+            for t in range(k + 1):
+                x, z = ax + (bx - ax) * t / k, az + (bz - az) * t / k
+                r = int(radius / LINK_STEP) + 1
+                c0 = cell(x, z)
+                for dz in range(-r, r + 1):
+                    for dx in range(-r, r + 1):
+                        c = c0 + dz * n + dx
+                        if 0 <= c < n * n:
+                            cx, cz = pos(c)
+                            if math.hypot(cx - x, cz - z) <= radius:
+                                fn(c)
+    for i in range(n * n):
+        x, z = pos(i)
+        if math.hypot(x, z) < FORT_KEEP + 1.5:
+            blocked[i] = 1
+        if bank(x, z) < 0:
+            factor[i] = 14.0  # crossing a river is costly: roads cross at fords
+    for l in lines:
+        if l['kind'] in ('rail', 'ctrain'):
+            mark(l['points'], 3, lambda c: factor.__setitem__(c, factor[c] + 2.0))
+    for l in lines:
+        if l['kind'] == 'trail':
+            mark(l['points'], 4, lambda c: factor.__setitem__(c, min(factor[c], 0.35) if factor[c] < 5 else 2.0))
+    # Inside the settlement around the fort the links run only along the historic trails (the only
+    # roads into the fort in 1875), so they never cut through the settlement's own streets.
+    for i in range(n * n):
+        x, z = pos(i)
+        if abs(x) < SETTLEMENT_HALF and abs(z) < SETTLEMENT_HALF and factor[i] > 0.35 and math.hypot(x - PLAZA[0], z - PLAZA[1]) > 8:
+            blocked[i] = 1
+    owner = {}  # network cell -> (route index, raw index)
+    root = cell(*PLAZA)
+    blocked[root] = 0
+    owner[root] = (-1, 0)
+    order = sorted(communities, key=lambda c: math.hypot(communities[c]['centre'][0] - PLAZA[0], communities[c]['centre'][1] - PLAZA[1]))
+    routes = []
+    steps = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0), (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142)]
+    px0, pz0 = pos(root)
+    for code in order:
+        sx, sz = communities[code]['centre']
+        start = cell(sx, sz)
+        if not (0 <= start < n * n):
+            continue
+        if start in owner:
+            continue
+        best = {start: 0.0}
+        prev = {}
+        heap = [(0.0, start)]
+        hit = None
+        while heap:
+            _, c = heapq.heappop(heap)
+            if c in owner:
+                hit = c
+                break
+            g = best[c]
+            cx, cz = c % n, c // n
+            for dx, dz, w in steps:
+                nx, nz = cx + dx, cz + dz
+                if nx < 0 or nz < 0 or nx >= n or nz >= n:
+                    continue
+                m = nz * n + nx
+                if blocked[m]:
+                    continue
+                f = 0.3 if m in owner else factor[m]
+                ng = g + w * LINK_STEP * (f + factor[c]) / 2
+                if ng < best.get(m, math.inf):
+                    best[m] = ng
+                    prev[m] = c
+                    mx, mz = pos(m)
+                    heapq.heappush(heap, (ng + 0.3 * math.hypot(mx - px0, mz - pz0), m))
+        if hit is None:
+            continue
+        raw = [hit]
+        while raw[-1] != start:
+            raw.append(prev[raw[-1]])
+        pts = [pos(c) for c in raw]  # from the junction out to the village
+        pts[-1] = (sx, sz)
+        idx = kept_indices(pts, 1.2)
+        ri = len(routes)
+        parent, raw_join = owner[hit]
+        if parent >= 0:
+            kept = routes[parent]['kept']
+            join = max(k for k, r in enumerate(kept) if r <= raw_join)
+        else:
+            join = 0
+        for k, c in enumerate(raw):
+            if k > 0:
+                owner.setdefault(c, (ri, k))
+        out_pts = [[round(pts[i][0], 1), round(pts[i][1], 1)] for i in idx]
+        join_point = list(PLAZA)
+        if parent >= 0:
+            # The junction, snapped onto the parent's simplified road (segment join..join+1).
+            pp = routes[parent]['points']
+            (ax, az), (bx, bz) = pp[join], pp[min(join + 1, len(pp) - 1)]
+            hx, hz = pos(hit)
+            dx, dz = bx - ax, bz - az
+            l2 = dx * dx + dz * dz
+            t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((hx - ax) * dx + (hz - az) * dz) / l2))
+            join_point = [round(ax + t * dx, 1), round(az + t * dz, 1)]
+            out_pts[0] = join_point
+        routes.append({'code': code, 'kept': idx, 'parent': parent, 'join': join, 'joinPoint': join_point, 'points': out_pts})
+    for r in routes:
+        if r['parent'] < 0:
+            r['points'][0] = [PLAZA[0], PLAZA[1]]
+    return [{'code': r['code'], 'parent': r['parent'], 'join': r['join'], 'joinPoint': [round(v, 1) for v in r['joinPoint']], 'points': r['points']} for r in routes]
+
+
 def main(out):
     lines = []
     routes = {r['id']: r for r in json.loads((SRC / 'calgary_routes.json').read_text())['routes']}
@@ -308,18 +546,44 @@ def main(out):
                 lines.append({'id': f'{code}-{i}', 'kind': 'road', 'era': 'fort', 'community': code, 'name': name, 'points': pts})
                 road_count += 1
 
+    scene = json.loads((Path(out).parent / 'fortScene.json').read_text())
+    water = WaterDistance(Path(out).parent / 'cityWater.png')
+    # Trails and community main roads beyond the fort square keep off the drawn water (they ford it
+    # where they cross it).
+    for l in lines:
+        if l['kind'] in ('trail', 'road'):
+            l['points'] = [p if max(abs(p[0]), abs(p[1])) < 150 else q for p, q in zip(l['points'], keep_off_water(l['points'], water, keep_ends=l['kind'] == 'trail'))]
+    links = city_links(communities, lines, scene)
+    for l in links:
+        l['points'] = [l['points'][0]] + [p if max(abs(p[0]), abs(p[1])) < 150 else q for p, q in zip(l['points'][1:], keep_off_water(l['points'][1:], water, keep_ends=False))][:-1] + [l['points'][-1]] if len(l['points']) > 2 else l['points']
+    # Junctions back onto their (moved) parent roads, parents first.
+    for l in links:
+        if l['parent'] < 0:
+            continue
+        pp = links[l['parent']]['points']
+        (ax, az), (bx, bz) = pp[l['join']], pp[min(l['join'] + 1, len(pp) - 1)]
+        hx, hz = l['points'][0]
+        dx, dz = bx - ax, bz - az
+        l2 = dx * dx + dz * dz
+        t = 0.0 if l2 == 0 else max(0.0, min(1.0, ((hx - ax) * dx + (hz - az) * dz) / l2))
+        l['points'][0] = l['joinPoint'] = [round(ax + t * dx, 1), round(az + t * dz, 1)]
+
     doc = {
         'about': 'GENERATED by data/calgary/map/build_city_layout.py. Scene units (1 = 10 m, x east, z south, origin Fort Calgary), '
                  'radially compressed like fortScene.json. Boundaries: City of Calgary Open Data (Open Government Licence – City of Calgary); '
                  'routes, CTrain, main roads, homes/open areas: (c) OpenStreetMap contributors, ODbL.',
         'fortKeep': FORT_KEEP,
+        'plaza': list(PLAZA),
         'lines': lines,
+        # links[i]: the road from community `code`'s village toward the plaza; points[0] lies on its
+        # parent route (parent -1: the plaza) between that route's points[join] and points[join + 1].
+        'links': links,
         'communities': communities,
     }
     Path(out).write_text(json.dumps(doc, separators=(',', ':')))
     pts = sum(len(l['points']) for l in lines)
     print(f'wrote {out}: {len(lines)} lines ({road_count} community roads, {pts} points), {len(communities)} communities, '
-          f'{Path(out).stat().st_size // 1024} KB')
+          f'{len(links)} links ({sum(len(l["points"]) for l in links)} points), {Path(out).stat().st_size // 1024} KB')
 
 
 if __name__ == '__main__':

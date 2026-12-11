@@ -7,8 +7,9 @@ import * as THREE from 'three';
 import type { DrawnRoad, VillagePlan } from './layout';
 import { PALETTE } from './modelKit';
 import { roadStyle } from './roadAssets';
-import { addStrip, crossings, emptyMesh, fordMesh, roadMeshes, type Crossing, type StripMesh } from './roadMesh';
-import { linesOfEra } from './cityData';
+import { addStrip, crossings, emptyMesh, roadMeshes, type Crossing, type StripMesh, type WetTest } from './roadMesh';
+import { PLAZA } from './cityData';
+import { PLAZA_RADIUS } from './layout';
 import { groundHeight, type MapSeason, type Vec2 } from './scene';
 
 function toGeometry(mesh: StripMesh): THREE.BufferGeometry {
@@ -37,8 +38,8 @@ function GroundMesh({ mesh, layer = 1 }: { mesh: StripMesh; layer?: number }) {
 }
 
 /** Trails, streets and lanes: one mesh per road asset key. */
-export function RoadNetwork({ roads, season }: { roads: DrawnRoad[]; season: MapSeason }) {
-  const meshes = useMemo(() => [...roadMeshes(roads, season).entries()], [roads, season]);
+export function RoadNetwork({ roads, season, wet }: { roads: DrawnRoad[]; season: MapSeason; wet?: WetTest }) {
+  const meshes = useMemo(() => [...roadMeshes(roads, season, wet).entries()], [roads, season, wet]);
   return (
     <group>
       {meshes.map(([key, mesh]) => (
@@ -91,16 +92,52 @@ function FerryLanding({ c }: { c: Crossing }) {
   );
 }
 
-/** Fords where the trails meet the rivers, and the ferry landing by the fort. */
-export function Crossings() {
-  const list = useMemo(() => crossings(linesOfEra('fort')), []);
-  const ford = useMemo(() => fordMesh(list), [list]);
+/** The ferry landing beside the ford over the Bow by the fort, once a road crosses there. */
+export function Crossings({ roads }: { roads: DrawnRoad[] }) {
+  const list = useMemo(() => crossings(roads.filter((r) => r.key === 'road.fort.trail').map((r, i) => ({ id: `road-${i}`, points: r.points }))), [roads]);
   return (
     <group>
-      <GroundMesh mesh={ford} layer={1} />
       {list.filter((c) => c.ferry).map((c) => <FerryLanding key={c.lineId} c={c} />)}
     </group>
   );
+}
+
+/**
+ * The plaza in front of the fort gate: a disc of trodden earth with a softly irregular edge,
+ * lying on the ground (the root of every road, requirement v2.4 §10.2).
+ */
+export function Plaza({ season }: { season: MapSeason }) {
+  const mesh = useMemo(() => {
+    const m = emptyMesh();
+    const style = roadStyle('road.fort.plaza');
+    const c = new THREE.Color(style.colour[season]);
+    const rings = 5;
+    const around = 40;
+    const at = (ring: number, k: number): number => {
+      const a = (k / around) * Math.PI * 2;
+      const edge = 1 + (0.09 * Math.sin(a * 7 + 1.3) * Math.cos(a * 3)) * (ring / rings);
+      const r = (PLAZA_RADIUS * ring * edge) / rings;
+      const x = PLAZA[0] + Math.cos(a) * r;
+      const z = PLAZA[1] + Math.sin(a) * r;
+      const shade = 1 + 0.05 * Math.sin(x * 1.7 + z * 2.3);
+      m.positions.push(x, groundHeight(x, z) + style.lift, z);
+      m.colours.push(c.r * shade, c.g * shade, c.b * shade);
+      return m.positions.length / 3 - 1;
+    };
+    const centre = at(0, 0);
+    let prev: number[] = Array.from({ length: around }, () => centre);
+    for (let ring = 1; ring <= rings; ring++) {
+      const row = Array.from({ length: around }, (_, k) => at(ring, k));
+      for (let k = 0; k < around; k++) {
+        const k2 = (k + 1) % around;
+        m.indices.push(prev[k], row[k2], row[k]);
+        if (ring > 1) m.indices.push(prev[k], prev[k2], row[k2]);
+      }
+      prev = row;
+    }
+    return m;
+  }, [season]);
+  return <GroundMesh mesh={mesh} layer={2} />;
 }
 
 /** Splits a triangle until its edges are short, so it lies on the ground instead of cutting through it. */
@@ -171,3 +208,4 @@ export function VillageLand({ plans, season }: { plans: VillagePlan[]; season: M
     </group>
   );
 }
+
