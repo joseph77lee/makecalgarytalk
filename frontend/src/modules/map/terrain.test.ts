@@ -75,7 +75,7 @@ describe('one terrain and one water surface', () => {
     // Phone budget: one mesh of at most about 180k triangles.
     expect(faces).toBeLessThan(180_000);
   });
-  it('draws the water on the same grid, never under the drawn ground beyond the fort square', () => {
+  it('draws the water on the same grid, never under the drawn ground', () => {
     const g = buildWaterGeometry();
     const p = g.attributes.position;
     const n = MESH_LINES.length;
@@ -85,7 +85,7 @@ describe('one terrain and one water surface', () => {
     for (let k = 0; k < p.count; k += 7) {
       const i = k % n;
       const j = Math.floor(k / n);
-      if (Math.max(Math.abs(MESH_LINES[i]), Math.abs(MESH_LINES[j])) > TERRAIN_SIZE / 2) expect(p.getY(k)).toBeGreaterThan(meshVertexHeight(i, j));
+      expect(p.getY(k)).toBeGreaterThan(meshVertexHeight(i, j));
     }
   });
   it('reads the drawn ground off the same triangles', () => {

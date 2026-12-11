@@ -92,8 +92,8 @@ export function buildTerrainGeometry(): TerrainGeometry {
 }
 
 /**
- * The water: one indexed surface over the whole map at the water level (beyond the fort square
- * lifted wherever the coarse ground would poke through), with uv for the water mask (water.png: row 0 is the north edge).
+ * The water: one indexed surface over the whole map at the water level (lifted wherever the
+ * drawn ground would poke through), with uv for the water mask (water.png: row 0 is the north edge).
  */
 export function buildWaterGeometry(wet?: (x: number, z: number) => boolean): THREE.BufferGeometry {
   const n = MESH_LINES.length;
@@ -105,10 +105,10 @@ export function buildWaterGeometry(wet?: (x: number, z: number) => boolean): THR
       const z = MESH_LINES[j];
       const k = j * n + i;
       pos[k * 3] = x;
-      // Beyond the fort square the coarse mesh cannot carve the narrow (compressed) rivers, so the
-      // water is lifted over the ground there; inside it the banks are carved and it stays level.
-      const outer = Math.max(Math.abs(x), Math.abs(z)) > TERRAIN_SIZE / 2;
-      pos[k * 3 + 1] = outer ? Math.max(waterLevel(x, z), meshVertexHeight(i, j) + WATER_CLEAR) : waterLevel(x, z);
+      // Never under the drawn ground: beyond the fort square the ground is not carved (the
+      // compressed rivers are narrower than its cells), and at the square's edge the carved and
+      // uncarved ground meet; inside it the carved bed keeps the water level.
+      pos[k * 3 + 1] = Math.max(waterLevel(x, z), meshVertexHeight(i, j) + WATER_CLEAR);
       pos[k * 3 + 2] = z;
       uv[k * 2] = (x + CITY_HALF) / (CITY_HALF * 2);
       uv[k * 2 + 1] = 1 - (z + CITY_HALF) / (CITY_HALF * 2);

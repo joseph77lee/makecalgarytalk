@@ -7,9 +7,9 @@
    "name": "fort",
    "half": 160.0,
    "size": 401,
-   "min": -1.38,
+   "min": -1.4,
    "max": 4.56,
-   "wetCells": 17986
+   "wetCells": 18252
   },
   {
    "name": "city",
@@ -17,7 +17,7 @@
    "size": 361,
    "min": -8.63,
    "max": 33.02,
-   "wetCells": 4983
+   "wetCells": 4875
   }
  ]
 }
