@@ -2,12 +2,12 @@
  * Roads, crossings and village land on the map (requirement.md v2.3 §4.5, §10.2): each asset key
  * is one merged mesh, so the whole network is a few draw calls however many streets there are.
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { DrawnRoad, VillagePlan } from './layout';
 import { PALETTE } from './modelKit';
 import { roadStyle } from './roadAssets';
-import { addStrip, crossings, emptyMesh, roadMeshes, type Crossing, type StripMesh, type WetTest } from './roadMesh';
+import { addStrip, crossings, emptyMesh, fordStones, roadMeshes, type Crossing, type StripMesh, type WetTest } from './roadMesh';
 import { PLAZA } from './cityData';
 import { PLAZA_RADIUS } from './layout';
 import { groundHeight, type MapSeason, type Vec2 } from './scene';
@@ -38,8 +38,8 @@ function GroundMesh({ mesh, layer = 1 }: { mesh: StripMesh; layer?: number }) {
 }
 
 /** Trails, streets and lanes: one mesh per road asset key. */
-export function RoadNetwork({ roads, season, wet }: { roads: DrawnRoad[]; season: MapSeason; wet?: WetTest }) {
-  const meshes = useMemo(() => [...roadMeshes(roads, season, wet).entries()], [roads, season, wet]);
+export function RoadNetwork({ roads, season }: { roads: DrawnRoad[]; season: MapSeason }) {
+  const meshes = useMemo(() => [...roadMeshes(roads, season).entries()], [roads, season]);
   return (
     <group>
       {meshes.map(([key, mesh]) => (
@@ -92,11 +92,33 @@ function FerryLanding({ c }: { c: Crossing }) {
   );
 }
 
-/** The ferry landing beside the ford over the Bow by the fort, once a road crosses there. */
-export function Crossings({ roads }: { roads: DrawnRoad[] }) {
-  const list = useMemo(() => crossings(roads.filter((r) => r.key === 'road.fort.trail').map((r, i) => ({ id: `road-${i}`, points: r.points }))), [roads]);
+/** Stepping stones where drawn roads ford a river, and the ferry landing beside the Bow ford by the fort. */
+export function Crossings({ roads, wet }: { roads: DrawnRoad[]; wet?: WetTest }) {
+  const list = useMemo(
+    () => crossings(roads.filter((r) => r.key !== 'road.fort.path').map((r, i) => ({ id: `road-${i}`, points: r.points })), wet),
+    [roads, wet],
+  );
+  const stones = useMemo(() => fordStones(list), [list]);
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    if (!mesh.current) return;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    stones.forEach((st, i) => {
+      m.compose(new THREE.Vector3(st.x, st.y, st.z), q.setFromAxisAngle(up, st.r), new THREE.Vector3(st.s, st.s * 0.4, st.s * 0.85));
+      mesh.current!.setMatrixAt(i, m);
+    });
+    mesh.current.instanceMatrix.needsUpdate = true;
+  }, [stones]);
   return (
     <group>
+      {stones.length > 0 && (
+        <instancedMesh key={stones.length} ref={mesh} args={[undefined, undefined, stones.length]} castShadow receiveShadow>
+          <icosahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial color="#8d8a83" flatShading roughness={0.95} />
+        </instancedMesh>
+      )}
       {list.filter((c) => c.ferry).map((c) => <FerryLanding key={c.lineId} c={c} />)}
     </group>
   );

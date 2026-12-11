@@ -777,8 +777,8 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
           <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} transparent opacity={0.9} />
         </mesh>
         <VillageLand plans={plans} season={season} />
-        <RoadNetwork roads={layout.roads} season={season} wet={waterMask ?? undefined} />
-        <Crossings roads={layout.roads} />
+        <RoadNetwork roads={layout.roads} season={season} />
+        <Crossings roads={layout.roads} wet={waterMask ?? undefined} />
         <Plaza season={season} />
         <Trees season={season} spots={trees} />
         <group onClick={tapOnly(onOpenFort)}>

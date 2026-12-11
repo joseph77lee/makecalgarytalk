@@ -170,13 +170,16 @@ export function terrainHeight(x: number, z: number, bank = bankDistance(x, z)): 
   }
   // Riverbeds stay below the water everywhere in the square, also in its corners where the land
   // blends into the city's low ground (otherwise the rivers break at the corners).
-  if (bank < 0) return -1.1;
+  if (bank < 0) return RIVER_BED;
   const ground = land * (1 - far) + low * far;
-  let h = -1.1 + (ground + 1.1) * smooth(0, 6, bank);
+  let h = RIVER_BED + (ground - RIVER_BED) * smooth(0, 6, bank);
   const f = Math.max(Math.abs(x), Math.abs(z));
   if (f < FORT_CLEAR + 1) h += (1.15 - h) * (1 - smooth(FORT_CLEAR - 2.5, FORT_CLEAR + 1, f));
   return h;
 }
+
+/** The riverbed under the fort square's rivers (shallow, so the banks are gentle slopes, not dark walls). */
+export const RIVER_BED = -0.75;
 
 /** Where the fort's detailed land gives way to the city view's low ground (radius, units). */
 export const OUTER_FROM = 175;
@@ -217,7 +220,7 @@ export const SETTLEMENT_LOTS: Vec2[] = (() => {
 // --- ground height as drawn ---------------------------------------------------------------------
 
 /** Segments of the drawn ground meshes (the fort square's and the city's). */
-export const FORT_SEGMENTS = 100;
+export const FORT_SEGMENTS = 150;
 export const CITY_SEGMENTS = 90;
 
 /** terrainHeight at each ground mesh vertex, filled on first use (by segment count). */

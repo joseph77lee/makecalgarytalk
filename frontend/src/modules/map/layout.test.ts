@@ -273,20 +273,27 @@ describe('villages', () => {
 });
 
 describe('road meshes and crossings', () => {
-  it('finds fords where drawn roads cross the rivers, with a ferry at the Bow by the fort', async () => {
-    const { crossings, FORD_DEPTH } = await import('./roadMesh');
-    // Nobody north of the Bow: no crossing drawn near the fort.
-    const south = layoutMap(houses(3, 'MAH')).roads.filter((r) => r.key === 'road.fort.trail').map((r, i) => ({ id: String(i), points: r.points }));
-    expect(crossings(south).filter((c) => Math.hypot(...c.from) < 60)).toEqual([]);
+  it('finds fords where drawn roads cross the rivers, with stepping stones and a ferry at the Bow by the fort', async () => {
+    const { crossings, fordStones } = await import('./roadMesh');
+    const { WATER_Y } = await import('./scene');
+    const lines = (r: DrawnRoad[]) => r.filter((x) => x.key !== 'road.fort.path').map((x, i) => ({ id: String(i), points: x.points }));
+    // Nobody north of the Bow: no ferry (Mahogany's road fords the Elbow only).
+    expect(crossings(lines(layoutMap(houses(3, 'MAH')).roads)).filter((c) => c.ferry)).toEqual([]);
     // Tuxedo Park lies north of the Bow: its road fords the river by the fort, with the ferry beside it.
-    const north = layoutMap(houses(3, 'TUX')).roads.filter((r) => r.key === 'road.fort.trail').map((r, i) => ({ id: String(i), points: r.points }));
-    const list = crossings(north);
+    const list = crossings(lines(layoutMap(houses(3, 'TUX')).roads));
     expect(list.filter((c) => c.ferry)).toHaveLength(1);
-    for (const c of list) expect(bankDistance((c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2)).toBeLessThan(-FORD_DEPTH / 2);
+    for (const c of list) {
+      expect(bankDistance(...c.from)).toBeGreaterThan(-0.1);
+      expect(bankDistance(...c.to)).toBeGreaterThan(-0.1);
+      expect(Math.hypot(c.to[0] - c.from[0], c.to[1] - c.from[1])).toBeLessThanOrEqual(41);
+    }
+    const stones = fordStones(list.filter((c) => c.ferry));
+    expect(stones.length).toBeGreaterThan(5);
+    for (const st of stones) expect(st.y).toBeCloseTo(WATER_Y + 0.02, 5);
   });
   it('merges the roads into one mesh per asset key, lying on the drawn ground', async () => {
     const { roadMeshes } = await import('./roadMesh');
-    const { groundHeight, WATER_Y } = await import('./scene');
+    const { groundHeight } = await import('./scene');
     const { roads } = layoutMap(MIXED());
     const meshes = roadMeshes(roads, 'summer');
     expect([...meshes.keys()].sort()).toEqual(['road.fort.lane', 'road.fort.path', 'road.fort.trail']);
@@ -294,25 +301,21 @@ describe('road meshes and crossings', () => {
       for (let i = 0; i < m.positions.length; i += 30) {
         const [x, y, z] = [m.positions[i], m.positions[i + 1], m.positions[i + 2]];
         expect(y - groundHeight(x, z)).toBeGreaterThan(0.01);
-        // On the ground, or across a river at the water's surface (a ford).
-        if (bankDistance(x, z) > 4 && groundHeight(x, z) > WATER_Y + 0.05) expect(y - groundHeight(x, z)).toBeLessThan(0.1);
+        expect(y - groundHeight(x, z)).toBeLessThan(0.1);
       }
     }
   });
-  it('carries a road across the Bow as a ford at the water’s surface, without a gap', async () => {
+  it('lets a road dip under the river at a ford instead of floating on the water', async () => {
     const { roadMeshes } = await import('./roadMesh');
-    const { WATER_Y } = await import('./scene');
-    const { roads } = layoutMap(houses(3, 'TUX'));
-    const m = roadMeshes(roads, 'summer').get('road.fort.trail')!;
-    let fords = 0;
+    const { groundHeight } = await import('./scene');
+    const m = roadMeshes(layoutMap(houses(3, 'TUX')).roads, 'summer').get('road.fort.trail')!;
+    let under = 0;
     for (let i = 0; i < m.positions.length; i += 3) {
       const [x, y, z] = [m.positions[i], m.positions[i + 1], m.positions[i + 2]];
-      if (Math.max(Math.abs(x), Math.abs(z)) < 140 && bankDistance(x, z) < -1) {
-        fords++;
-        expect(y).toBeCloseTo(WATER_Y + 0.035, 2);
-      }
+      expect(y - groundHeight(x, z)).toBeLessThan(0.1);
+      if (Math.max(Math.abs(x), Math.abs(z)) < 140 && bankDistance(x, z) < -1) under++;
     }
-    expect(fords).toBeGreaterThan(10);
+    expect(under).toBeGreaterThan(5);
   });
   it('joins road pieces that continue one another into one line', async () => {
     const { joinChains } = await import('./layout');

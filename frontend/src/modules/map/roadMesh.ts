@@ -74,29 +74,14 @@ export type WetTest = (x: number, z: number) => boolean;
 export const fieldWet: WetTest = (x, z) => bankDistance(x, z) < 0.05;
 
 /**
- * Where a road lies and how much it is a ford: on the drawn ground, except where the ground dips
- * under a river — there it runs across at the water's surface as pale gravel (requirement v2.4
- * §4.5: rivers are forded in the Fort Era), easing in and out over a few units so it never steps.
+ * Where a road lies: on the drawn ground. Across a river it dips under the water with the bed (a
+ * ford), and stepping stones mark the crossing (FordStones), so nothing floats on the water.
  */
 export type Surface = (x: number, z: number) => { y: number; ford: number };
 
-export function roadSurface(lift: number, wet: WetTest = fieldWet): Surface {
-  return (x, z) => {
-    const g = groundHeight(x, z) + lift;
-    if (inFortSquare(x, z)) {
-      const w = WATER_Y + 0.035;
-      return g < w ? { y: w, ford: 1 } : { y: g, ford: Math.max(0, Math.min(1, (w + 0.35 - g) / 0.35)) };
-    }
-    // Beyond the fort square: how much of the neighbourhood is drawn water (a soft ramp onto it).
-    let n = 0;
-    for (const [dx, dz] of RING) if (wet(x + dx, z + dz)) n++;
-    const f = n / RING.length;
-    if (f === 0) return { y: g, ford: 0 };
-    const w = cityRiverY(x, z) + 0.035;
-    return { y: g + (Math.max(g, w) - g) * Math.min(1, f * 1.6), ford: f };
-  };
+export function roadSurface(lift: number): Surface {
+  return (x, z) => ({ y: groundHeight(x, z) + lift, ford: 0 });
 }
-const RING: Vec2[] = [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6], [1.1, 1.1], [-1.1, 1.1], [1.1, -1.1], [-1.1, -1.1]];
 
 /** One mesh per asset key for the roads of a season. */
 /** Cheap smooth noise along a road (two sines): about -1..1. */
@@ -172,7 +157,7 @@ export function addRoad(mesh: StripMesh, points: Vec2[], half: number, surface: 
 }
 
 /** One mesh per asset key for the roads of a season (smoothed, uneven width and colour, rounded ends, fords). */
-export function roadMeshes(roads: DrawnRoad[], season: MapSeason, wet: WetTest = fieldWet): Map<string, StripMesh> {
+export function roadMeshes(roads: DrawnRoad[], season: MapSeason): Map<string, StripMesh> {
   const out = new Map<string, StripMesh>();
   for (const road of roads) {
     const style = roadStyle(road.key);
@@ -182,8 +167,8 @@ export function roadMeshes(roads: DrawnRoad[], season: MapSeason, wet: WetTest =
     const h = road.width / 2;
     // Coarse link roads get more smoothing; house paths stay straight.
     const smooth = road.key === 'road.fort.path' ? road.points : smoothLine(road.points, 0.75, road.width >= 1.3 ? 2.6 : 1);
-    // Across a river the road becomes a ford at the water's surface.
-    addRoad(mesh, smooth, h, roadSurface(style.lift, wet), style.colour[season], ford.colour[season], 0.8, road.key === 'road.fort.path' ? 0.05 : 0.12);
+    // Across a river the road dips under the water (a ford); stepping stones mark it.
+    addRoad(mesh, smooth, h, roadSurface(style.lift), style.colour[season], ford.colour[season], 0.8, road.key === 'road.fort.path' ? 0.05 : 0.12);
   }
   return out;
 }
@@ -199,35 +184,27 @@ export interface Crossing {
   ferry: boolean;
 }
 
-/** How far into the water (bank distance) a trail must go to count as crossing it. */
-export const FORD_DEPTH = 1.2;
-
 /** Where drawn roads cross the rivers (fords; a ferry landing at the Bow by the fort). */
-export function crossings(lines: { id: string; points: Vec2[] }[]): Crossing[] {
+export function crossings(lines: { id: string; points: Vec2[] }[], wet: WetTest = fieldWet): Crossing[] {
   const out: Crossing[] = [];
   for (const t of lines) {
     const pts = resample(t.points, 0.5);
-    let start: Vec2 | null = null;
-    let deepest = 0;
-    for (let i = 0; i < pts.length; i++) {
-      const bank = bankDistance(...pts[i]);
-      const wet = bank < 0;
-      if (wet && !start) {
-        start = pts[Math.max(0, i - 1)];
-        deepest = 0;
-      }
-      if (wet) deepest = Math.min(deepest, bank);
-      if (!wet && start) {
-        const end = pts[i];
-        // A road that only skims the bank is not a crossing.
-        if (deepest > -FORD_DEPTH) {
-          start = null;
-          continue;
+    let start = -1;
+    for (let i = 0; i <= pts.length; i++) {
+      const isWet = i < pts.length && wet(pts[i][0], pts[i][1]);
+      if (isWet && start < 0) start = i;
+      if (!isWet && start >= 0) {
+        // A crossing starts and ends on land and is a river's width long (a road lying along a
+        // river is not a ford).
+        const len = (i - start) * 0.5;
+        if (start > 0 && i < pts.length && len >= 1 && len <= 40) {
+          const from = pts[start - 1];
+          const to = pts[i];
+          const [mx, mz] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+          const y = inFortSquare(mx, mz) ? WATER_Y + 0.02 : cityRiverY(mx, mz) + 0.02;
+          out.push({ lineId: t.id, from, to, y, ferry: false });
         }
-        const [mx, mz] = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
-        const y = inFortSquare(mx, mz) ? WATER_Y + 0.02 : cityRiverY(mx, mz) + 0.02;
-        out.push({ lineId: t.id, from: start, to: end, y, ferry: false });
-        start = null;
+        start = -1;
       }
     }
   }
@@ -236,6 +213,24 @@ export function crossings(lines: { id: string; points: Vec2[] }[]): Crossing[] {
     .filter((c) => Math.hypot(...c.from) < 60 && RIVERS.some((r) => r.name === 'Bow River' && bankDistanceExact((c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2, [r]) < 0))
     .sort((a, b) => Math.hypot(...a.from) - Math.hypot(...b.from))[0];
   if (bow) bow.ferry = true;
+  return out;
+}
+
+/** Stepping stones across a ford: two staggered rows of flat stones at the water's surface. */
+export function fordStones(list: Crossing[]): { x: number; y: number; z: number; s: number; r: number }[] {
+  const out: { x: number; y: number; z: number; s: number; r: number }[] = [];
+  for (const c of list) {
+    const dx = c.to[0] - c.from[0];
+    const dz = c.to[1] - c.from[1];
+    const len = Math.hypot(dx, dz) || 1;
+    const ux = dx / len;
+    const uz = dz / len;
+    for (let t = 0.4, k = 0; t < len - 0.2; t += 0.85, k++) {
+      const side = k % 2 === 0 ? 0.28 : -0.28;
+      const n = Math.sin(c.from[0] * 3.1 + t * 7.7) * 0.5 + 0.5;
+      out.push({ x: c.from[0] + ux * t - uz * side, y: c.y, z: c.from[1] + uz * t + ux * side, s: 0.26 + n * 0.12, r: n * 6 });
+    }
+  }
   return out;
 }
 

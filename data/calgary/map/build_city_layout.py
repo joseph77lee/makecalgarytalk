@@ -330,6 +330,46 @@ def keep_off_water(points, water, clear=2.0, keep_ends=True):
     return out
 
 
+def out_of_river(points, bank, longest=14.0, clear=2.5):
+    """Resamples a line every unit; any run of points in the water (bank < 0) longer than
+    `longest` units is a stretch lying along a river, not a crossing: its points move down the
+    bank-distance gradient onto land (`clear` units out). Crossings are left as they are."""
+    dense = []
+    for (ax, az), (bx, bz) in zip(points, points[1:]):
+        n = max(1, int(math.hypot(bx - ax, bz - az)))
+        for k in range(n):
+            dense.append([ax + (bx - ax) * k / n, az + (bz - az) * k / n])
+    dense.append(list(points[-1]))
+    inside = lambda q: bank(q[0], q[1]) is not None
+    wet = [inside(q) and bank(q[0], q[1]) < 0 for q in dense]
+    i = 0
+    moved = False
+    while i < len(dense):
+        if not wet[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(dense) and wet[j]:
+            j += 1
+        if j - i > longest:
+            moved = True
+            for k in range(i, j):
+                x, z = dense[k]
+                for _ in range(12):
+                    d = bank(x, z)
+                    if d is None or d >= clear:
+                        break
+                    gx = (bank(x + 1, z) or 0) - (bank(x - 1, z) or 0)
+                    gz = (bank(x, z + 1) or 0) - (bank(x, z - 1) or 0)
+                    g = math.hypot(gx, gz) or 1
+                    x, z = x + gx / g * 1.2, z + gz / g * 1.2
+                dense[k] = [x, z]
+        i = j
+    if not moved:
+        return points
+    return [[round(x, 1), round(z, 1)] for x, z in simplify([tuple(q) for q in dense], 0.3)]
+
+
 def read_field(f, x, z):
     """Bilinear read of a fortScene distance field (as scene.ts readField); None outside it."""
     fx = (x + f['half']) / f['step']
@@ -553,6 +593,12 @@ def main(out):
     for l in lines:
         if l['kind'] in ('trail', 'road'):
             l['points'] = [p if max(abs(p[0]), abs(p[1])) < 150 else q for p, q in zip(l['points'], keep_off_water(l['points'], water, keep_ends=l['kind'] == 'trail'))]
+    # Near the fort (true scale) trails must cross rivers, not run along inside them: stretches
+    # that stay in the water longer than a crossing are moved to the nearer bank.
+    fine = scene['field']
+    for l in lines:
+        if l['kind'] == 'trail':
+            l['points'] = out_of_river(l['points'], lambda x, z: read_field(fine, x, z))
     links = city_links(communities, lines, scene)
     for l in links:
         l['points'] = [l['points'][0]] + [p if max(abs(p[0]), abs(p[1])) < 150 else q for p, q in zip(l['points'][1:], keep_off_water(l['points'][1:], water, keep_ends=False))][:-1] + [l['points'][-1]] if len(l['points']) > 2 else l['points']
