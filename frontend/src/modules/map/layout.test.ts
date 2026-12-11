@@ -1,0 +1,299 @@
+import { describe, expect, it } from 'vitest';
+import { AREA, communityArea, CORRIDOR_HALF, corridorClearance, FORT_KEEP, LINES, linesOfEra, segmentDistance } from './cityData';
+import {
+  HOUSE_CLEAR,
+  HOUSE_GAP,
+  layoutMap,
+  layoutSettlement,
+  settlement,
+  unionName,
+  VILLAGE_SQUARE,
+  villageLots,
+  villagePlan,
+  villagesFrom,
+  type DrawnRoad,
+  type SettlementHouse,
+  type StageInfo,
+} from './layout';
+import { bankDistance, COMMUNITY_PLACES, FORT_CLEAR, LOT_HALF, SETTLEMENT_LOTS } from './scene';
+
+const houses = (n: number, community = 'MAH', prefix = community): SettlementHouse[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, communityCode: community, slotSeed: (i * 2654435761) % 268435456 }));
+const stage = (code: string, name: string, s: StageInfo['stage'], unionId: string | null = null): StageInfo => ({ code, name, stage: s, unionId });
+
+/** Distance from a point to the centre line of the nearest drawn road. */
+function roadDistance(roads: DrawnRoad[], x: number, z: number): number {
+  let best = Infinity;
+  for (const r of roads) for (let i = 1; i < r.points.length; i++) best = Math.min(best, segmentDistance(x, z, ...r.points[i - 1], ...r.points[i]));
+  return best;
+}
+
+/** Every corridor of every era, from the raw lines (independent of the index under test). */
+function rawClearance(x: number, z: number): number {
+  let best = Infinity;
+  for (const l of LINES) {
+    if (l.kind === 'road') continue;
+    for (let i = 1; i < l.points.length; i++) best = Math.min(best, segmentDistance(x, z, ...l.points[i - 1], ...l.points[i]) - CORRIDOR_HALF[l.kind]);
+  }
+  return best;
+}
+
+const MIXED = () => [
+  ...houses(60, 'MAH'),
+  ...houses(50, 'BNF'),
+  ...houses(40, 'TUX'),
+  ...houses(40, 'HIL'),
+  ...houses(40, 'DOV'),
+  ...houses(30, 'ING'),
+  ...houses(30, 'EVN'),
+];
+
+describe('layout data', () => {
+  it('has the three Fort Era trails, the CPR line (Railway Era) and two CTrain lines (later)', () => {
+    expect(linesOfEra('fort').map((l) => l.id).sort()).toEqual(['edmonton', 'macleod', 'morley']);
+    expect(LINES.find((l) => l.id === 'cpr')?.era).toBe('railway');
+    expect(LINES.filter((l) => l.kind === 'ctrain').map((l) => l.era)).toEqual(['later', 'later']);
+  });
+  it('sends the trails their real way: Macleod south, Edmonton north, Morley west', () => {
+    const end = (id: string) => LINES.find((l) => l.id === id)!.points.at(-1)!;
+    expect(end('macleod')[1]).toBeGreaterThan(600);
+    expect(end('edmonton')[1]).toBeLessThan(-600);
+    expect(end('morley')[0]).toBeLessThan(-600);
+  });
+  it('keeps every line out of the fort clearing', () => {
+    for (const l of LINES) for (const [x, z] of l.points) expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(FORT_KEEP - 0.1);
+    // Nothing within the index's reach (6) of the fort's centre.
+    expect(corridorClearance(0, 0)).toBe(6);
+    expect(FORT_KEEP).toBeGreaterThan(FORT_CLEAR);
+  });
+  it('matches the corridor index with the raw lines', () => {
+    for (const [x, z] of [[0, 20], [10, 22], [-40, -60], [-92, 44], [200, 150], [-300, -200]] as const) {
+      expect(Math.min(6, corridorClearance(x, z))).toBeCloseTo(Math.min(6, rawClearance(x, z)), 5);
+    }
+  });
+  it('has community areas with homes and open land (Mahogany)', () => {
+    const a = communityArea('MAH')!;
+    expect(a).not.toBeNull();
+    expect(a.kindAt(...a.centre)).toBeGreaterThan(0);
+    let homes = 0;
+    let open = 0;
+    for (let x = a.bbox[0]; x < a.bbox[2]; x += 2) for (let z = a.bbox[1]; z < a.bbox[3]; z += 2) {
+      const k = a.kindAt(x, z);
+      if (k === AREA.homes) homes++;
+      if (k === AREA.open) open++;
+    }
+    expect(homes).toBeGreaterThan(100);
+    expect(open).toBeGreaterThan(20);
+    expect(a.kindAt(a.bbox[2] + 50, a.bbox[3] + 50)).toBe(AREA.outside);
+  });
+});
+
+describe('settlement', () => {
+  it('gives the same layout for the same data', () => {
+    expect(layoutMap(MIXED())).toEqual(layoutMap(MIXED()));
+  });
+  it('never moves older houses when new ones arrive', () => {
+    const all = MIXED();
+    const interleaved = all.map((_, i) => all[(i * 7) % all.length]).filter((h, i, a) => a.indexOf(h) === i);
+    const before = layoutSettlement(interleaved.slice(0, 150));
+    const after = layoutSettlement(interleaved);
+    expect(after.slice(0, 150)).toEqual(before);
+  });
+  it('keeps houses off the water, out of the fort, apart and off every corridor', () => {
+    const placed = layoutSettlement(MIXED());
+    expect(placed).toHaveLength(290);
+    for (const p of placed) {
+      expect(bankDistance(p.x, p.z)).toBeGreaterThan(2);
+      expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeGreaterThan(FORT_CLEAR);
+      expect(rawClearance(p.x, p.z)).toBeGreaterThanOrEqual(HOUSE_CLEAR - 1e-6);
+    }
+    for (let i = 0; i < placed.length; i++)
+      for (let j = i + 1; j < placed.length; j++) expect(Math.hypot(placed[i].x - placed[j].x, placed[i].z - placed[j].z)).toBeGreaterThanOrEqual(HOUSE_GAP - 1e-6);
+  });
+  it('never puts a lot on a corridor or a building lot, also where no line is drawn yet (CPR, CTrain)', () => {
+    const { lots } = settlement();
+    expect(lots.length).toBeGreaterThan(800);
+    for (const l of lots) {
+      expect(rawClearance(l.x, l.z)).toBeGreaterThanOrEqual(HOUSE_CLEAR - 1e-6);
+      for (const [x, z] of SETTLEMENT_LOTS) expect(Math.abs(l.x - x) < LOT_HALF + 1 && Math.abs(l.z - z) < LOT_HALF + 1).toBe(false);
+    }
+    // The CPR passes south of the fort: no lot within its corridor there.
+    const cpr = LINES.find((l) => l.id === 'cpr')!;
+    const nearFort = cpr.points.filter(([x, z]) => Math.hypot(x, z) < 60);
+    expect(nearFort.length).toBeGreaterThan(0);
+  });
+  it('puts a community on its real side (Mahogany south-east, Tuxedo Park north)', () => {
+    const placed = layoutSettlement([...houses(10, 'MAH'), ...houses(10, 'TUX')]);
+    const mah = placed.filter((p) => p.id.startsWith('MAH'));
+    const tux = placed.filter((p) => p.id.startsWith('TUX'));
+    expect(mah.reduce((t, p) => t + p.x, 0)).toBeGreaterThan(0);
+    expect(mah.reduce((t, p) => t + p.z, 0)).toBeGreaterThan(0);
+    expect(tux.reduce((t, p) => t + p.z, 0)).toBeLessThan(0);
+  });
+  it('stands every house on a drawn street, lane or trail, facing it', () => {
+    const { houses: placed, roads } = layoutMap(MIXED());
+    let facing = 0;
+    for (const p of placed) {
+      expect(roadDistance(roads, p.x, p.z)).toBeLessThan(CORRIDOR_HALF.trail + HOUSE_CLEAR + 0.6);
+      // The point in front of the house is nearer a road than the house itself (not always at corners).
+      const fx = p.x + Math.sin(p.rotation) * 1.5;
+      const fz = p.z + Math.cos(p.rotation) * 1.5;
+      if (roadDistance(roads, fx, fz) < roadDistance(roads, p.x, p.z)) facing++;
+    }
+    expect(facing / placed.length).toBeGreaterThan(0.9);
+  });
+  it('draws only the trails and the fort lanes before anyone lives there, and streets grow with houses', () => {
+    const empty = layoutMap([]).roads;
+    expect(empty.filter((r) => r.key === 'road.fort.trail')).toHaveLength(3);
+    const few = layoutMap(houses(5)).roads.length;
+    const many = layoutMap(MIXED()).roads.length;
+    expect(few).toBeGreaterThan(empty.length);
+    expect(many).toBeGreaterThan(few);
+  });
+  it('lays 1,500 houses out quickly (map start)', () => {
+    const big = Array.from({ length: 30 }, (_, i) => Object.keys(COMMUNITY_PLACES)[i * 7]).flatMap((c) => houses(50, c));
+    const t = performance.now();
+    const { houses: placed } = layoutMap(big, [stage('MAH', 'Mahogany', 'village')]);
+    const ms = performance.now() - t;
+    expect(placed.length).toBeGreaterThan(1400);
+    expect(ms).toBeLessThan(2500);
+  });
+});
+
+describe('villages', () => {
+  it('names union villages', () => {
+    expect(unionName(['Mahogany', 'Auburn Bay'])).toBe('Mahogany & Auburn Bay');
+    expect(unionName(['A', 'B', 'C'])).toBe('A, B & C');
+    expect(unionName(['A', 'B', 'C', 'D'])).toBe('A, B & 2 more');
+  });
+  it('makes villages only from independence on, and one village per union', () => {
+    const v = villagesFrom([
+      stage('EVN', 'Evanston', 'flag'),
+      stage('TUX', 'Tuxedo Park', 'alley'),
+      stage('HIL', 'Hillhurst', 'village'),
+      stage('MAH', 'Mahogany', 'alley', 'u1'),
+      stage('AUB', 'Auburn Bay', 'alley', 'u1'),
+    ]);
+    expect(v.map((x) => x.id).sort()).toEqual(['HIL', 'u1']);
+    expect(v.find((x) => x.id === 'u1')).toMatchObject({ codes: ['AUB', 'MAH'], name: 'Auburn Bay & Mahogany' });
+  });
+  it('puts the hall at the real centre, on dry land inside the outline, off streets and corridors', () => {
+    for (const code of ['MAH', 'HIL', 'TUX', 'BRI', 'EVN', 'DOV', 'BEL']) {
+      const [v] = villagesFrom([stage(code, code, 'village')]);
+      const area = communityArea(code)!;
+      expect(bankDistance(v.x, v.z), code).toBeGreaterThan(VILLAGE_SQUARE);
+      expect(area.kindAt(v.x, v.z), code).toBeGreaterThan(0);
+      expect(Math.hypot(v.x - area.centre[0], v.z - area.centre[1]), code).toBeLessThan(25);
+      expect(corridorClearance(v.x, v.z), code).toBeGreaterThan(2);
+      expect(Math.sign(v.x)).toBe(Math.sign(COMMUNITY_PLACES[code].village[0]));
+    }
+  });
+  it('fills a village inside its outline, homes first, never on open land or a corridor', () => {
+    // Mahogany's compressed outline holds about 115 lots (the rest of it is open land or main streets).
+    const { houses: placed, villages } = layoutMap(houses(100), [stage('MAH', 'Mahogany', 'village')]);
+    const area = communityArea('MAH')!;
+    expect(placed).toHaveLength(100);
+    let homes = 0;
+    for (const p of placed) {
+      const k = area.kindAt(p.x, p.z);
+      expect(k).not.toBe(AREA.outside);
+      expect(k).not.toBe(AREA.open);
+      if (k === AREA.homes) homes++;
+      expect(bankDistance(p.x, p.z)).toBeGreaterThan(2);
+      expect(rawClearance(p.x, p.z)).toBeGreaterThanOrEqual(HOUSE_CLEAR - 1e-6);
+      expect(Math.hypot(p.x - villages[0].x, p.z - villages[0].z)).toBeGreaterThan(VILLAGE_SQUARE);
+    }
+    expect(homes / placed.length).toBeGreaterThan(0.6);
+    // From the centre outward: the first houses are nearer the hall than the last ones.
+    const d = (i: number) => Math.hypot(placed[i].x - villages[0].x, placed[i].z - villages[0].z);
+    const first = [0, 1, 2, 3, 4].map(d).reduce((a, b) => a + b) / 5;
+    const last = [95, 96, 97, 98, 99].map(d).reduce((a, b) => a + b) / 5;
+    expect(first).toBeLessThan(last);
+  });
+  it('keeps houses off the real main streets and draws them once the village exists', () => {
+    const before = layoutMap(houses(30), []).roads;
+    const { houses: placed, roads } = layoutMap(houses(30), [stage('MAH', 'Mahogany', 'village')]);
+    const plan = villagePlan(['MAH'])!;
+    expect(plan.mainStreets.length).toBeGreaterThan(0);
+    for (const p of placed) for (const s of plan.mainStreets) for (let i = 1; i < s.length; i++) expect(segmentDistance(p.x, p.z, ...s[i - 1], ...s[i])).toBeGreaterThan(CORRIDOR_HALF.road + HOUSE_CLEAR - 0.01);
+    expect(roads.filter((r) => r.key === 'road.fort.trail').length).toBeGreaterThan(before.filter((r) => r.key === 'road.fort.trail').length);
+  });
+  it('gives a community without road data rule-made main streets inside its outline', () => {
+    const plan = villagePlan(['BEL'])!;
+    expect(plan.mainStreets.length).toBe(2);
+    const area = communityArea('BEL')!;
+    for (const s of plan.mainStreets) for (const [x, z] of s) expect(area.kindAt(x, z)).toBeGreaterThan(0);
+  });
+  it('fits every resident of a big village (overflow lots beyond the outline come last)', () => {
+    const { houses: placed } = layoutMap(houses(400, 'HIL'), [stage('HIL', 'Hillhurst', 'village')]);
+    expect(placed).toHaveLength(400);
+  });
+  it('is deterministic and never moves older village houses', () => {
+    const stages = [stage('MAH', 'Mahogany', 'village'), stage('BNF', 'Banff Trail', 'alley')];
+    const all = () => [...houses(12), ...houses(6, 'BNF')];
+    expect(layoutMap(all(), stages)).toEqual(layoutMap(all(), stages));
+    const before = layoutMap(houses(40), stages).houses;
+    const after = layoutMap(houses(41), stages).houses;
+    expect(after.slice(0, 40)).toEqual(before);
+  });
+  it('keeps village houses outside the building lots, and the lots clear of water and corridors', () => {
+    const { houses: placed, villages } = layoutMap(houses(60), [stage('MAH', 'Mahogany', 'village')]);
+    const lots = villageLots(villages[0]);
+    expect(lots).toHaveLength(10);
+    for (const [x, z] of lots) {
+      expect(bankDistance(x, z)).toBeGreaterThan(LOT_HALF + 1);
+      expect(rawClearance(x, z)).toBeGreaterThan(LOT_HALF);
+    }
+    for (const p of placed) for (const [x, z] of lots) expect(Math.abs(p.x - x) < LOT_HALF + 1 && Math.abs(p.z - z) < LOT_HALF + 1).toBe(false);
+  });
+  it('fills a union village inside its members’ outlines', () => {
+    const stages = [stage('MAH', 'Mahogany', 'alley', 'u1'), stage('AUB', 'Auburn Bay', 'alley', 'u1')];
+    const { houses: placed, villages } = layoutMap([...houses(25, 'MAH'), ...houses(25, 'AUB')], stages);
+    expect(villages).toHaveLength(1);
+    const mah = communityArea('MAH')!;
+    const aub = communityArea('AUB')!;
+    expect(placed).toHaveLength(50);
+    for (const p of placed) expect(Math.max(mah.kindAt(p.x, p.z), aub.kindAt(p.x, p.z))).toBeGreaterThan(0);
+  });
+  it('gives an alley community a small hall in its quarter, clear of houses', () => {
+    const stages = [stage('MAH', 'Mahogany', 'village'), stage('BNF', 'Banff Trail', 'alley')];
+    const { halls, houses: placed } = layoutMap([...houses(12), ...houses(6, 'BNF')], stages);
+    expect(halls.map((h) => h.code)).toEqual(['BNF']);
+    const hall = halls[0];
+    for (const p of placed) expect(Math.hypot(p.x - hall.x, p.z - hall.z)).toBeGreaterThan(4);
+    expect(bankDistance(hall.x, hall.z)).toBeGreaterThan(2);
+    expect(rawClearance(hall.x, hall.z)).toBeGreaterThan(HOUSE_CLEAR - 1e-6);
+  });
+  it('gives no small hall to flag communities or union members', () => {
+    const { halls } = layoutMap(houses(3), [stage('MAH', 'Mahogany', 'flag'), stage('AUB', 'Auburn Bay', 'alley', 'u1'), stage('CRA', 'Cranston', 'alley', 'u1')]);
+    expect(halls).toEqual([]);
+  });
+});
+
+describe('road meshes and crossings', () => {
+  it('finds the fords where the trails cross the rivers, with a ferry at the Bow by the fort', async () => {
+    const { crossings, FORD_DEPTH } = await import('./roadMesh');
+    const list = crossings(linesOfEra('fort'));
+    const ferry = list.filter((c) => c.ferry);
+    expect(ferry).toHaveLength(1);
+    expect(Math.hypot(...ferry[0].from)).toBeLessThan(60);
+    // Every crossing reaches deep water halfway (a trail along a bank is not a ford).
+    for (const c of list) expect(bankDistance((c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2)).toBeLessThan(-FORD_DEPTH / 2);
+    // The fort stands on the Elbow's west bank, so only the Edmonton Trail crosses by the fort (the Bow).
+    expect(list.filter((c) => Math.hypot(...c.from) < 150).map((c) => c.lineId)).toEqual(['edmonton']);
+  });
+  it('merges the roads into one mesh per asset key, lying on the drawn ground', async () => {
+    const { roadMeshes } = await import('./roadMesh');
+    const { groundHeight } = await import('./scene');
+    const { roads } = layoutMap(MIXED());
+    const meshes = roadMeshes(roads, 'summer');
+    expect([...meshes.keys()].sort()).toEqual(['road.fort.lane', 'road.fort.trail']);
+    for (const m of meshes.values()) {
+      for (let i = 0; i < m.positions.length; i += 30) {
+        const [x, y, z] = [m.positions[i], m.positions[i + 1], m.positions[i + 2]];
+        expect(y - groundHeight(x, z)).toBeGreaterThan(0.01);
+        expect(y - groundHeight(x, z)).toBeLessThan(0.1);
+      }
+    }
+  });
+});

@@ -8,25 +8,16 @@ import {
   cityTreeSpots,
   COMMUNITY_PLACES,
   FORT_CLEAR,
-  layoutMap,
-  layoutSettlement,
+  groundHeight,
   LOT_HALF,
   SETTLEMENT_LOTS,
-  villageLots,
   RIVERS,
-  unionName,
-  VILLAGE_SQUARE,
-  villagesFrom,
   seeded,
   terrainHeight,
   treeSpots,
   WATER_Y,
-  type SettlementHouse,
-  type StageInfo,
 } from './scene';
-
-const houses = (n: number, community = 'MAH'): SettlementHouse[] =>
-  Array.from({ length: n }, (_, i) => ({ id: `h${i}`, communityCode: community, slotSeed: (i * 2654435761) % 268435456 }));
+import { corridorClearance } from './cityData';
 
 describe('scene data', () => {
   it('has the Bow and the Elbow', () => expect(new Set(RIVERS.map((r) => r.name))).toEqual(new Set(['Bow River', 'Elbow River'])));
@@ -72,31 +63,6 @@ describe('terrainHeight', () => {
   it('is flat and dry at the fort', () => expect(terrainHeight(0, 0)).toBeCloseTo(1.15, 1));
 });
 
-describe('layoutSettlement', () => {
-  it('gives the same layout for the same data', () => {
-    expect(layoutSettlement(houses(30))).toEqual(layoutSettlement(houses(30)));
-  });
-  it('never moves older houses when a new one arrives', () => {
-    const before = layoutSettlement(houses(25));
-    const after = layoutSettlement(houses(26));
-    expect(after.slice(0, 25)).toEqual(before);
-  });
-  it('keeps houses off the water, out of the fort and apart', () => {
-    const placed = layoutSettlement([...houses(40), ...houses(40, 'BNF').map((h) => ({ ...h, id: `b${h.id}` }))]);
-    expect(placed).toHaveLength(80);
-    for (const p of placed) {
-      expect(bankDistance(p.x, p.z)).toBeGreaterThan(2);
-      expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeGreaterThan(FORT_CLEAR);
-    }
-    for (let i = 0; i < placed.length; i++)
-      for (let j = i + 1; j < placed.length; j++) expect(Math.hypot(placed[i].x - placed[j].x, placed[i].z - placed[j].z)).toBeGreaterThan(3);
-  });
-  it('puts a community on its real side (Mahogany south-east of the fort)', () => {
-    const [p] = layoutSettlement(houses(1));
-    expect(p.x).toBeGreaterThan(0);
-    expect(p.z).toBeGreaterThan(0);
-  });
-});
 
 describe('city view', () => {
   it('has the Bow, the Elbow and the Glenmore Reservoir across the city', () => {
@@ -126,87 +92,22 @@ describe('city view', () => {
   });
 });
 
-const stage = (code: string, name: string, s: StageInfo['stage'], unionId: string | null = null): StageInfo => ({ code, name, stage: s, unionId });
 
-describe('villages', () => {
-  it('names union villages', () => {
-    expect(unionName(['Mahogany', 'Auburn Bay'])).toBe('Mahogany & Auburn Bay');
-    expect(unionName(['A', 'B', 'C'])).toBe('A, B & C');
-    expect(unionName(['A', 'B', 'C', 'D'])).toBe('A, B & 2 more');
-  });
-  it('makes villages only from independence on, and one village per union', () => {
-    const v = villagesFrom([
-      stage('EVN', 'Evanston', 'flag'),
-      stage('TUX', 'Tuxedo Park', 'alley'),
-      stage('HIL', 'Hillhurst', 'village'),
-      stage('MAH', 'Mahogany', 'alley', 'u1'),
-      stage('AUB', 'Auburn Bay', 'alley', 'u1'),
-    ]);
-    expect(v.map((x) => x.id).sort()).toEqual(['HIL', 'u1']);
-    expect(v.find((x) => x.id === 'u1')).toMatchObject({ codes: ['AUB', 'MAH'], name: 'Auburn Bay & Mahogany' });
-  });
-  it('puts villages on dry land at their real side', () => {
-    for (const code of ['MAH', 'HIL', 'TUX', 'BRI', 'EVN']) {
-      const [v] = villagesFrom([stage(code, code, 'village')]);
-      expect(bankDistance(v.x, v.z)).toBeGreaterThan(VILLAGE_SQUARE);
-      const real = COMMUNITY_PLACES[code].village;
-      expect(Math.sign(v.x)).toBe(Math.sign(real[0]));
-    }
-  });
-});
-
-describe('layoutMap', () => {
-  const stages = [stage('MAH', 'Mahogany', 'village'), stage('BNF', 'Banff Trail', 'alley')];
-  const all = () => [...houses(12), ...houses(6, 'BNF').map((h) => ({ ...h, id: `b${h.id}` }))];
-  it('moves an independent community out to its village, around the square', () => {
-    const { houses: placed, villages } = layoutMap(all(), stages);
-    const v = villages[0];
-    const mah = placed.filter((p) => p.id.startsWith('h'));
-    expect(mah).toHaveLength(12);
-    for (const p of mah) {
-      const d = Math.hypot(p.x - v.x, p.z - v.z);
-      expect(d).toBeGreaterThan(VILLAGE_SQUARE);
-      expect(d).toBeLessThan(40);
-      expect(bankDistance(p.x, p.z)).toBeGreaterThan(2);
-    }
-    // Banff Trail stays in the settlement around the fort.
-    for (const p of placed.filter((q) => q.id.startsWith('b'))) expect(Math.hypot(p.x, p.z)).toBeLessThan(60);
-  });
-  it('is deterministic and never moves older village houses', () => {
-    expect(layoutMap(all(), stages)).toEqual(layoutMap(all(), stages));
-    const before = layoutMap(houses(10), stages).houses;
-    const after = layoutMap(houses(11), stages).houses;
-    expect(after.slice(0, 10)).toEqual(before);
-  });
-  it('gives an alley community a small hall in its area, clear of its houses', () => {
-    const { halls, houses: placed } = layoutMap(all(), stages);
-    expect(halls.map((h) => h.code)).toEqual(['BNF']);
-    const hall = halls[0];
-    for (const p of placed) expect(Math.hypot(p.x - hall.x, p.z - hall.z)).toBeGreaterThan(4);
-    expect(bankDistance(hall.x, hall.z)).toBeGreaterThan(3);
-  });
-  it('gives no small hall to flag communities or union members', () => {
-    const { halls } = layoutMap(houses(3), [stage('MAH', 'Mahogany', 'flag'), stage('AUB', 'Auburn Bay', 'alley', 'u1'), stage('CRA', 'Cranston', 'alley', 'u1')]);
-    expect(halls).toEqual([]);
-  });
-});
 
 describe('building lots', () => {
-  it('reserves at least 8 dry lots around the fort, clear of each other and the fort', () => {
-    expect(SETTLEMENT_LOTS.length).toBeGreaterThanOrEqual(8);
+  it('reserves at least 10 dry lots around the fort, clear of each other, the fort and every corridor', () => {
+    expect(SETTLEMENT_LOTS.length).toBeGreaterThanOrEqual(10);
     for (const [x, z] of SETTLEMENT_LOTS) {
       expect(bankDistance(x, z)).toBeGreaterThan(LOT_HALF + 2);
       expect(Math.max(Math.abs(x), Math.abs(z))).toBeGreaterThan(FORT_CLEAR);
+      expect(corridorClearance(x, z)).toBeGreaterThan(LOT_HALF);
     }
   });
-  it('never lets a house sit on a lot', () => {
-    const placed = layoutSettlement([...houses(40), ...houses(40, 'BNF').map((h) => ({ ...h, id: `b${h.id}` })), ...houses(30, 'TUX').map((h) => ({ ...h, id: `t${h.id}` }))]);
-    for (const p of placed) for (const [x, z] of SETTLEMENT_LOTS) expect(Math.abs(p.x - x) < LOT_HALF + 1 && Math.abs(p.z - z) < LOT_HALF + 1).toBe(false);
-  });
-  it('keeps village houses outside the village lots', () => {
-    const { houses: placed, villages } = layoutMap(houses(20), [stage('MAH', 'Mahogany', 'village')]);
-    const lots = villageLots(villages[0]);
-    for (const p of placed) for (const [x, z] of lots) expect(Math.hypot(p.x - x, p.z - z)).toBeGreaterThan(LOT_HALF + 1);
+});
+
+describe('groundHeight', () => {
+  it('follows the terrain closely (the drawn mesh) in the square and on the city ground', () => {
+    for (const [x, z] of [[20, 30], [-60, 40], [100, -90], [300, 200], [-500, 100]] as const) expect(Math.abs(groundHeight(x, z) - terrainHeight(x, z))).toBeLessThan(0.6);
   });
 });
 

@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-10 |
 | Based on | `requirement.md` v2.3 |
-| Current module | M7B Roads & Neighbourhood Layout (⬜ next, start in a new session; M2–M7A 🟨 waiting for the operator's check) |
+| Current module | M8 Weather & Time (⬜ next; M2–M7B 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -57,7 +57,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 2 | M6 | Community Stages | BE + FE (R3F) | M4 | 🟨 |
 | 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | 🟨 |
 | 2 | M7A | Look Pass | FE (R3F) + data | M7 | 🟨 |
-| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | ⬜ |
+| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟨 |
 | — | | **Stage 2 playtest** | | M5–M7B | |
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ⬜ |
 | 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
@@ -318,25 +318,29 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not done / gaps:** tone mapping and exposure unchanged (Polyfork models looked right under the current lights; revisit if they look dark on phones); the fort's inner buildings, halls and community buildings are still code-built; Lv4 (false-front) has no glass faces, so no window glow; houses within one view do not switch LOD individually (zoom-based only).
 - **Not tested:** real phones (laptop: 120 fps, longest task 123 ms at map start; e2e locally slower with many seeded residents — local timeout 120 s); the fallback path in a browser (unit-tested only).
 
-### M7B — Roads & Neighbourhood Layout ⬜
+### M7B — Roads & Neighbourhood Layout 🟨
 **Goal:** the settlement and villages look like places with streets, laid out like the real city but never tied to real addresses (requirement v2.3 principle 8, §4.5, §10.2).
 
 **Scope**
-- [ ] Data build (offline, committed script; same radial compression as the rivers): historic trail routes (Macleod Trail south, Edmonton Trail north, a trail west — routes checked against official sources), the CPR main line (City of Calgary Open Data if available, else traced from official maps), CTrain lines (`calgary_ctrain.json`), each community's main roads, centre and residential/open areas (`community_anchors.json` + overrides) and outline (`calgary_boundaries.json`), each line tagged with the era it appears in
-- [ ] Reserved corridors: no house, lot, hall or building ever on a trail, road, rail or CTrain corridor (also before the line appears)
-- [ ] Settlement: streets from the fort gate toward each community's quarter, lanes between houses, houses on street-side lots (deterministic, oldest first, never moving older houses)
-- [ ] Independent and union villages: smoothed real outline as land, real main roads as main streets, hall at the real centre, houses filling real residential areas from the centre outward with rule-made lanes and lots; parks/schools/shopping and corridors stay open; rule-made streets for communities without data; union villages join their members' outlines
-- [ ] Fort Era look: dirt trails with ruts and lanes drawn as merged meshes or decals through asset keys (`road.fort.trail`, `road.fort.lane`), fords and a ferry landing where trails meet rivers
-- [ ] Tests: corridors stay clear, layouts deterministic and never moving older houses, every village fits its residents, performance at city zoom
+- [x] Data build (offline, committed script; same radial compression as the rivers): historic trail routes (Macleod Trail south, Edmonton Trail north, a trail west — routes checked against official sources), the CPR main line (City of Calgary Open Data if available, else traced from official maps), CTrain lines (`calgary_ctrain.json`), each community's main roads, centre and residential/open areas (`community_anchors.json` + overrides) and outline (`calgary_boundaries.json`), each line tagged with the era it appears in
+- [x] Reserved corridors: no house, lot, hall or building ever on a trail, road, rail or CTrain corridor (also before the line appears)
+- [x] Settlement: streets from the fort gate toward each community's quarter, lanes between houses, houses on street-side lots (deterministic, oldest first, never moving older houses)
+- [x] Independent and union villages: smoothed real outline as land, real main roads as main streets, hall at the real centre, houses filling real residential areas from the centre outward with rule-made lanes and lots; parks/schools/shopping and corridors stay open; rule-made streets for communities without data; union villages join their members' outlines
+- [x] Fort Era look: dirt trails with ruts and lanes drawn as merged meshes or decals through asset keys (`road.fort.trail`, `road.fort.lane`), fords and a ferry landing where trails meet rivers
+- [x] Tests: corridors stay clear, layouts deterministic and never moving older houses, every village fits its residents, performance at city zoom
 
 **Out of scope:** NPCs, riders and carts on the roads (M9); Railway Era streets, rails, bridges (M10); CTrain and paved roads (later eras, Update); persona-specific street patterns (grid for mature suburbs, crescents for new ones) [Update].
 **Done when:** with seeded residents in several communities, the settlement shows streets and lanes, an independent and a union village show their community's recognisable shape with main streets and lanes, corridors are clear, and the operator has checked it on a phone.
 
-**Start here (next session):**
-- Read: requirement v2.3 principle 8, §4.5, §10.2; this module; M6 and M7A handoffs (layout lives in `frontend/src/modules/map/scene.ts` `layoutMap`, villages in `villagesFrom`, lots in `SETTLEMENT_LOTS`/`villageLots`; scene data from `data/calgary/map/build_fort_scene.py`, which also writes `cityWater.png`).
-- Data on hand: `data/calgary/source/community_anchors.json` (per community: `centre`, `places`, `roads` for 176 of 223, homes/open areas; see `build_anchors.py` header) and `community_anchors_override.json`; `calgary_boundaries.json`; `calgary_ctrain.json`; v1's layout ideas (`git show v1-final:frontend/scripts/island_plans.py`: roads joined to a plaza, Zhang–Suen thinning) — reuse ideas, not code.
-- Layouts may be regenerated freely before the public opening. Local screen-check data: after `supabase db reset` run `supabase/dev/dev-seed-stages.sql` then `supabase/dev/dev-seed-construction.sql` (local only; residents `@stage.local`).
-- Dev tools: `?devuser=1|2|visitor`, `?phase=day|sunset|night&season=…`, `?tilt=0.05` (top view), `?lookbook=1`; phone: `npm run dev:phone` → https://<LAN IP>:5181; run `npm run fetch-models` once per checkout.
+**Handoff**
+- **Data (offline, committed scripts):** `data/calgary/source/build_routes.py` → `calgary_routes.json` (Overpass/OSM; generic client name; `--cache` reuses answers): each route is a shortest path through the OSM ways between hand-picked via points, simplified to 8 m. Macleod = today's Macleod Trail S; Edmonton = across the Bow by the fort, then Edmonton Trail NE; Morley = Memorial Drive NW + Bowness Road NW (the Parkdale gap is crossed straight), then toward Cochrane; CPR = CPKC Brooks + Laggan subdivisions (the City publishes no freight rail layer). Sources checked: Alberta Online Encyclopedia trail pages (Macleod–Calgary, Calgary–Morley on the Bow's north side), Canadian Register (trails met at a Bow ford by the fort). `data/calgary/map/build_city_layout.py` → `frontend/src/modules/map/cityLayout.json` (274 KB): lines in scene units with the fortScene compression, pushed out of the fort clearing (radius 10.5) and extended to the city edge; per community the smoothed outline, the centre (anchors, else centroid) and a 2-unit land grid (`.` outside, `l` land, `h` homes, `o` open incl. every lake and pond), run-length coded.
+- **Corridors:** `cityData.ts` (`CORRIDORS` segment index): trails, the CPR and both CTrain lines (all eras) are reserved everywhere; nothing (house lot, fort building lot, hall, village building lot) is placed within 1.7 of a corridor's edge. **Decision:** community main roads are reserved only inside their own village (`villagePlan`), not across the settlement (they would leave invisible gaps around the fort).
+- **Settlement (`layout.ts`):** fixed plat computed once: lots along the three trails and along spokes (24 from the fort ring, +24 from radius 37, +48 from radius 76), ring lanes at 24/37/…/102 and the lane round the fort clearing; houses take the free lot minimising angle-to-their-community's-bearing × 0.45 + distance from the fort (+ the house seed's ±8° and a fixed per-lot jitter). Spokes are drawn up to their outermost house, ring lanes across quarters with houses. Small halls take a lot after the houses (as in M6).
+- **Villages:** hall at the real centre (moved to dry land off streets if needed); real main roads (or a rule-made cross for the 47 communities without road data); lanes every 9 units along the longest main road, cross lanes every 25; lots score homes first, centre outward, outline before overflow (outside it, after every inside lot). Union villages use all members' outlines and roads. Village land = each outline drawn as a lighter fill with a darker edge (`land.fort.village`).
+- **Look:** `roadAssets.ts` asset keys `road.fort.trail` (ruts), `road.fort.lane`, `road.fort.ford`, `land.fort.village(.edge)`; `roadMesh.ts` merges strips per key on `groundHeight` (the drawn ground mesh's interpolation, vertex heights cached), so the road network is 2 draw calls + fords + village land. Fords where trails reach deep water (`FORD_DEPTH`); a ferry landing (two docks, raft, rope) beside the Bow ford by the fort. Note: the fort stands on the Elbow's west bank, so Macleod leaves without a river crossing.
+- **Other changes:** market lot (13, 4) → (15, 4.5) so the fort ring lane passes it; fort building lots got a 30-unit ring (≥ 10 lots after corridors); settlement/village code moved from `scene.ts` to `layout.ts` (tests to `layout.test.ts`); trees are kept off drawn roads, houses, village squares and building lots.
+- **Known gaps:** Mahogany's compressed outline holds about 115 house lots (the rest is open land or main streets) — larger villages overflow just outside the outline (true compression kept so villages line up with the rivers); an inner-city village (e.g. Inglewood) shares land with the settlement — its streets skip other houses but the land fill overlaps; community lakes are open land, not drawn as water; a new house can still take a small hall's lot (hall moves, as in M6); the Railway Era's CPR and later CTrain are reserved but not drawn (M10 / Update); trail colour blends with the autumn ground at city zoom.
+- **Not tested:** real phones (laptop: city zoom 8.3 ms/frame; production map start longest task 65–90 ms, was 123 ms in M7A); many villages at once; e2e does not cover roads or villages (Vitest: 27 layout/road tests incl. corridors from the raw lines, determinism, never moving older houses, 400-house overflow, homes-first, crossings, mesh on the ground; screen check: settlement, Hillhurst, Auburn Bay & Mahogany, phone 390×844, day/night, summer/autumn/winter). Map chunk 1.67 MB / 417 KB gzip (was ~1.28 MB / 296 KB in M6).
 
 ### M8 — Weather & Time ⬜
 **Goal:** the map follows real Calgary weather, seasons and time of day.

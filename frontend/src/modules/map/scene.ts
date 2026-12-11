@@ -3,6 +3,7 @@
  * terrain height, rivers, the settlement layout and tree spots. 1 unit = 10 m; x east, z south;
  * origin Fort Calgary (data from fortScene.json, built by data/calgary/map/build_fort_scene.py).
  */
+import { corridorClearance } from './cityData';
 import sceneData from './fortScene.json';
 
 export type Vec2 = [number, number];
@@ -41,7 +42,7 @@ export const FORT_HALF = 4.5;
 export const FORT_CLEAR = 9;
 /** Notice board and market lot positions (outside the gate, which faces south). */
 export const NOTICE_BOARD: Vec2 = [3.2, 7.2];
-export const MARKET_LOT: Vec2 = [13, 4];
+export const MARKET_LOT: Vec2 = [15, 4.5];
 export const MARKET_HALF = 3.2;
 
 // --- seeded randomness ---------------------------------------------------------------------
@@ -191,29 +192,13 @@ export function cityRiverY(x: number, z: number): number {
   return start + (CITY_RIVER_Y - start) * smooth(RIVER_RAMP[0], RIVER_RAMP[1], Math.max(Math.abs(x), Math.abs(z)));
 }
 
-// --- settlement ------------------------------------------------------------------------------
-
-export interface SettlementHouse {
-  id: string;
-  communityCode: string;
-  slotSeed: number;
-}
-
-export interface PlacedHouse {
-  id: string;
-  x: number;
-  z: number;
-  /** Turned to face the fort gate. */
-  rotation: number;
-}
-
-const HOUSE_GAP = 3.4;
+// --- settlement building lots ----------------------------------------------------------------
 
 /** Building lots around the fort (requirement.md v2.1 §12.2): fixed, so houses never take them. */
 export const LOT_HALF = 2.6;
 export const SETTLEMENT_LOTS: Vec2[] = (() => {
   const out: Vec2[] = [];
-  for (const radius of [13.5, 19]) {
+  for (const radius of [13.5, 19, 24.5, 30]) {
     for (let b = 0; b < 360 && out.length < 12; b += 24) {
       const a = (b * Math.PI) / 180;
       const x = Math.round(Math.sin(a) * radius * 10) / 10;
@@ -221,198 +206,55 @@ export const SETTLEMENT_LOTS: Vec2[] = (() => {
       const nearMarket = Math.abs(x - MARKET_LOT[0]) < MARKET_HALF + LOT_HALF + 1 && Math.abs(z - MARKET_LOT[1]) < MARKET_HALF + LOT_HALF + 1;
       const nearBoard = Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < LOT_HALF + 5;
       const nearLot = out.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < LOT_HALF * 2 + 1);
-      if (!nearMarket && !nearBoard && !nearLot && bankDistance(x, z) > LOT_HALF + 2) out.push([x, z]);
+      // Never on a trail, rail or CTrain corridor (requirement.md v2.3 §4.5).
+      const onCorridor = corridorClearance(x, z) < LOT_HALF + 0.4;
+      if (!nearMarket && !nearBoard && !nearLot && !onCorridor && bankDistance(x, z) > LOT_HALF + 2) out.push([x, z]);
     }
   }
   return out;
 })();
 
-/** Building lots around a village square, in the order buildings take them. */
-export function villageLots(v: { x: number; z: number }): Vec2[] {
-  const out: Vec2[] = [];
-  for (let i = 0; i < 10; i++) {
-    const a = ((30 + i * 36) * Math.PI) / 180;
-    out.push([v.x + Math.sin(a) * VILLAGE_LOT_RADIUS, v.z - Math.cos(a) * VILLAGE_LOT_RADIUS]);
+// --- ground height as drawn ---------------------------------------------------------------------
+
+/** Segments of the drawn ground meshes (the fort square's and the city's). */
+export const FORT_SEGMENTS = 100;
+export const CITY_SEGMENTS = 90;
+
+/** terrainHeight at each ground mesh vertex, filled on first use (by segment count). */
+const vertexHeights = new Map<number, Float32Array>();
+
+/** terrainHeight interpolated over a ground mesh's triangles (PlaneGeometry's split), as the GPU draws it. */
+function meshHeight(x: number, z: number, half: number, segments: number): number {
+  const step = (half * 2) / segments;
+  const fx = (x + half) / step;
+  const fz = (z + half) / step;
+  const ix = Math.max(0, Math.min(segments - 1, Math.floor(fx)));
+  const iz = Math.max(0, Math.min(segments - 1, Math.floor(fz)));
+  const u = fx - ix;
+  const v = fz - iz;
+  const n = segments + 1;
+  let grid = vertexHeights.get(segments);
+  if (!grid) {
+    grid = new Float32Array(n * n).fill(NaN);
+    vertexHeights.set(segments, grid);
   }
-  return out;
-}
-const VILLAGE_LOT_RADIUS = 11;
-
-function blocked(x: number, z: number, placed: { x: number; z: number }[]): boolean {
-  if (Math.abs(x) > PAN_LIMIT || Math.abs(z) > PAN_LIMIT) return true;
-  if (SETTLEMENT_LOTS.some(([lx, lz]) => Math.abs(x - lx) < LOT_HALF + 1.2 && Math.abs(z - lz) < LOT_HALF + 1.2)) return true;
-  if (Math.max(Math.abs(x), Math.abs(z)) < FORT_CLEAR + 1.5) return true;
-  if (Math.abs(x - MARKET_LOT[0]) < MARKET_HALF + 2 && Math.abs(z - MARKET_LOT[1]) < MARKET_HALF + 2) return true;
-  if (Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < 2.5) return true;
-  if (bankDistance(x, z) < 2.2) return true;
-  return placed.some((p) => Math.hypot(p.x - x, p.z - z) < HOUSE_GAP);
-}
-
-export type Stage = 'flag' | 'alley' | 'village' | 'growing' | 'town';
-const STAGE_RANK: Record<Stage, number> = { flag: 0, alley: 1, village: 2, growing: 3, town: 4 };
-
-/** A community's stage as the map needs it (from communities_stages). */
-export interface StageInfo {
-  code: string;
-  name: string;
-  stage: Stage;
-  unionId: string | null;
+  const at = (cx: number, cz: number) => {
+    const i = cz * n + cx;
+    let h = grid[i];
+    if (Number.isNaN(h)) h = grid[i] = terrainHeight(-half + cx * step, -half + cz * step);
+    return h;
+  };
+  const ha = at(ix, iz);
+  const hb = at(ix, iz + 1);
+  const hc = at(ix + 1, iz + 1);
+  const hd = at(ix + 1, iz);
+  return u + v <= 1 ? ha + u * (hd - ha) + v * (hb - ha) : hc + (1 - u) * (hb - hc) + (1 - v) * (hd - hc);
 }
 
-/** An independent village (one community) or a union village (several) on the city view. */
-export interface Village {
-  id: string;
-  codes: string[];
-  name: string;
-  stage: Stage;
-  x: number;
-  z: number;
-}
-
-/** A small hall in a community's area of the settlement (alley stage). */
-export interface SmallHall {
-  code: string;
-  name: string;
-  x: number;
-  z: number;
-}
-
-export interface MapLayout {
-  houses: PlacedHouse[];
-  villages: Village[];
-  halls: SmallHall[];
-}
-
-/** Clear ground kept around a village's hall and square. */
-export const VILLAGE_SQUARE = 6;
-const HALL_GAP = 4.5;
-
-/** A union village's name: "Mahogany & Auburn Bay", or "Mahogany, Auburn Bay & 2 more". */
-export function unionName(names: string[]): string {
-  if (names.length <= 2) return names.join(' & ');
-  if (names.length === 3) return `${names[0]}, ${names[1]} & ${names[2]}`;
-  return `${names[0]}, ${names[1]} & ${names.length - 2} more`;
-}
-
-/** A village spot on dry land: moved outward from the fort until it is clear of water. */
-function dryVillageSpot(x: number, z: number): Vec2 {
-  const r = Math.hypot(x, z) || 1;
-  const ux = x / r;
-  const uz = z / r;
-  for (let i = 0; i < 40; i++) {
-    const px = x + ux * i * 6;
-    const pz = z + uz * i * 6;
-    if (bankDistance(px, pz) > VILLAGE_SQUARE + 4) return [px, pz];
-  }
-  return [x, z];
-}
-
-/** Villages from the stages: independent communities and union villages, at their real direction. */
-export function villagesFrom(stages: StageInfo[], places: Record<string, CommunityPlace> = COMMUNITY_PLACES): Village[] {
-  const out: Village[] = [];
-  const unions = new Map<string, StageInfo[]>();
-  for (const s of stages) {
-    if (!places[s.code]) continue;
-    if (s.unionId && STAGE_RANK[s.stage] < 2) {
-      unions.set(s.unionId, [...(unions.get(s.unionId) ?? []), s]);
-    } else if (STAGE_RANK[s.stage] >= 2) {
-      const [x, z] = dryVillageSpot(...places[s.code].village);
-      out.push({ id: s.code, codes: [s.code], name: s.name, stage: s.stage, x, z });
-    }
-  }
-  for (const [id, members] of unions) {
-    const sorted = [...members].sort((a, b) => a.code.localeCompare(b.code));
-    const mx = sorted.reduce((t, m) => t + places[m.code].village[0], 0) / sorted.length;
-    const mz = sorted.reduce((t, m) => t + places[m.code].village[1], 0) / sorted.length;
-    const [x, z] = dryVillageSpot(mx, mz);
-    out.push({ id, codes: sorted.map((m) => m.code), name: unionName(sorted.map((m) => m.name)), stage: 'village', x, z });
-  }
-  return out.sort((a, b) => a.id.localeCompare(b.id));
-}
-
-function placeInVillage(h: SettlementHouse, v: Village, placed: PlacedHouse[]): PlacedHouse | null {
-  const rnd = seeded(h.slotSeed);
-  const start = rnd() * 360;
-  // Houses ring the village outside its building lots.
-  let radius = VILLAGE_LOT_RADIUS + LOT_HALF + 2.5 + rnd() * 3;
-  for (let i = 0; i < 400; i++) {
-    const a = ((start + i * 37) * Math.PI) / 180;
-    const x = v.x + Math.sin(a) * radius;
-    const z = v.z - Math.cos(a) * radius;
-    const clear = bankDistance(x, z) >= 2.2 && !placed.some((p) => Math.hypot(p.x - x, p.z - z) < HOUSE_GAP);
-    if (clear) return { id: h.id, x, z, rotation: Math.atan2(v.x - x, v.z - z) };
-    if (i % 10 === 9) radius += 2.6;
-  }
-  return null;
-}
-
-function placeInSettlement(h: SettlementHouse, places: Record<string, CommunityPlace>, placed: PlacedHouse[]): PlacedHouse | null {
-  const bearing = places[h.communityCode]?.bearing ?? 180;
-  const rnd = seeded(h.slotSeed);
-  const jitter = (rnd() - 0.5) * 34;
-  let radius = 14 + rnd() * 8;
-  for (let i = 0; i < 400; i++) {
-    // Spread sideways first, then step outward.
-    const side = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 4;
-    const a = ((bearing + jitter + side) * Math.PI) / 180;
-    const x = Math.sin(a) * radius;
-    const z = -Math.cos(a) * radius;
-    if (!blocked(x, z, placed)) return { id: h.id, x, z, rotation: Math.atan2(-x, -z) };
-    if (i % 12 === 11) radius += 2.6;
-  }
-  return null;
-}
-
-/** A small hall at the fort-facing edge of its community's area, clear of houses and other halls. */
-function placeHall(s: StageInfo, places: Record<string, CommunityPlace>, houses: PlacedHouse[], halls: SmallHall[]): SmallHall | null {
-  const bearing = places[s.code]?.bearing ?? 180;
-  let radius = 13;
-  for (let i = 0; i < 300; i++) {
-    const side = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * 5;
-    const a = ((bearing + side) * Math.PI) / 180;
-    const x = Math.sin(a) * radius;
-    const z = -Math.cos(a) * radius;
-    const clear =
-      !blocked(x, z, []) &&
-      bankDistance(x, z) > 3 &&
-      !houses.some((p) => Math.hypot(p.x - x, p.z - z) < HALL_GAP) &&
-      !halls.some((p) => Math.hypot(p.x - x, p.z - z) < HALL_GAP * 1.6);
-    if (clear) return { code: s.code, name: s.name, x, z };
-    if (i % 10 === 9) radius += 3;
-  }
-  return null;
-}
-
-/**
- * Lays the map out (requirement.md v2.1 §9, §10.2). Houses of communities still in the settlement
- * sit around the fort on the side facing their real direction; houses of independent and union
- * villages sit around their village's square at its real direction on the city view. Houses are
- * placed oldest first and each takes the first free spot from its own seed, so a new house never
- * moves an older one and the same data always gives the same layout. Small halls come after the
- * houses, at the fort-facing edge of each alley community's area.
- */
-export function layoutMap(houses: SettlementHouse[], stages: StageInfo[] = [], places: Record<string, CommunityPlace> = COMMUNITY_PLACES): MapLayout {
-  const villages = villagesFrom(stages, places);
-  const villageOf = new Map<string, Village>();
-  for (const v of villages) for (const c of v.codes) villageOf.set(c, v);
-  const placed: PlacedHouse[] = [];
-  for (const h of houses) {
-    const v = villageOf.get(h.communityCode);
-    const spot = v ? placeInVillage(h, v, placed) : placeInSettlement(h, places, placed);
-    if (spot) placed.push(spot);
-  }
-  const halls: SmallHall[] = [];
-  for (const s of [...stages].sort((a, b) => a.code.localeCompare(b.code))) {
-    if (s.stage !== 'alley' || s.unionId || villageOf.has(s.code)) continue;
-    const hall = placeHall(s, places, placed, halls);
-    if (hall) halls.push(hall);
-  }
-  return { houses: placed, villages, halls };
-}
-
-/** The settlement alone (every community still around the fort). */
-export function layoutSettlement(houses: SettlementHouse[], places: Record<string, CommunityPlace> = COMMUNITY_PLACES): PlacedHouse[] {
-  return layoutMap(houses, [], places).houses;
+/** The height of the ground as drawn (roads and village land lie on it, a little above). */
+export function groundHeight(x: number, z: number): number {
+  if (Math.abs(x) < TERRAIN_SIZE / 2 && Math.abs(z) < TERRAIN_SIZE / 2) return meshHeight(x, z, TERRAIN_SIZE / 2, FORT_SEGMENTS);
+  return meshHeight(x, z, CITY_HALF, CITY_SEGMENTS) - 0.02;
 }
 
 // --- trees -----------------------------------------------------------------------------------

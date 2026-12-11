@@ -26,21 +26,25 @@ import {
 import { useMapData, type MapHouse, type Signpost, type Yard } from './mapStore';
 import type { MapBuilding } from '../construction';
 import { useFavourites } from '../social';
+import { SegmentIndex } from './cityData';
+import { layoutMap, villageLots, villagePlan, VILLAGE_SQUARE, type PlacedHouse, type SmallHall, type StageInfo, type Village, type VillagePlan } from './layout';
+import { Crossings, RoadNetwork, VillageLand } from './roads';
 import {
   bankDistance,
   bubbleLine,
   CITY_HALF,
+  CITY_SEGMENTS,
   cityRiverY,
   COMMUNITY_PLACES,
+  FORT_SEGMENTS,
   GROUND,
   LEAVES,
-  layoutMap,
+  LOT_HALF,
   MARKET_HALF,
   MARKET_LOT,
   inFortSquare,
   NOTICE_BOARD,
   SETTLEMENT_LOTS,
-  villageLots,
   PAN_LIMIT,
   RIVERS,
   terrainHeight,
@@ -51,10 +55,6 @@ import {
   WATER,
   WATER_Y,
   type MapSeason,
-  type PlacedHouse,
-  type SmallHall,
-  type StageInfo,
-  type Village,
 } from './scene';
 
 export interface MapViewProps {
@@ -70,7 +70,6 @@ export interface MapViewProps {
 /** The part of drei's MapControls this file uses. */
 type MapControlsImpl = { target: THREE.Vector3 };
 
-const SEGMENTS = 100;
 /** Default camera offset from its target (oblique, no rotation); closer than the prototype so people can be tapped. */
 const CAMERA_OFFSET = new THREE.Vector3(24, 34, 42);
 /** The fixed tilt (angle from straight down) kept while rotating. */
@@ -99,7 +98,7 @@ const waterText = 'whitespace-nowrap text-[13px] font-semibold italic text-white
 function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }) {
   const built = useMemo(() => {
     const size = city ? CITY_HALF * 2 : TERRAIN_SIZE;
-    const segments = city ? 90 : SEGMENTS;
+    const segments = city ? CITY_SEGMENTS : FORT_SEGMENTS;
     let g: THREE.BufferGeometry = new THREE.PlaneGeometry(size, size, segments, segments);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position;
@@ -396,7 +395,7 @@ function Halls({ halls, villages, glow, snow, onOpen }: { halls: SmallHall[]; vi
         <group
           key={h.code}
           position={[h.x, terrainHeight(h.x, h.z) - 0.05, h.z]}
-          rotation={[0, Math.atan2(-h.x, -h.z), 0]}
+          rotation={[0, h.rotation, 0]}
           onClick={tapOnly(() => onOpen([h.code], h.name))}
         >
           <SmallHallModel colour={flagColour(h.code)} glow={glow} snow={snow} />
@@ -619,13 +618,20 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
   const placed = layout.houses;
   const villageCodes = useMemo(() => new Set(layout.villages.flatMap((v) => v.codes)), [layout.villages]);
   const extent = useMemo(() => extentFor(layout.villages), [layout.villages]);
-  // Trees around the fort and across the city view, kept clear of houses and village squares.
+  const plans = useMemo(() => layout.villages.map((v) => villagePlan(v.codes)).filter((p): p is VillagePlan => !!p), [layout.villages]);
+  // Trees around the fort and across the city view, kept off roads, houses, squares and building lots.
   const trees = useMemo(() => {
-    const all = [...treeSpots(), ...cityTreeSpots()];
-    return all.filter(
-      (t) => !placed.some((p) => Math.abs(p.x - t.x) < 3 && Math.abs(p.z - t.z) < 3) && !layout.villages.some((v) => Math.hypot(v.x - t.x, v.z - t.z) < 34),
+    const clear = new SegmentIndex(6, 2);
+    for (const r of layout.roads) clear.add(r.points, r.width / 2 + 0.5);
+    const lots = [...SETTLEMENT_LOTS, ...layout.villages.flatMap((v) => villageLots(v))];
+    return [...treeSpots(), ...cityTreeSpots()].filter(
+      (t) =>
+        clear.clearance(t.x, t.z) > 0 &&
+        !placed.some((p) => Math.abs(p.x - t.x) < 3 && Math.abs(p.z - t.z) < 3) &&
+        !layout.villages.some((v) => Math.hypot(v.x - t.x, v.z - t.z) < VILLAGE_SQUARE + 3) &&
+        !lots.some(([x, z]) => Math.abs(x - t.x) < LOT_HALF + 1 && Math.abs(z - t.z) < LOT_HALF + 1),
     );
-  }, [placed, layout.villages]);
+  }, [placed, layout]);
   const placedBuildings = useMemo(() => placeBuildings(buildings, layout.villages, onOpenFort, onOpenHall), [buildings, layout.villages, onOpenFort, onOpenHall]);
   const setSpots = useMapData((s) => s.setSpots);
   useEffect(() => {
@@ -768,6 +774,9 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
           <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE]} />
           <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} transparent opacity={0.9} />
         </mesh>
+        <VillageLand plans={plans} season={season} />
+        <RoadNetwork roads={layout.roads} season={season} />
+        <Crossings />
         <Trees season={season} spots={trees} />
         <group onClick={tapOnly(onOpenFort)}>
           <FortModel snow={snow} glow={l.glow} />
