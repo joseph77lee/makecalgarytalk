@@ -12,6 +12,20 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-11 — v3.9
+**Changed:** Based on requirement v2.5. M7B back to 🟦 with a v2.5 revision (union villages removed in M6/M7 code, one road per village). New module **M7C Terrain & Rivers** after M7B (stage 2): real elevation, one terrain and one water surface for the whole city. Stage 2 playtest now covers M5–M7C.
+
+**Why:** Operator review on 2026-12-11 (requirement v2.5): the union rule was too vague; the fort square and city view used separate terrain/water that did not line up; the land should follow Calgary's real relief.
+
+**Previous (verbatim):**
+- `| Plan version | v3.8 |`
+- `| Based on | `requirement.md` v2.4 |`
+- `| Current module | M8 Weather & Time (🟦, resumes on its branch after the M7B revision; M2–M7B 🟨 waiting for the operator's check) |`
+- `| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟨 |`
+- `| — | | **Stage 2 playtest** | | M5–M7B | |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).`
+
+
 ### 2026-12-11 — v3.8
 **Changed:** Based on requirement v2.4. M7B goes back to 🟦 with a revision checklist (roads only where they lead to residents, tree-like curving roads from a plaza, curved village lanes, smooth noisy road drawing). M8 is paused mid-way (work in progress committed on its branch) and resumes after the revision.
 

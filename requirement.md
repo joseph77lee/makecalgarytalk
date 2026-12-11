@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.4 |
+| Document version | v2.5 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-11 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -49,6 +49,7 @@ Every Material earned counts for all three layers at once.
 
 ### 4.1 Style [v1.0]
 - Low-poly, flat-shaded, vertex colours, one palette per season, real-world 1 m scale. Season and snow are each a single dial applied to every model (terrain, trees, roofs).
+- **Terrain follows Calgary's real elevation** (recognisable, not exact, principle 8): the Bow and Elbow valleys, their bluffs and the hills (e.g. Nose Hill) come from open elevation data, compressed like the rivers (§10.2) with heights exaggerated so they read at map scale. One terrain and one water surface cover the whole city (no seam around the fort): rivers lie exactly where the water is drawn, in channels carved into that terrain, and their surface falls gently downstream.
 - Reference: `docs/references/fort-era.html` (mood, palette, weather, UI layout). Port rules in §19.7.
 - **Models:** generic models (trees, rocks, fences, farm and village props, people parts) come from **Polyfork free-plan** low-poly kits; landmarks (the fort, station, sandstone city hall, …) are **custom-made** for distinctiveness and are "inspired by", not exact replicas. Pipeline and licence rules in §19.6.
 - **Tone mapping and exposure are set once for the whole scene** so Polyfork models and code-built shapes look like one set (Polyfork models come out about a third darker under ACES tone mapping at exposure 1). Check side by side before adding a new model source.
@@ -80,7 +81,7 @@ Every Material earned counts for all three layers at once.
 - Phone performance check (§20.2) is a launch requirement.
 
 ### 4.5 Roads, rails and crossings [v1.0 unless tagged]
-- **Roads grow with the eras and lead somewhere.** A road is drawn only where it leads to residents: from the plaza in front of the fort gate to each community's quarter, to each independent or union village, and on to its houses. A road to a community follows the historic trail where one runs that way (Fort Era: the Macleod Trail south, the Edmonton Trail north, the Morley Trail west — routes checked against official sources), otherwise it finds its own way around rivers and steep ground. Stretches of a trail that lead to no one are not drawn yet. Railway Era: the same routes become graded streets with boardwalks in the town. Later eras: paved roads and highways [Update]. One route, drawn by era through asset keys.
+- **Roads grow with the eras and lead somewhere.** A road is drawn only where it leads to residents: from the plaza in front of the fort gate to each community's quarter, to each independent village (one road per village, from the plaza), and on to its houses. A road to a community follows the historic trail where one runs that way (Fort Era: the Macleod Trail south, the Edmonton Trail north, the Morley Trail west — routes checked against official sources), otherwise it finds its own way around rivers and steep ground. Stretches of a trail that lead to no one are not drawn yet. Railway Era: the same routes become graded streets with boardwalks in the town. Later eras: paved roads and highways [Update]. One route, drawn by era through asset keys.
 - **Rails:** the CPR main line appears in the Railway Era [v1.0]; CTrain lines and stations appear in a later era [Update]. Both follow their real routes (compressed like the rivers, §10.2).
 - **Corridors are reserved from the start:** no house, lot or building is ever placed on a trail, road, rail or CTrain corridor, even before the line appears, so nothing has to move when an era arrives.
 - **Crossings:** fords and a ferry in the Fort Era; bridges from the Railway Era.
@@ -289,13 +290,12 @@ Communities are the real City of Calgary communities. They are not pre-placed; t
 ### 10.2 Settlement around the fort [v1.0]
 - **Before independence** every community has its **own quarter in the settlement around the fort** (not inside the palisade), on the side facing its real direction, so neighbours sit near each other. The settlement grows from a **plaza in front of the fort gate**: a road branches off toward each community's quarter and lanes branch off it in natural curves, with houses along them facing the road (no ring roads or straight radial spokes).
 - **Independence move:** the village moves out to its real direction and rough distance from the fort on the city map (e.g. Mahogany to the southeast, Silverado to the southwest).
-- **An independent village takes its community's real shape** (principle 8): its outline (smoothed, compressed to the city view like the rivers), its one or two real main roads as the main streets, the hall at its real centre, and houses filling its real residential areas from the centre outward as residents grow; parks, schools, shopping areas and corridors (§4.5) stay open. Lanes and lots inside are generated by rules and branch off the main streets in natural curves (crescents, loops and short dead ends, not a rigid grid). A union village joins its members' outlines. Communities without centre or road data get rule-made main streets inside their outline. A road links the village to the settlement (§4.5).
+- **An independent village takes its community's real shape** (principle 8): its outline (smoothed, compressed to the city view like the rivers), its one or two real main roads as the main streets, the hall at its real centre, and houses filling its real residential areas from the centre outward as residents grow; parks, schools, shopping areas and corridors (§4.5) stay open. Lanes and lots inside are generated by rules and branch off the main streets in natural curves (crescents, loops and short dead ends, not a rigid grid). Communities without centre or road data get rule-made main streets inside their outline. A road links the village to the settlement (§4.5).
 - Layout is deterministic: the same data always gives the same map, houses are placed oldest first, and a new house never moves an older one. (Before the public opening layouts may still be regenerated.)
 
 ### 10.3 Community rules [v1.0]
 - Show "<community> independence: 7 to go" in the community's hall (or next to its tag in Fort Calgary) and inside invite links.
 - **Persona building:** an independent village votes on a building that represents it (e.g. a lakeside beach house), from the catalogue.
-- **Union village:** small neighbouring communities can share a village with shared goals (union hall construction, representative building vote, joint posts, recruiting toward independence). Each community leaves when it reaches its own threshold.
 - **Construction progress:** each community building has a Materials goal; progress = Materials earned by that community's active residents since construction started (computed on read from the action log).
 - Community identity (intro line, keywords) emerges from Resident picks and votes, not set by the operator.
 
@@ -304,7 +304,7 @@ Communities are the real City of Calgary communities. They are not pre-placed; t
 | Target | Counted by |
 | --- | --- |
 | Era transitions | Total registered residents (keeps invite motivation; never decreases) |
-| Alley / independence / union exit | Active residents (Talk in the last 30 Calgary days) |
+| Alley / independence | Active residents (Talk in the last 30 Calgary days) |
 | Construction progress | Active residents' Materials |
 
 ## 11. Reward economy (Materials) [v1.0]
@@ -577,7 +577,7 @@ If first-Talk conversion or 7-day return is low, fix the daily question and the 
 | Stage | Contents |
 | --- | --- |
 | 1 | Posts with categories, the Fort Calgary board (category and scope chips, Popular), notice board, places list, write sheet, Helpful, comments, reports; houses Lv1–8 with era styles; daily question with Resident picks, signposts and lanterns; fort map (Prologue + Fort Era) as the first screen with board badges, server time/season |
-| 2 | Guestbook, footprints, housewarming, decoration gifts, neighbour favourites, return summary card, dormant vines, earned decorations; community stages, settlement areas, independence move, union villages, persona building vote, construction progress, weekly building vote with live tally, one-line polls |
+| 2 | Guestbook, footprints, housewarming, decoration gifts, neighbour favourites, return summary card, dormant vines, earned decorations; community stages, settlement areas, independence move, persona building vote, construction progress, weekly building vote with live tally, one-line polls |
 | 3 | ECCC weather sync, seasons/weather/time on the map with GPU effects, Hold the Wall; NPCs (walk cycle, all Fort Era jobs, schedules, weather reactions, tap reactions and lines, NPC journal); December festival; hidden cat; zoom levels |
 | 4 | Railway Era models and the 50-resident cutscene, original-resident badges, Era Museum snapshots; location verification and the safe marketplace with the operator switch; admin screen; email notifications; invite links, era share card, OG previews, PWA; Stripe (support + supporter packs, Stripe Tax); Terms, Privacy Policy, account deletion, 18+ checks; Sentry, metrics, phone performance check, credits page |
 
@@ -608,7 +608,6 @@ Era 3+ models and features (role elections, events calendar, league, help board)
 | Settlement | The area around the fort where communities that are not yet independent have their areas |
 | Community area | A community's own part of the settlement, placed on the side of its real direction |
 | Independence | A community reaching 25 active residents (incl. verified, once verification is open) and moving its village to its real direction on the city map |
-| Union village | A shared village of small neighbouring communities until each reaches its own threshold |
 | Stream | All posts together; boards are windows onto it |
 | Board | What a building shows when tapped (a window onto the stream, or the notice board) |
 | Fort Calgary board | The central building's board: every post, with category and scope chips (the city hall takes it over from Sandstone City) |
