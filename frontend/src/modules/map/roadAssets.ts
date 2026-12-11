@@ -33,3 +33,21 @@ export const PLACEHOLDER_ROAD: RoadStyle = { colour: all('#8a8a8a'), lift: 0.05 
 export function roadStyle(key: string): RoadStyle {
   return STYLES[key] ?? PLACEHOLDER_ROAD;
 }
+
+/** Mixes two #rrggbb colours (t 0 → a, 1 → b). */
+export function mixHex(a: string, b: string, t: number): string {
+  const k = Math.min(1, Math.max(0, t));
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (shift: number) => Math.round(((pa >> shift) & 255) * (1 - k) + ((pb >> shift) & 255) * k);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+
+/**
+ * A style colour for a season under the server's snow cover: the season's colour (in winter with
+ * no snow, the autumn one: bare earth) blended toward its winter (snowy) colour.
+ */
+export function seasonColour(colours: Record<MapSeason, string>, season: MapSeason, snow: number): string {
+  const bare = season === 'winter' ? colours.autumn : colours[season];
+  return mixHex(bare, colours.winter, snow);
+}

@@ -1,8 +1,9 @@
 /**
- * Pure scene logic for the Fort Era map (no three.js here, so it is unit-tested):
+ * Pure scene logic for the Fort Era map (only three's Color, so it is unit-tested):
  * terrain height, rivers, the settlement layout and tree spots. 1 unit = 10 m; x east, z south;
  * origin Fort Calgary (data from fortScene.json, built by data/calgary/map/build_fort_scene.py).
  */
+import { Color } from 'three';
 import { corridorClearance } from './cityData';
 import sceneData from './fortScene.json';
 
@@ -332,6 +333,18 @@ export const GROUND: Record<MapSeason, string[]> = {
   autumn: ['#d6a548', '#c4964a', '#b19a58', '#9c7a52', '#6b6852'],
   winter: ['#eef3f7', '#e6edf2', '#dfe6ea', '#d3cdc2', '#6b6852'],
 };
+/** Winter ground with no snow lying: dormant grass and bare earth (a chinook or a dry spell). */
+export const WINTER_BARE = ['#a9a07d', '#b3a983', '#9d9878', '#9a8466', '#6b6852'];
+
+/**
+ * Ground colours for a season and the server's snow cover (0..1): the season's colours (winter's
+ * dormant grass when bare) blended toward snow. Snow can lie in any season (a May snowfall).
+ */
+export function groundColours(season: MapSeason, snow: number): Color[] {
+  const base = season === 'winter' ? WINTER_BARE : GROUND[season];
+  return base.map((c, i) => new Color(c).lerp(new Color(GROUND.winter[i]), i === 4 ? 0 : Math.min(1, Math.max(0, snow))));
+}
+
 export const LEAVES: Record<MapSeason, string[]> = {
   spring: ['#a5d36f', '#93c862', '#b8dd84'],
   summer: ['#5f9e46', '#6aa84f', '#4f8f3c'],

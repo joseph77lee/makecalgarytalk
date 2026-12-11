@@ -3,7 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
-import { loadLookbook, loadMapView, useMapData } from '../modules/map';
+import { loadLookbook, loadMapView, useMapData, type MapWeather } from '../modules/map';
+import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard } from '../modules/questions';
 import { BuildSection } from '../modules/construction';
@@ -94,6 +95,8 @@ function linkedPost(): string | null {
 }
 
 const PROLOGUE_KEY = 'mct.prologueSeen';
+/** How often the weather is read again (the server syncs ECCC every 30 minutes). */
+const WEATHER_REFRESH_MS = 10 * 60_000;
 
 /**
  * Prologue: Mohkinstsis (requirement.md v2.1 §5.1, §5.2): a short, respectful introduction of the
@@ -365,6 +368,24 @@ function Shell({ client }: { client: SupabaseClient }) {
   const now = useNow(60_000);
   const livePhase = sun ? dayPhase(new Date(now.getTime() + offsetMs), sun.sunrise, sun.sunset) : 'day';
   const { phase, season: shownSeason } = devMapOverride(livePhase, season);
+  // Real Calgary weather (requirement.md v2.3 §15.2), refreshed every 10 minutes.
+  const loadWeather = useWeather((s) => s.load);
+  useEffect(() => {
+    void loadWeather(client);
+    const id = window.setInterval(() => void loadWeather(client), WEATHER_REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [client, loadWeather]);
+  const recordSeen = useWeather((s) => s.seen);
+  useEffect(() => void recordSeen(client, userId), [client, recordSeen, userId]);
+  const liveWeather = useWeather((s) => s.value);
+  const weather = useMemo(() => devWeatherOverride(liveWeather, window.location.search, import.meta.env.DEV), [liveWeather]);
+  const mapWeather = useMemo<MapWeather>(() => {
+    // A forced dev season without a forced snow cover shows that season's usual ground.
+    const q = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+    const forcedSeason = q?.has('season') && !q.has('snow');
+    const snow = forcedSeason ? (shownSeason === 'winter' ? 1 : 0) : (weather?.snowCover ?? (shownSeason === 'winter' ? 0.8 : 0));
+    return { state: weather?.state ?? 'clear', snow };
+  }, [weather, shownSeason]);
   // The map reloads when the user changes, on tab changes, and after writing.
   useEffect(() => void loadMap(client), [client, loadMap, userId, tab, writing]);
   const loadFavourites = useFavourites((s) => s.load);
@@ -393,6 +414,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         <MapView
         season={shownSeason}
         phase={phase}
+        weather={mapWeather}
         onOpenFort={() => openPlace({ place: 'fort' })}
         onOpenNotices={() => openPlace({ place: 'notices' })}
         onOpenHouse={(houseId) => openPlace({ place: 'house', houseId })}
@@ -414,6 +436,7 @@ function Shell({ client }: { client: SupabaseClient }) {
             </span>
           </div>
           <EraProgress />
+          <WeatherTicker weather={weather} />
         </div>
       </header>
       <main className="pointer-events-none relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
@@ -422,6 +445,7 @@ function Shell({ client }: { client: SupabaseClient }) {
             {devError}
           </p>
         )}
+        {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
         <Screen tab={tab} client={client} onOpen={openPlace} />
       </main>
       <footer className="pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">

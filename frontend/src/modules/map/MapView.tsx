@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DayPhase } from '../common';
 import { BuildingModel, ScaffoldModel } from './buildings';
 import { Compass, CompassRig } from './compass';
@@ -29,6 +30,8 @@ import { useFavourites } from '../social';
 import { SegmentIndex } from './cityData';
 import { layoutMap, villageLots, villagePlan, VILLAGE_SQUARE, type PlacedHouse, type SmallHall, type StageInfo, type Village, type VillagePlan } from './layout';
 import { Crossings, RoadNetwork, VillageLand } from './roads';
+import { WaterClock, WeatherEffects } from './weatherFx';
+import { addWaterWaves, ICE, OVERCAST, riverFrozen, WATER_UNIFORMS, WEATHER_LOOK, type MapWeather } from './weatherLook';
 import {
   bankDistance,
   bubbleLine,
@@ -37,8 +40,8 @@ import {
   cityRiverY,
   COMMUNITY_PLACES,
   FORT_SEGMENTS,
-  GROUND,
-  LEAVES,
+  groundColours,
+    LEAVES,
   LOT_HALF,
   MARKET_HALF,
   MARKET_LOT,
@@ -60,6 +63,8 @@ import {
 export interface MapViewProps {
   season: MapSeason;
   phase: DayPhase;
+  /** Real Calgary weather and snow cover (server, requirement.md v2.3 §15.2). */
+  weather: MapWeather;
   onOpenFort: () => void;
   onOpenNotices: () => void;
   onOpenHouse: (houseId: string) => void;
@@ -95,7 +100,7 @@ const waterText = 'whitespace-nowrap text-[13px] font-semibold italic text-white
  * Ground: the detailed square around the fort, or (city) the coarse city ground around it, which
  * skips the faces under the fort square and sits a little lower so the detailed ground wins.
  */
-function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }) {
+function Terrain({ season, snow, city = false }: { season: MapSeason; snow: number; city?: boolean }) {
   const built = useMemo(() => {
     const size = city ? CITY_HALF * 2 : TERRAIN_SIZE;
     const segments = city ? CITY_SEGMENTS : FORT_SEGMENTS;
@@ -159,10 +164,10 @@ function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }
     return { g, kind, jitter };
   }, [city]);
 
-  // Colours are painted on a fresh copy per season (no mutation after render).
+  // Colours are painted on a fresh copy per season and snow cover (no mutation after render).
   const geometry = useMemo(() => {
     const g = built.g.clone();
-    const colours = GROUND[season].map((c) => new THREE.Color(c));
+    const colours = groundColours(season, snow);
     const attr = g.attributes.color as THREE.BufferAttribute;
     const c = new THREE.Color();
     for (let f = 0; f < built.kind.length; f++) {
@@ -170,7 +175,7 @@ function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }
       for (let k = 0; k < 3; k++) attr.setXYZ(f * 3 + k, c.r, c.g, c.b);
     }
     return g;
-  }, [built, season]);
+  }, [built, season, snow]);
 
   return (
     <mesh geometry={geometry} receiveShadow={!city}>
@@ -184,7 +189,7 @@ function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }
  * (cityWater.png): one flat plane, no triangulation, so the rivers stay continuous. Near the fort,
  * where the riverbeds are carved into the land, the fragment shader leaves it out.
  */
-function CityRivers({ season }: { season: MapSeason }) {
+function CityRivers({ season, frozen }: { season: MapSeason; frozen: boolean }) {
   const geometry = useMemo(() => {
     // Segmented so each vertex can follow the water-level ramp at the fort square's edge.
     const g = new THREE.PlaneGeometry(CITY_HALF * 2, CITY_HALF * 2, 180, 180);
@@ -201,6 +206,7 @@ function CityRivers({ season }: { season: MapSeason }) {
     mask.minFilter = THREE.LinearFilter;
     const m = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, alphaMap: mask, alphaTest: 0.5 });
     m.onBeforeCompile = (shader) => {
+      addWaterWaves(shader, WATER_UNIFORMS);
       shader.uniforms.innerHalf = { value: TERRAIN_SIZE / 2 - 2 };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec2 vCityXZ;')
@@ -212,8 +218,8 @@ function CityRivers({ season }: { season: MapSeason }) {
     return m;
   }, []);
   useEffect(() => {
-    material.color.set(WATER[season]);
-  }, [material, season]);
+    material.setValues({ color: frozen ? ICE : WATER[season], roughness: frozen ? 0.7 : 0.35 });
+  }, [material, season, frozen]);
   useEffect(
     () => () => {
       material.alphaMap?.dispose();
@@ -225,12 +231,15 @@ function CityRivers({ season }: { season: MapSeason }) {
   return <mesh geometry={geometry} material={material} />;
 }
 
-function Trees({ season, spots }: { season: MapSeason; spots: TreeSpot[] }) {
+function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots: TreeSpot[] }) {
   const broad = useMemo(() => spots.filter((s) => !s.conifer), [spots]);
   const conifers = useMemo(() => spots.filter((s) => s.conifer), [spots]);
   const trunks = useRef<THREE.InstancedMesh>(null);
   const crowns = useRef<THREE.InstancedMesh>(null);
   const cones = useRef<THREE.InstancedMesh>(null);
+  const branches = useRef<THREE.InstancedMesh>(null);
+  const branchGeometry = useMemo(() => bareBranches(), []);
+  useEffect(() => () => branchGeometry.dispose(), [branchGeometry]);
 
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
@@ -244,18 +253,20 @@ function Trees({ season, spots }: { season: MapSeason; spots: TreeSpot[] }) {
       trunks.current?.setMatrixAt(i, m);
       m.compose(v.set(t.x, y + 2.4 * t.scale, t.z), q.setFromAxisAngle(up, t.shade * 6), sc.set(1.05 * t.scale, 1.35 * t.scale, 1.05 * t.scale));
       crowns.current?.setMatrixAt(i, m);
+      m.compose(v.set(t.x, y + 1.4 * t.scale, t.z), q.setFromAxisAngle(up, t.shade * 6), sc.setScalar(t.scale));
+      branches.current?.setMatrixAt(i, m);
     });
     conifers.forEach((t, i) => {
       const y = terrainHeight(t.x, t.z);
       m.compose(v.set(t.x, y + 1.7 * t.scale, t.z), q.identity(), sc.set(1.1 * t.scale, 2 * t.scale, 1.1 * t.scale));
       cones.current?.setMatrixAt(i, m);
     });
-    for (const r of [trunks, crowns, cones]) if (r.current) r.current.instanceMatrix.needsUpdate = true;
+    for (const r of [trunks, crowns, cones, branches]) if (r.current) r.current.instanceMatrix.needsUpdate = true;
   }, [broad, conifers]);
 
   useLayoutEffect(() => {
     const leaves = LEAVES[season];
-    const snow = new THREE.Color('#eef3f7');
+    const white = new THREE.Color('#eef3f7');
     const c = new THREE.Color();
     broad.forEach((t, i) => {
       c.set(leaves[Math.floor(t.shade * leaves.length)]);
@@ -263,11 +274,11 @@ function Trees({ season, spots }: { season: MapSeason; spots: TreeSpot[] }) {
     });
     conifers.forEach((t, i) => {
       c.set(['#2f5d3a', '#3a6b44', '#2a5233'][Math.floor(t.shade * 3)]);
-      if (season === 'winter') c.lerp(snow, 0.45);
+      c.lerp(white, 0.5 * snow);
       cones.current?.setColorAt(i, c);
     });
     for (const r of [crowns, cones]) if (r.current?.instanceColor) r.current.instanceColor.needsUpdate = true;
-  }, [broad, conifers, season]);
+  }, [broad, conifers, season, snow]);
 
   return (
     <group>
@@ -280,12 +291,36 @@ function Trees({ season, spots }: { season: MapSeason; spots: TreeSpot[] }) {
         <icosahedronGeometry args={[1, 0]} />
         <meshStandardMaterial flatShading roughness={0.9} />
       </instancedMesh>
+      {/* Winter broadleaf trees: trunk and branches. */}
+      <instancedMesh ref={branches} args={[branchGeometry, undefined, broad.length]} castShadow visible={season === 'winter'}>
+        <meshStandardMaterial color="#6e5038" flatShading />
+      </instancedMesh>
       <instancedMesh ref={cones} args={[undefined, undefined, conifers.length]} castShadow>
         <coneGeometry args={[1, 1.7, 7]} />
         <meshStandardMaterial flatShading roughness={0.9} />
       </instancedMesh>
     </group>
   );
+}
+
+/** A bare tree's branches (merged low-poly cylinders), drawn on top of the trunk in winter. */
+function bareBranches(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (len: number, radius: number, tilt: number, turn: number, y: number) => {
+    const g = new THREE.CylinderGeometry(radius * 0.5, radius, len, 4);
+    g.translate(0, len / 2, 0);
+    g.rotateZ(tilt);
+    g.rotateY(turn);
+    g.translate(0, y, 0);
+    parts.push(g.toNonIndexed());
+  };
+  add(1.5, 0.11, 0, 0, 0.7);
+  for (let i = 0; i < 5; i++) add(1.1 + (i % 2) * 0.3, 0.06, 0.55 + (i % 3) * 0.12, (i / 5) * Math.PI * 2, 1.1 + (i % 2) * 0.35);
+  for (let i = 0; i < 4; i++) add(0.6, 0.035, 0.9, (i / 4) * Math.PI * 2 + 0.4, 1.9);
+  const merged = mergeGeometries(parts)!;
+  parts.forEach((g) => g.dispose());
+  merged.computeVertexNormals();
+  return merged;
 }
 
 /** Height of a house's roof ridge (labels and the favourite star sit just above it). */
@@ -474,15 +509,16 @@ function extentFor(villages: Village[]): Extent {
 }
 
 /** Fog follows the zoom: close up it hides the far edge, zoomed out to the city it pulls back. */
-function FogRig({ colour }: { colour: string }) {
+function FogRig({ colour, factor }: { colour: string; factor: number }) {
   useFrame((state) => {
     const t = (state.controls as unknown as MapControlsImpl | null)?.target;
     const fog = state.scene.fog as THREE.Fog | null;
     if (!t || !fog) return;
     const d = state.camera.position.distanceTo(t);
     fog.color.set(colour);
-    fog.near = Math.max(120, d * 2.2);
-    fog.far = Math.max(340, d * 6);
+    // Fog days bring it close (factor < 1).
+    fog.near = Math.max(120 * factor, d * 2.2 * factor);
+    fog.far = Math.max(340 * factor, d * 6 * factor);
   });
   return null;
 }
@@ -520,7 +556,7 @@ function riverLabelSpot(name: string): [number, number, number] {
   return [best[0], 0.4, best[1]];
 }
 
-function Lights({ phase }: { phase: DayPhase }) {
+function Lights({ phase, sunFactor }: { phase: DayPhase; sunFactor: number }) {
   const sun = useRef<THREE.DirectionalLight>(null);
   const small = typeof window !== 'undefined' && window.innerWidth < 700;
   const l = LIGHT[phase];
@@ -534,11 +570,11 @@ function Lights({ phase }: { phase: DayPhase }) {
   });
   return (
     <>
-      <hemisphereLight args={['#bfe0ff', phase === 'night' ? '#2a3040' : '#6d5a42', l.hemi]} />
+      <hemisphereLight args={['#bfe0ff', phase === 'night' ? '#2a3040' : '#6d5a42', l.hemi * (0.7 + 0.3 * sunFactor)]} />
       <directionalLight
         ref={sun}
         color={l.sunColour}
-        intensity={l.sun}
+        intensity={l.sun * sunFactor}
         castShadow
         shadow-mapSize={[small ? 1024 : 2048, small ? 1024 : 2048]}
         shadow-camera-left={-70}
@@ -594,7 +630,7 @@ function CameraRig({ pan }: { pan: number }) {
 }
 
 /** The Fort Era map (requirement.md v2.1 §4, §7.1): the first screen, under the panels. */
-export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall }: MapViewProps) {
+export function MapView({ season, phase, weather, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall }: MapViewProps) {
   const houses = useMapData((s) => s.houses);
   const stages = useMapData((s) => s.stages);
   const buildings = useMapData((s) => s.buildings);
@@ -605,7 +641,23 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
   const latest = useMapData((s) => s.latest);
   const newCount = useMapData((s) => s.newCount);
   const l = LIGHT[phase];
-  const snow = season === 'winter' ? 1 : 0;
+  // Snow cover from the server, in steps so the ground is repainted only when it really changes.
+  const snow = Math.round(weather.snow * 20) / 20;
+  const look = WEATHER_LOOK[weather.state];
+  const frozen = riverFrozen(season, weather);
+  const sky = useMemo<[string, string]>(
+    () => [new THREE.Color(l.sky[0]).lerp(new THREE.Color(OVERCAST), look.sky * (phase === 'night' ? 0.3 : 1)).getStyle(), new THREE.Color(l.sky[1]).lerp(new THREE.Color(OVERCAST), look.sky).getStyle()],
+    [l, look.sky, phase],
+  );
+  const waterMaterial = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, transparent: true, opacity: 0.9 });
+    m.onBeforeCompile = (shader) => addWaterWaves(shader, WATER_UNIFORMS);
+    return m;
+  }, []);
+  useEffect(() => {
+    waterMaterial.setValues({ color: frozen ? ICE : WATER[season], roughness: frozen ? 0.7 : 0.35, opacity: frozen ? 1 : 0.9 });
+  }, [waterMaterial, frozen, season]);
+  useEffect(() => () => waterMaterial.dispose(), [waterMaterial]);
   const portrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight;
   const k = portrait ? 1.25 : 1;
   const labelRefs = useRef<LabelRefs>(new Map());
@@ -734,11 +786,11 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
   }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings]);
 
   useEffect(() => {
-    document.body.style.background = `linear-gradient(${l.sky[0]}, ${l.sky[1]})`;
+    document.body.style.background = `linear-gradient(${sky[0]}, ${sky[1]})`;
     return () => {
       document.body.style.background = '';
     };
-  }, [l]);
+  }, [sky]);
 
   return (
     <div className="fixed inset-0" aria-label="Map of the settlement around Fort Calgary">
@@ -748,8 +800,8 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
         camera={{ fov: portrait ? 50 : 38, near: 0.5, far: 2600, position: [CAMERA_OFFSET.x * k, CAMERA_OFFSET.y * k, 4 + CAMERA_OFFSET.z * k] }}
         gl={{ antialias: true, alpha: true }}
       >
-        <fog attach="fog" args={[l.sky[1], 120, 340]} />
-        <FogRig colour={l.sky[1]} />
+        <fog attach="fog" args={[sky[1], 120, 340]} />
+        <FogRig colour={sky[1]} factor={look.fog} />
         <MapControls
           makeDefault
           target={[0, 0, 4]}
@@ -766,18 +818,19 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
         />
         <CameraRig pan={extent.pan} />
         <CompassRig />
-        <Lights phase={phase} />
-        <Terrain season={season} />
-        <Terrain season={season} city />
-        <CityRivers season={season} />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_Y, 0]} receiveShadow>
+        <Lights phase={phase} sunFactor={look.sun} />
+        <WaterClock frozen={frozen} />
+        <WeatherEffects weather={weather} night={phase === 'night'} />
+        <Terrain season={season} snow={snow} />
+        <Terrain season={season} snow={snow} city />
+        <CityRivers season={season} frozen={frozen} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_Y, 0]} receiveShadow material={waterMaterial}>
           <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE]} />
-          <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} transparent opacity={0.9} />
         </mesh>
-        <VillageLand plans={plans} season={season} />
-        <RoadNetwork roads={layout.roads} season={season} />
+        <VillageLand plans={plans} season={season} snow={snow} />
+        <RoadNetwork roads={layout.roads} season={season} snow={snow} />
         <Crossings />
-        <Trees season={season} spots={trees} />
+        <Trees season={season} snow={snow} spots={trees} />
         <group onClick={tapOnly(onOpenFort)}>
           <FortModel snow={snow} glow={l.glow} />
           <mesh position={[0, 2.5, 0]} visible={false}>

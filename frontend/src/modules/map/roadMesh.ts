@@ -4,7 +4,7 @@
  * network is a few draw calls (requirement.md v2.3 §4.5).
  */
 import type { DrawnRoad } from './layout';
-import { roadStyle } from './roadAssets';
+import { roadStyle, seasonColour } from './roadAssets';
 import { bankDistance, cityRiverY, groundHeight, inFortSquare, WATER_Y, type MapSeason, type Vec2 } from './scene';
 import type { MapLine } from './cityData';
 
@@ -71,19 +71,20 @@ export function addStrip(mesh: StripMesh, points: Vec2[], from: number, to: numb
 const onGround = (lift: number) => (x: number, z: number) => groundHeight(x, z) + lift;
 
 /** One mesh per asset key for the roads of a season. */
-export function roadMeshes(roads: DrawnRoad[], season: MapSeason): Map<string, StripMesh> {
+export function roadMeshes(roads: DrawnRoad[], season: MapSeason, snow = season === 'winter' ? 1 : 0): Map<string, StripMesh> {
   const out = new Map<string, StripMesh>();
   for (const road of roads) {
     const style = roadStyle(road.key);
     const mesh = out.get(road.key) ?? emptyMesh();
     out.set(road.key, mesh);
     const h = road.width / 2;
-    addStrip(mesh, road.points, -h, h, onGround(style.lift), style.colour[season]);
+    addStrip(mesh, road.points, -h, h, onGround(style.lift), seasonColour(style.colour, season, snow));
     if (style.ruts) {
       // Two wheel ruts, a little above the surface.
       const ruts = onGround(style.lift + 0.008);
-      addStrip(mesh, road.points, -h * 0.62, -h * 0.4, ruts, style.ruts[season]);
-      addStrip(mesh, road.points, h * 0.4, h * 0.62, ruts, style.ruts[season]);
+      const rut = seasonColour(style.ruts, season, snow);
+      addStrip(mesh, road.points, -h * 0.62, -h * 0.4, ruts, rut);
+      addStrip(mesh, road.points, h * 0.4, h * 0.62, ruts, rut);
     }
   }
   return out;
