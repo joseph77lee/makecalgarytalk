@@ -15,7 +15,7 @@ import {
   seeded,
   terrainHeight,
   treeSpots,
-  WATER_Y,
+  waterLevel,
 } from './scene';
 import { corridorClearance } from './cityData';
 
@@ -33,24 +33,28 @@ describe('scene data', () => {
   });
 });
 
-describe('bank distance field', () => {
-  it('matches the exact polygon distance within the field resolution', () => {
-    for (const [x, z] of [[0, 0], [-40, -20], [12, 45], [30, -10], [-80, 60], [5, -30]] as const) {
+describe('bank distance (from the drawn water, terrain.ts)', () => {
+  it('is close to the Bow and Elbow outlines (the drawn water also has creeks, lakes and islands)', () => {
+    // South of the Bow, away from its islands.
+    for (const [x, z] of [[0, 0], [12, 45], [-80, 60]] as const) {
       const exact = Math.max(-25, Math.min(25, bankDistanceExact(x, z)));
-      expect(Math.abs(bankDistance(x, z) - exact)).toBeLessThan(1.5);
+      expect(Math.abs(Math.max(-25, Math.min(25, bankDistance(x, z))) - exact)).toBeLessThan(4);
     }
   });
-  it('agrees on wet and dry away from the banks', () => {
+  it('is wet where the Bow or the Elbow is, except on their islands', () => {
     let checked = 0;
+    let wet = 0;
     for (let x = -140; x <= 140; x += 7)
       for (let z = -140; z <= 140; z += 7) {
-        const exact = bankDistanceExact(x, z);
-        if (Math.abs(exact) > 2) {
-          expect(Math.sign(bankDistance(x, z))).toBe(Math.sign(exact));
+        if (bankDistanceExact(x, z) < -2) {
           checked++;
+          if (bankDistance(x, z) < 0) wet++;
         }
       }
-    expect(checked).toBeGreaterThan(1000);
+    expect(checked).toBeGreaterThan(50);
+    // St. George's and St. Patrick's islands (calgary_islands.json) are land the river outlines cover.
+    expect(wet / checked).toBeGreaterThan(0.4);
+    expect(wet).toBeLessThan(checked);
   });
 });
 
@@ -58,11 +62,16 @@ describe('terrainHeight', () => {
   it('is below the water in the river', () => {
     let z = 0;
     while (bankDistance(0, z) >= 0) z -= 1;
-    expect(terrainHeight(0, z)).toBeLessThan(WATER_Y);
+    z -= 2;
+    expect(terrainHeight(0, z)).toBeLessThan(waterLevel(0, z) - 0.2);
   });
-  it('is flat and dry at the fort', () => expect(terrainHeight(0, 0)).toBeCloseTo(1.15, 1));
+  it('is flat and dry at the fort and the plaza in front of its gate', () => {
+    const h = terrainHeight(0, 0);
+    for (const [x, z] of [[-4, -4], [4, 4], [0, 13.5], [3, 16], [-3, 11]] as const) expect(terrainHeight(x, z)).toBeCloseTo(h, 2);
+    // Fort Calgary stands a few metres above the rivers.
+    expect(h).toBeGreaterThan(waterLevel(0, 0) + 0.15);
+  });
 });
-
 
 describe('city view', () => {
   it('has the Bow, the Elbow and the Glenmore Reservoir across the city', () => {

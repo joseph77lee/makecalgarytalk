@@ -193,7 +193,8 @@ describe('villages', () => {
       expect(rawClearance(p.x, p.z)).toBeGreaterThanOrEqual(HOUSE_CLEAR - 1e-6);
       expect(Math.hypot(p.x - villages[0].x, p.z - villages[0].z)).toBeGreaterThan(VILLAGE_SQUARE);
     }
-    expect(homes / placed.length).toBeGreaterThan(0.6);
+    // Most in the homes area (since M7C the lake shores are kept clear too, as the drawn water includes lakes).
+    expect(homes / placed.length).toBeGreaterThan(0.55);
     // From the centre outward: the first houses are nearer the hall than the last ones.
     const d = (i: number) => Math.hypot(placed[i].x - villages[0].x, placed[i].z - villages[0].z);
     const first = [0, 1, 2, 3, 4].map(d).reduce((a, b) => a + b) / 5;
@@ -252,10 +253,24 @@ describe('villages', () => {
 
 });
 
+describe('lots on the real terrain (M7C)', () => {
+  it('never puts a house, hall or building lot on steep ground', async () => {
+    const { tooSteep } = await import('./scene');
+    for (const [code, kind] of [['MAH', 'village'], ['HIL', 'village'], ['TUX', 'village']] as const) {
+      const { houses: placed, villages } = layoutMap(houses(40, code), [stage(code, code, kind)]);
+      for (const p of placed) expect(tooSteep(p.x, p.z), `${code} ${p.x},${p.z}`).toBe(false);
+      for (const v of villages) for (const [x, z] of villagePlan(v.codes)?.buildingLots ?? []) expect(tooSteep(x, z)).toBe(false);
+    }
+    const { houses: settlers } = layoutMap(houses(120, 'XXX'));
+    for (const p of settlers) expect(tooSteep(p.x, p.z), `${p.x},${p.z}`).toBe(false);
+    for (const [x, z] of SETTLEMENT_LOTS) expect(tooSteep(x, z)).toBe(false);
+  });
+});
+
 describe('road meshes and crossings', () => {
   it('finds fords where drawn roads cross the rivers, with stepping stones and a ferry at the Bow by the fort', async () => {
     const { crossings, fordStones } = await import('./roadMesh');
-    const { WATER_Y } = await import('./scene');
+    const { groundHeight, waterLevel } = await import('./scene');
     const lines = (r: DrawnRoad[]) => r.filter((x) => x.key !== 'road.fort.path').map((x, i) => ({ id: String(i), points: x.points }));
     // Nobody north of the Bow: no ferry (Mahogany's road fords the Elbow only).
     expect(crossings(lines(layoutMap(houses(3, 'MAH')).roads)).filter((c) => c.ferry)).toEqual([]);
@@ -269,7 +284,9 @@ describe('road meshes and crossings', () => {
     }
     const stones = fordStones(list.filter((c) => c.ferry));
     expect(stones.length).toBeGreaterThan(5);
-    for (const st of stones) expect(st.y).toBeCloseTo(WATER_Y + 0.02, 5);
+    for (const c of list) expect(c.y).toBeCloseTo(waterLevel((c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2) + 0.02, 5);
+    // The stones sit on the water, above the riverbed.
+    for (const st of stones) expect(st.y).toBeGreaterThan(groundHeight(st.x, st.z));
   });
   it('merges the roads into one mesh per asset key, lying on the drawn ground', async () => {
     const { roadMeshes } = await import('./roadMesh');

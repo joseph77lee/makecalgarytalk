@@ -27,5 +27,6 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/modules/map/terrain.testSetup.ts'],
   },
 }));

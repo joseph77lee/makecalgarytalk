@@ -20,3 +20,19 @@ Contains information licensed under the **Open Government Licence – City of Ca
   fixes go in `NAME_OVERRIDES` in the script.
 - Boundary polygons: `supabase/data/calgary_boundaries.json` (residential, outer rings; also for World Map M10 and residency M7).
 - Island plans (`frontend/public/islands/`) are generated from boundaries + water by `frontend/scripts/island_plans.py`.
+
+## Elevation (map terrain, M7C)
+**Terrain Tiles on AWS** (Mapzen terrarium tiles, zoom 12, about 24 m a pixel), which for Canada
+contain information licensed under the **Open Government Licence – Canada** (NRCan CDEM).
+<https://registry.opendata.aws/terrain-tiles/>
+
+- Build: `python3 -I data/calgary/map/build_terrain.py frontend/src/modules/map/terrain [--cache DIR]`
+  writes `terrain.bin` (ground, water surface and water-edge distance grids), `terrain.json` and
+  `water.png` (all rivers, creeks and lakes of the Hydrology snapshot, less the islands below).
+  Tiles are cached outside the repository and never committed.
+
+## Islands (map water, M7C)
+**OpenStreetMap** islands and island parks (St. George's Island, St. Patrick's Island, ...), which
+the City Hydrology polygons cover with water. © OpenStreetMap contributors, ODbL.
+
+- Build: `python3 -I data/calgary/source/build_islands.py [--cache FILE]` → `data/calgary/source/calgary_islands.json`.

@@ -32,6 +32,7 @@ import {
 import { addRoute, CostGrid, drawNeeded, footOn, growLanes, RoadTree, routeToTree, smoothLine, type LaneSeed, type Need } from './network';
 import {
   bankDistance,
+  tooSteep,
   COMMUNITY_PLACES,
   FORT_CLEAR,
   LOT_HALF,
@@ -323,7 +324,7 @@ function settlementLotFree(x: number, z: number): boolean {
   if (Math.hypot(x - PLAZA[0], z - PLAZA[1]) < PLAZA_RADIUS + 2.2) return false;
   if (nearMarket(x, z, 2) || Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < 2.5) return false;
   if (SETTLEMENT_LOTS.some(([lx, lz]) => Math.abs(x - lx) < LOT_HALF + 1.2 && Math.abs(z - lz) < LOT_HALF + 1.2)) return false;
-  if (bankDistance(x, z) < 2.2) return false;
+  if (bankDistance(x, z) < 2.2 || tooSteep(x, z)) return false;
   return corridorClearance(x, z) >= HOUSE_CLEAR && LINK_INDEX.clearance(x, z) >= HOUSE_CLEAR;
 }
 
@@ -526,6 +527,7 @@ export function villagePlan(codes: string[]): VillagePlan | null {
       const z = centre[1] - Math.cos(a) * radius;
       const clear =
         bankDistance(x, z) > LOT_HALF + 1.5 &&
+        !tooSteep(x, z) &&
         corridorClearance(x, z) > LOT_HALF + 0.3 &&
         LINK_INDEX.clearance(x, z) > LOT_HALF + 0.3 &&
         streetIndex.clearance(x, z) > LOT_HALF + 0.3 &&
@@ -605,7 +607,7 @@ export function villagePlan(codes: string[]): VillagePlan | null {
   const kept = keepLots(candidates, (l) => {
     const k = kindAt(l.x, l.z);
     if (k === 3) return false;
-    if (bankDistance(l.x, l.z) < 2.2 || corridorClearance(l.x, l.z) < HOUSE_CLEAR || LINK_INDEX.clearance(l.x, l.z) < HOUSE_CLEAR) return false;
+    if (bankDistance(l.x, l.z) < 2.2 || tooSteep(l.x, l.z) || corridorClearance(l.x, l.z) < HOUSE_CLEAR || LINK_INDEX.clearance(l.x, l.z) < HOUSE_CLEAR) return false;
     if (Math.hypot(l.x - centre[0], l.z - centre[1]) < VILLAGE_SQUARE + 1.5) return false;
     if (buildingLots.some(([bx, bz]) => Math.abs(l.x - bx) < LOT_HALF + 1.2 && Math.abs(l.z - bz) < LOT_HALF + 1.2)) return false;
     return roads.clearance(l.x, l.z) >= 1.4 && streetIndex.clearance(l.x, l.z) >= HOUSE_CLEAR - 0.02;
@@ -675,7 +677,7 @@ function homestead(centre: Vec2, from: number, roads: SegmentIndex, near: PointG
     const a = i * 2.399963; // golden angle
     const x = centre[0] + Math.cos(a) * r;
     const z = centre[1] + Math.sin(a) * r;
-    if (bankDistance(x, z) < 2.2 || corridorClearance(x, z) < HOUSE_CLEAR || LINK_INDEX.clearance(x, z) < HOUSE_CLEAR || roads.clearance(x, z) < 2) continue;
+    if (bankDistance(x, z) < 2.2 || tooSteep(x, z) || corridorClearance(x, z) < HOUSE_CLEAR || LINK_INDEX.clearance(x, z) < HOUSE_CLEAR || roads.clearance(x, z) < 2) continue;
     if (Math.max(Math.abs(x), Math.abs(z)) < FORT_CLEAR + 2 || near.near(x, z, HOUSE_GAP)) continue;
     const rotation = Math.atan2(centre[0] - x, centre[1] - z);
     return { x, z, rotation, branch: -1, index: 0, foot: [x, z], group: 2, noise: 0 };

@@ -5,6 +5,7 @@
  */
 import { corridorClearance } from './cityData';
 import sceneData from './fortScene.json';
+import { naturalGround, waterEdgeDistance, waterSurface } from './terrain';
 
 export type Vec2 = [number, number];
 export interface River {
@@ -21,15 +22,8 @@ export interface CommunityPlace {
 export const RIVERS = sceneData.rivers as River[];
 export const COMMUNITY_PLACES = sceneData.communities as unknown as Record<string, CommunityPlace>;
 
-interface Field {
-  half: number;
-  step: number;
-  size: number;
-  cap: number;
-  values: number[];
-}
-/** The city view: rivers across the whole city and a coarse distance field (same compression as villages). */
-export const CITY = sceneData.city as unknown as { r0: number; k: number; rivers: River[]; field: Field };
+/** The city view: rivers across the whole city (same compression as villages). */
+export const CITY = sceneData.city as unknown as { r0: number; k: number; rivers: River[]; field: { half: number } };
 /** Half the side of the city ground. */
 export const CITY_HALF = CITY.field.half;
 
@@ -58,28 +52,10 @@ export function seeded(seed: number): () => number {
   };
 }
 
-const hash = (x: number, z: number) => {
-  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
-  return s - Math.floor(s);
-};
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
-function noise(x: number, z: number): number {
-  const xi = Math.floor(x);
-  const zi = Math.floor(z);
-  const xf = x - xi;
-  const zf = z - zi;
-  const u = xf * xf * (3 - 2 * xf);
-  const v = zf * zf * (3 - 2 * zf);
-  const a = hash(xi, zi);
-  const b = hash(xi + 1, zi);
-  const c = hash(xi, zi + 1);
-  const d = hash(xi + 1, zi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-const fbm = (x: number, z: number) => noise(x * 0.03, z * 0.03) + noise(x * 0.08 + 5, z * 0.08) * 0.4 + noise(x * 0.2, z * 0.2 + 9) * 0.12;
 
 // --- rivers ----------------------------------------------------------------------------------
 
@@ -110,28 +86,12 @@ function edgeDistance(x: number, z: number, ring: Vec2[]): number {
   return Math.sqrt(best);
 }
 
-const FIELD = sceneData.field as Field;
-
-/** Bilinear read of a distance field; null outside it. */
-function readField(f: Field, x: number, z: number): number | null {
-  const fx = (x + f.half) / f.step;
-  const fz = (z + f.half) / f.step;
-  const n = f.size;
-  if (fx < 0 || fz < 0 || fx > n - 1 || fz > n - 1) return null;
-  const ix = Math.min(n - 2, Math.floor(fx));
-  const iz = Math.min(n - 2, Math.floor(fz));
-  const tx = fx - ix;
-  const tz = fz - iz;
-  const v = f.values;
-  return (v[iz * n + ix] * (1 - tx) + v[iz * n + ix + 1] * tx) * (1 - tz) + (v[(iz + 1) * n + ix] * (1 - tx) + v[(iz + 1) * n + ix + 1] * tx) * tz;
-}
-
 /**
- * Signed distance to the river banks (negative in the water, positive on land), read from the
- * precomputed 2-unit field near the fort and the coarse 8-unit city field beyond it: O(1).
+ * Signed distance to the water's edge (negative in the water, positive on land): the same drawn
+ * water as the terrain and the water surface (terrain.ts; rivers, creeks and lakes), O(1).
  */
 export function bankDistance(x: number, z: number): number {
-  return readField(FIELD, x, z) ?? readField(CITY.field, x, z) ?? CITY.field.cap;
+  return waterEdgeDistance(x, z);
 }
 
 /** The exact signed distance from the bank polygons (slow: every edge). Used to check the field. */
@@ -145,58 +105,64 @@ export function bankDistanceExact(x: number, z: number, rivers: River[] = RIVERS
   return wet ? -d : d;
 }
 
-/** True inside the fort's detailed square, where riverbeds are carved from the fine 2-unit field. */
+/** True inside the fort's square (the true-scale area around the fort). */
 export function inFortSquare(x: number, z: number): boolean {
-  return Math.abs(x) < FIELD.half - 2 && Math.abs(z) < FIELD.half - 2;
+  return Math.abs(x) < TERRAIN_SIZE / 2 - 2 && Math.abs(z) < TERRAIN_SIZE / 2 - 2;
 }
 
+/** The levelled ground of the fort and the plaza in front of its gate. */
+const FORT_FLAT_FROM = FORT_CLEAR - 2.5;
+const FORT_FLAT_TO = FORT_CLEAR + 1.5;
+const PLAZA_AT: Vec2 = [0, 13.5];
+const PLAZA_FLAT = 5;
+let fortGround: number | null = null;
+
 /**
- * Terrain height. Around the fort: gentle rolling land, riverbeds carved below the water, the
- * north hill, a flat fort. Beyond, the city view: lower, gentler ground with a shallow valley
- * along each river (from the coarse city field); the rivers themselves are drawn on top from the
- * water mask at the water level (CITY_RIVER_Y), so they stay exact and continuous.
+ * Ground height: Calgary's real terrain with its rivers carved (terrain.ts, requirement v2.5
+ * §4.1), with the fort's ground and the plaza in front of its gate levelled.
  */
-export function terrainHeight(x: number, z: number, bank = bankDistance(x, z)): number {
-  const r = Math.hypot(x, z);
-  const far = smooth(OUTER_FROM, OUTER_TO, r);
-  const land = 0.6 + fbm(x, z) * 2.2 + smooth(-40, -110, z) * 5;
-  const low = Math.max(0, 0.3 + fbm(x, z) * 0.2);
-  if (!inFortSquare(x, z)) {
-    const ground = land * (1 - far) + low * far;
-    // Keep a band along each river below the river shapes (the city ground mesh is coarse, so a
-    // valley narrower than a cell would miss its vertices and the ground would cover the river).
-    // The city's water sits just under its low ground, so the band is shallow.
-    const cap = cityRiverY(x, z) - 0.25;
-    return ground - Math.max(0, ground - cap) * (1 - smooth(5, 14, bank));
+/** The river banks: across this many units around the water's edge the ground follows a smooth bank profile. */
+const SHORE_BAND = 1.6;
+const BED_DEPTH = 0.55;
+const SHORE_SLOPE = 0.4;
+
+export function terrainHeight(x: number, z: number): number {
+  let h = naturalGround(x, z);
+  // The banks follow the continuous edge distance (not the grid cells), so the shoreline is smooth
+  // and lies exactly where the water is drawn: at the water level on the edge, sloping into the bed.
+  const d = waterEdgeDistance(x, z);
+  if (d < SHORE_BAND) {
+    const surface = waterSurface(x, z);
+    const bank = surface + Math.max(-BED_DEPTH, Math.min(0.06, d * SHORE_SLOPE));
+    h = bank + (h - bank) * smooth(0, SHORE_BAND, d);
+    // Dry land never lies under the water beside it.
+    if (d > 0) h = Math.max(h, bank);
   }
-  // Riverbeds stay below the water everywhere in the square, also in its corners where the land
-  // blends into the city's low ground (otherwise the rivers break at the corners).
-  // The shore meets the water exactly at the bank line (like the city's water mask): just under
-  // it the bed slopes down, just above it the land rises from the water's edge.
-  if (bank < 0) return RIVER_BED + (WATER_Y - 0.08 - RIVER_BED) * smooth(-2, 0, bank);
-  const ground = land * (1 - far) + low * far;
-  let h = WATER_Y + 0.06 + (ground - WATER_Y - 0.06) * smooth(0.2, 5, bank);
+  fortGround ??= Math.max(naturalGround(0, 0), naturalGround(0, PLAZA_AT[1]));
   const f = Math.max(Math.abs(x), Math.abs(z));
-  if (f < FORT_CLEAR + 1) h += (1.15 - h) * (1 - smooth(FORT_CLEAR - 2.5, FORT_CLEAR + 1, f));
+  if (f < FORT_FLAT_TO) h += (fortGround - h) * (1 - smooth(FORT_FLAT_FROM, FORT_FLAT_TO, f));
+  const dp = Math.hypot(x - PLAZA_AT[0], z - PLAZA_AT[1]);
+  if (dp < PLAZA_FLAT + 3) h += (fortGround - h) * (1 - smooth(PLAZA_FLAT, PLAZA_FLAT + 3, dp));
   return h;
 }
 
-/** The riverbed under the fort square's rivers (shallow, so the banks are gentle slopes, not dark walls). */
-export const RIVER_BED = -0.75;
-
-/** Where the fort's detailed land gives way to the city view's low ground (radius, units). */
-export const OUTER_FROM = 115;
-export const OUTER_TO = 148;
-/**
- * Height of the city view's river shapes: at the water level where they meet the fort square's
- * carved rivers, rising over a short ramp to stay above the city's low ground.
- */
-export const CITY_RIVER_Y = 0.15;
-export const RIVER_RAMP: [number, number] = [148, 178];
-export function cityRiverY(x: number, z: number): number {
-  const start = WATER_Y + 0.02;
-  return start + (CITY_RIVER_Y - start) * smooth(RIVER_RAMP[0], RIVER_RAMP[1], Math.max(Math.abs(x), Math.abs(z)));
+/** The water surface (rivers and lakes; spread over the land nearby — draw it only where the water mask is wet). */
+export function waterLevel(x: number, z: number): number {
+  return waterSurface(x, z);
 }
+
+/** Lots are never on ground steeper than this (height change per unit across a house's width). */
+export const MAX_LOT_SLOPE = 0.3;
+
+/** The steepest ground slope around a point (rise per unit over ±1 unit, both axes). */
+export function slopeAt(x: number, z: number): number {
+  const sx = Math.abs(terrainHeight(x + 1, z) - terrainHeight(x - 1, z)) / 2;
+  const sz = Math.abs(terrainHeight(x, z + 1) - terrainHeight(x, z - 1)) / 2;
+  return Math.max(sx, sz);
+}
+
+/** True where a house or building may not stand because the ground is too steep (valley sides, hills). */
+export const tooSteep = (x: number, z: number): boolean => slopeAt(x, z) > MAX_LOT_SLOPE;
 
 // --- settlement building lots ----------------------------------------------------------------
 
@@ -214,7 +180,7 @@ export const SETTLEMENT_LOTS: Vec2[] = (() => {
       const nearLot = out.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < LOT_HALF * 2 + 1);
       // Never on a trail, rail or CTrain corridor (requirement.md v2.3 §4.5).
       const onCorridor = corridorClearance(x, z) < LOT_HALF + 0.4;
-      if (!nearMarket && !nearBoard && !nearLot && !onCorridor && bankDistance(x, z) > LOT_HALF + 2) out.push([x, z]);
+      if (!nearMarket && !nearBoard && !nearLot && !onCorridor && bankDistance(x, z) > LOT_HALF + 2 && !tooSteep(x, z)) out.push([x, z]);
     }
   }
   return out;
@@ -222,45 +188,59 @@ export const SETTLEMENT_LOTS: Vec2[] = (() => {
 
 // --- ground height as drawn ---------------------------------------------------------------------
 
-/** Segments of the drawn ground meshes (the fort square's and the city's). */
-export const FORT_SEGMENTS = 150;
-export const CITY_SEGMENTS = 90;
+/**
+ * Grid lines of the one terrain mesh (both axes): every 2 units across the fort square, every
+ * OUTER_STEP units beyond it, so there is no seam anywhere (requirement v2.5 §4.1).
+ */
+const OUTER_STEP = 8;
+export const MESH_LINES: number[] = (() => {
+  const out: number[] = [];
+  for (let v = -CITY_HALF; v < -TERRAIN_SIZE / 2; v += OUTER_STEP) out.push(v);
+  for (let v = -TERRAIN_SIZE / 2; v < TERRAIN_SIZE / 2; v += 2) out.push(v);
+  for (let v = TERRAIN_SIZE / 2; v < CITY_HALF; v += OUTER_STEP) out.push(v);
+  out.push(CITY_HALF);
+  return out;
+})();
 
-/** terrainHeight at each ground mesh vertex, filled on first use (by segment count). */
-const vertexHeights = new Map<number, Float32Array>();
-
-/** terrainHeight interpolated over a ground mesh's triangles (PlaneGeometry's split), as the GPU draws it. */
-function meshHeight(x: number, z: number, half: number, segments: number): number {
-  const step = (half * 2) / segments;
-  const fx = (x + half) / step;
-  const fz = (z + half) / step;
-  const ix = Math.max(0, Math.min(segments - 1, Math.floor(fx)));
-  const iz = Math.max(0, Math.min(segments - 1, Math.floor(fz)));
-  const u = fx - ix;
-  const v = fz - iz;
-  const n = segments + 1;
-  let grid = vertexHeights.get(segments);
-  if (!grid) {
-    grid = new Float32Array(n * n).fill(NaN);
-    vertexHeights.set(segments, grid);
-  }
-  const at = (cx: number, cz: number) => {
-    const i = cz * n + cx;
-    let h = grid[i];
-    if (Number.isNaN(h)) h = grid[i] = terrainHeight(-half + cx * step, -half + cz * step);
-    return h;
-  };
-  const ha = at(ix, iz);
-  const hb = at(ix, iz + 1);
-  const hc = at(ix + 1, iz + 1);
-  const hd = at(ix + 1, iz);
-  return u + v <= 1 ? ha + u * (hd - ha) + v * (hb - ha) : hc + (1 - u) * (hb - hc) + (1 - v) * (hd - hc);
+let vertexHeights: Float32Array | null = null;
+/** terrainHeight at mesh vertex (column i, row j), computed once. */
+export function meshVertexHeight(i: number, j: number): number {
+  const n = MESH_LINES.length;
+  vertexHeights ??= new Float32Array(n * n).fill(NaN);
+  const k = j * n + i;
+  let h = vertexHeights[k];
+  if (Number.isNaN(h)) h = vertexHeights[k] = terrainHeight(MESH_LINES[i], MESH_LINES[j]);
+  return h;
 }
 
-/** The height of the ground as drawn (roads and village land lie on it, a little above). */
+/** The cell of the mesh lines a coordinate falls in. */
+function cellOf(v: number): number {
+  let lo = 0;
+  let hi = MESH_LINES.length - 2;
+  if (v <= MESH_LINES[0]) return 0;
+  if (v >= MESH_LINES[hi + 1]) return hi;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (MESH_LINES[mid] <= v) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/**
+ * The height of the ground as drawn: terrainHeight interpolated over the mesh's triangles (the cell
+ * a-b-d / b-c-d split the map builds), so roads and village land lie on it, a little above.
+ */
 export function groundHeight(x: number, z: number): number {
-  if (Math.abs(x) < TERRAIN_SIZE / 2 && Math.abs(z) < TERRAIN_SIZE / 2) return meshHeight(x, z, TERRAIN_SIZE / 2, FORT_SEGMENTS);
-  return meshHeight(x, z, CITY_HALF, CITY_SEGMENTS) - 0.02;
+  const i = cellOf(x);
+  const j = cellOf(z);
+  const u = Math.min(1, Math.max(0, (x - MESH_LINES[i]) / (MESH_LINES[i + 1] - MESH_LINES[i])));
+  const v = Math.min(1, Math.max(0, (z - MESH_LINES[j]) / (MESH_LINES[j + 1] - MESH_LINES[j])));
+  const ha = meshVertexHeight(i, j);
+  const hb = meshVertexHeight(i, j + 1);
+  const hc = meshVertexHeight(i + 1, j + 1);
+  const hd = meshVertexHeight(i + 1, j);
+  return u + v <= 1 ? ha + u * (hd - ha) + v * (hb - ha) : hc + (1 - u) * (hb - hc) + (1 - v) * (hd - hc);
 }
 
 // --- trees -----------------------------------------------------------------------------------

@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import type { DayPhase } from '../common';
 import { BuildingModel, ScaffoldModel } from './buildings';
 import { Compass, CompassRig } from './compass';
-import cityWaterUrl from './cityWater.png';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
 import { flagColour, HOUSE_COLOURS, houseSize, tapOnly } from './modelKit';
 import { houseKey } from './houseAssets';
@@ -30,31 +29,26 @@ import { SegmentIndex } from './cityData';
 import { layoutMap, villageLots, villagePlan, VILLAGE_SQUARE, type PlacedHouse, type SmallHall, type StageInfo, type Village, type VillagePlan } from './layout';
 import { Crossings, Plaza, RoadNetwork, VillageLand } from './roads';
 import { useWaterMask } from './waterMask';
+import { buildTerrainGeometry, buildWaterGeometry } from './terrainMesh';
+import waterMaskUrl from './terrain/water.png';
 import {
-  bankDistance,
   bubbleLine,
   CITY_HALF,
-  CITY_SEGMENTS,
-  cityRiverY,
   COMMUNITY_PLACES,
-  FORT_SEGMENTS,
   GROUND,
   LEAVES,
   LOT_HALF,
   MARKET_HALF,
   MARKET_LOT,
-  inFortSquare,
   NOTICE_BOARD,
   SETTLEMENT_LOTS,
   PAN_LIMIT,
   RIVERS,
   terrainHeight,
-  TERRAIN_SIZE,
   treeSpots,
   cityTreeSpots,
   type TreeSpot,
   WATER,
-  WATER_Y,
   type MapSeason,
 } from './scene';
 
@@ -92,77 +86,13 @@ const DETAIL_DISTANCE = 140;
 const pill = 'whitespace-nowrap rounded-full border border-line bg-panel px-2.5 py-0.5 text-[12px] font-semibold text-ink shadow';
 const waterText = 'whitespace-nowrap text-[13px] font-semibold italic text-white [text-shadow:0_1px_3px_rgba(0,30,60,.7)]';
 
-/**
- * Ground: the detailed square around the fort, or (city) the coarse city ground around it, which
- * skips the faces under the fort square and sits a little lower so the detailed ground wins.
- */
-function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }) {
-  const built = useMemo(() => {
-    const size = city ? CITY_HALF * 2 : TERRAIN_SIZE;
-    const segments = city ? CITY_SEGMENTS : FORT_SEGMENTS;
-    let g: THREE.BufferGeometry = new THREE.PlaneGeometry(size, size, segments, segments);
-    g.rotateX(-Math.PI / 2);
-    const p = g.attributes.position;
-    if (city) {
-      // Snap the grid lines nearest the detailed square's edges onto them, so the city ground meets
-      // the square edge to edge (an overlap let coarse city triangles cover the square's rivers).
-      const edge = TERRAIN_SIZE / 2;
-      const step = size / segments;
-      const snap = (v: number) => (Math.abs(Math.abs(v) - edge) < step / 2 ? Math.sign(v) * edge : v);
-      for (let i = 0; i < p.count; i++) {
-        p.setX(i, snap(p.getX(i)));
-        p.setZ(i, snap(p.getZ(i)));
-      }
-    }
-    for (let i = 0; i < p.count; i++) p.setY(i, terrainHeight(p.getX(i), p.getZ(i)) - (city ? 0.02 : 0));
-    g = g.toNonIndexed();
-    if (city) {
-      // Drop the faces under the detailed square.
-      const edge = TERRAIN_SIZE / 2;
-      const src = g.attributes.position;
-      const keep: number[] = [];
-      for (let f = 0; f < src.count / 3; f++) {
-        let cx = 0;
-        let cz = 0;
-        for (let k = 0; k < 3; k++) {
-          cx += src.getX(f * 3 + k) / 3;
-          cz += src.getZ(f * 3 + k) / 3;
-        }
-        const under = Math.abs(cx) < edge && Math.abs(cz) < edge;
-        if (!under) for (let k = 0; k < 3; k++) keep.push(src.getX(f * 3 + k), src.getY(f * 3 + k), src.getZ(f * 3 + k));
-      }
-      g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
-    }
-    g.computeVertexNormals();
-    const pos = g.attributes.position;
-    const faces = pos.count / 3;
-    const kind = new Uint8Array(faces);
-    const jitter = new Float32Array(faces);
-    for (let f = 0; f < faces; f++) {
-      let x = 0;
-      let y = 0;
-      let z = 0;
-      for (let k = 0; k < 3; k++) {
-        x += pos.getX(f * 3 + k);
-        y += pos.getY(f * 3 + k);
-        z += pos.getZ(f * 3 + k);
-      }
-      x /= 3;
-      y /= 3;
-      z /= 3;
-      const bank = bankDistance(x, z);
-      // Beyond the fort square the water comes from the river mask; low ground there is riverbank.
-      kind[f] = y < WATER_Y + 0.05 ? (inFortSquare(x, z) ? 4 : 2) : bank < 2.2 ? 2 : y > 3.2 ? 1 : 0;
-      jitter[f] = 0.9 + (Math.abs(Math.sin(x * 3.1 + z * 1.7)) % 1) * 0.2;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.count * 3), 3));
-    return { g, kind, jitter };
-  }, [city]);
+/** The ground: one mesh over the whole map from Calgary's real elevation (terrainMesh.ts). */
+function Terrain({ season }: { season: MapSeason }) {
+  const built = useMemo(() => buildTerrainGeometry(), []);
 
   // Colours are painted on a fresh copy per season (no mutation after render).
   const geometry = useMemo(() => {
-    const g = built.g.clone();
+    const g = built.geometry.clone();
     const colours = GROUND[season].map((c) => new THREE.Color(c));
     const attr = g.attributes.color as THREE.BufferAttribute;
     const c = new THREE.Color();
@@ -172,45 +102,28 @@ function Terrain({ season, city = false }: { season: MapSeason; city?: boolean }
     }
     return g;
   }, [built, season]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
-    <mesh geometry={geometry} receiveShadow={!city}>
+    <mesh geometry={geometry} receiveShadow>
       <meshStandardMaterial vertexColors flatShading roughness={1} />
     </mesh>
   );
 }
 
 /**
- * The city view's rivers, drawn from a water mask built offline from the unsimplified river shapes
- * (cityWater.png): one flat plane, no triangulation, so the rivers stay continuous. Near the fort,
- * where the riverbeds are carved into the land, the fragment shader leaves it out.
+ * The water: one surface over the whole map (rivers and lakes), shown only where the water mask
+ * (water.png, built offline from the unsimplified shapes) is wet, so rivers stay continuous.
  */
-function CityRivers({ season }: { season: MapSeason }) {
-  const geometry = useMemo(() => {
-    // Segmented so each vertex can follow the water-level ramp at the fort square's edge.
-    const g = new THREE.PlaneGeometry(CITY_HALF * 2, CITY_HALF * 2, 180, 180);
-    g.rotateX(-Math.PI / 2);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, cityRiverY(p.getX(i), p.getZ(i)));
-    return g;
-  }, []);
+function Water({ season }: { season: MapSeason }) {
+  const geometry = useMemo(() => buildWaterGeometry(), []);
   const material = useMemo(() => {
-    const mask = new THREE.TextureLoader().load(cityWaterUrl);
+    const mask = new THREE.TextureLoader().load(waterMaskUrl);
     mask.colorSpace = THREE.NoColorSpace;
     // No mipmaps: far away at a low angle they average thin rivers below the alpha test.
     mask.generateMipmaps = false;
     mask.minFilter = THREE.LinearFilter;
-    const m = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, alphaMap: mask, alphaTest: 0.5 });
-    m.onBeforeCompile = (shader) => {
-      shader.uniforms.innerHalf = { value: TERRAIN_SIZE / 2 - 2 };
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vCityXZ;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityXZ = (modelMatrix * vec4(position, 1.0)).xz;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vCityXZ;\nuniform float innerHalf;')
-        .replace('void main() {', 'void main() {\n  if (max(abs(vCityXZ.x), abs(vCityXZ.y)) < innerHalf) discard;');
-    };
-    return m;
+    return new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, alphaMap: mask, alphaTest: 0.5 });
   }, []);
   useEffect(() => {
     material.color.set(WATER[season]);
@@ -223,7 +136,7 @@ function CityRivers({ season }: { season: MapSeason }) {
     },
     [material, geometry],
   );
-  return <mesh geometry={geometry} material={material} />;
+  return <mesh geometry={geometry} material={material} receiveShadow />;
 }
 
 function Trees({ season, spots }: { season: MapSeason; spots: TreeSpot[] }) {
@@ -770,12 +683,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
         <CompassRig />
         <Lights phase={phase} />
         <Terrain season={season} />
-        <Terrain season={season} city />
-        <CityRivers season={season} />
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_Y, 0]} receiveShadow>
-          <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE]} />
-          <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} />
-        </mesh>
+        <Water season={season} />
         <VillageLand plans={plans} season={season} />
         <RoadNetwork roads={layout.roads} season={season} />
         <Crossings roads={layout.roads} wet={waterMask ?? undefined} />

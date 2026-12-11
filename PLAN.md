@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-10 |
 | Based on | `requirement.md` v2.5 |
-| Current module | M7C Terrain & Rivers (🟦; M2–M7B 🟨 waiting for the operator's check; M8 paused on its branch) |
+| Current module | M8 Weather & Time (paused on its branch; M2–M7C 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -58,7 +58,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | 🟨 |
 | 2 | M7A | Look Pass | FE (R3F) + data | M7 | 🟨 |
 | 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟨 |
-| 2 | M7C | Terrain & Rivers | data + FE (R3F) | M7B | 🟦 |
+| 2 | M7C | Terrain & Rivers | data + FE (R3F) | M7B | 🟨 |
 | — | | **Stage 2 playtest** | | M5–M7C | |
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | 🟦 |
 | 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
@@ -356,18 +356,29 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Known gaps:** villages hold fewer lots inside their outline than the earlier grid (Mahogany ~75; Hillhurst's data is mostly park/school/shops, so it fills mostly overflow lanes and homesteads); the settlement holds ~810 houses before homesteads; Bridgeland, East Village, Ramsay and Sunnyside (centres inside the settlement square) have no link road; an inner village shares land with the settlement; a new house can still take a small hall's lot (as in M6); CPR/CTrain reserved but not drawn (M10 / Update).
 - **Not tested:** real phones (laptop production build: longest map-start task 87–94 ms; first build of the settlement tree ~70 ms in tests); many villages at once; e2e does not cover roads (Vitest: 34 layout/road tests incl. corridors from raw lines, determinism, never moving older houses, roads reaching the plaza, links drawn only for existing villages, lanes out of rivers, roads dipping under fords with stepping stones, joined road pieces, fords/ferry, village fill and overflow; screen checks: fort plaza and quarter roads, Banff Trail hall, Auburn Bay & Mahogany, Hillhurst incl. its ford, city view, phone 390×844). Map chunk 1.71 MB / 429 KB gzip.
 
-### M7C — Terrain & Rivers 🟦
+### M7C — Terrain & Rivers 🟨
 **Goal:** one terrain and one water surface for the whole city that follow Calgary's real relief and lie exactly where the rivers are drawn (requirement v2.5 §4.1).
 
 **Scope**
-- [ ] Data build (offline, committed script): open elevation data for Calgary (public terrain tiles that include NRCan elevation; source and licence recorded), compressed like the rivers, heights exaggerated for map scale; river channels carved from the same unsimplified water shapes as the water mask; a water-surface height that falls gently downstream; written as compact height textures
-- [ ] One terrain mesh for the whole map (finer around the fort, coarser far out) from that data, no seam; `groundHeight`, roads, houses, trees and village land read the same heights
-- [ ] One water surface for all rivers and lakes at the data's water heights (replacing the fort-square plane and the city mask plane)
-- [ ] Settlement, villages, roads and trees still placed correctly on the new terrain (lots off steep slopes and water; tests updated)
-- [ ] Tests: heights match the data, rivers continuous across the whole map, no water above land, performance at map start and city zoom
+- [x] Data build (offline, committed script): open elevation data for Calgary (public terrain tiles that include NRCan elevation; source and licence recorded), compressed like the rivers, heights exaggerated for map scale; river channels carved from the same unsimplified water shapes as the water mask; a water-surface height that falls gently downstream; written as compact height textures
+- [x] One terrain mesh for the whole map (finer around the fort, coarser far out) from that data, no seam; `groundHeight`, roads, houses, trees and village land read the same heights
+- [x] One water surface for all rivers and lakes at the data's water heights (replacing the fort-square plane and the city mask plane)
+- [x] Settlement, villages, roads and trees still placed correctly on the new terrain (lots off steep slopes and water; tests updated)
+- [x] Tests: heights match the data, rivers continuous across the whole map, no water above land, performance at map start and city zoom
 
 **Out of scope:** flowing water, ice and weather effects (M8); bridges (M10).
 **Done when:** the operator recognises the Bow and Elbow valleys and the hills, rivers are continuous with no strips, canyons or seams, and the map starts as fast as before on a phone.
+
+**Handoff**
+- **Data:** `data/calgary/map/build_terrain.py` → `frontend/src/modules/map/terrain/` (`terrain.bin` 1.7 MB, 350 KB gzipped; `terrain.json`; `water.png`). Elevation = Terrain Tiles on AWS (Mapzen terrarium, z12), OGL–Canada; tiles cached outside git (`--cache`). Two int16 grids (cm of scene units): fine ±160 at 0.8 units, coarse ±720 at 4 units (coarse cells average the elevation over their footprint). Each grid has ground, water surface and signed water-edge distance. Heights = (elevation − 1040 m) × 0.08.
+- **One water:** `water.png` = every river, creek and lake ring of the City Hydrology snapshot (thin rivers ≥ 3 px), minus the islands in `data/calgary/source/calgary_islands.json` (new `build_islands.py`: OSM islands and island parks whose outline lies inside a City water polygon — St. George's, St. Patrick's, Elbow Islands; the City polygons have no holes, so the Bow by the fort used to look like a lake). The same mask feeds the drawn water, the carving, `bankDistance` (now `terrain.ts` `waterEdgeDistance`, which replaced fortScene's distance fields) and the road ford test (`useWaterMask`). Lots, trees and fords therefore also avoid lakes and creeks now (Mahogany's lake shore is kept clear).
+- **Surface:** water level = 30th percentile of the wet cells' elevation around, then 4 averaging passes (calm), spread to land by BFS. Dry land within 4 units of water is lifted above it, fading out over 12 units. `terrainHeight` adds a smooth bank profile from the continuous edge distance (at the water level on the edge, sloping 0.4/unit to a 0.55 bed), then flattens the fort and the plaza.
+- **Meshes (`terrainMesh.ts`):** one flat-shaded terrain mesh on `MESH_LINES` (2 units across the fort square, 8 beyond; 173k triangles; a-b-d / b-c-d split that `groundHeight` assumes) and one water mesh on the same grid, only the triangles near water (~39k). Inside the fort square the water is level; beyond it the water is lifted over the coarse ground (the compressed rivers are narrower than its cells). Face colours: bed only in/next to water, steep faces get the slope colour, hashed jitter (a sine made stripes).
+- **Loading:** `loadMapView` fetches `terrain.bin` first, then imports MapView (scene.ts computes the fixed lots and trees on import). Tests load it from disk in `terrain.testSetup.ts` (vitest `setupFiles`).
+- **Lots:** new `tooSteep` (slope > 0.3 per unit over ±1 unit) keeps settlement lots, village homes, building lots and homesteads off valley sides.
+- **Checked on screen:** desktop oblique, straight above (`?tilt=0.05`), far city zoom, winter, phone 390×844 (120 fps headless desktop). Rivers continuous across the fort square edge, islands visible, no seam, no strips.
+- **Known gaps / not tested:** real phone performance not measured (mesh build ~0.2 s on a laptop, more on phones); `fortScene.json` still ships its unused distance fields (~330 KB raw) because `build_city_layout.py` reads them — move them to a build-only file later; link roads (`cityLayout.json`) are still routed on `cityWater.png` (rivers only, no islands/lakes); the banks at 2-unit cells look stepped in close views; one settlement trail fords the tip of a small pond north of the fort; water surface far from the fort follows coarse cells; no flowing water yet (M8).
+- **Follow-ups:** M8 rebases onto this branch (its water shader must use the new Water mesh/material in MapView); bridges (M10) can use `waterEdgeDistance` and `waterLevel`.
 
 ### M8 — Weather & Time ⬜
 **Goal:** the map follows real Calgary weather, seasons and time of day.

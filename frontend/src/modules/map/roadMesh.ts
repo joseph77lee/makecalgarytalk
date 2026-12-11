@@ -5,7 +5,7 @@
  */
 import type { DrawnRoad } from './layout';
 import { roadStyle } from './roadAssets';
-import { bankDistance, bankDistanceExact, cityRiverY, groundHeight, inFortSquare, RIVERS, WATER_Y, type MapSeason, type Vec2 } from './scene';
+import { bankDistance, bankDistanceExact, groundHeight, RIVERS, waterLevel, type MapSeason, type Vec2 } from './scene';
 import { smoothLine } from './network';
 
 export interface StripMesh {
@@ -69,7 +69,7 @@ export function addStrip(mesh: StripMesh, points: Vec2[], from: number, to: numb
 
 /** On the drawn ground, `lift` above it. */
 
-/** Is this point in water? Near the fort from the fine field; beyond it the map passes the drawn water mask. */
+/** Is this point in water? The map passes the drawn water mask (water.png); tests use the river field. */
 export type WetTest = (x: number, z: number) => boolean;
 export const fieldWet: WetTest = (x, z) => bankDistance(x, z) < 0.05;
 
@@ -201,7 +201,7 @@ export function crossings(lines: { id: string; points: Vec2[] }[], wet: WetTest 
           const from = pts[start - 1];
           const to = pts[i];
           const [mx, mz] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
-          const y = inFortSquare(mx, mz) ? WATER_Y + 0.02 : cityRiverY(mx, mz) + 0.02;
+          const y = waterLevel(mx, mz) + 0.02;
           out.push({ lineId: t.id, from, to, y, ferry: false });
         }
         start = -1;
