@@ -1,11 +1,11 @@
 -- Module: construction — weekly votes (open, one vote per account, residents only, closing at
 -- Calgary Monday 00:00, ties), construction progress from active residents' Materials since the
--- start, completion and top contributor (Lv8), persona votes, union halls, the map.
+-- start, completion and top contributor (Lv8), persona votes, no union villages, the map.
 begin;
-select plan(38);
+select plan(39);
 
 delete from construction.ballots; delete from construction.projects; delete from construction.votes; delete from construction.ticked;
-delete from communities.stages; delete from communities.unions; delete from communities.refreshed;
+delete from communities.stages; delete from communities.refreshed;
 delete from social.guestbook; delete from houses.houses; delete from talk.comments; delete from talk.posts;
 delete from talk.activity; delete from materials.entries; delete from accounts.profiles;
 
@@ -122,11 +122,12 @@ select construction.tick(true);
 select ok((select closed_at is not null and winner is null from construction.votes where id = current_setting('t.vote2')::uuid), 'no votes: no winner');
 select is((select count(*)::int from construction.votes where polity = 'settlement' and closed_at is null), 1, 'and the next vote opens');
 
--- A union village starts its union hall
+-- No union villages (requirement v2.5): neighbours together build nothing of their own
 select pg_temp.add('MAH', 15);
 select pg_temp.add('AUB', 10);
 select construction.tick(true);
-select is((select key from construction.projects where polity like 'u:%'), 'union_hall', 'a union village builds its union hall first');
+select is((select count(*)::int from construction.projects where polity like 'u:%'), 0, 'no union village builds');
+select is((select count(*)::int from construction.catalogue where key = 'union_hall'), 0, 'no union hall in the catalogue');
 
 select * from finish();
 rollback;

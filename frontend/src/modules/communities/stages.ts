@@ -18,9 +18,7 @@ export interface CommunityStage {
   stage: Stage;
   residents: number;
   active: number;
-  unionId: string | null;
-  unionMembers: string[] | null;
-  /** Active residents still needed for independence (null once independent or in a union village). */
+  /** Active residents still needed for independence (null once independent). */
   toIndependence: number | null;
   nextStage: Stage | null;
   toNext: number | null;
@@ -45,8 +43,6 @@ export function parseStages(raw: unknown): CommunityStage[] {
       stage: o.stage as Stage,
       residents: o.residents as number,
       active: o.active as number,
-      unionId: typeof o.union_id === 'string' ? o.union_id : null,
-      unionMembers: Array.isArray(o.union_members) ? o.union_members.filter((m): m is string => typeof m === 'string') : null,
       toIndependence: numOrNull(o.to_independence, 'to_independence'),
       nextStage: o.next_stage === null || o.next_stage === undefined ? null : isStage(o.next_stage) ? o.next_stage : fail('next_stage'),
       toNext: numOrNull(o.to_next, 'to_next'),
@@ -62,7 +58,6 @@ export async function fetchStages(client: SupabaseClient): Promise<CommunityStag
 
 /** "Mahogany independence: 7 to go" (requirement.md v2.1 §10.3), or the next step after that. */
 export function progressLine(s: CommunityStage): string {
-  if (s.unionId) return `${s.name} shares a union village · ${Math.max(0, 25 - s.active)} to its own independence`;
   if (s.toIndependence !== null) return `${s.name} independence: ${s.toIndependence} to go`;
   if (s.nextStage && s.toNext !== null) return `${STAGE_NAME[s.stage]} · ${s.toNext} to a ${STAGE_NAME[s.nextStage].toLowerCase()}`;
   return STAGE_NAME[s.stage];

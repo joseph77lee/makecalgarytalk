@@ -14,7 +14,7 @@ function Mat({ color, emissive, intensity = 0 }: { color: string; emissive?: str
 
 /** A finished building (asset key `building.<key>`). */
 export function BuildingModel({ buildingKey, glow, snow }: { buildingKey: string; glow: number; snow: number }) {
-  const spec = isBuildingKey(buildingKey) ? SPECS[buildingKey] : SPECS.union_hall;
+  const spec = isBuildingKey(buildingKey) ? SPECS[buildingKey] : SPECS.general_store;
   const { w, d, h, wall, extra } = spec;
   const roofColour = useMemo(() => new THREE.Color(spec.roof).lerp(new THREE.Color('#eef3f7'), snow * 0.9).getStyle(), [spec.roof, snow]);
   const roof = useMemo(() => prismGeometry(w + 0.3, d + 0.3, Math.max(0.6, d * 0.45)), [w, d]);

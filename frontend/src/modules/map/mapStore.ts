@@ -113,7 +113,7 @@ interface MapState {
   houses: MapHouse[];
   signposts: Signpost[];
   yards: Record<string, Yard>;
-  /** Communities with residents: stage, counts, union village (communities_stages). */
+  /** Communities with residents: stage and counts (communities_stages). */
   stages: CommunityStage[];
   /** Community buildings, built and under construction (construction_map). */
   buildings: MapBuilding[];

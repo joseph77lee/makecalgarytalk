@@ -214,20 +214,11 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
   }
 }
 
-/** Halls on the map, for the places list: small halls (alley) and village halls (one per union). */
+/** Halls on the map, for the places list: small halls (alley) and village halls. */
 function hallsFrom(stages: CommunityStage[]): HallPlace[] {
   const out: HallPlace[] = [];
-  const unions = new Set<string>();
   for (const s of stages) {
-    if (s.unionId) {
-      if (unions.has(s.unionId)) continue;
-      unions.add(s.unionId);
-      const members = stages.filter((m) => m.unionId === s.unionId).sort((a, b) => a.code.localeCompare(b.code));
-      const name = members.map((m) => m.name).join(' & ');
-      out.push({ id: s.unionId, codes: members.map((m) => m.code), name, line: 'Union village hall' });
-    } else if (s.stage !== 'flag') {
-      out.push({ id: s.code, codes: [s.code], name: s.name, line: s.stage === 'alley' ? 'Small hall' : 'Village hall' });
-    }
+    if (s.stage !== 'flag') out.push({ id: s.code, codes: [s.code], name: s.name, line: s.stage === 'alley' ? 'Small hall' : 'Village hall' });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -236,15 +227,13 @@ function hallsFrom(stages: CommunityStage[]): HallPlace[] {
 function myHallName(stages: CommunityStage[], code: string | null): string | null {
   const s = code ? stages.find((x) => x.code === code) : undefined;
   if (!s || s.stage === 'flag') return null;
-  if (s.unionId) return 'your union village hall';
   return s.stage === 'alley' ? `the ${s.name} hall` : `the ${s.name} village hall`;
 }
 
-/** Who builds at a hall: an independent or union village builds its own; a small hall builds with the fort. */
+/** Who builds at a hall: an independent village builds its own; a small hall builds with the fort. */
 function hallPolity(stages: CommunityStage[], codes: string[]): string | null {
   const s = stages.find((x) => x.code === codes[0]);
   if (!s) return null;
-  if (s.unionId) return `u:${s.unionId}`;
   return s.stage === 'flag' || s.stage === 'alley' ? null : `c:${s.code}`;
 }
 
@@ -252,8 +241,7 @@ function hallPolity(stages: CommunityStage[], codes: string[]): string | null {
 function hallSubtitle(stages: CommunityStage[], codes: string[]): string {
   const lines = codes.map((c) => stages.find((s) => s.code === c)).filter((s): s is CommunityStage => !!s);
   if (lines.length === 0) return 'Posts by residents of this community';
-  if (lines.length === 1) return `Posts by ${lines[0].name} residents · ${progressLine(lines[0])}`;
-  return `A union village · ${lines.map((s) => `${s.name}: ${Math.max(0, 25 - s.active)} to its own independence`).join(' · ')}`;
+  return `Posts by ${lines[0].name} residents · ${progressLine(lines[0])}`;
 }
 
 /** The sheets over the map: a board, the notices, or the write sheet. */

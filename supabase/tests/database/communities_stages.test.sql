@@ -1,9 +1,9 @@
 -- Module: communities — active residents, stages at their exact thresholds, stages never going
--- down, the refresh snapshot, union villages (forming and leaving), questions by stage.
+-- down, the refresh snapshot, no union villages (v2.5), questions by stage.
 begin;
-select plan(39);
+select plan(36);
 
-delete from communities.stages; delete from communities.unions; delete from communities.refreshed;
+delete from communities.stages; delete from communities.refreshed;
 delete from social.guestbook; delete from houses.houses; delete from talk.comments; delete from talk.posts;
 delete from talk.activity; delete from materials.entries; delete from accounts.profiles;
 
@@ -94,28 +94,23 @@ select is(pg_temp.st('TUX'), null, 'a read within a minute reuses the snapshot')
 select pg_temp.refresh();
 select is(pg_temp.st('TUX') ->> 'stage', 'alley', 'the next refresh counts them');
 
--- Union villages: Mahogany (15) and its neighbour Auburn Bay (10) move out together
+-- No union villages (requirement v2.5): neighbours never move out together; each counts down alone
 select pg_temp.add('MAH', 15, 0);
-select pg_temp.add('AUB', 9, 0);
+select pg_temp.add('AUB', 10, 0);
 select pg_temp.add('HIL', 20, 0);
 select pg_temp.refresh();
-select ok(pg_temp.st('MAH') -> 'union_id' = 'null'::jsonb, 'no union while neighbours have only 24 together');
-select pg_temp.add('AUB', 1, 0);
-select pg_temp.refresh();
-select ok(pg_temp.st('MAH') ->> 'union_id' is not null, 'Mahogany is in a union village');
-select is(pg_temp.st('AUB') ->> 'union_id', pg_temp.st('MAH') ->> 'union_id', 'with Auburn Bay');
-select is(pg_temp.st('MAH') -> 'union_members', '["AUB", "MAH"]'::jsonb, 'the union lists its members');
-select is(pg_temp.st('MAH') ->> 'stage', 'alley', 'members keep their own stage');
-select ok(pg_temp.st('MAH') -> 'to_independence' = 'null'::jsonb, 'no countdown inside a union village');
-select ok(pg_temp.st('HIL') -> 'union_id' = 'null'::jsonb, 'a community with no alley neighbours stays alone');
-select ok(pg_temp.st('TUX') -> 'union_id' = 'null'::jsonb, 'Tuxedo Park (far away) is not pulled in');
+select is(pg_temp.st('MAH') ->> 'stage', 'alley', 'Mahogany (15) stays in the settlement although its neighbour Auburn Bay has 10');
+select is(pg_temp.st('AUB') ->> 'stage', 'alley', 'and so does Auburn Bay');
+select ok(not (pg_temp.st('MAH') ? 'union_id') and not (pg_temp.st('MAH') ? 'union_members'), 'no union fields any more');
+select is((pg_temp.st('MAH') ->> 'to_independence')::int, 10, 'Mahogany counts down on its own');
+select is((select count(*)::int from information_schema.tables where table_schema = 'communities' and table_name = 'unions'), 0, 'the unions table is gone');
 
--- Leaving: Mahogany reaches its own independence
+-- Mahogany reaches its own 25
 select pg_temp.add('MAH', 10, 0);
 select pg_temp.refresh();
 select is(pg_temp.st('MAH') ->> 'stage', 'village', 'Mahogany reaches 25 and becomes its own village');
-select ok(pg_temp.st('MAH') -> 'union_id' = 'null'::jsonb, 'and leaves the union village');
-select ok(pg_temp.st('AUB') ->> 'union_id' is not null, 'Auburn Bay stays in the union village');
+select is(pg_temp.st('AUB') ->> 'stage', 'alley', 'Auburn Bay stays in the settlement');
+select is((pg_temp.st('AUB') ->> 'to_independence')::int, 15, 'with 15 to go');
 
 -- Questions by stage: an alley community gets its own question; a flag community the Calgary one
 select pg_temp.add('SIL', 1, 0);

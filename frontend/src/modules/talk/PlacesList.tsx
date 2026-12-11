@@ -1,6 +1,6 @@
 export type Place = 'fort' | 'notices';
 
-/** A hall on the map (a small hall, a village hall or a union village hall). */
+/** A hall on the map (a small hall or a village hall). */
 export interface HallPlace {
   id: string;
   codes: string[];

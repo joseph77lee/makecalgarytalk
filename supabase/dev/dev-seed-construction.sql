@@ -1,4 +1,4 @@
--- LOCAL DEVELOPMENT ONLY: a finished settlement building, one under construction and a union hall.
+-- LOCAL DEVELOPMENT ONLY: a finished settlement building and one under construction.
 select construction.tick(true);
 -- Settlement: BNF residents vote, the vote closes, the building completes.
 insert into construction.ballots (vote_id, user_id, option)

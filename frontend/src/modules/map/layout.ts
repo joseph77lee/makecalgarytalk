@@ -8,7 +8,7 @@
  * roads already there. Lanes grow off these roads in gentle curves, branch and sometimes loop;
  * house lots line them. A community's houses fill its quarter from the quarter's anchor outward.
  *
- * Villages: an independent (or union) village takes its community's real outline, centre (the
+ * Villages: an independent village takes its community's real outline, centre (the
  * hall) and main roads; lanes grow off the main roads inside the outline (homes first, open land
  * kept clear), with overflow lanes beyond the outline for very large villages.
  *
@@ -68,10 +68,9 @@ export interface StageInfo {
   code: string;
   name: string;
   stage: Stage;
-  unionId: string | null;
 }
 
-/** An independent village (one community) or a union village (several), at its real place. */
+/** An independent village, at its community's real place. */
 export interface Village {
   id: string;
   codes: string[];
@@ -510,7 +509,7 @@ export function villagePlan(codes: string[]): VillagePlan | null {
   const streetIndex = new SegmentIndex().add([[0, 0]], 0);
   for (const s of mainStreets) streetIndex.add(s, CORRIDOR_HALF.road);
 
-  // The hall: the real centre (a union: the middle of its members' centres, inside one of them).
+  // The hall: the real centre.
   const mean: Vec2 = [members.reduce((t, m) => t + m.centre[0], 0) / members.length, members.reduce((t, m) => t + m.centre[1], 0) / members.length];
   const inside = members.some((m) => m.kindAt(...mean) > 0);
   const start = inside
@@ -639,38 +638,14 @@ function dryVillageSpot(x: number, z: number): Vec2 {
   return [x, z];
 }
 
-/** A union village's name: "Mahogany & Auburn Bay", or "Mahogany, Auburn Bay & 2 more". */
-export function unionName(names: string[]): string {
-  if (names.length <= 2) return names.join(' & ');
-  if (names.length === 3) return `${names[0]}, ${names[1]} & ${names[2]}`;
-  return `${names[0]}, ${names[1]} & ${names.length - 2} more`;
-}
-
-/** Villages from the stages: independent communities and union villages, at their real place. */
+/** Villages from the stages: each independent community, at its real place. */
 export function villagesFrom(stages: StageInfo[], places: Record<string, CommunityPlace> = COMMUNITY_PLACES): Village[] {
   const out: Village[] = [];
-  const unions = new Map<string, StageInfo[]>();
-  const spot = (codes: string[]): Vec2 => {
-    const plan = villagePlan(codes);
-    if (plan) return plan.centre;
-    const mx = codes.reduce((t, c) => t + places[c].village[0], 0) / codes.length;
-    const mz = codes.reduce((t, c) => t + places[c].village[1], 0) / codes.length;
-    return dryVillageSpot(mx, mz);
-  };
   for (const s of stages) {
-    if (!places[s.code]) continue;
-    if (s.unionId && STAGE_RANK[s.stage] < 2) {
-      unions.set(s.unionId, [...(unions.get(s.unionId) ?? []), s]);
-    } else if (STAGE_RANK[s.stage] >= 2) {
-      const [x, z] = spot([s.code]);
-      out.push({ id: s.code, codes: [s.code], name: s.name, stage: s.stage, x, z });
-    }
-  }
-  for (const [id, members] of unions) {
-    const sorted = [...members].sort((a, b) => a.code.localeCompare(b.code));
-    const codes = sorted.map((m) => m.code);
-    const [x, z] = spot(codes);
-    out.push({ id, codes, name: unionName(sorted.map((m) => m.name)), stage: 'village', x, z });
+    if (!places[s.code] || STAGE_RANK[s.stage] < 2) continue;
+    const plan = villagePlan([s.code]);
+    const [x, z] = plan ? plan.centre : dryVillageSpot(...places[s.code].village);
+    out.push({ id: s.code, codes: [s.code], name: s.name, stage: s.stage, x, z });
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -834,7 +809,7 @@ export function layoutMap(houses: SettlementHouse[], stages: StageInfo[] = [], p
   const halls: SmallHall[] = [];
   const hallLots: Lot[] = [];
   for (const s of [...stages].sort((a, b) => a.code.localeCompare(b.code))) {
-    if (s.stage !== 'alley' || s.unionId || villageOf.has(s.code)) continue;
+    if (s.stage !== 'alley' || villageOf.has(s.code)) continue;
     const want = places[s.code]?.bearing ?? 180;
     const q = quarterOf(want, plat.anchors);
     const anchor = plat.anchors[q]!;

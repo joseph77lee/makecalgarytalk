@@ -6,7 +6,6 @@ import {
   layoutMap,
   layoutSettlement,
   settlement,
-  unionName,
   VILLAGE_SQUARE,
   villageLots,
   villagePlan,
@@ -19,7 +18,7 @@ import { bankDistance, COMMUNITY_PLACES, FORT_CLEAR, LOT_HALF, SETTLEMENT_LOTS }
 
 const houses = (n: number, community = 'MAH', prefix = community): SettlementHouse[] =>
   Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, communityCode: community, slotSeed: (i * 2654435761) % 268435456 }));
-const stage = (code: string, name: string, s: StageInfo['stage'], unionId: string | null = null): StageInfo => ({ code, name, stage: s, unionId });
+const stage = (code: string, name: string, s: StageInfo['stage']): StageInfo => ({ code, name, stage: s });
 
 /** Distance from a point to the centre line of the nearest drawn road. */
 function roadDistance(roads: DrawnRoad[], x: number, z: number): number {
@@ -163,21 +162,10 @@ describe('settlement', () => {
 });
 
 describe('villages', () => {
-  it('names union villages', () => {
-    expect(unionName(['Mahogany', 'Auburn Bay'])).toBe('Mahogany & Auburn Bay');
-    expect(unionName(['A', 'B', 'C'])).toBe('A, B & C');
-    expect(unionName(['A', 'B', 'C', 'D'])).toBe('A, B & 2 more');
-  });
-  it('makes villages only from independence on, and one village per union', () => {
-    const v = villagesFrom([
-      stage('EVN', 'Evanston', 'flag'),
-      stage('TUX', 'Tuxedo Park', 'alley'),
-      stage('HIL', 'Hillhurst', 'village'),
-      stage('MAH', 'Mahogany', 'alley', 'u1'),
-      stage('AUB', 'Auburn Bay', 'alley', 'u1'),
-    ]);
-    expect(v.map((x) => x.id).sort()).toEqual(['HIL', 'u1']);
-    expect(v.find((x) => x.id === 'u1')).toMatchObject({ codes: ['AUB', 'MAH'], name: 'Auburn Bay & Mahogany' });
+  it('makes a village only for an independent community — neighbours never share one (requirement v2.5)', () => {
+    const v = villagesFrom([stage('EVN', 'Evanston', 'flag'), stage('TUX', 'Tuxedo Park', 'alley'), stage('HIL', 'Hillhurst', 'village'), stage('MAH', 'Mahogany', 'alley'), stage('AUB', 'Auburn Bay', 'alley')]);
+    expect(v.map((x) => x.id)).toEqual(['HIL']);
+    expect(v[0]).toMatchObject({ codes: ['HIL'], name: 'Hillhurst' });
   });
   it('puts the hall at the real centre, on dry land inside the outline, off streets and corridors', () => {
     for (const code of ['MAH', 'HIL', 'TUX', 'BRI', 'EVN', 'DOV', 'BEL']) {
@@ -248,15 +236,6 @@ describe('villages', () => {
     }
     for (const p of placed) for (const [x, z] of lots) expect(Math.abs(p.x - x) < LOT_HALF + 1 && Math.abs(p.z - z) < LOT_HALF + 1).toBe(false);
   });
-  it('fills a union village inside its members’ outlines', () => {
-    const stages = [stage('MAH', 'Mahogany', 'alley', 'u1'), stage('AUB', 'Auburn Bay', 'alley', 'u1')];
-    const { houses: placed, villages } = layoutMap([...houses(25, 'MAH'), ...houses(25, 'AUB')], stages);
-    expect(villages).toHaveLength(1);
-    const mah = communityArea('MAH')!;
-    const aub = communityArea('AUB')!;
-    expect(placed).toHaveLength(50);
-    for (const p of placed) expect(Math.max(mah.kindAt(p.x, p.z), aub.kindAt(p.x, p.z))).toBeGreaterThan(0);
-  });
   it('gives an alley community a small hall in its quarter, clear of houses', () => {
     const stages = [stage('MAH', 'Mahogany', 'village'), stage('BNF', 'Banff Trail', 'alley')];
     const { halls, houses: placed } = layoutMap([...houses(12), ...houses(6, 'BNF')], stages);
@@ -266,10 +245,11 @@ describe('villages', () => {
     expect(bankDistance(hall.x, hall.z)).toBeGreaterThan(2);
     expect(rawClearance(hall.x, hall.z)).toBeGreaterThan(HOUSE_CLEAR - 1e-6);
   });
-  it('gives no small hall to flag communities or union members', () => {
-    const { halls } = layoutMap(houses(3), [stage('MAH', 'Mahogany', 'flag'), stage('AUB', 'Auburn Bay', 'alley', 'u1'), stage('CRA', 'Cranston', 'alley', 'u1')]);
-    expect(halls).toEqual([]);
+  it('gives a small hall to alley communities only', () => {
+    const { halls } = layoutMap(houses(3), [stage('MAH', 'Mahogany', 'flag'), stage('AUB', 'Auburn Bay', 'alley'), stage('CRA', 'Cranston', 'alley')]);
+    expect(halls.map((h) => h.code)).toEqual(['AUB', 'CRA']);
   });
+
 });
 
 describe('road meshes and crossings', () => {

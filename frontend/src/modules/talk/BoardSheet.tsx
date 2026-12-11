@@ -24,7 +24,7 @@ interface Props {
   highlightId?: string | null;
   /** A post to open right away (a shared link). */
   openPostId?: string | null;
-  /** A union village hall: its member communities, one board each (chips switch between them). */
+  /** Communities whose posts the board shows (one; chips appear only if there are several). */
   members?: MyCommunity[];
   /** Shown above the posts (the building vote and construction, quick polls). */
   header?: ReactNode;

@@ -64,7 +64,7 @@ export interface MapViewProps {
   onOpenFort: () => void;
   onOpenNotices: () => void;
   onOpenHouse: (houseId: string) => void;
-  /** A small hall or a village hall: the board of its community (or its union's communities). */
+  /** A small hall or a village hall: the board of its community. */
   onOpenHall: (codes: string[], name: string) => void;
 }
 
@@ -612,7 +612,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
   const labelRefs = useRef<LabelRefs>(new Map());
   const waterMask = useWaterMask();
 
-  const stageInfo = useMemo<StageInfo[]>(() => stages.map((s) => ({ code: s.code, name: s.name, stage: s.stage, unionId: s.unionId })), [stages]);
+  const stageInfo = useMemo<StageInfo[]>(() => stages.map((s) => ({ code: s.code, name: s.name, stage: s.stage })), [stages]);
   const layout = useMemo(
     () => layoutMap(houses.map((h) => ({ id: h.id, communityCode: h.communityCode, slotSeed: h.slotSeed })), stageInfo),
     [houses, stageInfo],

@@ -5,7 +5,7 @@ import { castVote, fetchState, percent, timeLeft, type BuildState, type Vote } f
 
 interface Props {
   client: SupabaseClient;
-  /** 'settlement', 'c:<code>' or 'u:<union id>'. */
+  /** 'settlement' or 'c:<code>'. */
   polity: string;
   /** Signed in with a name and a community. */
   canVote: boolean;

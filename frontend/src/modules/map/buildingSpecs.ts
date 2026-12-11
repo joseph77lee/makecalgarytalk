@@ -6,7 +6,7 @@ export type BuildingKey =
   | 'well' | 'general_store' | 'bakery' | 'blacksmith' | 'stable' | 'bandstand' | 'post_office' | 'schoolhouse' | 'ferry_landing' | 'hotel'
   | 'village_green' | 'village_store' | 'village_bakery' | 'playground' | 'village_rink' | 'village_school' | 'library' | 'fire_hall'
   | 'beach_house' | 'boathouse' | 'lookout' | 'clock_tower' | 'food_hall' | 'rink_hall' | 'splash_pavilion' | 'clubhouse'
-  | 'observation_tower' | 'exhibition_hall' | 'landmark' | 'union_hall';
+  | 'observation_tower' | 'exhibition_hall' | 'landmark';
 
 type Extra = 'chimney' | 'bell' | 'tower' | 'false_front' | 'gazebo' | 'pier' | 'rink' | 'well' | 'awning' | 'none';
 interface Spec {
@@ -54,7 +54,6 @@ export const SPECS: Record<BuildingKey, Spec> = {
   observation_tower: { w: 1.6, d: 1.6, h: 6.4, wall: STONE, roof: BLUE, extra: 'tower' },
   exhibition_hall: { w: 4.6, d: 3.2, h: 2.4, wall: '#c8ccd2', roof: BLUE, extra: 'none' },
   landmark: { w: 3, d: 3, h: 3, wall: STONE, roof: RED, extra: 'tower' },
-  union_hall: { w: 4.2, d: 3.2, h: 2.4, wall: WHITE, roof: PALETTE.roof, extra: 'bell' },
 };
 
 export const isBuildingKey = (k: string): k is BuildingKey => k in SPECS;

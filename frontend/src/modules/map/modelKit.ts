@@ -58,7 +58,7 @@ export function houseSize(level: number): { w: number; h: number; d: number } {
   return { w: HOUSE_W[i], h: HOUSE_H[i], d: HOUSE_W[i] * 0.85 };
 }
 
-/** A stable flag colour per community (or union village). */
+/** A stable flag colour per community. */
 const FLAG_COLOURS = ['#c23b2c', '#2f6fa0', '#3f8a4a', '#c9963a', '#7a3f6b', '#2f8a8a', '#b5602a', '#4a4f9a'];
 export function flagColour(key: string): string {
   let h = 0;
