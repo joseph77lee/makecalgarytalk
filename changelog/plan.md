@@ -12,6 +12,20 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 
+### 2026-12-11 — v3.8
+**Changed:** Based on requirement v2.4. M7B goes back to 🟦 with a revision checklist (roads only where they lead to residents, tree-like curving roads from a plaza, curved village lanes, smooth noisy road drawing). M8 is paused mid-way (work in progress committed on its branch) and resumes after the revision.
+
+**Why:** Operator review of M7B on 2026-12-11: trails to the city edge looked meaningless and the ring road with straight spokes looked unnatural (requirement v2.4).
+
+**Previous (verbatim):**
+- `| Plan version | v3.7 |`
+- `| Based on | `requirement.md` v2.3 |`
+- `| Current module | M8 Weather & Time (⬜ next; M2–M7B 🟨 waiting for the operator's check) |`
+- `| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟨 |`
+- `| 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ⬜ |`
+- `### M7B — Roads & Neighbourhood Layout 🟨`
+
+
 ### 2026-12-10 — v3.7
 **Changed:** Based on requirement v2.3. New module **M7B Roads & Neighbourhood Layout** after M7A (still stage 2): era roads and reserved rail/CTrain corridors, settlement streets and lanes from the fort gate, independent villages laid out from their community's real outline, main roads, centre and residential areas ("recognisable, not exact"), fords/ferry crossings. M9 gains riders and carts on the trails; M10 gains the CPR line on its reserved corridor, trails becoming streets, bridges, the Railway Era house set and log drives. Current module: M7B (next session).
 
