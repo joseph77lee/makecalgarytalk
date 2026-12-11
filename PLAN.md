@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-10 |
 | Based on | `requirement.md` v2.5 |
-| Current module | M7B — revision for requirement v2.5 (🟦: union villages removed, one road per village), then M7C Terrain & Rivers; M8 paused on its branch |
+| Current module | M7C Terrain & Rivers (🟦; M2–M7B 🟨 waiting for the operator's check; M8 paused on its branch) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -57,8 +57,8 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 2 | M6 | Community Stages | BE + FE (R3F) | M4 | 🟨 |
 | 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | 🟨 |
 | 2 | M7A | Look Pass | FE (R3F) + data | M7 | 🟨 |
-| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟦 |
-| 2 | M7C | Terrain & Rivers | data + FE (R3F) | M7B | ⬜ |
+| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟨 |
+| 2 | M7C | Terrain & Rivers | data + FE (R3F) | M7B | 🟦 |
 | — | | **Stage 2 playtest** | | M5–M7C | |
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | 🟦 |
 | 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
@@ -319,7 +319,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not done / gaps:** tone mapping and exposure unchanged (Polyfork models looked right under the current lights; revisit if they look dark on phones); the fort's inner buildings, halls and community buildings are still code-built; Lv4 (false-front) has no glass faces, so no window glow; houses within one view do not switch LOD individually (zoom-based only).
 - **Not tested:** real phones (laptop: 120 fps, longest task 123 ms at map start; e2e locally slower with many seeded residents — local timeout 120 s); the fallback path in a browser (unit-tested only).
 
-### M7B — Roads & Neighbourhood Layout 🟦
+### M7B — Roads & Neighbourhood Layout 🟨
 **Goal:** the settlement and villages look like places with streets, laid out like the real city but never tied to real addresses (requirement v2.3 principle 8, §4.5, §10.2).
 
 **Scope**
@@ -356,7 +356,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Known gaps:** villages hold fewer lots inside their outline than the earlier grid (Mahogany ~75; Hillhurst's data is mostly park/school/shops, so it fills mostly overflow lanes and homesteads); the settlement holds ~810 houses before homesteads; Bridgeland, East Village, Ramsay and Sunnyside (centres inside the settlement square) have no link road; an inner village shares land with the settlement; a new house can still take a small hall's lot (as in M6); CPR/CTrain reserved but not drawn (M10 / Update).
 - **Not tested:** real phones (laptop production build: longest map-start task 87–94 ms; first build of the settlement tree ~70 ms in tests); many villages at once; e2e does not cover roads (Vitest: 34 layout/road tests incl. corridors from raw lines, determinism, never moving older houses, roads reaching the plaza, links drawn only for existing villages, lanes out of rivers, roads dipping under fords with stepping stones, joined road pieces, fords/ferry, village fill and overflow; screen checks: fort plaza and quarter roads, Banff Trail hall, Auburn Bay & Mahogany, Hillhurst incl. its ford, city view, phone 390×844). Map chunk 1.71 MB / 429 KB gzip.
 
-### M7C — Terrain & Rivers ⬜
+### M7C — Terrain & Rivers 🟦
 **Goal:** one terrain and one water surface for the whole city that follow Calgary's real relief and lie exactly where the rivers are drawn (requirement v2.5 §4.1).
 
 **Scope**
