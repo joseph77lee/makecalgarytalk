@@ -130,13 +130,17 @@ export function terrainHeight(x: number, z: number): number {
   let h = naturalGround(x, z);
   // The banks follow the continuous edge distance (not the grid cells), so the shoreline is smooth
   // and lies exactly where the water is drawn: at the water level on the edge, sloping into the bed.
-  const d = waterEdgeDistance(x, z);
+  // Only across the fort square: beyond it the rivers are narrower than the mesh cells and the
+  // water is laid over the natural ground (terrainMesh.ts), so the banks fade out at its edge.
+  const inner = 1 - smooth(TERRAIN_SIZE / 2 - 2, TERRAIN_SIZE / 2 + 7, Math.max(Math.abs(x), Math.abs(z)));
+  const d = inner > 0 ? waterEdgeDistance(x, z) : Infinity;
   if (d < SHORE_BAND) {
     const surface = waterSurface(x, z);
     const bank = surface + Math.max(-BED_DEPTH, Math.min(0.06, d * SHORE_SLOPE));
-    h = bank + (h - bank) * smooth(0, SHORE_BAND, d);
+    let shaped = bank + (h - bank) * smooth(0, SHORE_BAND, d);
     // Dry land never lies under the water beside it.
-    if (d > 0) h = Math.max(h, bank);
+    if (d > 0) shaped = Math.max(shaped, bank);
+    h += (shaped - h) * inner;
   }
   fortGround ??= Math.max(naturalGround(0, 0), naturalGround(0, PLAZA_AT[1]));
   const f = Math.max(Math.abs(x), Math.abs(z));

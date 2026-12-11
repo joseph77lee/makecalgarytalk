@@ -13,20 +13,27 @@ export const KIND = { grass: 0, slope: 1, bank: 2, bed: 4 } as const;
 const WATER_CLEAR = 0.05;
 
 /** Each cell split a-b-d / b-c-d (a = (i,j), b = (i,j+1), c = (i+1,j+1), d = (i+1,j)), as groundHeight assumes. */
-function forEachTriangle(visit: (corners: [number, number][]) => void): void {
+function forEachTriangle(visit: (corners: [number, number][], cell: number) => void): void {
   const n = MESH_LINES.length;
   for (let j = 0; j < n - 1; j++) {
     for (let i = 0; i < n - 1; i++) {
-      visit([
-        [i, j],
-        [i, j + 1],
-        [i + 1, j],
-      ]);
-      visit([
-        [i, j + 1],
-        [i + 1, j + 1],
-        [i + 1, j],
-      ]);
+      const cell = j * (n - 1) + i;
+      visit(
+        [
+          [i, j],
+          [i, j + 1],
+          [i + 1, j],
+        ],
+        cell,
+      );
+      visit(
+        [
+          [i, j + 1],
+          [i + 1, j + 1],
+          [i + 1, j],
+        ],
+        cell,
+      );
     }
   }
 }
@@ -66,8 +73,12 @@ export function buildTerrainGeometry(): TerrainGeometry {
     const up = b.sub(a).cross(c.sub(a)).normalize().y;
     const surface = waterLevel(x, z);
     const bank = bankDistance(x, z);
-    // River bed only in and right by the water (far land can lie below a distant pond's level).
-    kind[f] = bank < 0.5 && y < surface - 0.12 ? KIND.bed : bank < 2.5 && y < surface + 0.3 ? KIND.bank : Math.abs(up) < 0.9 ? KIND.slope : KIND.grass;
+    // River bed only in and right by the water inside the fort square (beyond it the ground is not
+    // carved, and far land can lie below a distant pond's level).
+    const inner = Math.max(Math.abs(x), Math.abs(z)) < TERRAIN_SIZE / 2;
+    // Bed colour only well under the water: faces at the edge poke out between the mesh's cells and
+    // the mask's smooth edge, and a dark bed there drew a saw-tooth along every bank.
+    kind[f] = inner && bank < -0.8 && y < surface - 0.12 ? KIND.bed : bank < 2.5 && y < surface + 0.3 ? KIND.bank : Math.abs(up) < 0.9 ? KIND.slope : KIND.grass;
     // Per-face colour jitter from a hash (a plain sine of the position makes stripes on a regular grid).
     const hsh = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
     jitter[f] = 0.92 + (hsh - Math.floor(hsh)) * 0.16;
@@ -84,7 +95,7 @@ export function buildTerrainGeometry(): TerrainGeometry {
  * The water: one indexed surface over the whole map at the water level (beyond the fort square
  * lifted wherever the coarse ground would poke through), with uv for the water mask (water.png: row 0 is the north edge).
  */
-export function buildWaterGeometry(): THREE.BufferGeometry {
+export function buildWaterGeometry(wet?: (x: number, z: number) => boolean): THREE.BufferGeometry {
   const n = MESH_LINES.length;
   const pos = new Float32Array(n * n * 3);
   const uv = new Float32Array(n * n * 2);
@@ -103,17 +114,27 @@ export function buildWaterGeometry(): THREE.BufferGeometry {
       uv[k * 2 + 1] = 1 - (z + CITY_HALF) / (CITY_HALF * 2);
     }
   }
-  // Only the triangles at or near the water (the mask decides the exact edge): a few per cent of the grid.
-  const near = new Uint8Array(n * n);
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const cell = Math.max(MESH_LINES[Math.min(n - 1, i + 1)] - MESH_LINES[i], MESH_LINES[Math.min(n - 1, j + 1)] - MESH_LINES[j]);
-      near[j * n + i] = bankDistance(MESH_LINES[i], MESH_LINES[j]) < cell * 1.5 + 1 ? 1 : 0;
+  // Only the cells the drawn water touches (a few per cent of the grid): read from the mask itself
+  // when it is given (a creek narrower than a coarse cell still counts), else near the edge distance.
+  const keep = new Uint8Array((n - 1) * (n - 1));
+  for (let j = 0; j < n - 1; j++) {
+    for (let i = 0; i < n - 1; i++) {
+      const [x0, x1, z0, z1] = [MESH_LINES[i], MESH_LINES[i + 1], MESH_LINES[j], MESH_LINES[j + 1]];
+      let hit = false;
+      if (wet) {
+        // Sample across the cell and a little past it: every half unit in the fine cells, every unit
+        // in the coarse ones (a creek is drawn at least 2 mask pixels, about 1.4 units, wide).
+        const step = x1 - x0 > 3 ? 1 : 0.5;
+        for (let z = z0 - step; z <= z1 + step && !hit; z += step) for (let x = x0 - step; x <= x1 + step && !hit; x += step) hit = wet(x, z);
+      } else {
+        hit = bankDistance((x0 + x1) / 2, (z0 + z1) / 2) < Math.max(x1 - x0, z1 - z0) + 1;
+      }
+      keep[j * (n - 1) + i] = hit ? 1 : 0;
     }
   }
   const index: number[] = [];
-  forEachTriangle((corners) => {
-    if (corners.some(([i, j]) => near[j * n + i])) for (const [i, j] of corners) index.push(j * n + i);
+  forEachTriangle((corners, cell) => {
+    if (keep[cell]) for (const [i, j] of corners) index.push(j * n + i);
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));

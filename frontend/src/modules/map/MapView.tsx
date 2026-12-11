@@ -29,6 +29,7 @@ import { SegmentIndex } from './cityData';
 import { layoutMap, villageLots, villagePlan, VILLAGE_SQUARE, type PlacedHouse, type SmallHall, type StageInfo, type Village, type VillagePlan } from './layout';
 import { Crossings, Plaza, RoadNetwork, VillageLand } from './roads';
 import { useWaterMask } from './waterMask';
+import type { WetTest } from './roadMesh';
 import { buildTerrainGeometry, buildWaterGeometry } from './terrainMesh';
 import waterMaskUrl from './terrain/water.png';
 import {
@@ -117,8 +118,8 @@ function Terrain({ season }: { season: MapSeason }) {
  * The water: one surface over the whole map (rivers and lakes), shown only where the water mask
  * (water.png, built offline from the unsimplified shapes) is wet, so rivers stay continuous.
  */
-function Water({ season }: { season: MapSeason }) {
-  const geometry = useMemo(() => buildWaterGeometry(), []);
+function Water({ season, wet }: { season: MapSeason; wet: WetTest | null }) {
+  const geometry = useMemo(() => buildWaterGeometry(wet ?? undefined), [wet]);
   const material = useMemo(() => {
     const mask = new THREE.TextureLoader().load(waterMaskUrl);
     mask.colorSpace = THREE.NoColorSpace;
@@ -686,7 +687,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
         <CompassRig />
         <Lights phase={phase} />
         <Terrain season={season} />
-        <Water season={season} />
+        <Water season={season} wet={waterMask} />
         <VillageLand plans={plans} season={season} />
         <RoadNetwork roads={layout.roads} season={season} />
         <Crossings roads={layout.roads} wet={waterMask ?? undefined} />

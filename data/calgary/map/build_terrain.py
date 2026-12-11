@@ -319,13 +319,21 @@ def build_grid(elev, mask, river, half, size):
     if surf[0] is None:
         surf = [min(h)] * (n * n)
     ground = list(h)
+
+    def outer(i):
+        # Beyond the fort square the compressed rivers are narrower than the coarse cells: the
+        # ground keeps its natural shape there (the map lays the water over it), since carving
+        # cells wider than the drawn river left dark trenches beside it.
+        r, c = divmod(i, n)
+        return max(abs(-half + r * step), abs(-half + c * step)) > FORT_HALF + step
+
     for i in range(n * n):
-        if wet[i]:
+        if wet[i] and not outer(i):
             ground[i] = surf[i] - (WATER_DEPTH if wet[i] == 2 else CREEK_DEPTH)
     # Dry land near the water stays above it (no water standing above dry land): fully next to the
     # water, fading out over BANK_FADE units, so low flood plains become gentle terraces.
     for i in range(n * n):
-        if wet[i] or dist[i] < 0:
+        if wet[i] or dist[i] < 0 or outer(i):
             continue
         units = dist[i] * step
         fade = 1.0 if units <= max(step, BANK_FULL) else max(0.0, 1 - (units - max(step, BANK_FULL)) / BANK_FADE)

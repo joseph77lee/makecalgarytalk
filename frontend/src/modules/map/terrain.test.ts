@@ -118,6 +118,28 @@ describe('river banks', () => {
 });
 
 describe('water mesh coverage', () => {
+  it('keeps every cell the drawn water touches when given the mask (thin creeks too)', () => {
+    // A synthetic creek: one unit wide, diagonal, far out where the cells are coarse.
+    const wet = (x: number, z: number) => Math.abs(x - z - 300) < 0.7 && x > 300 && x < 600;
+    const g = buildWaterGeometry(wet);
+    const n = MESH_LINES.length;
+    const idx = g.index!;
+    const kept = new Set<string>();
+    for (let t = 0; t < idx.count; t += 3) {
+      const ks = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+      kept.add(`${Math.min(...ks.map((k) => k % n))},${Math.min(...ks.map((k) => Math.floor(k / n)))}`);
+    }
+    for (let x = 310; x < 590; x += 1.7) {
+      const z = x - 300;
+      let i = 0;
+      while (MESH_LINES[i + 1] <= x) i++;
+      let j = 0;
+      while (MESH_LINES[j + 1] <= z) j++;
+      expect(kept.has(`${i},${j}`), `${x},${z}`).toBe(true);
+    }
+    expect(kept.size).toBeLessThan(400);
+  });
+
   it('covers every point of the drawn water', () => {
     const g = buildWaterGeometry();
     const n = MESH_LINES.length;
