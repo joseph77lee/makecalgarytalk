@@ -47,7 +47,10 @@ FORT_HALF, FORT_SIZE = 160.0, 401  # fine grid: 0.8 units a cell
 CITY_SIZE = 361  # coarse grid over ±CITY_HALF: 4 units a cell
 MASK_SIZE = 2048
 MASK_MIN_WIDTH_PX = 3  # thin rivers are drawn at least this many mask pixels wide
+CREEK_WIDTH_PX = 2  # creeks (a few metres wide) are drawn this many pixels wide: thinner than any river
+MIN_POND_AREA = 5.0  # lakes and ponds smaller than this (scene units²) are left out
 WATER_DEPTH = 0.55  # carved channel depth below the surface (scene units)
+CREEK_DEPTH = 0.2  # ... for a creek
 BANK_LIFT = 0.06  # dry land next to water stays this far above the surface
 BANK_FULL = 4.0  # dry land within this many units of the water is fully lifted
 BANK_FADE = 12.0  # ... and the lift fades out over this many units beyond that
@@ -172,16 +175,24 @@ def to_scene(lon, lat):
 
 # --- water mask ----------------------------------------------------------------------------------
 
-def water_rings():
+RIVERS = ('BOW RIVER', 'ELBOW RIVER')
+
+
+def water_rings(kind):
+    """The water rings (compressed): kind 'river' = the Bow, the Elbow and every lake or reservoir;
+    'creek' = every other water course (Nose Creek, West Nose Creek, canals ...), a few metres wide."""
     water = json.loads((SRC / 'calgary_water.json').read_text())['water']
     out = []
     for w in water:
+        creek = w['type'] == 'water course' and (w.get('name') or '').upper() not in RIVERS
+        if creek != (kind == 'creek'):
+            continue
         pts = [compress(*to_scene(lon, lat)) for lon, lat in w['ring']]
         if not any(abs(x) < CITY_HALF and abs(z) < CITY_HALF for x, z in pts):
             continue
         a = abs(sum(x1 * z2 - x2 * z1 for (x1, z1), (x2, z2) in zip(pts, pts[1:] + pts[:1]))) / 2
-        if w['type'] == 'lake' and a < 3:
-            continue  # ponds smaller than a few units do not show
+        if w['type'] == 'lake' and a < MIN_POND_AREA:
+            continue  # small ponds do not show
         out.append(pts)
     return out
 
@@ -229,8 +240,9 @@ def write_png_grey(path, grid, n):
 
 # --- grids ---------------------------------------------------------------------------------------
 
-def build_grid(elev, mask, half, size):
-    """Ground and water-surface heights (scene units) on a size×size grid over ±half."""
+def build_grid(elev, mask, river, half, size):
+    """Ground and water-surface heights (scene units) on a size×size grid over ±half. `mask` is all
+    drawn water, `river` the rivers and lakes only (creeks are carved shallower and narrower)."""
     step = half * 2 / (size - 1)
     mscale = MASK_SIZE / (CITY_HALF * 2)
     wet = []
@@ -248,14 +260,22 @@ def build_grid(elev, mask, half, size):
                 e = elev.at(*lonlat(x, z))
             h.append((e - BASE_M) * V_SCALE)
             mc, mr = int((x + CITY_HALF) * mscale), int((z + CITY_HALF) * mscale)
-            # A cell is wet when the mask is wet around its centre (half a cell either way).
+            # A cell is wet when a river or lake covers the mask around its centre (half a cell
+            # either way); a creek only right at its centre, so a few-metre creek does not carve
+            # a wide trench into the coarse ground.
             k = max(1, int(step * mscale / 2))
-            w = False
+            w = 0
             for dr in (-k, 0, k):
                 for dc in (-k, 0, k):
                     rr, cc = mr + dr, mc + dc
-                    if 0 <= rr < MASK_SIZE and 0 <= cc < MASK_SIZE and mask[rr * MASK_SIZE + cc]:
-                        w = True
+                    if 0 <= rr < MASK_SIZE and 0 <= cc < MASK_SIZE and river[rr * MASK_SIZE + cc]:
+                        w = 2
+            if not w:
+                for dr in (-1, 0, 1):
+                    for dc in (-1, 0, 1):
+                        rr, cc = mr + dr, mc + dc
+                        if 0 <= rr < MASK_SIZE and 0 <= cc < MASK_SIZE and mask[rr * MASK_SIZE + cc]:
+                            w = 1
             wet.append(w)
     # Water surface: the elevation over the water, smoothed (a low percentile of the wet cells
     # around, since the coarse elevation pixels at the edges mix in the banks), so the surface is
@@ -301,7 +321,7 @@ def build_grid(elev, mask, half, size):
     ground = list(h)
     for i in range(n * n):
         if wet[i]:
-            ground[i] = surf[i] - WATER_DEPTH
+            ground[i] = surf[i] - (WATER_DEPTH if wet[i] == 2 else CREEK_DEPTH)
     # Dry land near the water stays above it (no water standing above dry land): fully next to the
     # water, fading out over BANK_FADE units, so low flood plains become gentle terraces.
     for i in range(n * n):
@@ -378,9 +398,11 @@ def main(argv):
     dlat = real_r / M_PER_DEG_LAT
     elev = Elevation(cache, FORT[0] - dlon, FORT[1] - dlat, FORT[0] + dlon, FORT[1] + dlat)
     print('water mask ...', flush=True)
-    mask = rasterise(water_rings(), MASK_SIZE, CITY_HALF, outline=MASK_MIN_WIDTH_PX)
     land = rasterise(island_rings(), MASK_SIZE, CITY_HALF)
-    mask = bytearray(m and not l for m, l in zip(mask, land))
+    river = rasterise(water_rings('river'), MASK_SIZE, CITY_HALF, outline=MASK_MIN_WIDTH_PX)
+    river = bytearray(m and not l for m, l in zip(river, land))
+    creek = rasterise(water_rings('creek'), MASK_SIZE, CITY_HALF, outline=CREEK_WIDTH_PX)
+    mask = bytearray(r or (c and not l) for r, c, l in zip(river, creek, land))
     write_png_grey(out / 'water.png', mask, MASK_SIZE)
     blob = b''
     meta = {'about': 'GENERATED by data/calgary/map/build_terrain.py. Heights in scene units (int16 centimetres in terrain.bin). '
@@ -388,12 +410,12 @@ def main(argv):
             'baseMetres': BASE_M, 'vScale': V_SCALE, 'grids': []}
     for name, half, size in (('fort', FORT_HALF, FORT_SIZE), ('city', CITY_HALF, CITY_SIZE)):
         print(f'{name} grid {size}² ...', flush=True)
-        ground, surf, wet = build_grid(elev, mask, half, size)
+        ground, surf, wet = build_grid(elev, mask, river, half, size)
         bank = bank_distance(mask, half, size)
         for values in (ground, surf, bank):
             blob += struct.pack(f'<{size * size}h', *[max(-32768, min(32767, round(v * 100))) for v in values])
         meta['grids'].append({'name': name, 'half': half, 'size': size,
-                              'min': round(min(ground), 2), 'max': round(max(ground), 2), 'wetCells': sum(wet)})
+                              'min': round(min(ground), 2), 'max': round(max(ground), 2), 'wetCells': sum(1 for w in wet if w)})
     (out / 'terrain.bin').write_bytes(blob)
     (out / 'terrain.json').write_text(json.dumps(meta, indent=1))
     print(f'wrote {out}: terrain.bin {len(blob) // 1024} KB, water.png, terrain.json', json.dumps(meta['grids']))

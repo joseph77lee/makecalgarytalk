@@ -9,7 +9,7 @@
    "size": 401,
    "min": -1.38,
    "max": 4.56,
-   "wetCells": 18454
+   "wetCells": 17986
   },
   {
    "name": "city",
@@ -17,7 +17,7 @@
    "size": 361,
    "min": -8.63,
    "max": 33.02,
-   "wetCells": 5799
+   "wetCells": 4983
   }
  ]
 }

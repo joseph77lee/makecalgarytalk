@@ -1,15 +1,17 @@
 /**
  * The compass (requirement.md v2.2 §4.2): a DOM needle that follows the camera's heading every
- * frame through a ref (no React state per frame), and a tap that turns the view back to north.
+ * frame through a ref (no React state per frame), a tap that turns the view back to north, and
+ * turn buttons (and the Q / E keys) for full rotation without a right mouse button or two fingers.
  */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { compassLink, headingOf } from './compassLink';
+import { compassLink, headingOf, turnStep, turnTarget } from './compassLink';
 
 type Controls = { target: THREE.Vector3 };
+const UP = new THREE.Vector3(0, 1, 0);
 
-/** Inside the canvas: moves the needle and runs the turn back to north. */
+/** Inside the canvas: moves the needle and runs the eased turns. */
 export function CompassRig() {
   const offset = useRef(new THREE.Vector3());
   useFrame((state, dt) => {
@@ -18,47 +20,82 @@ export function CompassRig() {
     if (!controls) return;
     const t = controls.target;
     let heading = headingOf(state.camera.position, t);
-    if (l.turnNorth) {
-      // Turn around the target at the same height and distance, easing to heading 0.
-      const step = -heading * Math.min(1, dt * 5);
-      offset.current.subVectors(state.camera.position, t).applyAxisAngle(new THREE.Vector3(0, 1, 0), step);
-      state.camera.position.copy(t).add(offset.current);
-      state.camera.lookAt(t);
-      heading += step;
-      if (Math.abs(heading) < 0.002) l.turnNorth = false;
+    if (l.turnTo !== null) {
+      // Turn around the target at the same height and distance.
+      const step = turnStep(heading, l.turnTo, dt);
+      if (step === null) l.turnTo = null;
+      else {
+        offset.current.subVectors(state.camera.position, t).applyAxisAngle(UP, step);
+        state.camera.position.copy(t).add(offset.current);
+        state.camera.lookAt(t);
+        heading += step;
+      }
     }
+    l.heading = heading;
     // North on screen turns opposite to the view's heading.
     if (l.needle) l.needle.style.transform = `rotate(${heading.toFixed(4)}rad)`;
   });
   return null;
 }
 
-/** The compass button: N/E/S/W around a needle; tap to face north. */
+const turn = (direction: 'left' | 'right') => {
+  compassLink.turnTo = turnTarget(compassLink.turnTo ?? compassLink.heading, direction);
+};
+
+const turnButton = 'pointer-events-auto grid size-10 place-items-center rounded-full border border-ink/25 bg-panel text-ink shadow-md';
+
+/** The compass button (tap to face north) with turn-left / turn-right buttons under it. */
 export function Compass() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;
+      if (e.key === 'q' || e.key === 'Q') turn('left');
+      if (e.key === 'e' || e.key === 'E') turn('right');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return (
-    <button
-      type="button"
-      aria-label="Compass: face north"
-      onClick={() => {
-        compassLink.turnNorth = true;
-      }}
-      className="pointer-events-auto fixed right-3 top-[max(196px,calc(env(safe-area-inset-top)+184px))] z-10 grid size-16 place-items-center rounded-full border-2 border-ink/25 bg-panel shadow-lg"
-    >
-      <div
-        ref={(el) => {
-          compassLink.needle = el;
+    <div className="pointer-events-none fixed right-3 top-[max(196px,calc(env(safe-area-inset-top)+184px))] z-20 flex flex-col items-center gap-1.5">
+      <button
+        type="button"
+        aria-label="Compass: face north"
+        onClick={() => {
+          compassLink.turnTo = 0;
         }}
-        className="relative size-14"
+        className="pointer-events-auto grid size-16 place-items-center rounded-full border-2 border-ink/25 bg-panel shadow-lg"
       >
-        <span className="absolute left-1/2 top-0 -translate-x-1/2 text-[13px] font-extrabold leading-none text-accent">N</span>
-        <span className="absolute right-0.5 top-1/2 -translate-y-1/2 text-[11px] font-bold leading-none text-ink">E</span>
-        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[11px] font-bold leading-none text-ink">S</span>
-        <span className="absolute left-0.5 top-1/2 -translate-y-1/2 text-[11px] font-bold leading-none text-ink">W</span>
-        <svg viewBox="0 0 24 24" className="absolute inset-3" aria-hidden="true">
-          <path d="M12 2 L15 12 L12 11 L9 12 Z" fill="var(--color-accent, #b5322a)" />
-          <path d="M12 22 L15 12 L12 13 L9 12 Z" fill="currentColor" opacity="0.45" />
-        </svg>
+        <div
+          ref={(el) => {
+            compassLink.needle = el;
+          }}
+          className="relative size-14"
+        >
+          <span className="absolute left-1/2 top-0 -translate-x-1/2 text-[13px] font-extrabold leading-none text-accent">N</span>
+          <span className="absolute right-0.5 top-1/2 -translate-y-1/2 text-[11px] font-bold leading-none text-ink">E</span>
+          <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[11px] font-bold leading-none text-ink">S</span>
+          <span className="absolute left-0.5 top-1/2 -translate-y-1/2 text-[11px] font-bold leading-none text-ink">W</span>
+          <svg viewBox="0 0 24 24" className="absolute inset-3" aria-hidden="true">
+            <path d="M12 2 L15 12 L12 11 L9 12 Z" fill="var(--color-accent, #b5322a)" />
+            <path d="M12 22 L15 12 L12 13 L9 12 Z" fill="currentColor" opacity="0.45" />
+          </svg>
+        </div>
+      </button>
+      <div className="flex gap-1.5">
+        <button type="button" aria-label="Turn the view left (Q)" title="Turn left (Q)" onClick={() => turn('left')} className={turnButton}>
+          <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ transform: 'scaleX(-1)' }}>
+            <path d="M20 12a8 8 0 1 1-2.6-5.9" />
+            <path d="M20 3v5h-5" />
+          </svg>
+        </button>
+        <button type="button" aria-label="Turn the view right (E)" title="Turn right (E)" onClick={() => turn('right')} className={turnButton}>
+          <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 12a8 8 0 1 1-2.6-5.9" />
+            <path d="M20 3v5h-5" />
+          </svg>
+        </button>
       </div>
-    </button>
+    </div>
   );
 }

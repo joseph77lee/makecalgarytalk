@@ -67,7 +67,7 @@ export function buildTerrainGeometry(): TerrainGeometry {
     const surface = waterLevel(x, z);
     const bank = bankDistance(x, z);
     // River bed only in and right by the water (far land can lie below a distant pond's level).
-    kind[f] = bank < 0.5 && y < surface - 0.12 ? KIND.bed : bank < 4 && y < surface + 0.35 ? KIND.bank : Math.abs(up) < 0.9 ? KIND.slope : KIND.grass;
+    kind[f] = bank < 0.5 && y < surface - 0.12 ? KIND.bed : bank < 2.5 && y < surface + 0.3 ? KIND.bank : Math.abs(up) < 0.9 ? KIND.slope : KIND.grass;
     // Per-face colour jitter from a hash (a plain sine of the position makes stripes on a regular grid).
     const hsh = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
     jitter[f] = 0.92 + (hsh - Math.floor(hsh)) * 0.16;

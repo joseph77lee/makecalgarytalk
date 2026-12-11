@@ -4,8 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
 // The dev server is started if it is not already running.
 export default defineConfig({
   testDir: './e2e',
-  // CI renders the 3D map with software WebGL; the three-resident flow needs more time there.
-  timeout: process.env.CI ? 180_000 : 120_000,
+  // Headless Chromium (CI and local) renders the 3D map with software WebGL; the three-resident
+  // flow reloads the map several times and needs about two minutes there.
+  timeout: 180_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
