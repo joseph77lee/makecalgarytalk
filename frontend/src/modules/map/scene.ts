@@ -163,16 +163,19 @@ export function terrainHeight(x: number, z: number, bank = bankDistance(x, z)): 
   const low = Math.max(0, 0.3 + fbm(x, z) * 0.2);
   if (!inFortSquare(x, z)) {
     const ground = land * (1 - far) + low * far;
-    // Keep a wide band along each river below the river shapes (the city ground mesh is coarse,
-    // so a narrow valley would miss its vertices and the ground would cover the river).
-    const cap = cityRiverY(x, z) - 0.3;
-    return ground - Math.max(0, ground - cap) * (1 - smooth(14, 34, bank));
+    // Keep a band along each river below the river shapes (the city ground mesh is coarse, so a
+    // valley narrower than a cell would miss its vertices and the ground would cover the river).
+    // The city's water sits just under its low ground, so the band is shallow.
+    const cap = cityRiverY(x, z) - 0.25;
+    return ground - Math.max(0, ground - cap) * (1 - smooth(5, 14, bank));
   }
   // Riverbeds stay below the water everywhere in the square, also in its corners where the land
   // blends into the city's low ground (otherwise the rivers break at the corners).
-  if (bank < 0) return RIVER_BED;
+  // The shore meets the water exactly at the bank line (like the city's water mask): just under
+  // it the bed slopes down, just above it the land rises from the water's edge.
+  if (bank < 0) return RIVER_BED + (WATER_Y - 0.08 - RIVER_BED) * smooth(-2, 0, bank);
   const ground = land * (1 - far) + low * far;
-  let h = RIVER_BED + (ground - RIVER_BED) * smooth(0, 6, bank);
+  let h = WATER_Y + 0.06 + (ground - WATER_Y - 0.06) * smooth(0.2, 5, bank);
   const f = Math.max(Math.abs(x), Math.abs(z));
   if (f < FORT_CLEAR + 1) h += (1.15 - h) * (1 - smooth(FORT_CLEAR - 2.5, FORT_CLEAR + 1, f));
   return h;
@@ -182,13 +185,13 @@ export function terrainHeight(x: number, z: number, bank = bankDistance(x, z)): 
 export const RIVER_BED = -0.75;
 
 /** Where the fort's detailed land gives way to the city view's low ground (radius, units). */
-export const OUTER_FROM = 175;
-export const OUTER_TO = 215;
+export const OUTER_FROM = 115;
+export const OUTER_TO = 148;
 /**
  * Height of the city view's river shapes: at the water level where they meet the fort square's
  * carved rivers, rising over a short ramp to stay above the city's low ground.
  */
-export const CITY_RIVER_Y = 0.95;
+export const CITY_RIVER_Y = 0.15;
 export const RIVER_RAMP: [number, number] = [148, 178];
 export function cityRiverY(x: number, z: number): number {
   const start = WATER_Y + 0.02;

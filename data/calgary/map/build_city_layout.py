@@ -370,6 +370,78 @@ def out_of_river(points, bank, longest=14.0, clear=2.5):
     return [[round(x, 1), round(z, 1)] for x, z in simplify([tuple(q) for q in dense], 0.3)]
 
 
+def around_meanders(points, bank, gap=45.0, step=1.0):
+    """Where a line crosses a river and crosses it back within `gap` units (a river bend lying
+    across its way), the stretch is rerouted on land around the bend (A* on a 1-unit grid, water
+    impassable), so a trail does not ford the same river twice for nothing."""
+    import heapq
+    dense = []
+    for (ax, az), (bx, bz) in zip(points, points[1:]):
+        n = max(1, int(math.hypot(bx - ax, bz - az) / step))
+        for k in range(n):
+            dense.append((ax + (bx - ax) * k / n, az + (bz - az) * k / n))
+    dense.append(tuple(points[-1]))
+    wet = [bank(x, z) is not None and bank(x, z) < 0.5 for x, z in dense]
+    runs = []
+    i = 0
+    while i < len(dense):
+        if wet[i]:
+            j = i
+            while j < len(dense) and wet[j]:
+                j += 1
+            runs.append((i, j))
+            i = j
+        else:
+            i += 1
+    changed = False
+    out = list(dense)
+    for (a0, a1), (b0, b1) in zip(runs, runs[1:]):
+        if a0 == 0 or b1 >= len(dense) or (b0 - a1) * step > gap:
+            continue
+        s0 = max(0, a0 - 3)
+        s1 = min(len(dense) - 1, b1 + 3)
+        (sx, sz), (ex, ez) = dense[s0], dense[s1]
+        lo_x, hi_x = min(sx, ex) - 40, max(sx, ex) + 40
+        lo_z, hi_z = min(sz, ez) - 40, max(sz, ez) + 40
+        key = lambda x, z: (round(x), round(z))
+        start, goal = key(sx, sz), key(ex, ez)
+        best = {start: 0.0}
+        prev = {}
+        heap = [(0.0, start)]
+        found = False
+        while heap:
+            _, c = heapq.heappop(heap)
+            if c == goal:
+                found = True
+                break
+            for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                m = (c[0] + dx, c[1] + dz)
+                if not (lo_x <= m[0] <= hi_x and lo_z <= m[1] <= hi_z):
+                    continue
+                d = bank(*m)
+                if d is None or d < 1.5:
+                    continue
+                ng = best[c] + math.hypot(dx, dz)
+                if ng < best.get(m, math.inf):
+                    best[m] = ng
+                    prev[m] = c
+                    heapq.heappush(heap, (ng + math.hypot(m[0] - goal[0], m[1] - goal[1]), m))
+        if not found:
+            continue
+        path = [goal]
+        while path[-1] != start:
+            path.append(prev[path[-1]])
+        path = path[::-1]
+        if len(path) * step > 3.5 * (s1 - s0) * step + 20:
+            continue  # too far around: keep the fords
+        out = out[:s0] + [tuple(map(float, q)) for q in path] + out[s1 + 1:]
+        changed = True
+        break  # one bend per call (indices change); the caller's next build pass handles more
+    if not changed:
+        return points
+    return [[round(x, 1), round(z, 1)] for x, z in simplify(out, 0.4)]
+
+
 def read_field(f, x, z):
     """Bilinear read of a fortScene distance field (as scene.ts readField); None outside it."""
     fx = (x + f['half']) / f['step']
@@ -408,7 +480,7 @@ def kept_indices(points, tol):
     return sorted(keep)
 
 
-def city_links(communities, lines, scene):
+def city_links(communities, lines, scene, water):
     """
     The road that would link each community's village to the fort plaza, as one tree (§4.5,
     requirement v2.4): communities nearest the fort first; each route is a cost-based path on a
@@ -443,19 +515,21 @@ def city_links(communities, lines, scene):
         x, z = pos(i)
         if math.hypot(x, z) < FORT_KEEP + 1.5:
             blocked[i] = 1
-        if bank(x, z) < 0:
-            factor[i] = 14.0  # crossing a river is costly: roads cross at fords
+        # Water as drawn (the mask), so narrow winding rivers count too.
+        if water.at(x, z) < 1.0:
+            factor[i] = 40.0  # crossing a river is costly: roads cross at fords, and only when they must
     for l in lines:
         if l['kind'] in ('rail', 'ctrain'):
             mark(l['points'], 3, lambda c: factor.__setitem__(c, factor[c] + 2.0))
+    trail_cells = set()
     for l in lines:
         if l['kind'] == 'trail':
-            mark(l['points'], 4, lambda c: factor.__setitem__(c, min(factor[c], 0.35) if factor[c] < 5 else 2.0))
+            mark(l['points'], 4, lambda c: (trail_cells.add(c), factor.__setitem__(c, min(factor[c], 0.35) if factor[c] < 5 else 8.0)))
     # Inside the settlement around the fort the links run only along the historic trails (the only
     # roads into the fort in 1875), so they never cut through the settlement's own streets.
     for i in range(n * n):
         x, z = pos(i)
-        if abs(x) < SETTLEMENT_HALF and abs(z) < SETTLEMENT_HALF and factor[i] > 0.35 and math.hypot(x - PLAZA[0], z - PLAZA[1]) > 8:
+        if abs(x) < SETTLEMENT_HALF and abs(z) < SETTLEMENT_HALF and i not in trail_cells and math.hypot(x - PLAZA[0], z - PLAZA[1]) > 8:
             blocked[i] = 1
     owner = {}  # network cell -> (route index, raw index)
     root = cell(*PLAZA)
@@ -599,9 +673,24 @@ def main(out):
     for l in lines:
         if l['kind'] == 'trail':
             l['points'] = out_of_river(l['points'], lambda x, z: read_field(fine, x, z))
-    links = city_links(communities, lines, scene)
+            # Around river bends (city view: the drawn water mask; unsigned distance, 0 in water).
+            for _ in range(12):
+                before = l['points']
+                l['points'] = around_meanders(l['points'], lambda x, z: water.at(x, z) - 0.6)
+                if l['points'] is before:
+                    break
+    links = city_links(communities, lines, scene, water)
     for l in links:
         l['points'] = [l['points'][0]] + [p if max(abs(p[0]), abs(p[1])) < 150 else q for p, q in zip(l['points'][1:], keep_off_water(l['points'][1:], water, keep_ends=False))][:-1] + [l['points'][-1]] if len(l['points']) > 2 else l['points']
+    for l in links:
+        for _ in range(8):
+            before = l['points']
+            if len(before) < 3:
+                break
+            moved = around_meanders(before, lambda x, z: water.at(x, z) - 0.6)
+            if moved is before:
+                break
+            l['points'] = [before[0]] + moved[1:-1] + [before[-1]]
     # Junctions back onto their (moved) parent roads, parents first.
     for l in links:
         if l['parent'] < 0:

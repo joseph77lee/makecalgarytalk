@@ -330,7 +330,8 @@ export function growLanes(tree: RoadTree, seeds: LaneSeed[], opts: LaneOptions, 
       a += turn;
       const nx = x + Math.cos(a) * step;
       const nz = z + Math.sin(a) * step;
-      if (opts.hard && !opts.hard(nx, nz)) {
+      // Checked at the step's midpoint too, so a lane never steps over a narrow channel.
+      if (opts.hard && (!opts.hard(nx, nz) || !opts.hard((x + nx) / 2, (z + nz) / 2))) {
         count(walked === 0 ? 'hard@0' : 'hard');
         break;
       }
@@ -348,7 +349,16 @@ export function growLanes(tree: RoadTree, seeds: LaneSeed[], opts: LaneOptions, 
       );
       if (near) {
         // A long enough lane joins the road it meets (a loop), on dry, open ground only.
-        if (walked >= opts.spacing * 1.2 && near.dist < opts.spacing && (!opts.hard || opts.hard(near.x, near.z)) && opts.free(near.x, near.z)) joined = { x: near.x, z: near.z };
+        const clearWay = () => {
+          // Every point of the straight piece to the joined road must be open ground.
+          for (let t = 0; t <= 1; t += 0.1) {
+            const px = x + (near.x - x) * t;
+            const pz = z + (near.z - z) * t;
+            if ((opts.hard && !opts.hard(px, pz)) || !opts.free(px, pz)) return false;
+          }
+          return true;
+        };
+        if (walked >= opts.spacing * 1.2 && near.dist < opts.spacing && clearWay()) joined = { x: near.x, z: near.z };
         count(joined ? 'joined' : `near:${tree.branches[near.branch].kind}${walked === 0 ? '@0' : ''}`);
         break;
       }

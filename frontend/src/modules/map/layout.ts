@@ -865,12 +865,13 @@ export function layoutMap(houses: SettlementHouse[], stages: StageInfo[] = [], p
   for (const v of villages) {
     const plan = villagePlan(v.codes);
     if (!plan) continue;
-    // A village's main streets are drawn whole; lanes up to their houses. Streets keep off houses
-    // that are not the village's own (an inner village on settlement land).
+    // A village's roads (its main streets too) are drawn as far as its houses need them, like the
+    // settlement's; the link road leads to the hall. Streets keep off houses that are not the
+    // village's own (an inner village on settlement land).
     const own = villageHouses.get(v.id);
     const others = new PointGrid();
     for (const p of placed) if (!own?.near(p.x, p.z, 0.01)) others.add(p.x, p.z);
-    const needs: Need[] = plan.tree.branches.flatMap((b, i) => (b.kind === 'road' ? [{ branch: i, index: b.points.length - 1 }] : []));
+    const needs: Need[] = [];
     for (const l of usedVillage.get(v.id) ?? []) if (l.branch >= 0) needs.push({ branch: l.branch, index: l.index, point: l.foot });
     roads.push(
       ...drawTree(plan.tree, needs, (x, z) => others.near(x, z, 1.9) || bankDistance(x, z) < 0.3 || plan.buildingLots.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < BUILDING_REACH)),

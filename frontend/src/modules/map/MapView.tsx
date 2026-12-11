@@ -774,7 +774,7 @@ export function MapView({ season, phase, onOpenFort, onOpenNotices, onOpenHouse,
         <CityRivers season={season} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_Y, 0]} receiveShadow>
           <planeGeometry args={[TERRAIN_SIZE, TERRAIN_SIZE]} />
-          <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} transparent opacity={0.9} />
+          <meshStandardMaterial color={WATER[season]} roughness={0.35} metalness={0.1} />
         </mesh>
         <VillageLand plans={plans} season={season} />
         <RoadNetwork roads={layout.roads} season={season} />
