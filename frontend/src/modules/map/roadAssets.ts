@@ -33,3 +33,10 @@ export const PLACEHOLDER_ROAD: RoadStyle = { colour: all('#8a8a8a'), lift: 0.05 
 export function roadStyle(key: string): RoadStyle {
   return STYLES[key] ?? PLACEHOLDER_ROAD;
 }
+
+/**
+ * Polygon offset layers (drawn toward the camera by this much): ground layers 1–3 (village land,
+ * roads), the water above them, the ford stones above the water.
+ */
+export const WATER_LAYER = 5;
+export const STONE_LAYER = 6;

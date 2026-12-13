@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { DrawnRoad, VillagePlan } from './layout';
 import { PALETTE } from './modelKit';
-import { roadStyle } from './roadAssets';
+import { roadStyle, STONE_LAYER } from './roadAssets';
 import { addStrip, crossings, emptyMesh, fordStones, roadMeshes, type Crossing, type StripMesh, type WetTest } from './roadMesh';
 import { PLAZA } from './cityData';
 import { PLAZA_RADIUS } from './layout';
@@ -116,7 +116,8 @@ export function Crossings({ roads, wet }: { roads: DrawnRoad[]; wet?: WetTest })
       {stones.length > 0 && (
         <instancedMesh key={stones.length} ref={mesh} args={[undefined, undefined, stones.length]} castShadow receiveShadow>
           <icosahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color="#8d8a83" flatShading roughness={0.95} />
+          {/* In front of the water, which is itself drawn in front of the ground layers. */}
+          <meshStandardMaterial color="#8d8a83" flatShading roughness={0.95} polygonOffset polygonOffsetFactor={-STONE_LAYER} polygonOffsetUnits={-STONE_LAYER * 2} />
         </instancedMesh>
       )}
       {list.filter((c) => c.ferry).map((c) => <FerryLanding key={c.lineId} c={c} />)}

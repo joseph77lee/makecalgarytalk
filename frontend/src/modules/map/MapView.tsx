@@ -29,6 +29,7 @@ import { SegmentIndex } from './cityData';
 import { layoutMap, villageLots, villagePlan, VILLAGE_SQUARE, type PlacedHouse, type SmallHall, type StageInfo, type Village, type VillagePlan } from './layout';
 import { Crossings, Plaza, RoadNetwork, VillageLand } from './roads';
 import { useWaterMask } from './waterMask';
+import { WATER_LAYER } from './roadAssets';
 import type { WetTest } from './roadMesh';
 import { buildTerrainGeometry, buildWaterGeometry } from './terrainMesh';
 import waterMaskUrl from './terrain/water.png';
@@ -126,7 +127,18 @@ function Water({ season, wet }: { season: MapSeason; wet: WetTest | null }) {
     // No mipmaps: far away at a low angle they average thin rivers below the alpha test.
     mask.generateMipmaps = false;
     mask.minFilter = THREE.LinearFilter;
-    return new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.1, alphaMap: mask, alphaTest: 0.5 });
+    // Drawn in front of the ground layers (village land, roads: polygon offset up to 3), which pull
+    // themselves toward the camera more the farther it is; without this, village land covered
+    // Mahogany's lake when zoomed out. Water only shows where the mask is wet, so nothing else is hidden.
+    return new THREE.MeshStandardMaterial({
+      roughness: 0.35,
+      metalness: 0.1,
+      alphaMap: mask,
+      alphaTest: 0.5,
+      polygonOffset: true,
+      polygonOffsetFactor: -WATER_LAYER,
+      polygonOffsetUnits: -WATER_LAYER * 2,
+    });
   }, []);
   useEffect(() => {
     material.color.set(WATER[season]);
