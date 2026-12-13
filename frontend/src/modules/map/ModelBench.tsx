@@ -2,13 +2,18 @@
  * Development only (`?bench=1`): the animals and people candidates as the map would draw them,
  * each walking up and down its own lane at the speed the life simulation gives it. "Match feet"
  * plays Walk/Run at moving speed ÷ the clip's measured ground speed (no sliding); turning it off
- * plays the clips at normal speed, as before. Click a clip to force it.
+ * plays the clips at normal speed, as before. People can also be shown in any pose the map uses
+ * (work, sitting, reactions, chatting, umbrella, lantern) and dressed for winter or a chinook gust,
+ * with their props, through the same code as the map (personPose, posePerson, personProps).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MapControls } from '@react-three/drei';
-import { contactPoint, footContacts, loadLifeModel, makeActor, type Actor, type LifeModel } from './lifeModels';
+import { contactPoint, footContacts, loadLifeModel, makeActor, posePerson, sitDrop, type Actor, type LifeModel } from './lifeModels';
+import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
+import { noProps, PERSON_SCALE, propMatrices, PROP_PARTS, type PropMatrices } from './personProps';
+import type { Reaction, Work } from './npcSim';
 
 interface Lane {
   key: string;
@@ -34,12 +39,60 @@ const LANES: Lane[] = [
   { key: 'person.woman', label: 'Woman', walk: 0.85, run: 2.4 },
   { key: 'person.elder', label: 'Elder with stick', walk: 0.5, run: 1.2 },
   { key: 'person.child', label: 'Child', walk: 0.6, run: 2.4 },
-  { key: 'person.officer', label: 'Officer (19th c. coat)', walk: 0.85, run: 2.4 },
+  { key: 'person.officer', label: 'RCMP officer (red serge)', walk: 0.85, run: 2.4 },
 ];
 const LANE_GAP = 2.4;
 const HALF = 6;
 
 type Mode = 'walk' | 'run' | 'idle';
+
+const WORKS: Work[] = ['hammer', 'chop', 'stir', 'carry', 'fish', 'feed', 'hang', 'teach'];
+const REACTIONS: Reaction[] = ['wave', 'jump', 'bow', 'tip', 'laugh'];
+type PoseName = 'none' | Work | Reaction | 'sit' | 'chat' | 'umbrella' | 'lantern';
+const POSES: PoseName[] = ['none', ...WORKS, 'sit', 'chat', ...REACTIONS, 'umbrella', 'lantern'];
+
+function bodyFor(pose: PoseName, t: number): BodyPose {
+  if (pose === 'none') return idlePose(t, 0);
+  if (pose === 'sit') return sitPose(t, 0);
+  if (pose === 'chat') return chatPose(t, 0.3);
+  if (pose === 'umbrella') return withUmbrella(REST);
+  if (pose === 'lantern') return REST;
+  if ((REACTIONS as string[]).includes(pose)) return reactionPose(pose as Reaction, t % 2.6);
+  return workPose(pose as Work, t);
+}
+
+/** Props drawn from matrices set every frame. */
+function Props({ propsRef }: { propsRef: { current: PropMatrices } }) {
+  const refs = useRef<Record<string, THREE.Mesh | null>>({});
+  useFrame(() => {
+    for (const k of ['tool', 'umbrella', 'stick', 'lantern', 'toque'] as const) {
+      const m = refs.current[k];
+      const mat = propsRef.current[k];
+      if (!m) continue;
+      m.visible = !!mat;
+      if (mat) m.matrix.copy(mat);
+    }
+  });
+  const geo = { tool: PROP_PARTS.tool, umbrella: PROP_PARTS.umbrella, stick: PROP_PARTS.stick, lantern: PROP_PARTS.lantern, toque: PROP_PARTS.hatTop };
+  const colour = { tool: '#6b5a44', umbrella: '#2b2f45', stick: '#3b2c20', lantern: '#ffcf7a', toque: '#a8322c' };
+  return (
+    <>
+      {(Object.keys(geo) as (keyof typeof geo)[]).map((k) => (
+        <mesh
+          key={k}
+          ref={(m) => {
+            refs.current[k] = m;
+          }}
+          geometry={geo[k]}
+          matrixAutoUpdate={false}
+          visible={false}
+        >
+          <meshStandardMaterial color={colour[k]} flatShading emissive={k === 'lantern' ? '#ffb347' : '#000'} />
+        </mesh>
+      ))}
+    </>
+  );
+}
 
 /** Planted-foot slip per lane (units a second the foot moves while on the ground), for checks. */
 const slip: Record<string, { sum: number; n: number }> = {};
@@ -48,8 +101,25 @@ if (typeof window !== 'undefined') (window as unknown as { __benchReset: () => v
 };
 if (typeof window !== 'undefined') (window as unknown as { __benchSlip: () => Record<string, number> }).__benchSlip = () => Object.fromEntries(Object.entries(slip).map(([k, v]) => [k, +(v.sum / Math.max(1, v.n)).toFixed(3)]));
 
-function Walker({ lane, model, z, mode, match }: { lane: Lane; model: LifeModel; z: number; mode: Mode; match: boolean }) {
+interface Dress {
+  pose: PoseName;
+  winter: boolean;
+  chinook: boolean;
+}
+
+/** Posed people stand side by side in a row in front of the lanes, facing the camera. */
+const POSE_ROW_Z = (LANES.length / 2) * LANE_GAP + 3;
+const PEOPLE = LANES.filter((l) => l.key.startsWith('person.'));
+
+function Walker({ lane, model, z, mode, match, dress }: { lane: Lane; model: LifeModel; z: number; mode: Mode; match: boolean; dress: Dress }) {
   const actor = useMemo<Actor>(() => makeActor(model), [model]);
+  const props = useRef<PropMatrices>(noProps());
+  // For checks from the browser console: bone rotations per lane (`__benchActors['person.man'].bones`).
+  useEffect(() => {
+    const w = window as unknown as { __benchActors?: Record<string, Actor> };
+    (w.__benchActors ??= {})[lane.key] = actor;
+  }, [actor, lane.key]);
+  const clock = useRef(0);
   const feet = useMemo(() => footContacts(actor.root), [actor]);
   const state = useRef({ x: -HALF, dir: 1, last: [] as (THREE.Vector3 | null)[], lo: Infinity, hi: -Infinity });
   useEffect(() => {
@@ -57,6 +127,26 @@ function Walker({ lane, model, z, mode, match }: { lane: Lane; model: LifeModel;
   }, [lane.key, mode, match]);
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
+    const person = model.person;
+    if (person && dress.pose !== 'none') {
+      // Posed in place, facing the camera.
+      clock.current += dt;
+      const t = clock.current;
+      const body = bodyFor(dress.pose, t);
+      const officer = lane.key === 'person.officer';
+      const toque = dress.winter && !officer;
+      const slot = PEOPLE.indexOf(lane);
+      actor.root.position.set((slot - (PEOPLE.length - 1) / 2) * 1.15, body.lift * PERSON_SCALE - (body.sit ? sitDrop(person) : 0), POSE_ROW_Z);
+      actor.root.rotation.set(0, 0, 0);
+      actor.play('Idle');
+      actor.update(dt);
+      posePerson(actor, body);
+      actor.dress(dress.winter && !officer ? '#5a3a2a' : null, dress.chinook || (toque && person.hasHat), body.hatLift * PERSON_SCALE);
+      propMatrices(actor, body, { heading: 0, scale: lane.key === 'person.child' ? 0.7 : 1, work: (WORKS as string[]).includes(dress.pose) ? (dress.pose as Work) : 'stand', umbrella: dress.pose === 'umbrella', lantern: dress.pose === 'lantern', toque }, props.current);
+      return;
+    }
+    Object.assign(props.current, noProps());
+    actor.dress(null, false, 0);
     const v = mode === 'idle' ? 0 : mode === 'run' ? lane.run : lane.walk;
     const s = state.current;
     s.x += s.dir * v * dt;
@@ -69,7 +159,7 @@ function Walker({ lane, model, z, mode, match }: { lane: Lane; model: LifeModel;
     actor.root.rotation.set(0, s.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
     if (match) actor.move(v);
     else actor.play(mode === 'idle' ? 'Idle' : mode === 'run' ? 'Run' : 'Walk', 1);
-    actor.mixer?.update(dt);
+    actor.update(dt);
     // Measure how fast a planted foot slides over the ground.
     actor.root.updateMatrixWorld(true);
     feet.forEach((f, i) => {
@@ -87,24 +177,35 @@ function Walker({ lane, model, z, mode, match }: { lane: Lane; model: LifeModel;
       s.last[i] = p;
     });
   });
-  return <primitive object={actor.root} />;
+  return (
+    <>
+      <primitive object={actor.root} />
+      {model.person && <Props propsRef={props} />}
+    </>
+  );
 }
 
 /** Moves the camera to one lane (side view) or back to the overview. */
-function Focus({ z }: { z: number | null }) {
+function Focus({ z, posing }: { z: number | null; posing: boolean }) {
   const { camera, controls } = useThree();
   useEffect(() => {
     const c = controls as unknown as { target: THREE.Vector3; update: () => void } | null;
     if (!c) return;
-    if (z === null) {
+    if (posing) {
+      // The row of posed people, from the front.
+      // Shifted so the row clears the panel on the right.
+      camera.position.set(5.5, 1.7, POSE_ROW_Z + 6.5);
+      c.target.set(1.2, 0.55, POSE_ROW_Z);
+    } else if (z === null) {
       camera.position.set(0, 14, 26);
       c.target.set(0, 0, 0);
     } else {
-      camera.position.set(0, 2.2, z + 7);
-      c.target.set(0, 0.5, z);
+      // Close, from the front and a little to the side (lanes are 2.4 apart).
+      camera.position.set(1.4, 1.2, z + 2);
+      c.target.set(0, 0.55, z);
     }
     c.update();
-  }, [z, camera, controls]);
+  }, [z, posing, camera, controls]);
   return null;
 }
 
@@ -113,6 +214,10 @@ export function ModelBench() {
   const [mode, setMode] = useState<Mode>('walk');
   const [match, setMatch] = useState(true);
   const [focus, setFocus] = useState<number | null>(null);
+  const [pose, setPose] = useState<PoseName>('none');
+  const [winter, setWinter] = useState(false);
+  const [chinook, setChinook] = useState(false);
+  const dress = useMemo<Dress>(() => ({ pose, winter, chinook }), [pose, winter, chinook]);
   const laneZ = (i: number) => (i - (LANES.length - 1) / 2) * LANE_GAP;
   useEffect(() => {
     let alive = true;
@@ -128,7 +233,7 @@ export function ModelBench() {
         <hemisphereLight args={['#bfe0ff', '#6d5a42', 1.15]} />
         <directionalLight position={[10, 30, 20]} intensity={2.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-30} shadow-camera-right={30} shadow-camera-top={30} shadow-camera-bottom={-30} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[40, 50]} />
+          <planeGeometry args={[40, 70]} />
           <meshStandardMaterial color="#8db35a" />
         </mesh>
         {/* A grid so sliding feet are easy to see. */}
@@ -136,10 +241,10 @@ export function ModelBench() {
         {LANES.map((l, i) => {
           const m = models[l.key];
           const z = laneZ(i);
-          return m ? <Walker key={`${l.key}-${match}`} lane={l} model={m} z={z} mode={mode} match={match} /> : null;
+          return m ? <Walker key={`${l.key}-${match}`} lane={l} model={m} z={z} mode={mode} match={match} dress={dress} /> : null;
         })}
         <MapControls makeDefault target={[0, 0, 0]} />
-        <Focus z={focus === null ? null : laneZ(focus)} />
+        <Focus z={focus === null ? null : laneZ(focus)} posing={pose !== 'none'} />
       </Canvas>
       <div className="fixed right-2 top-2 max-w-[340px] space-y-2 rounded-xl bg-panel/95 p-2 text-xs">
         <p className="font-bold">Model bench (development)</p>
@@ -151,6 +256,19 @@ export function ModelBench() {
           ))}
           <button type="button" onClick={() => setMatch(!match)} className={`rounded-full px-2.5 py-1 font-semibold ${match ? 'bg-accent text-on-accent' : 'bg-chip'}`}>
             match feet {match ? 'on' : 'off'}
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          {POSES.map((p) => (
+            <button key={p} type="button" onClick={() => setPose(p)} className={`rounded-full px-2 py-0.5 ${pose === p ? 'bg-ink text-white' : 'bg-chip'}`}>
+              {p === 'none' ? 'no pose' : p}
+            </button>
+          ))}
+          <button type="button" onClick={() => setWinter(!winter)} className={`rounded-full px-2 py-0.5 ${winter ? 'bg-accent text-on-accent' : 'bg-chip'}`}>
+            winter
+          </button>
+          <button type="button" onClick={() => setChinook(!chinook)} className={`rounded-full px-2 py-0.5 ${chinook ? 'bg-accent text-on-accent' : 'bg-chip'}`}>
+            chinook (hat off)
           </button>
         </div>
         <ol className="space-y-0.5">

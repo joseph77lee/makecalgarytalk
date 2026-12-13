@@ -1,5 +1,5 @@
 {
-  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units (longest side). rotate = degrees about the vertical axis so the model's front faces +z (houses: the fort or village square; animals, carts and boats: the way they walk or float). Animals are a little larger than true scale so they read at the map's zoom (like the NPCs). People (`person.*`, candidates under test) are sized by `height` instead of width and simplified (`simplify` = share of vertices kept).",
+  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units (longest side). rotate = degrees about the vertical axis so the model's front faces +z (houses: the fort or village square; animals, carts and boats: the way they walk or float). Animals are a little larger than true scale so they read at the map's zoom (like the NPCs). People (`person.*`) are sized by `height` instead of width and simplified (`simplify` = share of vertices kept); `parts` names which garment nodes are the `top` (takes the winter coat colour) and the `hat` (hidden for a toque or a chinook gust, raised to tip it); `recolor` repaints parts by node name (the RCMP officer is the cowboy model in red serge, navy breeches and a brown campaign hat). See docs/character-models.md.",
   "models": {
     "house.fort.lv1": {
       "polyfork": "canvas-wall-tent-de8a04",
@@ -82,38 +82,97 @@
     "person.farmer": {
       "polyfork": "farm-worker-with-spade-base",
       "height": 1.1,
-      "simplify": 0.3
+      "simplify": 0.3,
+      "parts": {
+        "top": [
+          "garment-shirt",
+          "garment-gilet"
+        ]
+      }
     },
     "person.elder": {
       "polyfork": "older-person-with-stick-base",
       "height": 1.05,
-      "simplify": 0.3
+      "simplify": 0.3,
+      "parts": {
+        "top": [
+          "garment-cardigan"
+        ],
+        "hat": [
+          "garment-cap"
+        ]
+      }
     },
     "person.settler": {
       "polyfork": "cowboy-extra-base",
       "height": 1.12,
-      "simplify": 0.3
+      "simplify": 0.3,
+      "parts": {
+        "top": [
+          "garment-shirt"
+        ],
+        "hat": [
+          "garment-hat"
+        ]
+      }
     },
     "person.man": {
       "polyfork": "man-walking-base",
       "height": 1.1,
-      "simplify": 0.3
+      "simplify": 0.3,
+      "parts": {
+        "top": [
+          "garment-jacket"
+        ]
+      }
     },
     "person.woman": {
       "polyfork": "older-woman-with-a-basket-base",
       "height": 1.06,
-      "simplify": 0.35
+      "simplify": 0.35,
+      "parts": {
+        "top": [
+          "garment-dress"
+        ],
+        "hat": [
+          "garment-headscarf"
+        ]
+      }
     },
     "person.child": {
-      "polyfork": "village-child-bef09e",
+      "polyfork": "child-base",
       "height": 0.75,
-      "simplify": 0.35
+      "simplify": 0.35,
+      "recolor": {
+        "garment-hoodie": "#8a6a3a",
+        "garment-leggings": "#3d3a36",
+        "garment-shoes": "#4a3020",
+        "garment-backpack": "#5a3a22"
+      },
+      "parts": {
+        "top": [
+          "garment-hoodie"
+        ]
+      }
     },
     "person.officer": {
-      "polyfork": "naval-officer-93027f",
-      "height": 1.1,
-      "simplify": 0.35,
-      "recolor": { "attach-coat-mesh": "#a3271f", "attach-bottom-mesh": "#1d2233" }
+      "polyfork": "cowboy-extra-base",
+      "height": 1.12,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-shirt": "#a3271f",
+        "garment-neckerchief": "#1d2233",
+        "garment-jeans": "#1d2233",
+        "garment-hat": "#8a6a44",
+        "garment-belt": "#5a3a22",
+        "garment-gunbelt": "#5a3a22",
+        "garment-boots": "#3a2618"
+      },
+      "parts": {
+        "hat": [
+          "garment-hat"
+        ]
+      }
     }
   }
 }

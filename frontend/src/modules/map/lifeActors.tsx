@@ -89,7 +89,7 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       }
       const v = groundSpeed(actor, a.x, a.z, dt);
       actor.move(v);
-      actor.mixer?.update(dt);
+      actor.update(dt);
     });
     riders.forEach((r, i) => {
       const p = travellerAt(r);
@@ -106,7 +106,7 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
           horse.root.position.set(hx, y, hz);
           horse.root.rotation.set(0, p.heading, 0);
           horse.move(moving ? groundSpeed(horse, hx, hz, dt) : 0);
-          horse.mixer?.update(dt);
+          horse.update(dt);
         }
       }
       const wagon = actors.wagons[i];
@@ -144,5 +144,5 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
 
 function animate(actor: Actor, clip: string, speed: number, dt: number) {
   actor.play(clip, speed);
-  actor.mixer?.update(dt);
+  actor.update(dt);
 }

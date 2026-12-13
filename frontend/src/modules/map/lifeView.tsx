@@ -13,7 +13,9 @@ import { separate, type Body } from './obstacles';
 import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
 import { LifeActors, type Modelled } from './lifeActors';
-import { groundSpeed, loadLifeModel, makeActor, PERSON_KEYS, personKey, type Actor, type LifeModel } from './lifeModels';
+import { groundSpeed, loadLifeModel, makeActor, PERSON_KEYS, personKey, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
+import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
+import { noProps, PERSON_SCALE, PROP_PARTS, propMatrices, type PropMatrices } from './personProps';
 import { EMOTES, npcLine } from './npcLines';
 import {
   dressFor,
@@ -79,8 +81,6 @@ export interface LifeBubble {
 
 // --- the person rig (one instanced mesh per body part) ------------------------------------------
 
-/** People and animals are drawn a little larger than true scale so they read and can be tapped at the default zoom. */
-const PERSON_SCALE = 1.45;
 const ANIMAL_SCALE = 1.3;
 const HIP = 0.27;
 const SHOULDER = 0.5;
@@ -90,12 +90,7 @@ const PARTS = {
   torso: new THREE.BoxGeometry(0.2, 0.25, 0.12).translate(0, 0.125, 0),
   head: new THREE.IcosahedronGeometry(0.078, 1),
   hair: new THREE.SphereGeometry(0.082, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55),
-  hatTop: new THREE.CylinderGeometry(0.07, 0.078, 0.07, 8).translate(0, 0.035, 0),
-  hatBrim: new THREE.CylinderGeometry(0.13, 0.13, 0.012, 10),
-  umbrella: new THREE.ConeGeometry(0.26, 0.1, 8).translate(0, 0.05, 0),
-  stick: new THREE.CylinderGeometry(0.008, 0.008, 0.42, 4).translate(0, -0.21, 0),
-  lantern: new THREE.BoxGeometry(0.08, 0.1, 0.08),
-  tool: new THREE.BoxGeometry(0.03, 0.18, 0.03).translate(0, -0.09, 0),
+  ...PROP_PARTS,
   // Generous, so a person is easy to tap on a phone at the default zoom.
   hit: new THREE.BoxGeometry(1.2, 1.3, 1.2).translate(0, 0.55, 0),
 };
@@ -200,6 +195,7 @@ export function Life(props: LifeProps) {
   /** One animated model per person, made the first time they are shown. */
   const personActors = useRef(new Map<number, Actor>());
   const modelGroup = useRef<THREE.Group>(null);
+  const propBuffer = useRef<PropMatrices>(noProps());
   useEffect(() => {
     // New people (the map's houses arrived): drop the old models.
     const actors = personActors.current;
@@ -275,7 +271,7 @@ export function Life(props: LifeProps) {
       const face = other === undefined ? null : Math.atan2(states[other].x - states[id].x, states[other].z - states[id].z);
       const model = personModels[personKey(specs[id])];
       const pose = drawPerson(p, i, specs[id], states[id], c, time, face, !!model);
-      if (!model || !pose || !modelGroup.current) return;
+      if (!model?.person || !pose || !modelGroup.current) return;
       let actor = personActors.current.get(id);
       if (!actor) {
         actor = makeActor(model);
@@ -283,11 +279,7 @@ export function Life(props: LifeProps) {
         modelGroup.current.add(actor.root);
       }
       onScreen.add(id);
-      actor.root.visible = true;
-      actor.root.position.set(pose.x, pose.y, pose.z);
-      actor.root.rotation.set(pose.lean, pose.heading, 0);
-      actor.move(groundSpeed(actor, pose.x, pose.z, dt));
-      actor.mixer?.update(dt);
+      dressModel(p, i, actor, model.person, specs[id], states[id], c, pose, dt, propBuffer.current);
     });
     for (const [id, actor] of personActors.current) if (!onScreen.has(id)) hideActor(actor);
     for (let i = shown.current.length; i < N; i++) for (const k of Object.keys(p)) hidePerson(p, i, k);
@@ -459,18 +451,22 @@ function hidePerson(p: Record<string, THREE.InstancedMesh | null>, i: number, k:
 }
 
 const BASE = new THREE.Matrix4();
-/** Where a person stands this frame, for their character model (null: indoors, not drawn). */
-interface Pose {
+/** Where a person stands this frame and how they hold themselves (null: indoors, not drawn). */
+export interface Pose {
   x: number;
   y: number;
   z: number;
   heading: number;
-  lean: number;
+  body: BodyPose;
+  /** Walking or running (the clip carries the legs). */
+  moving: boolean;
+  umbrella: boolean;
 }
 
 /**
- * Poses one person: the code-built rig, or (`modelled`) only its tap box, umbrella and lantern while
- * the character model stands at the returned pose.
+ * Poses one person. Code-built rig: every part. Character model (`modelled`): only the tap box and a
+ * hat blown off by a chinook; the caller poses the model (posePerson) and places its props
+ * (personProps) from the returned pose. Both use the same body numbers (personPose.ts).
  */
 function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, spec: NpcSpec, s: NpcState, ctx: NpcContext, time: number, chatFace: number | null, modelled = false): Pose | null {
   if (s.mode === 'indoors') {
@@ -494,20 +490,29 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   }
   const y = terrainHeight(x, z);
   const sc = spec.scale;
-  const bob = moving ? Math.abs(Math.sin(stride)) * 0.02 : 0;
-  let lift = bob;
-  let lean = 0;
-  let twist = 0;
-  let legL = 0;
-  let legR = 0;
-  let armL = 0;
-  let armR = 0;
-  let armSideL = 0.08;
-  let armSideR = -0.08;
-  let tool = false;
-  let sit = false;
-  let hatLift = 0;
   const t = s.t;
+  let body: BodyPose;
+  if (moving) body = REST;
+  else if (s.mode === 'react' && s.reaction) body = reactionPose(s.reaction, t);
+  else if (s.mode === 'work') body = workPose(look.work, t);
+  else if (chatFace !== null) {
+    heading = chatFace;
+    body = chatPose(t, spec.seed);
+  } else if ((s.mode === 'idle' || s.mode === 'chat') && look.work === 'sit' && !ctx.festival) body = sitPose(t, spec.seed);
+  else body = idlePose(t, spec.seed);
+  const umbrella = usesUmbrella(spec, ctx.weather) && s.mode !== 'react';
+  if (umbrella) body = withUmbrella(body);
+  const dress = dressFor(spec, ctx.season, ctx.weather);
+  if (modelled) {
+    BASE.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, heading), S.setScalar(sc * PERSON_SCALE));
+    for (const k of MODEL_HIDES) hidePerson(p, i, k);
+    if (s.hatOff !== null && dress.hat !== 'none') flyingHat(p, i, s.hatOff);
+    setPart(p.hit, i, BASE, 0, 0, 0, 0, 0, 0);
+    return { x, y, z, heading, body, moving, umbrella };
+  }
+  // The code-built rig swings its own legs and arms when walking.
+  let { armL, armR, lean, twist, legL, legR } = body;
+  const { armSideL, armSideR, lift, hatLift, tool, sit } = body;
   if (moving) {
     const swing = spec.age === 'elder' ? 0.35 : 0.6;
     legL = Math.sin(stride) * swing;
@@ -515,78 +520,11 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
     armL = -Math.sin(stride) * swing * 0.8;
     armR = -armL;
     twist = Math.sin(stride) * 0.05;
-  } else if (s.mode === 'react' && s.reaction) {
-    const k = Math.min(1, t / 0.3);
-    if (s.reaction === 'wave') {
-      armR = -2.6 * k;
-      armSideR = -0.3 + Math.sin(t * 12) * 0.35;
-    } else if (s.reaction === 'jump') lift = Math.max(0, Math.sin(Math.min(t, 1.2) * Math.PI * 2.5)) * 0.18;
-    else if (s.reaction === 'bow') lean = 0.6 * Math.sin(Math.min(1, t / 1.2) * Math.PI);
-    else if (s.reaction === 'tip') {
-      hatLift = 0.12 * Math.sin(Math.min(1, t / 1.2) * Math.PI);
-      armR = -2.2 * Math.sin(Math.min(1, t / 1.2) * Math.PI);
-    } else if (s.reaction === 'laugh') {
-      lean = -0.15 + Math.sin(t * 18) * 0.06;
-      armL = -0.4;
-      armR = -0.4;
-    }
-  } else if (s.mode === 'work') {
-    switch (look.work) {
-      case 'hammer':
-        armR = -1.6 + Math.max(0, Math.sin(t * 5)) * 1.4;
-        tool = true;
-        lean = 0.15;
-        break;
-      case 'chop':
-        armR = armL = -2.4 + Math.abs(Math.sin(t * 3)) * 2.1;
-        tool = true;
-        lean = 0.1 + Math.abs(Math.sin(t * 3)) * 0.2;
-        break;
-      case 'sweep':
-      case 'stir':
-        armR = -0.9;
-        armL = -0.9;
-        twist = Math.sin(t * 3) * 0.35;
-        tool = true;
-        break;
-      case 'carry':
-        armR = armL = -1.1;
-        lean = 0.05;
-        break;
-      case 'fish':
-        armR = -1.3 + Math.sin(t * 0.8) * 0.1;
-        tool = true;
-        break;
-      case 'feed':
-        armR = -0.6 - Math.max(0, Math.sin(t * 2.5)) * 1.0;
-        lean = 0.1;
-        break;
-      case 'hang':
-        armR = armL = -2.8 + Math.sin(t * 2) * 0.2;
-        break;
-      case 'teach':
-        armR = -1.8 + Math.sin(t * 1.5) * 0.3;
-        break;
-      default:
-        armL = Math.sin(t * 0.7) * 0.05;
-        armR = -armL;
-    }
-  } else if (chatFace !== null) {
-    // Chatting: face the other person, hands moving now and then.
-    heading = chatFace;
-    armR = -0.5 - Math.max(0, Math.sin(t * 2.3 + spec.seed * 9)) * 0.7;
-    armL = Math.sin(t * 1.1) * 0.08;
-    lift = Math.abs(Math.sin(t * 4.6 + spec.seed)) * 0.006;
-  } else if (s.mode === 'idle' || s.mode === 'chat') {
-    if (look.work === 'sit' && !ctx.festival) {
-      sit = true;
-      legL = legR = -1.45;
-    }
-    armL = Math.sin(t * 0.8 + spec.seed) * 0.06;
-    armR = -armL;
+    lean = 0;
   }
   if (spec.cane && moving) armR = -0.35;
-  BASE.compose(V.set(x, y - (sit ? 0.12 * sc * PERSON_SCALE : 0) + lift * PERSON_SCALE, z), Q.setFromAxisAngle(UP, heading), S.setScalar(sc * PERSON_SCALE));
+  const bob = moving ? Math.abs(Math.sin(stride)) * 0.02 : 0;
+  BASE.compose(V.set(x, y - (sit ? 0.12 * sc * PERSON_SCALE : 0) + (lift + bob) * PERSON_SCALE, z), Q.setFromAxisAngle(UP, heading), S.setScalar(sc * PERSON_SCALE));
   // legs
   setPart(p.leg, i * 2, BASE, -0.05, HIP, 0, legL, 0, 0);
   setPart(p.leg, i * 2 + 1, BASE, 0.05, HIP, 0, legR, 0, 0);
@@ -597,25 +535,18 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   setPart(p.arm, i * 2 + 1, torsoBase, 0.13, SHOULDER - HIP, 0, armR, 0, armSideR);
   setPart(p.head, i, torsoBase, 0, 0.34, 0, 0, 0, 0);
   setPart(p.hair, i, torsoBase, 0, 0.345, -0.005, -0.15, 0, 0);
-  const dress = dressFor(spec, ctx.season, ctx.weather);
   if (dress.hat === 'none') {
     hide(p.hatTop, i);
     hide(p.hatBrim, i);
-  } else if (s.hatOff !== null) {
-    // Blown off by a chinook gust: it tumbles away east and drops.
-    const k = s.hatOff;
-    const hx = k * 1.6;
-    const hy = 0.42 + Math.sin(Math.min(k, 2.5) * 1.2) * 0.8 - Math.max(0, k - 2.5) * 0.25;
-    setPart(p.hatTop, i, BASE, hx, Math.max(0.02, hy), k * 0.4, k * 4, 0, k * 3);
-    setPart(p.hatBrim, i, BASE, hx, Math.max(0.02, hy), k * 0.4, k * 4, 0, k * 3);
-  } else {
+  } else if (s.hatOff !== null) flyingHat(p, i, s.hatOff);
+  else {
     const tall = dress.hat === 'toque' ? 1.6 : dress.hat === 'campaign' ? 1.3 : dress.hat === 'bonnet' ? 1.1 : dress.hat === 'cap' ? 0.6 : 1;
     setPart(p.hatTop, i, torsoBase, 0, 0.39 + hatLift, 0, 0, 0, 0, 1, tall, 1);
     if (dress.hat === 'toque' || dress.hat === 'cap') hide(p.hatBrim, i);
     else setPart(p.hatBrim, i, torsoBase, 0, 0.395 + hatLift, 0, dress.hat === 'bonnet' ? -0.5 : 0, 0, 0, dress.hat === 'campaign' ? 1.15 : 1);
   }
   // umbrella in the rain (held up in the left hand)
-  if (usesUmbrella(spec, ctx.weather) && s.mode !== 'react') {
+  if (umbrella) {
     setPart(p.umbrella, i, torsoBase, -0.06, 0.62, 0.02, 0, 0, 0);
     setPart(p.stick, i, torsoBase, -0.06, 0.62, 0.02, 0, 0, 0);
   } else if (spec.cane && spec.age === 'elder' && !sit) {
@@ -635,20 +566,59 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   if (ctx.phase === 'night' && spec.lantern) setPart(p.lantern, i, torsoBase, 0.15, 0.02, 0.06, 0, 0, 0);
   else hide(p.lantern, i);
   setPart(p.hit, i, BASE, 0, 0, 0, 0, 0, 0);
-  if (modelled) {
-    // The model is the body (its own hat, clothes and, for the elder, stick).
-    for (const k of MODEL_HIDES) hidePerson(p, i, k);
-    if (!usesUmbrella(spec, ctx.weather)) hide(p.stick, i);
-  }
-  return { x, y: y + lift * PERSON_SCALE, z, heading, lean: lean * 0.6 };
+  return { x, y, z, heading, body, moving, umbrella };
 }
 
-/** Code-built parts the character model replaces. */
-const MODEL_HIDES = ['leg', 'arm', 'torso', 'head', 'hair', 'hatTop', 'hatBrim', 'tool'];
+/** A hat blown off by a chinook gust (`k` seconds ago): it tumbles away east and drops. */
+function flyingHat(p: Record<string, THREE.InstancedMesh | null>, i: number, k: number) {
+  const hx = k * 1.6;
+  const hy = 0.42 + Math.sin(Math.min(k, 2.5) * 1.2) * 0.8 - Math.max(0, k - 2.5) * 0.25;
+  setPart(p.hatTop, i, BASE, hx, Math.max(0.02, hy), k * 0.4, k * 4, 0, k * 3);
+  setPart(p.hatBrim, i, BASE, hx, Math.max(0.02, hy), k * 0.4, k * 4, 0, k * 3);
+}
+
+/** Code-built parts the character model replaces (its props are placed from its bones instead). */
+const MODEL_HIDES = ['leg', 'arm', 'torso', 'head', 'hair', 'hatTop', 'hatBrim', 'tool', 'umbrella', 'stick', 'lantern'];
 
 const hideActor = (a: Actor) => {
   a.root.visible = false;
 };
+
+/**
+ * One person as a character model this frame: stands it at the pose, plays Walk/Run at its real
+ * pace (or Idle), lays the body pose over the clip, dresses it for the season (winter coat colour,
+ * toque instead of its own hat, hat hidden while a chinook has it, hat tipped) and puts its tool,
+ * umbrella, lantern and toque on the instanced prop parts at index i.
+ */
+function dressModel(p: Record<string, THREE.InstancedMesh | null>, i: number, actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState, ctx: NpcContext, pose: Pose, dt: number, props: PropMatrices) {
+  const body = pose.body;
+  actor.root.visible = true;
+  actor.root.position.set(pose.x, pose.y + body.lift * PERSON_SCALE - (body.sit ? sitDrop(person) : 0), pose.z);
+  actor.root.rotation.set(0, pose.heading, 0);
+  const speed = groundSpeed(actor, pose.x, pose.z, dt);
+  actor.move(pose.moving ? speed : 0);
+  actor.update(dt);
+  posePerson(actor, body);
+  const dress = dressFor(spec, ctx.season, ctx.weather);
+  const cold = ctx.season === 'winter' && ctx.weather !== 'chinook';
+  const toque = dress.hat === 'toque';
+  actor.dress(cold ? dress.top : null, s.hatOff !== null || (toque && person.hasHat), body.hatLift * PERSON_SCALE);
+  propMatrices(actor, body, { heading: pose.heading, scale: spec.scale, work: JOB_LOOK[spec.job].work, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, toque }, props);
+  const put = (k: string, m: THREE.Matrix4 | null) => {
+    const mesh = p[k];
+    if (!mesh) return;
+    if (m) mesh.setMatrixAt(i, m);
+    else hide(mesh, i);
+  };
+  put('tool', props.tool);
+  put('umbrella', props.umbrella);
+  put('stick', props.stick);
+  put('lantern', props.lantern);
+  if (s.hatOff === null) {
+    put('hatTop', props.toque);
+    hide(p.hatBrim, i);
+  }
+}
 
 const C = new THREE.Color();
 function colourPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, spec: NpcSpec, ctx: NpcContext) {

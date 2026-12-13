@@ -12,8 +12,20 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import manifest from './polyforkModels.json';
 import type { NpcSpec } from './npcSim';
+import { REST, type BodyPose } from './personPose';
 
-const MODELS = manifest.models as Record<string, { polyfork: string; width?: number; height?: number; rotate?: number; tint?: string; recolor?: Record<string, string> }>;
+interface ModelSpec {
+  polyfork: string;
+  width?: number;
+  height?: number;
+  rotate?: number;
+  tint?: string;
+  /** New colour for a part (by node name), e.g. the RCMP's red serge. */
+  recolor?: Record<string, string>;
+  /** Character parts by role: `top` takes the winter coat colour, `hat` can be hidden or raised. */
+  parts?: { top?: string[]; hat?: string[] };
+}
+const MODELS = manifest.models as Record<string, ModelSpec>;
 
 export interface LifeModel {
   /** The model scaled to its width (or height), standing on y = 0, centred, facing +z. */
@@ -21,6 +33,21 @@ export interface LifeModel {
   clips: THREE.AnimationClip[];
   /** Ground speed of each clip at normal speed (scene units a second), from its feet. */
   gait: Record<string, number>;
+  /** Characters only: body measures in the rest pose (scene units) for posing and props. */
+  person?: PersonBody;
+}
+
+export interface PersonBody {
+  /** Scene units per model unit (the model is scaled to its height). */
+  scale: number;
+  /** From the Head bone up to the top of the head. */
+  headTop: number;
+  /** Height of the hips above the feet. */
+  hips: number;
+  /** Hip joint to knee. */
+  thigh: number;
+  /** Has a hat of its own (part `hat`). */
+  hasHat: boolean;
 }
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -48,7 +75,7 @@ export function loadLifeModel(key: string): Promise<LifeModel | null> {
             scaled.scale.setScalar(s);
             scaled.add(inner);
             scene.add(scaled);
-            mergeSkinned(inner, spec.recolor ?? {});
+            mergeSkinned(inner, spec.recolor ?? {}, spec.parts ?? {});
             inner.traverse((o) => {
               const m = o as THREE.Mesh;
               if (!m.isMesh) return;
@@ -66,6 +93,7 @@ export function loadLifeModel(key: string): Promise<LifeModel | null> {
             });
             const model: LifeModel = { scene, clips: gltf.animations, gait: {} };
             for (const clip of gltf.animations) model.gait[clip.name] = measureGait(model, clip);
+            if (key.startsWith('person.')) model.person = measureBody(scene, s, spec.height ?? size.y * s, !!spec.parts?.hat?.length);
             return model;
           })
           .catch(() => null)
@@ -83,10 +111,39 @@ export interface Actor {
   play: (name: string, speed?: number) => void;
   /** Plays Walk or Run so the feet match a ground speed (units a second; 0 = Idle). */
   move: (groundSpeed: number) => void;
+  /** The skeleton's bones by name (Hips, Spine, RightArm, Head...). */
+  bones: Map<string, THREE.Object3D>;
+  model: LifeModel;
+  /** Characters: coat colour (null = the model's own), hat hidden, hat raised (scene units). */
+  dress: (top: string | null, hatOff: boolean, hatLift: number) => void;
+  /**
+   * Advances the clips by dt, first undoing last frame's pose (`posePerson`). The mixer only writes a
+   * bone when the clip's value changed, so a posed bone that the clip holds still would otherwise
+   * keep turning further every frame. Always use this instead of `mixer.update`.
+   */
+  update: (dt: number) => void;
+  /** Bones `posePerson` turned this frame, with the clip's rotation to put back. */
+  posed: { bone: THREE.Object3D; was: THREE.Quaternion }[];
 }
 
 export function makeActor(model: LifeModel): Actor {
   const root = cloneSkinned(model.scene);
+  const bones = new Map<string, THREE.Object3D>();
+  root.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones.set(o.name, o);
+  });
+  // Characters: each gets its own copy of the shared shader's settings (coat colour, hat).
+  let look: PersonLook | null = null;
+  if (model.person) {
+    root.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (m.isSkinnedMesh && m.geometry.attributes.part && !look) {
+        look = personMaterial();
+        m.material = look.material;
+      }
+    });
+  }
+  const personLook = look as PersonLook | null;
   const mixer = model.clips.length ? new THREE.AnimationMixer(root) : null;
   const actions = new Map<string, THREE.AnimationAction>();
   for (const clip of model.clips) if (mixer) actions.set(clip.name, mixer.clipAction(clip));
@@ -102,9 +159,26 @@ export function makeActor(model: LifeModel): Actor {
   };
   const walk = model.gait.Walk || 0;
   const run = model.gait.Run || 0;
+  const posed: { bone: THREE.Object3D; was: THREE.Quaternion }[] = [];
   return {
     root,
     mixer,
+    bones,
+    model,
+    posed,
+    update: (dt) => {
+      for (const p of posed) p.bone.quaternion.copy(p.was);
+      posed.length = 0;
+      mixer?.update(dt);
+    },
+    dress: (top, hatOff, hatLift) => {
+      if (!personLook) return;
+      const u = personLook.uniforms;
+      u.uTopOn.value = top ? 1 : 0;
+      if (top) u.uTop.value.set(top);
+      u.uHatOff.value = hatOff ? 1 : 0;
+      u.uHatLift.value = model.person ? hatLift / model.person.scale : 0;
+    },
     play,
     move: (v) => {
       if (v < 0.02 || !walk) return play('Idle');
@@ -122,7 +196,7 @@ export function makeActor(model: LifeModel): Actor {
  * vertex colours; `recolor` gives a part (by node name) a new colour, e.g. the NWMP's red serge coat.
  * Left as it is if the parts do not share the same bones.
  */
-function mergeSkinned(root: THREE.Object3D, recolor: Record<string, string>): void {
+function mergeSkinned(root: THREE.Object3D, recolor: Record<string, string>, roles: { top?: string[]; hat?: string[] }): void {
   const parts: THREE.SkinnedMesh[] = [];
   root.traverse((o) => {
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) parts.push(o as THREE.SkinnedMesh);
@@ -163,6 +237,9 @@ function mergeSkinned(root: THREE.Object3D, recolor: Record<string, string>): vo
     const col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) col.set(sc ? [sc.getX(i) * mc.r, sc.getY(i) * mc.g, sc.getZ(i) * mc.b] : [mc.r, mc.g, mc.b], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // Which part each vertex belongs to: 0 body, 1 top (takes the winter coat colour), 2 hat.
+    const role = roles.hat?.includes(p.name) ? PART_HAT : roles.top?.includes(p.name) ? PART_TOP : 0;
+    g.setAttribute('part', new THREE.BufferAttribute(new Float32Array(n).fill(role), 1));
     return g;
   });
   const merged = mergeGeometries(geos);
@@ -307,3 +384,103 @@ export function personKey(spec: NpcSpec): string {
   }
 }
 export const PERSON_KEYS = ['person.child', 'person.officer', 'person.farmer', 'person.woman', 'person.elder', 'person.settler', 'person.man'];
+
+// --- characters: parts, look and pose -----------------------------------------------------------------
+
+const PART_TOP = 1;
+const PART_HAT = 2;
+
+interface PersonLook {
+  material: THREE.MeshStandardMaterial;
+  uniforms: { uTop: { value: THREE.Color }; uTopOn: { value: number }; uHatOff: { value: number }; uHatLift: { value: number } };
+}
+
+/**
+ * A character's material: vertex colours as modelled, except the `top` part can take another colour
+ * (winter coats) and the `hat` part can be hidden (a toque instead, or blown off by a chinook) or
+ * raised (tipping it). One shader program for everyone; each person has their own uniforms.
+ */
+function personMaterial(): PersonLook {
+  const uniforms = { uTop: { value: new THREE.Color() }, uTopOn: { value: 0 }, uHatOff: { value: 0 }, uHatLift: { value: 0 } };
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader =
+      'attribute float part;\nuniform vec3 uTop;\nuniform float uTopOn;\nuniform float uHatOff;\nuniform float uHatLift;\n' +
+      shader.vertexShader
+        .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\n  if (part > 0.5 && part < 1.5 && uTopOn > 0.5) vColor.rgb = uTop;\n#endif')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  if (part > 1.5) { transformed.y += uHatLift; transformed *= 1.0 - uHatOff; }');
+  };
+  material.customProgramCacheKey = () => 'person-look-1';
+  return { material, uniforms };
+}
+
+/** Rest-pose measures of a character (scene units). */
+function measureBody(scene: THREE.Object3D, scale: number, height: number, hasHat: boolean): PersonBody {
+  scene.updateMatrixWorld(true);
+  const at = (name: string) => {
+    const b = scene.getObjectByName(name);
+    return b ? b.getWorldPosition(new THREE.Vector3()) : null;
+  };
+  const head = at('Head');
+  const hips = at('Hips');
+  const upLeg = at('LeftUpLeg');
+  const knee = at('LeftLeg');
+  return {
+    scale,
+    headTop: head ? Math.max(0.05, height - head.y) : height * 0.12,
+    hips: hips?.y ?? height * 0.5,
+    thigh: upLeg && knee ? upLeg.distanceTo(knee) : height * 0.24,
+    hasHat,
+  };
+}
+
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
+const AXIS_Z = new THREE.Vector3(0, 0, 1);
+const _rootQ = new THREE.Quaternion();
+const _parentQ = new THREE.Quaternion();
+const _turn = new THREE.Quaternion();
+const _axis = new THREE.Vector3();
+
+/** Turns a bone about one of the character's own axes (x left, y up, z forward), whatever the rig's bone axes are. */
+function turn(actor: Actor, name: string, axis: THREE.Vector3, angle: number): void {
+  const bone = actor.bones.get(name);
+  if (!bone || !angle || !bone.parent) return;
+  if (!actor.posed.some((p) => p.bone === bone)) actor.posed.push({ bone, was: bone.quaternion.clone() });
+  bone.parent.getWorldQuaternion(_parentQ);
+  _axis.copy(axis).applyQuaternion(_rootQ).applyQuaternion(_parentQ.invert()).normalize();
+  bone.quaternion.premultiply(_turn.setFromAxisAngle(_axis, angle));
+  bone.updateMatrixWorld(true);
+}
+
+/**
+ * Lays a body pose (personPose.ts) over the clip just played: call after `actor.update(dt)`, every
+ * frame (a frame without it leaves the clip's own pose, since `update` undoes the last one).
+ * Angles are relative to the clip's pose; the arms' rest is the clip's own hang.
+ */
+export function posePerson(actor: Actor, p: BodyPose): void {
+  actor.root.updateMatrixWorld(true);
+  actor.root.getWorldQuaternion(_rootQ);
+  turn(actor, 'Spine', AXIS_X, p.lean);
+  turn(actor, 'Spine', AXIS_Y, p.twist);
+  turn(actor, 'RightArm', AXIS_X, p.armR);
+  turn(actor, 'LeftArm', AXIS_X, p.armL);
+  turn(actor, 'RightArm', AXIS_Z, p.armSideR - REST.armSideR);
+  turn(actor, 'LeftArm', AXIS_Z, p.armSideL - REST.armSideL);
+  turn(actor, 'RightForeArm', AXIS_X, p.foreR);
+  turn(actor, 'LeftForeArm', AXIS_X, p.foreL);
+  turn(actor, 'LeftUpLeg', AXIS_X, p.legL);
+  turn(actor, 'RightUpLeg', AXIS_X, p.legR);
+  turn(actor, 'LeftLeg', AXIS_X, p.knee);
+  turn(actor, 'RightLeg', AXIS_X, p.knee);
+}
+
+/** How far a sitting character drops so its hips rest on the elder's bench (seat top 0.19). */
+export const sitDrop = (body: PersonBody): number => Math.max(0, body.hips - 0.22);
+
+/** World position of a bone (e.g. 'RightHand', 'Head'). */
+export function boneAt(actor: Actor, name: string, out: THREE.Vector3): THREE.Vector3 | null {
+  const bone = actor.bones.get(name);
+  return bone ? bone.getWorldPosition(out) : null;
+}
