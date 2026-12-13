@@ -12,7 +12,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import manifest from './polyforkModels.json';
 
-const MODELS = manifest.models as Record<string, { polyfork: string; width?: number; height?: number; rotate?: number; tint?: string }>;
+const MODELS = manifest.models as Record<string, { polyfork: string; width?: number; height?: number; rotate?: number; tint?: string; recolor?: Record<string, string> }>;
 
 export interface LifeModel {
   /** The model scaled to its width (or height), standing on y = 0, centred, facing +z. */
@@ -47,7 +47,7 @@ export function loadLifeModel(key: string): Promise<LifeModel | null> {
             scaled.scale.setScalar(s);
             scaled.add(inner);
             scene.add(scaled);
-            mergeSkinned(inner);
+            mergeSkinned(inner, spec.recolor ?? {});
             inner.traverse((o) => {
               const m = o as THREE.Mesh;
               if (!m.isMesh) return;
@@ -118,9 +118,10 @@ export function makeActor(model: LifeModel): Actor {
 /**
  * Joins a character's skinned meshes (Polyfork characters come as several parts, each with its own
  * skin over the same bones) into one, so a person is one draw call. Material colours are baked into
- * vertex colours. Left as it is if the parts do not share the same bones.
+ * vertex colours; `recolor` gives a part (by node name) a new colour, e.g. the NWMP's red serge coat.
+ * Left as it is if the parts do not share the same bones.
  */
-function mergeSkinned(root: THREE.Object3D): void {
+function mergeSkinned(root: THREE.Object3D, recolor: Record<string, string>): void {
   const parts: THREE.SkinnedMesh[] = [];
   root.traverse((o) => {
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) parts.push(o as THREE.SkinnedMesh);
@@ -155,8 +156,9 @@ function mergeSkinned(root: THREE.Object3D): void {
     g.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(wts, 4));
     // Vertex colour × material colour, baked.
-    const mc = ((Array.isArray(p.material) ? p.material[0] : p.material) as THREE.MeshStandardMaterial).color ?? new THREE.Color('#999');
-    const sc = src.attributes.color;
+    const own = recolor[p.name];
+    const mc = own ? new THREE.Color(own) : (((Array.isArray(p.material) ? p.material[0] : p.material) as THREE.MeshStandardMaterial).color ?? new THREE.Color('#999'));
+    const sc = own ? undefined : src.attributes.color;
     const col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) col.set(sc ? [sc.getX(i) * mc.r, sc.getY(i) * mc.g, sc.getZ(i) * mc.b] : [mc.r, mc.g, mc.b], i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));

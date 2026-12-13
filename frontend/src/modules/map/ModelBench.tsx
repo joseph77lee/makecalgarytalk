@@ -141,7 +141,7 @@ export function ModelBench() {
         <MapControls makeDefault target={[0, 0, 0]} />
         <Focus z={focus === null ? null : laneZ(focus)} />
       </Canvas>
-      <div className="fixed left-2 top-2 max-w-[340px] space-y-2 rounded-xl bg-panel/95 p-2 text-xs">
+      <div className="fixed right-2 top-2 max-w-[340px] space-y-2 rounded-xl bg-panel/95 p-2 text-xs">
         <p className="font-bold">Model bench (development)</p>
         <div className="flex gap-1">
           {(['idle', 'walk', 'run'] as const).map((m) => (

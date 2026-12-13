@@ -44,6 +44,8 @@ const SPEED: Record<AnimalKind, [number, number]> = {
 
 export interface AnimalWorld {
   walkable: (x: number, z: number) => boolean;
+  /** Is the straight walk from a to b open (no house or tree in the way)? */
+  clear?: (a: Vec2, b: Vec2) => boolean;
   /** The paddock by the fort, the cookhouse yard, the woods by the river and the far prairie. */
   paddock: Vec2;
   yard: Vec2;
@@ -103,7 +105,7 @@ export function stepAnimal(a: Animal, dt: number, world: AnimalWorld, rnd: () =>
     // A new spot nearby (on land); deer sometimes bolt across open land.
     for (let k = 0; k < 6; k++) {
       const t: Vec2 = [a.home[0] + (rnd() - 0.5) * 2 * a.radius, a.home[1] + (rnd() - 0.5) * 2 * a.radius];
-      if (world.walkable(t[0], t[1])) {
+      if (world.walkable(t[0], t[1]) && (!world.clear || world.clear([a.x, a.z], t))) {
         a.target = t;
         break;
       }
@@ -115,8 +117,16 @@ export function stepAnimal(a: Animal, dt: number, world: AnimalWorld, rnd: () =>
   const [walk, run] = SPEED[a.kind];
   const speed = owner ? Math.min(run, Math.max(walk, d * 1.5)) : a.running ? run : walk;
   const step = Math.min(d, speed * dt);
-  a.x += (dx / d) * step;
-  a.z += (dz / d) * step;
+  const nx = a.x + (dx / d) * step;
+  const nz = a.z + (dz / d) * step;
+  if (!world.walkable(nx, nz)) {
+    // Something in the way (a house, the owner walked round a corner): stop and choose again.
+    a.target = [a.x, a.z];
+    a.running = false;
+    return;
+  }
+  a.x = nx;
+  a.z = nz;
   a.heading = Math.atan2(dx, dz);
   a.stride += step * (a.kind === 'chicken' ? 9 : 3.5);
 }

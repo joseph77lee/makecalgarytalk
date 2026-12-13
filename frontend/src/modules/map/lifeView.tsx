@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { FortJob } from '../discovery';
+import { separate, type Body } from './obstacles';
 import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
 import { LifeActors, type Modelled } from './lifeActors';
@@ -222,6 +223,7 @@ export function Life(props: LifeProps) {
       colourDirty.current = true;
     }
     // Simulate everyone (cheap), draw only the shown ones.
+    npcWorld.routeBudget?.refill();
     for (let i = 0; i < specs.length; i++) stepNpc(specs[i], states[i], c, npcWorld, dt);
     const p = parts.current;
     const time = state.clock.elapsedTime;
@@ -264,6 +266,7 @@ export function Life(props: LifeProps) {
     // Animals, travellers, boats.
     const ownerAt = (i: number): Vec2 | null => (states[i] && states[i].mode === 'walk' ? [states[i].x, states[i].z] : null);
     for (const a of herd) stepAnimal(a, dt, animalWorld, rnd, ownerAt);
+    keepApart(specs, states, herd, riders, animalWorld.walkable);
     for (const r of riders) stepTraveller(r, dt);
     for (const b of fleet) stepBoat(b, dt, { flow: waterFlow, bank }, 150);
     drawAnimals(animalRefs.current, herd, t, otherCap, time, modelled.current.kinds);
@@ -284,10 +287,22 @@ export function Life(props: LifeProps) {
         const r = three.gl.domElement.getBoundingClientRect();
         return [{ job: specs[id].job, mode: s.mode, x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }];
       });
+    // How many people and animals stand inside a footprint, and how many pairs overlap (screen checks).
+    const o = window as unknown as { __lifeOverlap?: () => { inside: string[]; pairs: number; people: number; animals: number } };
+    o.__lifeOverlap = () => {
+      const open = animalWorld.walkable;
+      const out: { x: number; z: number; r: number; what: string }[] = [];
+      states.forEach((st, i) => st.mode !== 'indoors' && out.push({ x: st.x, z: st.z, r: specs[i].age === 'kid' ? 0.16 : 0.2, what: `${specs[i].job}:${st.mode}` }));
+      herd.forEach((a) => a.kind !== 'bird' && out.push({ x: a.x, z: a.z, r: ANIMAL_ROOM[a.kind], what: a.kind }));
+      let pairs = 0;
+      for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) if (Math.hypot(out[i].x - out[j].x, out[i].z - out[j].z) < (out[i].r + out[j].r) * 0.9) pairs++;
+      return { inside: out.filter((b) => !open(b.x, b.z)).map((b) => `${b.what}@${b.x.toFixed(1)},${b.z.toFixed(1)}`), pairs, people: states.filter((st) => st.mode !== 'indoors').length, animals: herd.length };
+    };
     return () => {
       delete w.__lifePeople;
+      delete o.__lifeOverlap;
     };
-  }, [three, specs, states]);
+  }, [three, specs, states, herd, animalWorld]);
 
   // --- taps --------------------------------------------------------------------------------------
   const say = (text: string, emote: string, at: () => THREE.Vector3 | null, seconds = 3.2) => {
@@ -1112,4 +1127,43 @@ function SnowPlay({ plaza }: { plaza: Vec2 }) {
       </instancedMesh>
     </group>
   );
+}
+
+/** How much room each body takes on the ground (radius, scene units). */
+const ANIMAL_ROOM: Record<Animal['kind'], number> = { horse: 0.5, dog: 0.22, deer: 0.4, bison: 0.6, chicken: 0.12, bird: 0 };
+
+/**
+ * People and animals never stand inside each other: overlapping bodies are pushed apart a little each
+ * frame (never into a house or the water). People at work keep their spot; others step around them.
+ */
+function keepApart(specs: NpcSpec[], states: NpcState[], herd: Animal[], riders: Traveller[], open: (x: number, z: number) => boolean) {
+  const bodies: Body[] = [];
+  const owners: (NpcState | Animal | null)[] = [];
+  // Riders and carts keep to their trail: people and animals step out of their way.
+  for (const r of riders) {
+    const p = travellerAt(r);
+    bodies.push({ x: p.x, z: p.z, r: r.kind === 'cart' ? 0.75 : 0.5, fixed: true });
+    owners.push(null);
+    if (r.kind === 'cart') {
+      bodies.push({ x: p.x + Math.sin(p.heading) * 1.55, z: p.z + Math.cos(p.heading) * 1.55, r: 0.5, fixed: true });
+      owners.push(null);
+    }
+  }
+  states.forEach((s, i) => {
+    if (s.mode === 'indoors') return;
+    bodies.push({ x: s.x, z: s.z, r: specs[i].age === 'kid' ? 0.16 : 0.2, fixed: s.mode === 'work' });
+    owners.push(s);
+  });
+  for (const a of herd) {
+    if (a.kind === 'bird') continue;
+    bodies.push({ x: a.x, z: a.z, r: ANIMAL_ROOM[a.kind] });
+    owners.push(a);
+  }
+  separate(bodies, open);
+  bodies.forEach((b, i) => {
+    const o = owners[i];
+    if (!o) return;
+    o.x = b.x;
+    o.z = b.z;
+  });
 }

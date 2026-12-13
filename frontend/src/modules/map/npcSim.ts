@@ -80,6 +80,13 @@ export interface NpcWorld {
   walkable: (x: number, z: number) => boolean;
   /** Does a straight walk from a to b cross water? */
   crossesWater: (a: Vec2, b: Vec2) => boolean;
+  /** Waypoints from a to b around houses and other footprints (null: no way on land). */
+  path?: (a: Vec2, b: Vec2) => Vec2[] | null;
+  /**
+   * Routes still allowed this frame (the caller refills it every frame): when everyone heads home at
+   * sunset the routes are worked out over a few frames instead of all in one.
+   */
+  routeBudget?: { left: number; refill: () => void };
   /** Houses of the settlement (people live there). */
   homes: Vec2[];
   /** Independent villages with their active residents. */
@@ -289,10 +296,18 @@ export function settle(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcWo
   s.t = spec.seed * 5;
 }
 
-/** A route from a to b: straight, or by way of the plaza when the straight walk would cross water. */
+/**
+ * A route from a to b: around houses and other footprints when the world knows them; otherwise (or
+ * when there is no way on land) straight, or by way of the plaza when the straight walk would cross water.
+ */
 export function route(world: NpcWorld, a: Vec2, b: Vec2): Vec2[] {
+  const around = world.path?.(a, b);
+  if (around) return around;
   if (!world.crossesWater(a, b)) return [b];
-  return [world.plaza, b];
+  // No way on land: by way of the plaza (the ford), around houses on whichever side has them.
+  const toPlaza = world.path?.(a, world.plaza) ?? [world.plaza];
+  const onward = world.path?.(world.plaza, b) ?? [b];
+  return [...toPlaza, ...onward];
 }
 
 const same = (a: Goal | null, b: Goal) => !!a && a.mode === b.mode && a.at[0] === b.at[0] && a.at[1] === b.at[1];
@@ -326,6 +341,11 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
     else goal = { at: spec.id % 2 ? world.market : world.plaza, mode: 'idle' };
   }
   if (!same(s.goal, goal)) {
+    // Out of routes this frame: keep doing what it was doing and try again next frame.
+    if (world.routeBudget) {
+      if (world.routeBudget.left <= 0) return;
+      world.routeBudget.left--;
+    }
     s.goal = goal;
     s.path = route(world, [s.x, s.z], goal.at);
     if (s.mode !== 'indoors' || goal.mode !== 'indoors') s.mode = 'walk';

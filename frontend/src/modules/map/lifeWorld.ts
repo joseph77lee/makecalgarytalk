@@ -5,7 +5,8 @@
  */
 import type { AnimalWorld } from './lifeSim';
 import { nearestWalkable, type NpcWorld } from './npcSim';
-import { bankDistance, FORT_HALF, MARKET_LOT, waterLevel, type Vec2 } from './scene';
+import { Obstacles, type Footprint } from './obstacles';
+import { bankDistance, FORT_HALF, MARKET_HALF, MARKET_LOT, NOTICE_BOARD, waterLevel, type Vec2 } from './scene';
 
 export interface LifeHouse {
   id: string;
@@ -16,11 +17,15 @@ export interface LifeHouse {
   dormant: boolean;
   /** Chimney top above the ground. */
   top: number;
+  /** Half the house's footprint width. */
+  half: number;
 }
 
 const FORT_KEEP = FORT_HALF + 0.7;
+/** Dry land (not the rivers). */
+export const dry = (x: number, z: number) => bankDistance(x, z) > 0.6;
 /** Dry land outside the fort's walls. */
-export const walkable = (x: number, z: number) => bankDistance(x, z) > 0.6 && !(Math.abs(x) < FORT_KEEP && Math.abs(z) < FORT_KEEP);
+export const walkable = (x: number, z: number) => dry(x, z) && !(Math.abs(x) < FORT_KEEP && Math.abs(z) < FORT_KEEP);
 
 /** Does a straight walk cross water (sampled every unit)? */
 export function crossesWater(a: Vec2, b: Vec2): boolean {
@@ -52,34 +57,89 @@ function pick(centre: Vec2, from: number, to: number, test: (x: number, z: numbe
   return out;
 }
 
-/** In front of a house's door (houses face their road). */
-export const doorOf = (h: LifeHouse): Vec2 => [h.x + Math.sin(h.rotation) * 1.6, h.z + Math.cos(h.rotation) * 1.6];
+/** In front of a house's door (houses face their road), just outside its footprint. */
+export const doorOf = (h: LifeHouse): Vec2 => {
+  const d = Math.max(1.6, h.half + 0.5);
+  return [h.x + Math.sin(h.rotation) * d, h.z + Math.cos(h.rotation) * d];
+};
 
-export function buildNpcWorld(houses: LifeHouse[], villages: { codes: string[]; x: number; z: number }[], plaza: Vec2): NpcWorld {
+/** How many NPC routes are worked out in one frame (lifeView refills the budget each frame). */
+export const ROUTES_PER_FRAME = 3;
+
+/** What stands on the map and must be walked around (besides the fort, which `walkable` keeps out). */
+export interface MapThings {
+  houses: LifeHouse[];
+  /** Settlement and village buildings (finished or scaffolded) and small halls: x, z, facing. */
+  buildings: { x: number; z: number; rotation: number }[];
+  halls: { x: number; z: number; rotation: number }[];
+  /** Village squares (their hall stands behind the centre). */
+  villages: { x: number; z: number }[];
+  trees: { x: number; z: number; scale: number }[];
+  signposts: Vec2[];
+}
+
+/** The obstacle grid people and animals walk around (obstacles.ts). */
+export function buildObstacles(things: MapThings): Obstacles {
+  const o = new Obstacles(dry);
+  // The fort: nobody walks inside its walls (`walkable` keeps it out too).
+  o.addFootprint({ x: 0, z: 0, hx: FORT_KEEP, hz: FORT_KEEP, rotation: 0 }, 0);
+  // House models are a little narrower than their width at the eaves.
+  for (const h of things.houses) o.addFootprint({ x: h.x, z: h.z, hx: h.half * 0.85, hz: h.half * 0.85, rotation: h.rotation });
+  for (const b of [...things.buildings, ...things.halls]) o.addFootprint({ x: b.x, z: b.z, hx: 2, hz: 1.6, rotation: b.rotation });
+  for (const v of things.villages) {
+    const r = Math.atan2(-v.x, -v.z);
+    o.addFootprint({ x: v.x - Math.sin(r) * 1.5, z: v.z - Math.cos(r) * 1.5, hx: 2.9, hz: 2.1, rotation: r });
+  }
+  const fixed: Footprint[] = [
+    { x: NOTICE_BOARD[0], z: NOTICE_BOARD[1], hx: 0.9, hz: 0.15, rotation: 0 },
+    { x: MARKET_LOT[0], z: MARKET_LOT[1], hx: MARKET_HALF, hz: MARKET_HALF, rotation: 0 },
+    // The fort's two corner blockhouses stand out past the palisade (models.tsx FortModel).
+    { x: -FORT_HALF, z: -FORT_HALF, hx: 1, hz: 1, rotation: 0 },
+    { x: FORT_HALF, z: FORT_HALF, hx: 1, hz: 1, rotation: 0 },
+  ];
+  for (const f of fixed) o.addFootprint(f);
+  for (const t of things.trees) o.addDisc({ x: t.x, z: t.z, r: 0.22 * t.scale }, 0.15);
+  for (const [x, z] of things.signposts) o.addDisc({ x, z, r: 0.12 }, 0.1);
+  return o;
+}
+
+export function buildNpcWorld(houses: LifeHouse[], villages: { codes: string[]; x: number; z: number }[], plaza: Vec2, obstacles?: Obstacles): NpcWorld {
   const villageCodes = new Set(villages.flatMap((v) => v.codes));
   const settlement = houses.filter((h) => !villageCodes.has(h.communityCode));
-  const homes = settlement.map(doorOf).map((p) => nearestWalkable({ walkable } as NpcWorld, p, 4));
+  const open = obstacles ? (x: number, z: number) => obstacles.open(x, z) : walkable;
+  const homes = settlement.map(doorOf).map((p) => nearestWalkable({ walkable: open } as NpcWorld, p, 4));
   const bank = pick([0, 0], 8, 45, (x, z) => {
     const d = bankDistance(x, z);
     return d > 0.7 && d < 1.5 && walkable(x, z);
   }, 8, 4);
   return {
-    walkable,
+    walkable: open,
     crossesWater,
+    path: obstacles ? (a, b) => obstacles.path(a, b) : undefined,
+    routeBudget: obstacles
+      ? {
+          left: ROUTES_PER_FRAME,
+          refill() {
+            this.left = ROUTES_PER_FRAME;
+          },
+        }
+      : undefined,
     homes,
     villages: villages.map((v) => ({ code: v.codes[0], x: v.x, z: v.z, active: houses.filter((h) => v.codes.includes(h.communityCode) && !h.dormant).length })),
     settlementActive: settlement.filter((h) => !h.dormant).length,
     plaza,
     gate: [0, FORT_HALF + 1.2],
-    market: nearestWalkable({ walkable } as NpcWorld, [MARKET_LOT[0] - 3.5, MARKET_LOT[1] + 3]),
+    market: nearestWalkable({ walkable: open } as NpcWorld, [MARKET_LOT[0] - MARKET_HALF - 0.8, MARKET_LOT[1] + 3]),
     bank,
   };
 }
 
-export function buildAnimalWorld(plaza: Vec2): AnimalWorld {
-  const w = { walkable } as NpcWorld;
+export function buildAnimalWorld(plaza: Vec2, obstacles?: Obstacles): AnimalWorld {
+  const open = obstacles ? (x: number, z: number) => obstacles.open(x, z) : walkable;
+  const w = { walkable: open } as NpcWorld;
   return {
-    walkable,
+    walkable: open,
+    clear: obstacles ? (a, b) => obstacles.clear(a, b) : undefined,
     paddock: nearestWalkable(w, [-14, -2]),
     yard: nearestWalkable(w, [9, -8]),
     woods: pick([0, 0], 45, 120, (x, z) => {

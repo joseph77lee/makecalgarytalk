@@ -100,7 +100,7 @@
       "simplify": 0.3
     },
     "person.woman": {
-      "polyfork": "room-attendant-a5a309",
+      "polyfork": "older-woman-with-a-basket-base",
       "height": 1.06,
       "simplify": 0.35
     },
@@ -112,7 +112,8 @@
     "person.officer": {
       "polyfork": "naval-officer-93027f",
       "height": 1.1,
-      "simplify": 0.35
+      "simplify": 0.35,
+      "recolor": { "attach-coat-mesh": "#a3271f", "attach-bottom-mesh": "#1d2233" }
     }
   }
 }

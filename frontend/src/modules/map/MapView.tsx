@@ -8,7 +8,7 @@ import { BuildingModel, ScaffoldModel } from './buildings';
 import { Compass, CompassRig } from './compass';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
 import { flagColour, HOUSE_COLOURS, houseSize, tapOnly } from './modelKit';
-import { houseKey } from './houseAssets';
+import { houseKey, houseWidth } from './houseAssets';
 import { HouseInstances, type HouseInstance } from './houseInstances';
 import {
   CommunityFlag,
@@ -38,7 +38,7 @@ import { WaterClock, WeatherEffects } from './weatherFx';
 import { lifeLink } from './lifeLink';
 import { Life, type LifeBubble } from './lifeView';
 import { ALLEY_DISTANCE } from './zoom';
-import { boatStarts, buildAnimalWorld, buildNpcWorld, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
+import { boatStarts, buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
 import { bankDistance } from './scene';
 import { FORT_JOB_KEYS, type FortJob } from '../discovery';
 import { PLAZA } from './cityData';
@@ -451,20 +451,25 @@ interface PlacedBuilding {
 }
 
 /** Where each community building stands: settlement lots around the fort, village lots around its square. */
-function placeBuildings(buildings: MapBuilding[], villages: Village[], onOpenFort: () => void, onOpenHall: (codes: string[], name: string) => void): PlacedBuilding[] {
-  const out: PlacedBuilding[] = [];
+/** Where each building stands: on its settlement lot facing the fort, or on its village lot facing the square. */
+function buildingSpots(buildings: MapBuilding[], villages: Village[]): { building: MapBuilding; x: number; z: number; rotation: number; village: Village | null }[] {
+  const out: { building: MapBuilding; x: number; z: number; rotation: number; village: Village | null }[] = [];
   for (const b of buildings) {
     if (b.polity === 'settlement') {
       const lot = SETTLEMENT_LOTS[b.lot];
-      if (lot) out.push({ building: b, x: lot[0], z: lot[1], rotation: Math.atan2(-lot[0], -lot[1]), open: onOpenFort });
+      if (lot) out.push({ building: b, x: lot[0], z: lot[1], rotation: Math.atan2(-lot[0], -lot[1]), village: null });
       continue;
     }
     const id = b.polity.slice(2);
     const v = villages.find((x) => x.id === id);
     const lot = v && villageLots(v)[b.lot];
-    if (v && lot) out.push({ building: b, x: lot[0], z: lot[1], rotation: Math.atan2(v.x - lot[0], v.z - lot[1]), open: () => onOpenHall(v.codes, v.name) });
+    if (v && lot) out.push({ building: b, x: lot[0], z: lot[1], rotation: Math.atan2(v.x - lot[0], v.z - lot[1]), village: v });
   }
   return out;
+}
+
+function placeBuildings(spots: ReturnType<typeof buildingSpots>, onOpenFort: () => void, onOpenHall: (codes: string[], name: string) => void): PlacedBuilding[] {
+  return spots.map(({ building, x, z, rotation, village: v }) => ({ building, x, z, rotation, open: v ? () => onOpenHall(v.codes, v.name) : onOpenFort }));
 }
 
 function Buildings({ placed, glow, snow }: { placed: PlacedBuilding[]; glow: number; snow: number }) {
@@ -670,17 +675,32 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
     const byId = new Map(houses.map((h) => [h.id, h]));
     return placed.flatMap((p) => {
       const h = byId.get(p.id);
-      return h ? [{ id: p.id, x: p.x, z: p.z, rotation: p.rotation, communityCode: h.communityCode, dormant: h.dormant, top: houseTop(h.level) + 0.15 }] : [];
+      return h ? [{ id: p.id, x: p.x, z: p.z, rotation: p.rotation, communityCode: h.communityCode, dormant: h.dormant, top: houseTop(h.level) + 0.15, half: houseWidth(houseKey('fort', h.level)) / 2 }] : [];
     });
   }, [houses, placed]);
-  const npcWorld = useMemo(() => buildNpcWorld(lifeHouses, layout.villages, PLAZA), [lifeHouses, layout.villages]);
-  const animalWorld = useMemo(() => buildAnimalWorld(PLAZA), []);
+  const bSpots = useMemo(() => buildingSpots(buildings, layout.villages), [buildings, layout.villages]);
+  const placedBuildings = useMemo(() => placeBuildings(bSpots, onOpenFort, onOpenHall), [bSpots, onOpenFort, onOpenHall]);
+  const spots = useMemo(() => signpostSpots(signposts), [signposts]);
+  // What people and animals walk around (houses, buildings, halls, trees...).
+  const obstacles = useMemo(
+    () =>
+      buildObstacles({
+        houses: lifeHouses,
+        buildings: bSpots,
+        halls: layout.halls,
+        villages: layout.villages,
+        trees,
+        signposts: spots.map((s) => [s.x, s.z] as [number, number]),
+      }),
+    [lifeHouses, bSpots, layout, trees, spots],
+  );
+  const npcWorld = useMemo(() => buildNpcWorld(lifeHouses, layout.villages, PLAZA, obstacles), [lifeHouses, layout.villages, obstacles]);
+  const animalWorld = useMemo(() => buildAnimalWorld(PLAZA, obstacles), [obstacles]);
   const trails = useMemo(() => nearbyTrails(layout.roads), [layout.roads]);
   const starts = useMemo(() => boatStarts(), []);
   const chimneys = useMemo(() => lifeHouses.filter((h) => !h.dormant), [lifeHouses]);
   const villageSet = useMemo(() => new Set(layout.villages.flatMap((v) => v.codes)), [layout.villages]);
   const catAt = useMemo(() => (calgaryDay ? catSpotFor(calgaryDay, lifeHouses.filter((h) => !villageSet.has(h.communityCode))) : null), [calgaryDay, lifeHouses, villageSet]);
-  const placedBuildings = useMemo(() => placeBuildings(buildings, layout.villages, onOpenFort, onOpenHall), [buildings, layout.villages, onOpenFort, onOpenHall]);
   const setSpots = useMapData((s) => s.setSpots);
   useEffect(() => {
     const mine = houses.find((h) => h.mine);
@@ -690,7 +710,6 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
     for (const v of layout.villages) for (const c of v.codes) halls[c] = [v.x, v.z];
     setSpots({ mine: spot ? [spot.x, spot.z] : null, halls });
   }, [houses, placed, layout, setSpots]);
-  const spots = useMemo(() => signpostSpots(signposts), [signposts]);
 
   const [lifeBubble, setLifeBubble] = useState<LifeBubble | null>(null);
   // A stable anchor the life layer moves every frame (the label layer reads it each frame too).

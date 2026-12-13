@@ -3,12 +3,12 @@ import { FORT_JOB_KEYS } from '../discovery';
 import { dressFor, goalFor, initialState, population, react, REACT_SECONDS, route, settle, settlementExtra, stepNpc, villagePeople, walkFactor, type NpcContext } from './npcSim';
 import { npcLine, seasonLine, TALK_HINTS } from './npcLines';
 import { animatedCap, animals, boats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers } from './lifeSim';
-import { buildAnimalWorld, buildNpcWorld, catSpot, crossesWater, nearbyTrails, walkable, type LifeHouse } from './lifeWorld';
+import { buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot, crossesWater, doorOf, nearbyTrails, walkable, type LifeHouse } from './lifeWorld';
 import { isFestival } from './festival';
 import { PLAZA } from './cityData';
 import { bankDistance, seeded } from './scene';
 
-const house = (i: number, code = 'XXX', dormant = false): LifeHouse => ({ id: `h${i}`, x: -20 + (i % 6) * 6, z: 25 + Math.floor(i / 6) * 6, rotation: 0, communityCode: code, dormant, top: 1.2 });
+const house = (i: number, code = 'XXX', dormant = false): LifeHouse => ({ id: `h${i}`, x: -20 + (i % 6) * 6, z: 25 + Math.floor(i / 6) * 6, rotation: 0, communityCode: code, dormant, top: 1.2, half: 1.2 });
 const world = (n = 12, villages: { codes: string[]; x: number; z: number }[] = []) => buildNpcWorld(Array.from({ length: n }, (_, i) => house(i)), villages, PLAZA);
 const day: NpcContext = { phase: 'day', weather: 'clear', season: 'summer', festival: false };
 
@@ -230,3 +230,72 @@ describe('the cat, trails and the festival', () => {
   });
 });
 
+
+describe('walking around things (no overlaps)', () => {
+  const houses = Array.from({ length: 12 }, (_, i) => house(i));
+  const things = { houses, buildings: [], halls: [], villages: [], trees: [], signposts: [] };
+  const obstacles = buildObstacles(things);
+  const w = buildNpcWorld(houses, [], PLAZA, obstacles);
+
+  it('puts every home door outside its house, on open ground', () => {
+    for (const h of houses) {
+      const d = doorOf(h);
+      expect(obstacles.covered(d[0], d[1])).toBe(false);
+    }
+    for (const p of w.homes) expect(w.walkable(p[0], p[1])).toBe(true);
+  });
+
+  it('works routes out a few per frame (no stall at sunset), and still serves everyone', () => {
+    const specs = population(w, FORT_JOB_KEYS);
+    const states = specs.map(initialState);
+    w.routeBudget?.refill();
+    specs.forEach((s, i) => stepNpc(s, states[i], day, w, 0.1));
+    expect(states.filter((st) => st.goal).length).toBe(3);
+  });
+
+  it('routes people around houses rather than through them', () => {
+    // From one side of a row of houses to the other, straight through the second house.
+    const h = houses[1];
+    const a: [number, number] = [h.x, h.z - 3.5];
+    const b: [number, number] = [h.x, h.z + 3.5];
+    expect(obstacles.clear(a, b)).toBe(false);
+    const r = route(w, a, b);
+    let cur = a;
+    for (const p of r) {
+      expect(obstacles.clear(cur, p)).toBe(true);
+      cur = p;
+    }
+  });
+
+  it('a walking NPC never steps inside a house on its way to work', () => {
+    const specs = population(w, FORT_JOB_KEYS);
+    const states = specs.map(initialState);
+    const inside: string[] = [];
+    // Through the day and into the evening (everyone walks home).
+    const arrived = new Set<number>();
+    for (let t = 0; t < 1600; t++) {
+      const ctx: NpcContext = t < 800 ? day : { ...day, phase: 'sunset' };
+      w.routeBudget?.refill();
+      specs.forEach((s, i) => {
+        stepNpc(s, states[i], ctx, w, 0.1);
+        if (obstacles.covered(states[i].x, states[i].z)) inside.push(`${s.job}@${t}`);
+      });
+      states.forEach((st, i) => t > 0 && st.goal && st.mode !== 'walk' && arrived.add(i));
+    }
+    expect(inside).toEqual([]);
+    // Everyone really got somewhere (the route budget only spreads the work over frames).
+    expect(arrived.size).toBe(states.length);
+  });
+
+  it('keeps work spots and animal targets out of footprints', () => {
+    for (const s of population(w, FORT_JOB_KEYS)) expect(obstacles.covered(s.work[0], s.work[1])).toBe(false);
+    const aw = buildAnimalWorld(PLAZA, obstacles);
+    const herd = animals(aw, []);
+    const rnd = seeded(5);
+    const start = herd.map((a) => [a.x, a.z]);
+    for (let t = 0; t < 600; t++) for (const a of herd) stepAnimal(a, 0.1, aw, rnd, null);
+    for (const a of herd) if (a.kind !== 'bird') expect(obstacles.covered(a.x, a.z)).toBe(false);
+    // ...and they still wander (blocked steps make them choose again, not freeze).
+    expect(herd.filter((a, i) => a.kind !== 'bird' && Math.hypot(a.x - start[i][0], a.z - start[i][1]) > 0.5).length).toBeGreaterThan(herd.length / 2);
+  });
+});
