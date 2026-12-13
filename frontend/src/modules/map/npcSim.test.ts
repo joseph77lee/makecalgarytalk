@@ -1,0 +1,232 @@
+import { describe, expect, it } from 'vitest';
+import { FORT_JOB_KEYS } from '../discovery';
+import { dressFor, goalFor, initialState, population, react, REACT_SECONDS, route, settle, settlementExtra, stepNpc, villagePeople, walkFactor, type NpcContext } from './npcSim';
+import { npcLine, seasonLine, TALK_HINTS } from './npcLines';
+import { animatedCap, animals, boats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers } from './lifeSim';
+import { buildAnimalWorld, buildNpcWorld, catSpot, crossesWater, nearbyTrails, walkable, type LifeHouse } from './lifeWorld';
+import { isFestival } from './festival';
+import { PLAZA } from './cityData';
+import { bankDistance, seeded } from './scene';
+
+const house = (i: number, code = 'XXX', dormant = false): LifeHouse => ({ id: `h${i}`, x: -20 + (i % 6) * 6, z: 25 + Math.floor(i / 6) * 6, rotation: 0, communityCode: code, dormant, top: 1.2 });
+const world = (n = 12, villages: { codes: string[]; x: number; z: number }[] = []) => buildNpcWorld(Array.from({ length: n }, (_, i) => house(i)), villages, PLAZA);
+const day: NpcContext = { phase: 'day', weather: 'clear', season: 'summer', festival: false };
+
+describe('NPC population (requirement v2.5 §4a)', () => {
+  it('has every Fort Era job at least once, always the same', () => {
+    const w = world();
+    const a = population(w, FORT_JOB_KEYS);
+    expect(new Set(a.map((s) => s.job))).toEqual(new Set(FORT_JOB_KEYS));
+    expect(population(w, FORT_JOB_KEYS)).toEqual(a);
+    expect(a.filter((s) => s.job === 'nwmp').length).toBeGreaterThanOrEqual(2);
+    expect(a.filter((s) => s.job === 'kids').every((s) => s.age === 'kid' && s.scale < 0.75)).toBe(true);
+  });
+  it('grows with the active residents (density follows activity), dormant houses do not count', () => {
+    expect(settlementExtra(0)).toBe(0);
+    expect(settlementExtra(3)).toBe(0);
+    expect(settlementExtra(4)).toBe(1);
+    expect(settlementExtra(1000)).toBe(12);
+    expect(villagePeople(0)).toBe(0);
+    expect(villagePeople(1)).toBe(1);
+    expect(villagePeople(100)).toBe(6);
+    const few = population(world(4), FORT_JOB_KEYS).length;
+    const many = population(world(40), FORT_JOB_KEYS).length;
+    expect(many).toBeGreaterThan(few);
+    const sleepy = buildNpcWorld(Array.from({ length: 40 }, (_, i) => house(i, 'XXX', true)), [], PLAZA);
+    expect(population(sleepy, FORT_JOB_KEYS).length).toBe(few - settlementExtra(4) + settlementExtra(0));
+  });
+  it('puts a village’s people around its hall, by its own active residents', () => {
+    const w = buildNpcWorld([...Array.from({ length: 6 }, (_, i) => house(i, 'MAH'))], [{ codes: ['MAH'], x: 238, z: 470 }], PLAZA);
+    const people = population(w, FORT_JOB_KEYS).filter((s) => s.community === 'MAH');
+    expect(people.length).toBe(villagePeople(6));
+    for (const p of people) expect(Math.hypot(p.home[0] - 238, p.home[1] - 470)).toBeLessThan(20);
+  });
+  it('gives people of every skin tone, and never picks skin by job', () => {
+    const a = population(world(40), FORT_JOB_KEYS);
+    expect(new Set(a.map((s) => s.skin)).size).toBeGreaterThanOrEqual(4);
+  });
+  it('keeps homes and work spots on dry land outside the fort', () => {
+    for (const s of population(world(), FORT_JOB_KEYS)) {
+      expect(walkable(...s.work), `${s.job} work`).toBe(true);
+      expect(walkable(...s.home), `${s.job} home`).toBe(true);
+    }
+  });
+});
+
+describe('the daily schedule and weather', () => {
+  const w = world();
+  const people = population(w, FORT_JOB_KEYS);
+  const cook = people.find((s) => s.job === 'cook')!;
+  const nwmp = people.find((s) => s.job === 'nwmp')!;
+  const kid = people.find((s) => s.job === 'kids')!;
+  it('works by day, goes home at sunset or strolls the plaza, sleeps at night', () => {
+    expect(goalFor(cook, day, w)).toEqual({ at: cook.work, mode: 'work' });
+    expect(goalFor(cook, { ...day, phase: 'night' }, w)).toEqual({ at: cook.home, mode: 'indoors' });
+    const sunset = people.map((s) => goalFor(s, { ...day, phase: 'sunset' }, w));
+    expect(sunset.some((g) => g.mode === 'idle')).toBe(true);
+  });
+  it('keeps a few lantern carriers out at night', () => {
+    const out = people.filter((s) => goalFor(s, { ...day, phase: 'night' }, w).mode !== 'indoors');
+    expect(out.length).toBeGreaterThanOrEqual(2);
+    expect(out.every((s) => s.lantern)).toBe(true);
+    expect(goalFor(nwmp, { ...day, phase: 'night' }, w).mode).toBe('idle');
+  });
+  it('sends everyone indoors in a storm, children out to play in the snow, hurries people in the rain', () => {
+    expect(people.every((s) => goalFor(s, { ...day, weather: 'storm' }, w).mode === 'indoors')).toBe(true);
+    expect(goalFor(kid, { ...day, phase: 'sunset', weather: 'snow' }, w).mode).toBe('play');
+    expect(walkFactor('rain')).toBeGreaterThan(1);
+    expect(walkFactor('clear')).toBe(1);
+  });
+  it('dresses for winter (coats and toques) and takes coats off in a chinook', () => {
+    expect(dressFor(cook, 'winter', 'snow')).toEqual({ top: cook.winterTop, hat: 'toque' });
+    expect(dressFor(cook, 'winter', 'chinook').top).toBe(cook.top);
+    expect(dressFor(nwmp, 'winter', 'snow').hat).toBe('campaign');
+    expect(dressFor(cook, 'summer', 'clear')).toEqual({ top: cook.top, hat: cook.hat });
+  });
+  it('gathers carollers at the plaza on festival evenings', () => {
+    const carollers = people.filter((s) => {
+      const g = goalFor(s, { ...day, phase: 'sunset', festival: true }, w);
+      return Math.hypot(g.at[0] - PLAZA[0], g.at[1] - PLAZA[1]) < 4;
+    });
+    expect(carollers.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('the NPC state machine', () => {
+  const w = world();
+  const people = population(w, FORT_JOB_KEYS);
+  const blacksmith = people.find((s) => s.job === 'blacksmith')!;
+  it('walks home to work and then works', () => {
+    const s = initialState(blacksmith);
+    for (let i = 0; i < 2000 && s.mode !== 'work'; i++) stepNpc(blacksmith, s, day, w, 0.1);
+    expect(s.mode).toBe('work');
+    expect(Math.hypot(s.x - blacksmith.work[0], s.z - blacksmith.work[1])).toBeLessThan(0.1);
+  });
+  it('settles straight at its goal when the map opens', () => {
+    const s = initialState(blacksmith);
+    settle(blacksmith, s, day, w);
+    expect([s.x, s.z]).toEqual(blacksmith.work);
+    expect(s.mode).toBe('work');
+  });
+  it('stops for a tap reaction, faces the camera, then carries on', () => {
+    const s = initialState(blacksmith);
+    settle(blacksmith, s, day, w);
+    react(s, 'wave', 1.2);
+    expect(s.mode).toBe('react');
+    expect(s.heading).toBe(1.2);
+    for (let t = 0; t < REACT_SECONDS - 0.2; t += 0.1) stepNpc(blacksmith, s, day, w, 0.1);
+    expect(s.mode).toBe('react');
+    stepNpc(blacksmith, s, day, w, 0.5);
+    expect(s.reaction).toBeNull();
+  });
+  it('routes around water by way of the plaza', () => {
+    let wet: [number, number] | null = null;
+    for (let z = 0; z > -80 && !wet; z -= 1) if (bankDistance(0, z) < -1) wet = [0, z - 40];
+    expect(wet).not.toBeNull();
+    expect(crossesWater(PLAZA, wet!)).toBe(true);
+    expect(route(w, PLAZA, wet!)).toEqual([PLAZA, wet]);
+    const a: [number, number] = [PLAZA[0] + 1, PLAZA[1]];
+    const b: [number, number] = [PLAZA[0] - 2, PLAZA[1] + 2];
+    expect(route(w, a, b)).toEqual([b]);
+  });
+});
+
+describe('NPC lines (reviewed list)', () => {
+  it('rotates own lines, trivia, a weather line and a gentle Talk hint', () => {
+    const ctx = { season: 'winter' as const, weather: 'chinook' as const };
+    const lines = Array.from({ length: 12 }, (_, n) => npcLine('blacksmith', n, ctx));
+    expect(new Set(lines).size).toBeGreaterThanOrEqual(6);
+    expect(lines.filter((l) => TALK_HINTS.includes(l)).length).toBe(3);
+    expect(lines).toContain(seasonLine('winter', 'chinook'));
+    expect(seasonLine('summer', 'clear')).toMatch(/prairie/);
+  });
+});
+
+describe('animals, travellers and boats', () => {
+  const aw = buildAnimalWorld(PLAZA);
+  it('has horses, chickens, dogs, deer, bison and birds, all on land (birds aside)', () => {
+    const herd = animals(aw, [0, 1]);
+    const kinds = new Set(herd.map((a) => a.kind));
+    for (const k of ['horse', 'chicken', 'dog', 'deer', 'bison', 'bird']) expect(kinds.has(k as never), k).toBe(true);
+    const rnd = seeded(1);
+    for (let i = 0; i < 400; i++) for (const a of herd) stepAnimal(a, 0.1, aw, rnd, null);
+    for (const a of herd.filter((x) => x.kind !== 'bird')) expect(walkable(a.target[0], a.target[1]) || (a.target[0] === a.home[0] && a.target[1] === a.home[1])).toBe(true);
+  });
+  it('lets a dog follow its owner', () => {
+    const dog = animals(aw, [3]).find((a) => a.kind === 'dog' && a.owner === 3)!;
+    for (let i = 0; i < 200; i++) stepAnimal(dog, 0.1, aw, seeded(2), () => [PLAZA[0] + 5, PLAZA[1] + 5]);
+    expect(Math.hypot(dog.x - (PLAZA[0] + 4.3), dog.z - (PLAZA[1] + 4.5))).toBeLessThan(0.5);
+  });
+  it('moves riders and carts along a trail and back', () => {
+    const list = travellers([
+      [
+        [0, 0],
+        [10, 0],
+      ],
+    ]);
+    expect(list.map((t) => t.kind)).toEqual(['rider', 'rider', 'cart', 'cart']);
+    expect(list.filter((t) => t.job).map((t) => t.job)).toEqual(['mail_rider', 'nwmp']);
+    const r = list[0];
+    for (let i = 0; i < 200; i++) stepTraveller(r, 0.1);
+    const p = travellerAt(r);
+    expect(p.x).toBeGreaterThanOrEqual(0);
+    expect(p.x).toBeLessThanOrEqual(10);
+    expect(p.z).toBe(0);
+  });
+  it('drifts boats downstream on the water and starts them over when they leave', () => {
+    const b = boats([[-80, -62]])[0];
+    const start: [number, number] = [b.x, b.z];
+    const flow = (): [number, number, number] => [1, 0, 1];
+    const bank = (x: number) => (x < 200 ? -3 : 1);
+    for (let i = 0; i < 10; i++) stepBoat(b, 0.5, { flow, bank }, 150);
+    expect(b.x).toBeGreaterThan(start[0]);
+    for (let i = 0; i < 2000; i++) stepBoat(b, 0.5, { flow, bank }, 150);
+    expect(Math.max(Math.abs(b.x), Math.abs(b.z))).toBeLessThanOrEqual(151);
+  });
+  it('caps animated things: about 30 on a phone, 60 on a desktop, nearest first', () => {
+    expect(animatedCap(true)).toBe(30);
+    expect(animatedCap(false)).toBe(60);
+    expect(
+      nearest(
+        [
+          [10, 0],
+          [1, 0],
+          [5, 0],
+        ],
+        0,
+        0,
+        2,
+      ),
+    ).toEqual([1, 2]);
+  });
+});
+
+describe('the cat, trails and the festival', () => {
+  const houses = Array.from({ length: 10 }, (_, i) => house(i));
+  it('hides the cat behind a different house on different days, the same all day', () => {
+    const a = catSpot('2026-12-12', houses);
+    expect(catSpot('2026-12-12', houses)).toEqual(a);
+    const days = ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16'].map((d) => JSON.stringify(catSpot(d, houses)));
+    expect(new Set(days).size).toBeGreaterThan(1);
+    expect(catSpot('2026-12-12', [])).toBeNull();
+    expect(walkable(...a!)).toBe(true);
+  });
+  it('keeps only trail pieces near the fort', () => {
+    const pieces = nearbyTrails([
+      { key: 'road.fort.trail', points: [[0, 0], [50, 0], [200, 0], [210, 0]] },
+      { key: 'road.fort.lane', points: [[0, 0], [5, 0]] },
+    ]);
+    expect(pieces).toEqual([
+      [
+        [0, 0],
+        [50, 0],
+      ],
+    ]);
+  });
+  it('is festival time in December (server date)', () => {
+    expect(isFestival('2026-12-01')).toBe(true);
+    expect(isFestival('2026-11-30')).toBe(false);
+    expect(isFestival(null)).toBe(false);
+  });
+});
+

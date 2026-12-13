@@ -1,5 +1,5 @@
 {
-  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units. rotate = degrees about the vertical axis so the model's front faces +z (the fort or village square).",
+  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units (longest side). rotate = degrees about the vertical axis so the model's front faces +z (houses: the fort or village square; animals, carts and boats: the way they walk or float). Animals are a little larger than true scale so they read at the map's zoom (like the NPCs).",
   "models": {
     "house.fort.lv1": {
       "polyfork": "canvas-wall-tent-de8a04",
@@ -32,6 +32,51 @@
     "house.fort.lv8": {
       "polyfork": "hotel-b43f66",
       "width": 3.8
+    },
+    "animal.horse": {
+      "polyfork": "horse-base",
+      "width": 1.35
+    },
+    "animal.dog": {
+      "polyfork": "farm-dog-723730",
+      "width": 0.6
+    },
+    "animal.deer": {
+      "polyfork": "deer-base",
+      "width": 1.0
+    },
+    "animal.bison": {
+      "polyfork": "water-buffalo-base",
+      "width": 1.6,
+      "tint": "#4a3626"
+    },
+    "animal.chicken": {
+      "polyfork": "village-chicken-9ba715",
+      "width": 0.28
+    },
+    "animal.bird": {
+      "polyfork": "crow-base",
+      "width": 0.3
+    },
+    "animal.cat": {
+      "polyfork": "cat-option-b-base",
+      "width": 0.32
+    },
+    "animal.ridinghorse": {
+      "polyfork": "saddled-horse-da86d3",
+      "width": 1.45
+    },
+    "animal.drafthorse": {
+      "polyfork": "draft-horse-519160",
+      "width": 1.45
+    },
+    "cart.fort": {
+      "polyfork": "four-wheel-wagon-adb946",
+      "width": 2.2
+    },
+    "boat.canoe": {
+      "polyfork": "wooden-canoe-1d00c5",
+      "width": 1.5
     }
   }
 }

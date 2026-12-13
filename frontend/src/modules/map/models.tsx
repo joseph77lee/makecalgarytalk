@@ -3,9 +3,11 @@
  * docs/references/fort-era.html. Polyfork models can replace any key later without touching
  * game logic.
  */
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HOUSE_COLOURS, houseSize, PALETTE, prismGeometry } from './modelKit';
+import { COMMUNITY_DISTANCE } from './zoom';
 
 function Mat({ color, emissive, intensity = 0 }: { color: string; emissive?: string; intensity?: number }) {
   return <meshStandardMaterial color={color} flatShading roughness={0.9} emissive={emissive ?? '#000000'} emissiveIntensity={intensity} />;
@@ -200,10 +202,9 @@ export function FortModel({ snow, glow }: { snow: number; glow: number }) {
         <cylinderGeometry args={[0.06, 0.08, 5.2, 5]} />
         <Mat color={PALETTE.dark} />
       </mesh>
-      <mesh position={[1.15, 5.9, 1.4]} castShadow>
-        <boxGeometry args={[1.5, 0.85, 0.04]} />
-        <Mat color={PALETTE.flag} />
-      </mesh>
+      <group position={[0.45, 5.9, 1.4]}>
+        <WavingFlag w={1.5} h={0.85} colour={PALETTE.flag} castShadow />
+      </group>
     </group>
   );
 }
@@ -341,6 +342,52 @@ export function YardItemModel({ item, glow }: { item: string; glow: number }) {
           </mesh>
         </group>
       );
+    case 'wall_shield':
+      // Hold the Wall: a round shield on a short post.
+      return (
+        <group>
+          <mesh position={[0, 0.4, 0]}>
+            <boxGeometry args={[0.07, 0.8, 0.07]} />
+            <Mat color={PALETTE.dark} />
+          </mesh>
+          <mesh position={[0, 0.75, 0.05]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.3, 0.3, 0.05, 10]} />
+            <Mat color={PALETTE.flag} />
+          </mesh>
+          <mesh position={[0, 0.75, 0.085]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.1, 0.1, 0.03, 8]} />
+            <Mat color="#d9b45a" />
+          </mesh>
+        </group>
+      );
+    case 'hitching_post':
+      // Met everyone in the fort: a hitching rail with a ring.
+      return (
+        <group>
+          {[-0.45, 0.45].map((x) => (
+            <mesh key={x} position={[x, 0.35, 0]} castShadow>
+              <boxGeometry args={[0.09, 0.7, 0.09]} />
+              <Mat color={PALETTE.log} />
+            </mesh>
+          ))}
+          <mesh position={[0, 0.62, 0]} castShadow>
+            <boxGeometry args={[1.05, 0.08, 0.08]} />
+            <Mat color={PALETTE.log} />
+          </mesh>
+          <mesh position={[0, 0.5, 0.05]}>
+            <torusGeometry args={[0.07, 0.015, 4, 10]} />
+            <Mat color={PALETTE.stone} />
+          </mesh>
+        </group>
+      );
+    case 'cat_bowl':
+      // Found the fort cat: a bowl by the door.
+      return (
+        <mesh position={[0, 0.05, 0]} castShadow>
+          <cylinderGeometry args={[0.16, 0.12, 0.1, 10]} />
+          <Mat color="#c86a3a" />
+        </mesh>
+      );
     default:
       return (
         <mesh position={[0, 0.2, 0]}>
@@ -371,6 +418,45 @@ export function FavouriteStar() {
   );
 }
 
+/**
+ * A flag cloth that waves in the wind at community and alley zoom (§4.2) and waves harder for a
+ * moment when tapped (§4a). Its geometry hangs from the pole (left edge at x = 0).
+ */
+export function WavingFlag({ w, h, colour, castShadow = false }: { w: number; h: number; colour: string; castShadow?: boolean }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const strong = useRef(0);
+  const geometry = useMemo(() => new THREE.BoxGeometry(w, h, 0.03).translate(w / 2, 0, 0), [w, h]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  // A different phase per flag, from its id (stable and pure).
+  const id = useId();
+  const phase = useMemo(() => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 997, 7) / 997 * 6.28, [id]);
+  useFrame((state, dt) => {
+    const m = ref.current;
+    if (!m) return;
+    const t = (state.controls as unknown as { target: THREE.Vector3 } | null)?.target;
+    if (t && state.camera.position.distanceTo(t) > COMMUNITY_DISTANCE) return;
+    strong.current = Math.max(0, strong.current - dt);
+    const amp = 0.18 + (strong.current > 0 ? 0.55 * (strong.current / 2) : 0);
+    const time = state.clock.elapsedTime * (strong.current > 0 ? 7 : 2.4) + phase;
+    m.rotation.y = Math.sin(time) * amp;
+    m.rotation.x = Math.sin(time * 1.7) * amp * 0.25;
+  });
+  return (
+    <mesh
+      ref={ref}
+      geometry={geometry}
+      castShadow={castShadow}
+      onClick={(e) => {
+        if (e.delta > 6) return;
+        e.stopPropagation();
+        strong.current = 2;
+      }}
+    >
+      <Mat color={colour} />
+    </mesh>
+  );
+}
+
 /** A community flag on a pole (asset key `flag.community`), coloured per community. */
 export function CommunityFlag({ colour }: { colour: string }) {
   return (
@@ -379,10 +465,9 @@ export function CommunityFlag({ colour }: { colour: string }) {
         <cylinderGeometry args={[0.035, 0.035, 1.8, 5]} />
         <Mat color={PALETTE.dark} />
       </mesh>
-      <mesh position={[0.28, 1.55, 0]}>
-        <boxGeometry args={[0.55, 0.34, 0.03]} />
-        <Mat color={colour} />
-      </mesh>
+      <group position={[0.03, 1.55, 0]}>
+        <WavingFlag w={0.55} h={0.34} colour={colour} />
+      </group>
     </group>
   );
 }

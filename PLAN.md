@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-10 |
 | Based on | `requirement.md` v2.5 |
-| Current module | M9 NPCs & Discovery (next; M2–M8 🟨 waiting for the operator's check) |
+| Current module | M10 Railway Era (next; M2–M9 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -61,7 +61,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 2 | M7C | Terrain & Rivers | data + FE (R3F) | M7B | 🟨 |
 | — | | **Stage 2 playtest** | | M5–M7C | |
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | 🟨 |
-| 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
+| 3 | M9 | NPCs & Discovery | BE + FE (R3F) | M8 | 🟨 |
 | — | | **Stage 3 playtest** | | M8–M9 | |
 | 4 | M10 | Railway Era | BE + FE (R3F) | M9 | ⬜ |
 | 4 | M11 | Verification & Marketplace | BE + FE | M10 | ⬜ |
@@ -415,28 +415,34 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked:** every state on desktop, storm and Hold the Wall at phone size, fps at phone size on a laptop GPU (clear/storm/snow all 75 fps, no drop), unit 277, pgTAP 466, e2e 2.
 - **Not tested / gaps:** real phone fps; the chinook arch only shows looking west; cloud shadows are angular low-poly patches (very visible on snow); the chinook rule is a draft to tune with real data; the scheduler itself (pg_cron) runs only after the operator sets it up.
 
-### M9 — NPCs & Discovery ⬜
+### M9 — NPCs & Discovery 🟨
 **Goal:** a lively fort with people to watch and tap.
 
 **Scope**
-- [ ] Three zoom levels (city / community / alley) with LOD; NPCs and smoke animate only at alley zoom; caps (about 30 phone, 60 desktop)
-- [ ] Procedural walk cycle (legs, arms, head bob), kids run, elders slow, dogs follow
-- [ ] All Fort Era jobs with work spots and animations; era/season clothing
-- [ ] Daily schedule by Calgary time of day (server instants); social idles
-- [ ] Weather reactions (rain, snow, chinook, storm)
-- [ ] Animals wander and run across the land around the fort and villages (deer, horses, bison at the edges, dogs, birds), within the animated caps
-- [ ] River traffic by era: ferry, canoes and rafts on the Bow and Elbow in the Fort Era (log drives arrive with the Railway Era in M10)
-- [ ] Travellers on the trails (M7B roads): riders on horseback (NWMP officers, the mail rider) and carts (Red River carts, freight wagons), within the animated caps
-- [ ] Tap reactions with emote bubbles and rotating reviewed lines; tap reactions for houses, trees, horses, dogs, flags, water
-- [ ] NPC journal and "Met everyone in the fort" badge
-- [ ] Density follows each community's active residents
-- [ ] December festival mode; hidden cat badge
-- [ ] Respectful depiction review (§4a)
+- [x] Three zoom levels (city / community / alley) with LOD; NPCs and smoke animate only at alley zoom; caps (about 30 phone, 60 desktop)
+- [x] Procedural walk cycle (legs, arms, head bob), kids run, elders slow, dogs follow
+- [x] All Fort Era jobs with work spots and animations; era/season clothing
+- [x] Daily schedule by Calgary time of day (server instants); social idles
+- [x] Weather reactions (rain, snow, chinook, storm)
+- [x] Animals wander and run across the land around the fort and villages (deer, horses, bison at the edges, dogs, birds), within the animated caps
+- [x] River traffic by era: ferry, canoes and rafts on the Bow and Elbow in the Fort Era (log drives arrive with the Railway Era in M10)
+- [x] Travellers on the trails (M7B roads): riders on horseback (NWMP officers, the mail rider) and carts (Red River carts, freight wagons), within the animated caps
+- [x] Tap reactions with emote bubbles and rotating reviewed lines; tap reactions for houses, trees, horses, dogs, flags, water
+- [x] NPC journal and "Met everyone in the fort" badge
+- [x] Density follows each community's active residents
+- [x] December festival mode; hidden cat badge
+- [x] Respectful depiction review (§4a)
 
 **Out of scope:** Railway Era jobs (M10).
 **Done when:** on a phone, NPCs can be tapped at alley zoom, follow schedules and weather, the journal fills, and fps stays within budget.
 
-**Stage 3 playtest:** a day/night cycle and several weather states on the phone; meet every Fort Era job; find the cat.
+**Handoff**
+- **Server (`discovery` module):** `discovery.met` (one row per resident and Fort Era job) and `discovery.found` ('cat'); `public.discovery_journal()` (anon: job list, nothing met), `discovery_meet(job)` and `discovery_find_cat()` (signed in, idempotent, unknown jobs refused). Badges via social: `met_fort` → hitching post, `found_cat` → cat's bowl (both redefine `social.badge_catalog` / `social.award` with every earlier badge). Never Materials. pgTAP `discovery.test.sql` (24). The 13 job keys are shared with the client (`FORT_JOBS`, tested against the migration).
+- **Client, pure:** `npcSim.ts` (population: every job at least once, + `settlementExtra(active)` and `villagePeople(active)` by active residents; work spots; `goalFor` schedule by day/sunset/night + storm/snow/festival; `dressFor` winter coats and toques, chinook coats off; state machine with walking, errands, reactions, chinook hat gusts; `settle` puts everyone at their goal when the map opens or the people change), `lifeSim.ts` (animals, travellers on trail polylines, boats drifting with the water flow, the cap and `nearest`), `lifeWorld.ts` (walkable land, routes around water, bank/woods/prairie spots, boat starts, trails near the fort, where the cat hides by Calgary day), `npcLines.ts` (reviewed lines; sources and the respectful-depiction review in docs/npc-lines.md), `festival.ts` (December from the server date; no imports so the shell can use it).
+- **Client, drawing:** `lifeView.tsx` — people as one instanced mesh per body part (legs, arms, torso, head, hair, hats, umbrella, cane, tool, lantern, invisible hit box), posed per frame (walk cycle, work animations, reactions, chatting pairs, kids playing tag), drawn 1.45× true scale so they read and can be tapped; smoke from the nearest chimneys; tap effects (house puff, water ripple, snow off trees); job props (anvil, chopping block, laundry line, cookfire, bench, easel, furrows); festival lights, snowmen and carollers; snow-day snowman and snowballs. `lifeActors.tsx` + `lifeModels.ts` — **animals, riders' horses, the wagon and its horse, canoes and the cat are Polyfork free models** (polyforkModels.json `animal.*`, `cart.fort`, `boat.canoe`; rigged with Walk/Idle/Run, birds Fly), each a SkeletonUtils clone with an AnimationMixer, only the nearest within the cap shown and updated; code-built stand-ins stay for any model that is missing. Bison use the water buffalo tinted dark brown (Polyfork has no bison; a `report_need` could be filed). Flags wave at community zoom and harder when tapped (`WavingFlag`). Bubbles and the carols use the map's label layer (never drei `Html`).
+- **Wiring:** `MapView` builds the life world from the layout; props `calgaryDay`, `festival`, `onMeetNpc`, `onFindCat`. `App` records meetings and the cat through `useDiscovery` (signed-in residents; toasts for each new job and the badges) and shows the Fort journal card on Home. Dev: `?festival=1|0`; `window.__lifePeople()` (development only) lists shown people with screen positions for screen checks.
+- **Checked:** desktop and phone, day/sunset/night, rain/snow/chinook/storm, festival; tap → bubble line + "Met the mail rider (1/13)" toast + server row; laptop GPU fps at phone size 75 (clear/rain/snow, festival on) with the 30 cap; unit 302, pgTAP pass, e2e 2.
+- **Not tested / gaps:** real phone fps (animal models are skinned: ~30 mixers at most); the chinook hat gust and tapping a tree/flag/water only briefly on screen; the "Met everyone" badge end to end in the browser (tested in pgTAP); Polyfork people are not used (the catalogue's characters are other eras), so NPCs stay code-built; some job props sit a little off their NPC; the Red River cart is a four-wheel freight wagon model.
 
 ### M10 — Railway Era ⬜
 **Goal:** the first era transition as a city-wide event.

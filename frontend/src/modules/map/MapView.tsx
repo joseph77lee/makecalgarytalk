@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
 import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -35,6 +35,13 @@ import type { WetTest } from './roadMesh';
 import { buildTerrainGeometry, buildWaterGeometry } from './terrainMesh';
 import waterMaskUrl from './terrain/water.png';
 import { WaterClock, WeatherEffects } from './weatherFx';
+import { lifeLink } from './lifeLink';
+import { Life, type LifeBubble } from './lifeView';
+import { ALLEY_DISTANCE } from './zoom';
+import { boatStarts, buildAnimalWorld, buildNpcWorld, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
+import { bankDistance } from './scene';
+import { FORT_JOB_KEYS, type FortJob } from '../discovery';
+import { PLAZA } from './cityData';
 import { addWaterWaves, ICE, OVERCAST, riverFrozen, WATER_UNIFORMS, WEATHER_LOOK, type MapWeather } from './weatherLook';
 import {
   bubbleLine,
@@ -67,6 +74,13 @@ export interface MapViewProps {
   onOpenHall: (codes: string[], name: string) => void;
   /** Real Calgary weather and snow cover (server, requirement.md v2.3 §15.2). */
   weather: MapWeather;
+  /** The server's Calgary date (the cat hides somewhere new each day). */
+  calgaryDay: string | null;
+  /** The December festival (lights, snowmen, carollers). */
+  festival: boolean;
+  /** A resident tapped an NPC of this job (the journal records it). */
+  onMeetNpc: (job: FortJob) => void;
+  onFindCat: () => void;
   /** A sheet or dialog covers the map: stop drawing frames (saves the phone's battery) until it closes. */
   paused?: boolean;
 }
@@ -159,7 +173,13 @@ function Water({ season, wet, frozen }: { season: MapSeason; wet: WetTest | null
     },
     [material, geometry],
   );
-  return <mesh geometry={geometry} material={material} receiveShadow />;
+  // Tapping the water sends out a ripple (§4a) — only where the drawn water really is.
+  const onTap = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 6 || !wet || !wet(e.point.x, e.point.z)) return;
+    e.stopPropagation();
+    lifeLink.waterTapped(e.point.x, e.point.y, e.point.z);
+  };
+  return <mesh geometry={geometry} material={material} receiveShadow onClick={onTap} />;
 }
 
 function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots: TreeSpot[] }) {
@@ -211,6 +231,41 @@ function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots
     for (const r of [crowns, cones]) if (r.current?.instanceColor) r.current.instanceColor.needsUpdate = true;
   }, [broad, conifers, season, snow]);
 
+  // A tapped tree shakes (§4a); in winter snow falls off it (life layer).
+  const shake = useRef<{ conifer: boolean; i: number; t: number } | null>(null);
+  useFrame((_, dt) => {
+    const s = shake.current;
+    if (!s) return;
+    s.t += Math.min(dt, 0.1);
+    const t = s.conifer ? conifers[s.i] : broad[s.i];
+    if (!t) return;
+    const done = s.t > 0.9;
+    const wobble = done ? 0 : Math.sin(s.t * 28) * 0.12 * (1 - s.t / 0.9);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(wobble, t.shade * 6, wobble * 0.7));
+    const y = terrainHeight(t.x, t.z);
+    if (s.conifer) {
+      m.compose(new THREE.Vector3(t.x, y + 1.7 * t.scale, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(wobble, 0, wobble * 0.7)), new THREE.Vector3(1.1 * t.scale, 2 * t.scale, 1.1 * t.scale));
+      cones.current?.setMatrixAt(s.i, m);
+      if (cones.current) cones.current.instanceMatrix.needsUpdate = true;
+    } else {
+      m.compose(new THREE.Vector3(t.x, y + 2.4 * t.scale, t.z), q, new THREE.Vector3(1.05 * t.scale, 1.35 * t.scale, 1.05 * t.scale));
+      crowns.current?.setMatrixAt(s.i, m);
+      m.compose(new THREE.Vector3(t.x, y + 1.4 * t.scale, t.z), q, new THREE.Vector3(t.scale, t.scale, t.scale));
+      branches.current?.setMatrixAt(s.i, m);
+      for (const r of [crowns, branches]) if (r.current) r.current.instanceMatrix.needsUpdate = true;
+    }
+    if (done) shake.current = null;
+  });
+  const tapTree = (conifer: boolean) => (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 6 || e.instanceId === undefined) return;
+    e.stopPropagation();
+    const t = conifer ? conifers[e.instanceId] : broad[e.instanceId];
+    if (!t) return;
+    shake.current = { conifer, i: e.instanceId, t: 0 };
+    lifeLink.treeTapped(t.x, terrainHeight(t.x, t.z) + (conifer ? 2.6 : 2.4) * t.scale, t.z, snow > 0.3);
+  };
+
   return (
     <group>
       <instancedMesh ref={trunks} args={[undefined, undefined, broad.length]} castShadow>
@@ -218,7 +273,7 @@ function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots
         <meshStandardMaterial color="#6e5038" flatShading />
       </instancedMesh>
       {/* In winter broadleaf trees are bare: trunks only, no grey blobs (§19.7). */}
-      <instancedMesh ref={crowns} args={[undefined, undefined, broad.length]} castShadow visible={season !== 'winter'}>
+      <instancedMesh ref={crowns} args={[undefined, undefined, broad.length]} castShadow visible={season !== 'winter'} onClick={tapTree(false)}>
         <icosahedronGeometry args={[1, 0]} />
         <meshStandardMaterial flatShading roughness={0.9} />
       </instancedMesh>
@@ -226,7 +281,7 @@ function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots
       <instancedMesh ref={branches} args={[branchGeometry, undefined, broad.length]} castShadow visible={season === 'winter'}>
         <meshStandardMaterial color="#6e5038" flatShading />
       </instancedMesh>
-      <instancedMesh ref={cones} args={[undefined, undefined, conifers.length]} castShadow>
+      <instancedMesh ref={cones} args={[undefined, undefined, conifers.length]} castShadow onClick={tapTree(true)}>
         <coneGeometry args={[1, 1.7, 7]} />
         <meshStandardMaterial flatShading roughness={0.9} />
       </instancedMesh>
@@ -317,7 +372,10 @@ function Houses({
         // The wreath hangs above the door; the star floats over the roof ridge.
         const top = houseTop(h.level) + 0.5;
         return (
-          <group key={p.id} position={[p.x, terrainHeight(p.x, p.z) - 0.05, p.z]} rotation={[0, p.rotation, 0]} onClick={tapOnly(() => onOpen(h.id))}>
+          <group key={p.id} position={[p.x, terrainHeight(p.x, p.z) - 0.05, p.z]} rotation={[0, p.rotation, 0]} onClick={tapOnly(() => {
+            lifeLink.houseTapped(h.id);
+            onOpen(h.id);
+          })}>
             <HouseExtras level={h.level} dormant={h.dormant} lanterns={h.lanterns} glow={glow} />
             {yard?.items.map((y) => {
               const spot = YARD_SPOTS[y.slot];
@@ -561,7 +619,7 @@ function CameraRig({ pan }: { pan: number }) {
 }
 
 /** The Fort Era map (requirement.md v2.1 §4, §7.1): the first screen, under the panels. */
-export function MapView({ season, phase, weather, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false }: MapViewProps) {
+export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false }: MapViewProps) {
   const houses = useMapData((s) => s.houses);
   const stages = useMapData((s) => s.stages);
   const buildings = useMapData((s) => s.buildings);
@@ -607,6 +665,21 @@ export function MapView({ season, phase, weather, onOpenFort, onOpenNotices, onO
         !lots.some(([x, z]) => Math.abs(x - t.x) < LOT_HALF + 1 && Math.abs(z - t.z) < LOT_HALF + 1),
     );
   }, [placed, layout]);
+  // The life layer (§4a): people, animals, travellers, boats, smoke and the cat.
+  const lifeHouses = useMemo<LifeHouse[]>(() => {
+    const byId = new Map(houses.map((h) => [h.id, h]));
+    return placed.flatMap((p) => {
+      const h = byId.get(p.id);
+      return h ? [{ id: p.id, x: p.x, z: p.z, rotation: p.rotation, communityCode: h.communityCode, dormant: h.dormant, top: houseTop(h.level) + 0.15 }] : [];
+    });
+  }, [houses, placed]);
+  const npcWorld = useMemo(() => buildNpcWorld(lifeHouses, layout.villages, PLAZA), [lifeHouses, layout.villages]);
+  const animalWorld = useMemo(() => buildAnimalWorld(PLAZA), []);
+  const trails = useMemo(() => nearbyTrails(layout.roads), [layout.roads]);
+  const starts = useMemo(() => boatStarts(), []);
+  const chimneys = useMemo(() => lifeHouses.filter((h) => !h.dormant), [lifeHouses]);
+  const villageSet = useMemo(() => new Set(layout.villages.flatMap((v) => v.codes)), [layout.villages]);
+  const catAt = useMemo(() => (calgaryDay ? catSpotFor(calgaryDay, lifeHouses.filter((h) => !villageSet.has(h.communityCode))) : null), [calgaryDay, lifeHouses, villageSet]);
   const placedBuildings = useMemo(() => placeBuildings(buildings, layout.villages, onOpenFort, onOpenHall), [buildings, layout.villages, onOpenFort, onOpenHall]);
   const setSpots = useMapData((s) => s.setSpots);
   useEffect(() => {
@@ -619,6 +692,9 @@ export function MapView({ season, phase, weather, onOpenFort, onOpenNotices, onO
   }, [houses, placed, layout, setSpots]);
   const spots = useMemo(() => signpostSpots(signposts), [signposts]);
 
+  const [lifeBubble, setLifeBubble] = useState<LifeBubble | null>(null);
+  // A stable anchor the life layer moves every frame (the label layer reads it each frame too).
+  const bubbleAt = useMemo<{ current: [number, number, number] }>(() => ({ current: [0, 0, 0] }), []);
   const labels = useMemo<MapLabel[]>(() => {
     const out: MapLabel[] = [
       {
@@ -705,8 +781,31 @@ export function MapView({ season, phase, weather, onOpenFort, onOpenNotices, onO
         ),
       });
     }
+    // A tapped NPC's (or animal's) speech bubble; the life layer moves its anchor every frame.
+    if (lifeBubble) {
+      out.push({
+        id: `life-bubble-${lifeBubble.key}`,
+        at: bubbleAt.current,
+        content: (
+          <div className="mb-1 w-max max-w-[230px] rounded-2xl border border-line bg-panel px-2.5 py-1.5 text-[12.5px] leading-snug text-ink shadow-md">
+            <span className="mr-1 font-bold text-accent">{lifeBubble.emote}</span>
+            {lifeBubble.text}
+          </div>
+        ),
+        maxDistance: ALLEY_DISTANCE,
+      });
+    }
+    // Festival evenings: the carollers at the plaza.
+    if (festival && phase !== 'day') {
+      out.push({
+        id: 'carols',
+        at: [PLAZA[0], terrainHeight(PLAZA[0], PLAZA[1]) + 1.7, PLAZA[1]],
+        content: <span className="whitespace-nowrap text-[15px] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,.6)]">♪ ♫ ♪</span>,
+        maxDistance: ALLEY_DISTANCE,
+      });
+    }
     return out;
-  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings]);
+  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings, lifeBubble, festival, phase, bubbleAt]);
 
   useEffect(() => {
     document.body.style.background = `linear-gradient(${sky[0]}, ${sky[1]})`;
@@ -752,6 +851,24 @@ export function MapView({ season, phase, weather, onOpenFort, onOpenNotices, onO
         <Crossings roads={layout.roads} wet={waterMask ?? undefined} />
         <Plaza season={season} snow={snow} />
         <Trees season={season} snow={snow} spots={trees} />
+        <Life
+          npcWorld={npcWorld}
+          animalWorld={animalWorld}
+          trails={trails}
+          boatStarts={starts}
+          bank={bankDistance}
+          chimneys={chimneys}
+          catSpot={catAt}
+          phase={phase}
+          season={season}
+          weather={weather.state}
+          festival={festival}
+          jobs={FORT_JOB_KEYS}
+          onMeet={onMeetNpc}
+          onFindCat={onFindCat}
+          onBubble={setLifeBubble}
+          bubbleAtRef={bubbleAt}
+        />
         <group onClick={tapOnly(onOpenFort)}>
           <FortModel snow={snow} glow={l.glow} />
           <mesh position={[0, 2.5, 0]} visible={false}>

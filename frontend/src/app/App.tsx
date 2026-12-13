@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
-import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
+import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
-import { loadLookbook, loadMapView, useMapData, type MapWeather } from '../modules/map';
+import { isFestival, loadLookbook, loadMapView, useMapData, type MapWeather } from '../modules/map';
+import { JournalCard, jobTitle, useDiscovery, type FortJob } from '../modules/discovery';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard } from '../modules/questions';
@@ -86,6 +87,13 @@ function devMapOverride<P extends string, S extends string>(phase: P, season: S)
     phase: (p === 'day' || p === 'sunset' || p === 'night' ? p : phase) as P,
     season: (ss === 'spring' || ss === 'summer' || ss === 'autumn' || ss === 'winter' ? ss : season) as S,
   };
+}
+
+/** Development only: `?festival=1|0` forces the December festival on or off. */
+function devFestivalOverride(live: boolean): boolean {
+  if (!import.meta.env.DEV) return live;
+  const f = new URLSearchParams(window.location.search).get('festival');
+  return f === '1' ? true : f === '0' ? false : live;
 }
 
 /** The post id of a shared link (`?post=<uuid>`), if any. */
@@ -205,6 +213,7 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
           {/* Keyed by user: a different signed-in user always loads their own house. */}
           <MyHouseCard key={userId ?? 'none'} client={client} />
           <MySocialCard key={`social-${userId ?? 'none'}`} client={client} yardSlots={yardSlots} />
+          <JournalCard key={`journal-${userId ?? 'none'}`} client={client} />
           <Card title="Account">
             <AccountPanel client={client} />
           </Card>
@@ -395,6 +404,33 @@ function Shell({ client }: { client: SupabaseClient }) {
   useEffect(() => {
     if (linkedPost()) flyTo(0, 4);
   }, [flyTo]);
+  // NPC journal and the hidden cat (requirement.md v2.5 §4a, §16): the map reports taps; the
+  // discovery module records them (signed-in residents) and the badges they earn.
+  const calgaryDay = useServerTime((s) => s.value?.calgaryDay ?? null);
+  const festival = useMemo(() => devFestivalOverride(isFestival(calgaryDay)), [calgaryDay]);
+  const loadJournal = useDiscovery((s) => s.load);
+  useEffect(() => void loadJournal(client), [client, loadJournal, userId]);
+  const meet = useDiscovery((s) => s.meet);
+  const catFound = useDiscovery((s) => s.findCat);
+  const meetNpc = useCallback(
+    (job: FortJob) => {
+      if (!userId) return;
+      meet(client, job)
+        .then((j) => {
+          if (!j) return;
+          if (j.newBadge) showToast('You met everyone in the fort! A hitching post is on its way to your yard.');
+          else showToast(`Met the ${jobTitle(job).toLowerCase()} — added to your Fort journal (${j.met.length}/${j.jobs.length}).`);
+        })
+        .catch(() => {});
+    },
+    [client, meet, userId],
+  );
+  const findCat = useCallback(() => {
+    if (!userId) return;
+    catFound(client)
+      .then((j) => j?.newBadge && showToast('You found the fort cat! A cat’s bowl is on its way to your yard.'))
+      .catch(() => {});
+  }, [client, catFound, userId]);
 
   return (
     <div className="flex h-full flex-col">
@@ -407,6 +443,10 @@ function Shell({ client }: { client: SupabaseClient }) {
         onOpenNotices={() => openPlace({ place: 'notices' })}
         onOpenHouse={(houseId) => openPlace({ place: 'house', houseId })}
         onOpenHall={(codes, name) => openPlace({ place: 'hall', codes, name })}
+        calgaryDay={calgaryDay}
+        festival={festival}
+        onMeetNpc={meetNpc}
+        onFindCat={findCat}
         paused={open !== null || writing}
         />
       </Suspense>

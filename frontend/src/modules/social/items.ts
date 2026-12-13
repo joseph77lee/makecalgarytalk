@@ -6,5 +6,8 @@ export const ITEM_NAME: Record<string, string> = {
   bench: 'Bench',
   well: 'Well',
   mailbox: 'Painted mailbox',
+  wall_shield: 'Wall shield',
+  hitching_post: 'Hitching post',
+  cat_bowl: 'Cat’s bowl',
 };
 export const itemName = (key: string) => ITEM_NAME[key] ?? key.replace(/_/g, ' ');
