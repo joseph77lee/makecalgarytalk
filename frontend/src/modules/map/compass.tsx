@@ -57,7 +57,9 @@ export function Compass() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <div className="pointer-events-none fixed right-3 top-[max(196px,calc(env(safe-area-inset-top)+184px))] z-20 flex flex-col items-center gap-1.5">
+    // Top right beside the top card on wide screens; on phones the top card spans the width and
+    // grows (weather line, Hold the Wall), so the compass sits bottom right above the navigation.
+    <div className="pointer-events-none fixed right-3 bottom-[calc(max(10px,env(safe-area-inset-bottom))+128px)] z-20 flex flex-col items-center gap-1.5 min-[520px]:top-[max(196px,calc(env(safe-area-inset-top)+184px))] min-[520px]:bottom-auto">
       <button
         type="button"
         aria-label="Compass: face north"

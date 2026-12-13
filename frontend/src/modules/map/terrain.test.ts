@@ -168,3 +168,33 @@ describe('water mesh coverage', () => {
     expect(wet).toBeGreaterThan(500);
   });
 });
+
+describe('water flow (downstream distance, M8)', () => {
+  const wetBelow = (x: number, from: number, to: number) => {
+    for (let z = from; from < to ? z < to : z > to; z += from < to ? 0.5 : -0.5) if (bankDistance(x, z) < -1.5) return z;
+    return NaN;
+  };
+  it('runs the Bow east past the fort, downstream', async () => {
+    const { waterFlow } = await import('./terrainMesh');
+    for (const x of [-120, -40, 60]) {
+      const z = wetBelow(x, 0, -150);
+      expect(Number.isNaN(z), `${x}`).toBe(false);
+      const [dx, , s] = waterFlow(x, z);
+      expect(dx, `${x},${z}`).toBeGreaterThan(0.3);
+      expect(s).toBeGreaterThan(0.5);
+    }
+  });
+  it('runs the Elbow north into the Bow by the fort', async () => {
+    const { waterFlow } = await import('./terrainMesh');
+    for (const z of [30, 60]) {
+      let x = -150;
+      while (bankDistance(x, z) >= -1 && x < 60) x += 0.5;
+      const [, dz] = waterFlow(x, z);
+      expect(dz, `${x},${z}`).toBeLessThan(-0.3);
+    }
+  });
+  it('keeps land and ponds that do not reach the river still', async () => {
+    const { waterFlow } = await import('./terrainMesh');
+    expect(waterFlow(0, 0)).toEqual([0, 0, 0]);
+  });
+});

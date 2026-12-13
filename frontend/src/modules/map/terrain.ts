@@ -1,8 +1,9 @@
 /**
  * Calgary's terrain and water heights (requirement.md v2.5 §4.1; PLAN M7C), from terrain.bin built
  * by data/calgary/map/build_terrain.py: a fine grid over the fort square and a coarse grid over
- * the whole city view, each with ground heights, water-surface heights and the signed distance to
- * the drawn water's edge (scene units, same compression as the rivers). Pure: the app loads the bytes before the map draws (`loadTerrain`),
+ * the whole city view, each with ground heights, water-surface heights, the signed distance to
+ * the drawn water's edge and the distance downstream along the water (scene units, same
+ * compression as the rivers). Pure: the app loads the bytes before the map draws (`loadTerrain`),
  * tests load them from disk (testSetup.ts).
  */
 import meta from './terrain/terrain.json';
@@ -14,6 +15,8 @@ interface Grid {
   ground: Int16Array;
   water: Int16Array;
   bank: Int16Array;
+  /** Downstream distance in tenths of a unit; -1 where the water does not reach the outlet. */
+  down: Int16Array;
 }
 
 let grids: { fort: Grid; city: Grid } | null = null;
@@ -30,7 +33,9 @@ export function setTerrain(buffer: ArrayBuffer): void {
     offset += n * 2;
     const bank = new Int16Array(buffer.slice(offset, offset + n * 2));
     offset += n * 2;
-    out.push({ half: g.half, size: g.size, step: (g.half * 2) / (g.size - 1), ground, water, bank });
+    const down = new Int16Array(buffer.slice(offset, offset + n * 2));
+    offset += n * 2;
+    out.push({ half: g.half, size: g.size, step: (g.half * 2) / (g.size - 1), ground, water, bank, down });
   }
   if (offset !== buffer.byteLength) throw new Error(`terrain: expected ${offset} bytes, got ${buffer.byteLength}`);
   grids = { fort: out[0], city: out[1] };
@@ -96,4 +101,15 @@ export function waterSurface(x: number, z: number): number {
 /** Signed distance to the edge of the drawn water (water.png): negative in the water. */
 export function waterEdgeDistance(x: number, z: number): number {
   return read('bank', x, z);
+}
+
+/** Nearest grid value of the downstream distance (fine grid inside the fort square); null where none. */
+export function waterDownstream(x: number, z: number): number | null {
+  if (!grids) throw new Error('terrain: not loaded');
+  const g = Math.max(Math.abs(x), Math.abs(z)) < FINE_FROM ? grids.fort : grids.city;
+  const c = Math.round((x + g.half) / g.step);
+  const r = Math.round((z + g.half) / g.step);
+  if (c < 0 || r < 0 || c >= g.size || r >= g.size) return null;
+  const v = g.down[r * g.size + c];
+  return v < 0 ? null : v / 10;
 }

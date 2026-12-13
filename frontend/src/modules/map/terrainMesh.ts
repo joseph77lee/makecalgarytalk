@@ -5,6 +5,43 @@
  */
 import * as THREE from 'three';
 import { bankDistance, CITY_HALF, MESH_LINES, meshVertexHeight, TERRAIN_SIZE, waterLevel } from './scene';
+import { waterDownstream } from './terrain';
+
+/** Lakes: water deeper than this many units from the bank is still (no flow). */
+const STILL_FROM = 3;
+const STILL_FULL = 8;
+
+/**
+ * The water's flow at a point: the way the distance downstream (along the water to where the Bow
+ * leaves the city, terrain data) falls, so tributaries flow into the Bow and the Bow flows on;
+ * strength 1 in rivers and creeks, fading to 0 in the middle of lakes. Returns [dx, dz, strength].
+ */
+export function waterFlow(x: number, z: number): [number, number, number] {
+  const here = waterDownstream(x, z);
+  if (here === null) return [0, 0, 0];
+  const step = Math.max(Math.abs(x), Math.abs(z)) < TERRAIN_SIZE / 2 ? 1.6 : 6;
+  let gx = 0;
+  let gz = 0;
+  for (const [dx, dz] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const) {
+    const d = waterDownstream(x + dx * step, z + dz * step);
+    if (d === null) continue;
+    gx += dx * (d - here);
+    gz += dz * (d - here);
+  }
+  const len = Math.hypot(gx, gz);
+  if (len < 1e-6) return [0, 0, 0];
+  const depth = -bankDistance(x, z);
+  const strength = 1 - Math.min(1, Math.max(0, (depth - STILL_FROM) / (STILL_FULL - STILL_FROM)));
+  return [-gx / len, -gz / len, strength];
+}
+
+/** Within this many units of the bank the water shows a light shore band. */
+const SHORE_BAND = 1.4;
 
 /** Face kinds, matching the colour order of GROUND in scene.ts. */
 export const KIND = { grass: 0, slope: 1, bank: 2, bed: 4 } as const;
@@ -136,9 +173,27 @@ export function buildWaterGeometry(wet?: (x: number, z: number) => boolean): THR
   forEachTriangle((corners, cell) => {
     if (keep[cell]) for (const [i, j] of corners) index.push(j * n + i);
   });
+  // Per-vertex flow (aFlow: direction xz and strength) and shore closeness (aShore) for the water
+  // shader, only where water is drawn.
+  const flow = new Float32Array(n * n * 3);
+  const shore = new Float32Array(n * n);
+  const used = new Uint8Array(n * n);
+  for (const k of index) used[k] = 1;
+  for (let k = 0; k < n * n; k++) {
+    if (!used[k]) continue;
+    const x = pos[k * 3];
+    const z = pos[k * 3 + 2];
+    const [fx, fz, fs] = waterFlow(x, z);
+    flow[k * 3] = fx;
+    flow[k * 3 + 1] = fz;
+    flow[k * 3 + 2] = fs;
+    shore[k] = Math.max(0, 1 - Math.abs(bankDistance(x, z)) / SHORE_BAND);
+  }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setAttribute('aFlow', new THREE.BufferAttribute(flow, 3));
+  geometry.setAttribute('aShore', new THREE.BufferAttribute(shore, 1));
   geometry.setIndex(index);
   // Normals straight up: where the water is lifted over uneven ground its triangles tilt a little,
   // and their own normals shaded lakes and wide rivers in stripes.

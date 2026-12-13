@@ -22,6 +22,7 @@ const PRECIP_VERTEX = /* glsl */ `
   uniform float uSpeed;
   uniform float uScale;
   uniform float uSize;
+  uniform float uMaxSize;
   uniform float uSnow;
   uniform vec3 uCentre;
   attribute float aSeed;
@@ -33,7 +34,8 @@ const PRECIP_VERTEX = /* glsl */ `
     vec3 world = vec3(uCentre.x + p.x + sway, uCentre.y + y - 2.0, uCentre.z + p.z + uSnow * cos(uTime * 0.9 + aSeed * 17.0) * 0.7);
     vec4 mv = viewMatrix * vec4(world, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize * (220.0 / -mv.z);
+    // Smaller with distance, but never a big blob right in front of the camera.
+    gl_PointSize = min(uSize * (220.0 / -mv.z), uMaxSize);
   }
 `;
 
@@ -83,6 +85,8 @@ export function Precipitation({ kind, heavy = false }: { kind: 'rain' | 'snow'; 
           uSpeed: { value: kind === 'rain' ? (heavy ? 34 : 26) : 3.2 },
           uScale: { value: 1 },
           uSize: { value: kind === 'rain' ? 1.6 : 0.55 },
+          // Pixels (device pixel ratio included).
+          uMaxSize: { value: (kind === 'rain' ? 14 : 6) * Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio : 1) },
           uSnow: { value: kind === 'snow' ? 1 : 0 },
           uCentre: { value: new THREE.Vector3() },
           uColour: { value: new THREE.Color(kind === 'rain' ? '#c7d6e2' : '#ffffff') },

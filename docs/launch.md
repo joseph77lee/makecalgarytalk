@@ -26,6 +26,25 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
      and common.calgary_day_start('2026-12-31') = '2026-12-31 06:00:00+00';  -- expect true
   ```
 
+## 2a. Weather sync (operator + Claude Code; PLAN.md M8)
+- Deploy the function: `supabase functions deploy weather-sync` (its JWT check is off in
+  `config.toml`; it only accepts its own secret header).
+- Set its secret (operator types a long random value): `supabase secrets set WEATHER_SYNC_SECRET=<value>`.
+- Schedule it every 30 minutes (SQL editor; enable the `pg_net` extension first). Keep the secret in
+  Vault so it never sits in a migration or in git:
+  ```sql
+  select vault.create_secret('<the same value>', 'weather_sync_secret');
+  select cron.schedule('weather-sync', '*/30 * * * *', $$
+    select net.http_post(
+      url := 'https://<project-ref>.supabase.co/functions/v1/weather-sync',
+      headers := jsonb_build_object('x-weather-sync-secret',
+        (select decrypted_secret from vault.decrypted_secrets where name = 'weather_sync_secret')),
+      timeout_milliseconds := 20000);
+  $$);
+  ```
+- Check: `select * from public.weather_now();` shows a recent observation; if ECCC fails, the map
+  keeps the last weather and falls back to the season default after 3 hours.
+
 ## 3. Auth settings (operator, Supabase dashboard → Authentication)
 - **Sign In / Providers**: Anonymous sign-ins **on**; "Allow manual linking" **on**.
 - **URL Configuration**: Site URL `https://makecalgarytalk.com`; redirect URLs

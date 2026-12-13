@@ -36,3 +36,14 @@ contain information licensed under the **Open Government Licence – Canada** (N
 the City Hydrology polygons cover with water. © OpenStreetMap contributors, ODbL.
 
 - Build: `python3 -I data/calgary/source/build_islands.py [--cache FILE]` → `data/calgary/source/calgary_islands.json`.
+
+## Weather (M8)
+**Environment and Climate Change Canada** — Calgary current conditions (MSC GeoMet
+`citypageweather-realtime`, city page `ab-52`), used under the
+[ECCC Data Servers End-use Licence](https://eccc-msc.github.io/open-data/licence/readme_en/).
+Attribution "Weather: Environment and Climate Change Canada" is shown in the map's top card
+whenever the weather line is shown, and in the credits.
+
+- Fetched every 30 minutes by `supabase/functions/weather-sync` (scheduled by pg_cron; see
+  docs/launch.md §2a) and stored as one observation row per sync (`weather.observations`).
+- Sample response for tests: `frontend/src/edge/eccc-calgary.sample.json`.

@@ -65,24 +65,46 @@ export function riverFrozen(season: string, w: MapWeather): boolean {
 export const ICE = '#dbe7ee';
 
 /**
- * Adds moving ripples to a water material on the GPU (normals wobble with time); `uWave` 0 stops
- * them (ice). Call from the material's onBeforeCompile and drive `uniforms.uTime` per frame.
+ * Water on the GPU: ripples that drift downstream along each river (the mesh's aFlow attribute:
+ * direction and strength, still on lakes), a light shore band with moving foam (aShore), and both
+ * stopped under ice (`uWave` 0). Call from the material's onBeforeCompile and drive
+ * `uniforms.uTime` per frame (WaterClock).
  */
 export function addWaterWaves(shader: { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string }, uniforms: { uTime: THREE.IUniform; uWave: THREE.IUniform }) {
   shader.uniforms.uTime = uniforms.uTime;
   shader.uniforms.uWave = uniforms.uWave;
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec2 vWaveXZ;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaveXZ = (modelMatrix * vec4(position, 1.0)).xz;');
+    .replace('#include <common>', '#include <common>\nattribute vec3 aFlow;\nattribute float aShore;\nvarying vec2 vWaveXZ;\nvarying vec3 vFlow;\nvarying float vShore;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaveXZ = (modelMatrix * vec4(position, 1.0)).xz;\nvFlow = aFlow;\nvShore = aShore;');
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec2 vWaveXZ;\nuniform float uTime;\nuniform float uWave;')
+    .replace('#include <common>', '#include <common>\nvarying vec2 vWaveXZ;\nvarying vec3 vFlow;\nvarying float vShore;\nuniform float uTime;\nuniform float uWave;')
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      {
+        vec2 dir = length(vFlow.xy) > 0.01 ? normalize(vFlow.xy) : vec2(1.0, 0.0);
+        float along = dot(vWaveXZ, dir);
+        float across = dot(vWaveXZ, vec2(-dir.y, dir.x));
+        float speed = 0.4 + 2.2 * vFlow.z;
+        // Streaks drifting downstream (longer along the flow than across it).
+        float streak = sin(along * 1.1 - uTime * speed * 1.4 + sin(across * 0.7) * 1.5) * sin(across * 1.6 + along * 0.25);
+        diffuseColor.rgb += vec3(0.05, 0.07, 0.08) * smoothstep(0.7, 1.0, streak) * (0.4 + vFlow.z) * uWave;
+        // A light shore band with foam that comes and goes.
+        float foam = 0.5 + 0.5 * sin(along * 3.7 - uTime * speed * 1.3 + across * 2.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 0.95), vShore * (0.18 + 0.22 * foam * uWave));
+      }`,
+    )
     .replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
-      vec2 wp = vWaveXZ;
-      float wa = sin(wp.x * 1.9 + uTime * 1.6) + sin(wp.y * 2.3 - uTime * 1.2) * 0.8 + sin((wp.x + wp.y) * 4.1 + uTime * 2.4) * 0.35;
-      float wb = cos(wp.y * 1.7 + uTime * 1.3) + cos(wp.x * 2.6 - uTime * 1.7) * 0.7;
-      normal = normalize(normal + (viewMatrix * vec4(wa * 0.06, 0.0, wb * 0.06, 0.0)).xyz * uWave);`,
+      {
+        vec2 dir = length(vFlow.xy) > 0.01 ? normalize(vFlow.xy) : vec2(1.0, 0.0);
+        float speed = 0.4 + 2.2 * vFlow.z;
+        vec2 wp = vWaveXZ - dir * uTime * speed;
+        float wa = sin(wp.x * 1.3 + uTime * 0.8) + sin(wp.y * 1.6 - uTime * 0.6) * 0.8 + sin((wp.x + wp.y) * 2.9 + uTime * 1.2) * 0.2;
+        float wb = cos(wp.y * 1.2 + uTime * 0.7) + cos(wp.x * 1.8 - uTime * 0.9) * 0.7;
+        normal = normalize(normal + (viewMatrix * vec4(wa * 0.045, 0.0, wb * 0.045, 0.0)).xyz * uWave);
+      }`,
     );
 }
 

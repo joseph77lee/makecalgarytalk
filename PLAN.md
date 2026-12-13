@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-10 |
 | Based on | `requirement.md` v2.5 |
-| Current module | M8 Weather & Time (paused on its branch; M2–M7C 🟨 waiting for the operator's check) |
+| Current module | M9 NPCs & Discovery (next; M2–M8 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -60,7 +60,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟨 |
 | 2 | M7C | Terrain & Rivers | data + FE (R3F) | M7B | 🟨 |
 | — | | **Stage 2 playtest** | | M5–M7C | |
-| 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | 🟦 |
+| 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | 🟨 |
 | 3 | M9 | NPCs & Discovery | FE (R3F) | M8 | ⬜ |
 | — | | **Stage 3 playtest** | | M8–M9 | |
 | 4 | M10 | Railway Era | BE + FE (R3F) | M9 | ⬜ |
@@ -388,22 +388,32 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Known gaps / not tested:** real phone performance not measured (mesh build ~0.2 s on a laptop, more on phones); `fortScene.json` still ships its unused distance fields (~330 KB raw) because `build_city_layout.py` reads them — move them to a build-only file later; link roads (`cityLayout.json`) are still routed on `cityWater.png` (rivers only, no islands/lakes); the banks at 2-unit cells look stepped in close views; one settlement trail fords the tip of a small pond north of the fort; water surface far from the fort follows coarse cells; no flowing water yet (M8).
 - **Follow-ups:** M8 rebases onto this branch (its water shader must use the new Water mesh/material in MapView); bridges (M10) can use `waterEdgeDistance` and `waterLevel`.
 
-### M8 — Weather & Time ⬜
+### M8 — Weather & Time 🟨
 **Goal:** the map follows real Calgary weather, seasons and time of day.
 
 **Scope**
-- [ ] Scheduled Edge Function: ECCC Calgary current conditions → one of 7 states; one stored row; fallback rules (§15.2)
-- [ ] Chinook rule (draft) and snow cover state on the server
-- [ ] Client: season palette and snow dial, day/sunset/night from server sunrise/sunset instants, lit windows and lamps
-- [ ] Rain, snow and water waves as GPU shaders; lightning flash; chinook arch; frozen river
-- [ ] Winter deciduous trees as trunk and branches
-- [ ] Drifting low-poly clouds and their shadows, following the weather state (more and darker on cloudy and rainy days)
-- [ ] Hold the Wall on severe-weather days (badge/decoration only)
-- [ ] Square ticker (weather, visitors today count, residents to next era); ECCC attribution
-- [ ] First-snow crier question hook (M3)
+- [x] Scheduled Edge Function: ECCC Calgary current conditions → one of 7 states; one stored row; fallback rules (§15.2)
+- [x] Chinook rule (draft) and snow cover state on the server
+- [x] Client: season palette and snow dial, day/sunset/night from server sunrise/sunset instants, lit windows and lamps
+- [x] Rain, snow and water waves as GPU shaders; lightning flash; chinook arch; frozen river
+- [x] Winter deciduous trees as trunk and branches
+- [x] Drifting low-poly clouds and their shadows, following the weather state (more and darker on cloudy and rainy days)
+- [x] Hold the Wall on severe-weather days (badge/decoration only)
+- [x] Square ticker (weather, visitors today count, residents to next era); ECCC attribution
+- [x] First-snow crier question hook (M3)
 
 **Out of scope:** NPC weather reactions (M9).
 **Done when:** each weather state and time of day renders correctly from server data (forced values in dev tools), the fetch job handles failures, and phone fps stays at or above the M4 baseline.
+
+**Handoff**
+- **Branch:** `module/m8-weather-time` was rebuilt on `module/m7c-terrain-rivers` (the WIP of 2026-12-10 is kept locally as `backup/m8-wip-9e44558`). Its migrations were renamed to `20261212120000`–`120300` so they run after M7C's union-removal migrations. The map files were taken from M7C and the M8 changes re-applied (snow cover on ground/roads/plaza/village land, bare branches, fog/sun/sky by weather, water shader).
+- **Server:** `weather` schema — one row per sync in `weather.observations` (condition → state, severe flag, chinook draft rule, snow cover stepped from the previous row), `public.weather_record` (service role, called by the Edge Function), `public.weather_now()` (falls back to the season default after 3 hours), Hold the Wall (`public.weather_hold_wall`, severe days only, once a Calgary day, badge + wall-shield decoration, never Materials), first-snow crier question scheduled for the next Calgary day, visitors-today count. pgTAP `weather.test.sql`.
+- **Edge Function `weather-sync`:** ECCC GeoMet `citypageweather-realtime` ab-52; accepts only `x-weather-sync-secret`. Checked locally against the live ECCC feed (Clear, −7.7 °C, stored) and without the secret (403). Operator setup (deploy, secret, pg_cron + Vault): docs/launch.md §2a.
+- **Map:** rain and snow are GPU point shaders in a box that follows the view (point size capped so flakes never become big discs near the camera); lightning flashes; clouds are instanced puffs that cast real shadows (low-poly, so shadows are angular); chinook arch to the west from mid zoom; rivers freeze in winter once snow lies (not in a chinook). **Flowing water:** the terrain build now also writes the distance along the water to where the Bow leaves the city (`downstream_distance` in build_terrain.py; terrain.bin 2.3 MB, ~0.4 MB gzipped); `waterFlow` takes the way it falls, so ripples and streaks drift downstream (tributaries into the Bow), lakes stay still, and a light shore band with foam lines every bank. Water levels from the elevation tiles were tried first and gave wrong directions (pixels too coarse for a few metres of fall).
+- **UI:** the top card shows "Calgary now · temp · condition · visitors today" with "Weather: Environment and Climate Change Canada" (residents to the next era is the existing progress line). On phones (< 520 px) the compass and turn buttons moved to the bottom right, since the top card grows with the weather line and Hold the Wall.
+- **Dev:** `?weather=clear|cloudy|rain|snow|fog|storm|chinook&snow=0..1` forces values in development only (with `?phase=` and `?season=`). Hold the Wall was checked end to end with a local severe observation (`select public.weather_record(now(), 'Thunderstorm with rain', 18, 270, 30);`), then removed.
+- **Checked:** every state on desktop, storm and Hold the Wall at phone size, fps at phone size on a laptop GPU (clear/storm/snow all 75 fps, no drop), unit 277, pgTAP 466, e2e 2.
+- **Not tested / gaps:** real phone fps; the chinook arch only shows looking west; cloud shadows are angular low-poly patches (very visible on snow); the chinook rule is a draft to tune with real data; the scheduler itself (pg_cron) runs only after the operator sets it up.
 
 ### M9 — NPCs & Discovery ⬜
 **Goal:** a lively fort with people to watch and tap.
