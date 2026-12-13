@@ -50,7 +50,18 @@ MASK_MIN_WIDTH_PX = 2  # thin rivers are drawn at least this many mask pixels wi
 CREEK_WIDTH_PX = 2  # creeks (a few metres wide) are drawn this many pixels wide: thinner than any river
 RIVER_CLOSE_PX = 1  # seams between river pieces up to about 2 pixels are filled
 CREEK_CLOSE_PX = 4  # creek gaps (dropped pieces) up to about 8 pixels are joined
+# Unnamed ponds left out (operator check 2026-12-11): (lon, lat, radius m) of man-made lagoons —
+# the Pine Creek wastewater treatment ponds beside the Bow read as a lake on the river.
+MAN_MADE_PONDS = [(-113.9668, 50.8490, 700.0)]
+# Around Mahogany: unnamed ponds smaller than max_m2 within radius of Mahogany Lake (lon, lat, m, m²).
+MAHOGANY_PONDS = (-113.9300, 50.8950, 3500.0, 60000.0)
 MIN_RIVER_PIECE_PX = 400  # Bow/Elbow pieces smaller than this, apart from the river, are left out
+# The Bow south of the fort square (scene x0, x1, z0, z1), where the City polygon's flood channels
+# and gravel bars read as lakes (operator check 2026-12-11); other reaches are left as they are.
+SOUTH_BOW = (-100.0, 720.0, 160.0, 720.0)
+WIDE_CORE_PX = 4  # river reaches wider than about 9 px there are narrowed ...
+WIDE_KEEP_PX = 2  # ... to a channel about 5 px wide
+WIDE_PRUNE_PX = 25  # side branches of its middle line shorter than this are cut off
 MIN_POND_AREA = 5.0  # lakes and ponds smaller than this (scene units²) are left out
 WATER_DEPTH = 0.55  # carved channel depth below the surface (scene units)
 CREEK_DEPTH = 0.2  # ... for a creek
@@ -199,8 +210,32 @@ def water_rings(kind):
         a = abs(sum(x1 * z2 - x2 * z1 for (x1, z1), (x2, z2) in zip(pts, pts[1:] + pts[:1]))) / 2
         if w['type'] == 'lake' and a < MIN_POND_AREA:
             continue  # small ponds do not show
+        if w['type'] == 'lake' and not name and left_out_pond(w['ring']):
+            continue
         out.append(pts)
     return out
+
+
+def _real_m(lon0, lat0, lon1, lat1):
+    return math.hypot((lon1 - lon0) * M_PER_DEG_LON, (lat1 - lat0) * M_PER_DEG_LAT)
+
+
+def _real_area_m2(ring):
+    pts = [((lon - FORT[0]) * M_PER_DEG_LON, (lat - FORT[1]) * M_PER_DEG_LAT) for lon, lat in ring]
+    return abs(sum(x1 * z2 - x2 * z1 for (x1, z1), (x2, z2) in zip(pts, pts[1:] + pts[:1]))) / 2
+
+
+def left_out_pond(ring):
+    """Unnamed ponds the map leaves out on purpose (operator check 2026-12-11): man-made lagoons
+    that merged with the Bow, and the many small stormwater ponds around Mahogany (its named lake
+    and wetland stay)."""
+    lon = sum(p[0] for p in ring) / len(ring)
+    lat = sum(p[1] for p in ring) / len(ring)
+    for plon, plat, radius in MAN_MADE_PONDS:
+        if _real_m(lon, lat, plon, plat) < radius:
+            return True
+    mlon, mlat, radius, max_m2 = MAHOGANY_PONDS
+    return _real_m(lon, lat, mlon, mlat) < radius and _real_area_m2(ring) < max_m2
 
 
 def island_rings():
@@ -308,6 +343,88 @@ def drop_small_pieces(grid, n, min_px):
             for v in piece:
                 out[v] = 0
     return out
+
+
+def _thin(img, w, h):
+    """Zhang–Suen thinning of a binary image (bytearray w×h, 1 = set) to a connected 1-pixel skeleton."""
+    img = bytearray(img)
+    nb = lambda k: (img[k - w], img[k - w + 1], img[k + 1], img[k + w + 1], img[k + w], img[k + w - 1], img[k - 1], img[k - w - 1])
+    changed = True
+    while changed:
+        changed = False
+        for step in (0, 1):
+            drop = []
+            for k in range(w + 1, w * (h - 1) - 1):
+                if not img[k] or k % w in (0, w - 1):
+                    continue
+                p = nb(k)
+                b = sum(p)
+                if b < 2 or b > 6:
+                    continue
+                if sum(1 for i in range(8) if not p[i] and p[(i + 1) % 8]) != 1:
+                    continue
+                if step == 0 and (p[0] and p[2] and p[4] or p[2] and p[4] and p[6]):
+                    continue
+                if step == 1 and (p[0] and p[2] and p[6] or p[0] and p[4] and p[6]):
+                    continue
+                drop.append(k)
+            for k in drop:
+                img[k] = 0
+            changed = changed or bool(drop)
+    return img
+
+
+def narrow_wide_reaches(grid, n, half, box, core_px, keep_px, prune_px):
+    """Inside `box` (scene x0, x1, z0, z1), narrows river reaches wider than about 2·core_px pixels
+    to a channel about 2·keep_px+1 pixels wide along their middle. The City polygons include gravel
+    bars and flood channels without holes (the Bow near Carburn Park is 600 m wide there), which
+    read as lakes once compressed. The middle is the river's thinned skeleton with its side
+    branches (shorter than prune_px) cut off, so one clean channel remains."""
+    full = (1 << n) - 1
+    rows = _to_rows(grid, n)
+    px = lambda v: max(0, min(n, int((v + half) / (2 * half) * n)))
+    c0, c1, r0, r1 = px(box[0]), px(box[1]), px(box[2]), px(box[3])
+    cols = ((1 << c1) - 1) ^ ((1 << c0) - 1)
+    region = [cols if r0 <= r < r1 else 0 for r in range(n)]
+    core = [a & b for a, b in zip(_erode(rows, n, core_px), region)]
+    if not any(core):
+        return grid
+    zone_rows = [a & b & m for a, b, m in zip(_dilate(core, n, core_px + 1), rows, region)]
+    zone = _from_rows(zone_rows, n)
+    # Thin the river around the wide zone (with a margin, so the skeleton runs on into the river
+    # beyond it and its two ends there are anchored).
+    m = 3 * (core_px + keep_px + prune_px)
+    zr = [r for r in range(n) if zone_rows[r]]
+    zc = [c for r in zr for c in range(n) if zone[r * n + c]]
+    ra, rb = max(1, min(zr) - m), min(n - 2, max(zr) + m)
+    ca, cb = max(1, min(zc) - m), min(n - 2, max(zc) + m)
+    w, h = cb - ca + 3, rb - ra + 3
+    local = bytearray(w * h)
+    for r in range(ra, rb + 1):
+        for c in range(ca, cb + 1):
+            local[(r - ra + 1) * w + (c - ca + 1)] = grid[r * n + c]
+    sk = _thin(local, w, h)
+    inzone = lambda k: zone[(k // w - 1 + ra) * n + (k % w - 1 + ca)]
+    # Cut side branches: repeatedly drop skeleton ends inside the zone.
+    for _ in range(prune_px):
+        ends = []
+        for k in range(w + 1, w * (h - 1) - 1):
+            if sk[k] and inzone(k):
+                if sum(sk[k + d] for d in (-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1)) <= 1:
+                    ends.append(k)
+        if not ends:
+            break
+        for k in ends:
+            sk[k] = 0
+    channel = bytearray(n * n)
+    for k in range(w * h):
+        if sk[k]:
+            r, c = k // w - 1 + ra, k % w - 1 + ca
+            for dr in range(-keep_px, keep_px + 1):
+                for dc in range(-keep_px, keep_px + 1):
+                    if 0 <= r + dr < n and 0 <= c + dc < n:
+                        channel[(r + dr) * n + c + dc] = 1
+    return bytearray(g and not (z and not ch) for g, z, ch in zip(grid, zone, channel))
 
 
 def close_mask(grid, n, k):
@@ -495,6 +612,7 @@ def main(argv):
     river = rasterise(water_rings('river'), MASK_SIZE, CITY_HALF, outline=MASK_MIN_WIDTH_PX)
     # Bits of the Bow and the Elbow that end up apart from their river (side channels a few pixels
     # off once compressed) read as a split river: they are left out.
+    river = narrow_wide_reaches(river, MASK_SIZE, CITY_HALF, SOUTH_BOW, WIDE_CORE_PX, WIDE_KEEP_PX, WIDE_PRUNE_PX)
     river = drop_small_pieces(river, MASK_SIZE, MIN_RIVER_PIECE_PX)
     lake = rasterise(water_rings('lake'), MASK_SIZE, CITY_HALF, outline=MASK_MIN_WIDTH_PX)
     river = bytearray(r or l for r, l in zip(river, lake))

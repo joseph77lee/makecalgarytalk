@@ -73,13 +73,26 @@ describe('drawn water (water.png)', () => {
   it('joins the Bow, the Elbow and their creeks into one river system (no breaks)', () => {
     // Every point of the (simplified) Bow and Elbow outlines lies within a few pixels of the main water body.
     let checked = 0;
+    let southChecked = 0;
+    let southOff = 0;
     const off: string[] = [];
+    const nearMain = (x: number, z: number) => {
+      const k = px(x, z);
+      for (let dr = -6; dr <= 6; dr++) for (let dc = -6; dc <= 6; dc++) if (label[k + dr * n + dc] === main) return true;
+      return false;
+    };
+    // The Bow south of the fort square is narrowed to a channel along its middle (SOUTH_BOW in
+    // build_terrain.py), so its old wide outline is checked more loosely there.
+    const south = (x: number, z: number) => x > -100 && z > 160;
     for (const r of CITY.rivers.filter((v) => v.name !== 'Glenmore Reservoir')) {
       for (const [x, z] of r.ring) {
         if (Math.abs(x) > CITY_HALF - 8 || Math.abs(z) > CITY_HALF - 8) continue;
-        const k = px(x, z);
-        let near = false;
-        for (let dr = -6; dr <= 6 && !near; dr++) for (let dc = -6; dc <= 6 && !near; dc++) near = label[k + dr * n + dc] === main;
+        const near = nearMain(x, z);
+        if (south(x, z) && r.name === 'Bow River') {
+          southChecked++;
+          if (!near) southOff++;
+          continue;
+        }
         if (!near) off.push(`${r.name} ${x},${z}`);
         checked++;
       }
@@ -87,6 +100,15 @@ describe('drawn water (water.png)', () => {
     // Side channels left apart from the river once compressed are left out on purpose (they read
     // as a split river); everything else is joined.
     expect(off.length / checked, off.slice(0, 5).join('; ')).toBeLessThan(0.02);
+    expect(southChecked).toBeGreaterThan(100);
+    expect(southOff / southChecked).toBeLessThan(0.15);
+    // The narrowed Bow still runs on to where it leaves the map in the south-east.
+    const exit = CITY.rivers
+      .filter((v) => v.name === 'Bow River')
+      .flatMap((v) => v.ring)
+      .filter(([x, z]) => Math.abs(x) < CITY_HALF - 8 && Math.abs(z) < CITY_HALF - 8 && south(x, z))
+      .sort((a, b) => b[0] - a[0])[0];
+    expect(nearMain(exit[0], exit[1]), `${exit}`).toBe(true);
     expect(checked).toBeGreaterThan(200);
     // The main system holds most of the water; the rest are ponds and lakes, not broken streams.
     const total = sizes.reduce((a, b) => a + b, 0);
