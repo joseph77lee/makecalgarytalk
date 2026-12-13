@@ -1,5 +1,5 @@
 {
-  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units (longest side). rotate = degrees about the vertical axis so the model's front faces +z (houses: the fort or village square; animals, carts and boats: the way they walk or float). Animals are a little larger than true scale so they read at the map's zoom (like the NPCs).",
+  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units (longest side). rotate = degrees about the vertical axis so the model's front faces +z (houses: the fort or village square; animals, carts and boats: the way they walk or float). Animals are a little larger than true scale so they read at the map's zoom (like the NPCs). People (`person.*`, candidates under test) are sized by `height` instead of width and simplified (`simplify` = share of vertices kept).",
   "models": {
     "house.fort.lv1": {
       "polyfork": "canvas-wall-tent-de8a04",
@@ -51,8 +51,9 @@
       "tint": "#4a3626"
     },
     "animal.chicken": {
-      "polyfork": "village-chicken-9ba715",
-      "width": 0.28
+      "polyfork": "chicken-base",
+      "width": 0.3,
+      "simplify": 0.35
     },
     "animal.bird": {
       "polyfork": "crow-base",
@@ -77,6 +78,41 @@
     "boat.canoe": {
       "polyfork": "wooden-canoe-1d00c5",
       "width": 1.5
+    },
+    "person.farmer": {
+      "polyfork": "farm-worker-with-spade-base",
+      "height": 1.1,
+      "simplify": 0.3
+    },
+    "person.elder": {
+      "polyfork": "older-person-with-stick-base",
+      "height": 1.05,
+      "simplify": 0.3
+    },
+    "person.settler": {
+      "polyfork": "cowboy-extra-base",
+      "height": 1.12,
+      "simplify": 0.3
+    },
+    "person.man": {
+      "polyfork": "man-walking-base",
+      "height": 1.1,
+      "simplify": 0.3
+    },
+    "person.woman": {
+      "polyfork": "room-attendant-a5a309",
+      "height": 1.06,
+      "simplify": 0.35
+    },
+    "person.child": {
+      "polyfork": "village-child-bef09e",
+      "height": 0.75,
+      "simplify": 0.35
+    },
+    "person.officer": {
+      "polyfork": "naval-officer-93027f",
+      "height": 1.1,
+      "simplify": 0.35
     }
   }
 }

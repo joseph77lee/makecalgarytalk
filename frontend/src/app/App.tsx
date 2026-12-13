@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
-import { isFestival, loadLookbook, loadMapView, useMapData, type MapWeather } from '../modules/map';
+import { isFestival, loadLookbook, loadMapView, loadModelBench, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type FortJob } from '../modules/discovery';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
@@ -19,6 +19,7 @@ import { BottomNav, type Tab } from './BottomNav';
 const MapView = lazy(loadMapView);
 
 const Lookbook = import.meta.env.DEV ? lazy(loadLookbook) : null;
+const ModelBench = import.meta.env.DEV ? lazy(loadModelBench) : null;
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel').then((m) => ({ default: m.DevPanel }))) : null;
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -514,6 +515,13 @@ export function App() {
           <p className="text-muted">Missing settings: {config.missing.join(', ')}. See frontend/.env.example.</p>
         </Card>
       </div>
+    );
+  }
+  if (ModelBench && new URLSearchParams(window.location.search).has('bench')) {
+    return (
+      <Suspense fallback={null}>
+        <ModelBench />
+      </Suspense>
     );
   }
   if (Lookbook && new URLSearchParams(window.location.search).has('lookbook')) {

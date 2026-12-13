@@ -12,7 +12,7 @@ import { buildHouse } from './houseKit';
 import manifest from './polyforkModels.json';
 import { prepareModel, type PreparedModel } from './modelPrep';
 
-const MODELS = manifest.models as Record<string, { polyfork: string; width: number; rotate?: number }>;
+const MODELS = manifest.models as Record<string, { polyfork: string; width?: number; height?: number; rotate?: number }>;
 
 export const houseKey = (era: string, level: number) => `house.${era}.lv${Math.min(8, Math.max(1, level))}`;
 const levelOf = (key: string) => Number(/lv(\d)$/.exec(key)?.[1] ?? 1);
@@ -101,7 +101,7 @@ export function loadHouse(key: string): Promise<PreparedModel> {
     p = spec
       ? loader
           .loadAsync(`${import.meta.env.BASE_URL}models/${key}.glb`)
-          .then((gltf) => prepareModel(gltf.scene, spec.width, spec.rotate ?? 0))
+          .then((gltf) => prepareModel(gltf.scene, spec.width ?? 2.4, spec.rotate ?? 0))
           .catch(() => kitModel(key))
       : Promise.resolve(kitModel(key));
     cache.set(key, p);

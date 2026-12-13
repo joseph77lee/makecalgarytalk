@@ -13,8 +13,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRONOS_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, flatten, join, meshopt, prune, weld } from '@gltf-transform/functions';
-import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { dedup, flatten, join, meshopt, prune, simplify, weld } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(await readFile(resolve(root, 'src/modules/map/polyforkModels.json'), 'utf8'));
@@ -23,13 +23,14 @@ const force = process.argv.includes('--force');
 
 await MeshoptEncoder.ready;
 await MeshoptDecoder.ready;
+await MeshoptSimplifier.ready;
 const io = new NodeIO()
   .registerExtensions([...KHRONOS_EXTENSIONS, EXTMeshoptCompression])
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 
 await mkdir(outDir, { recursive: true });
 let failed = 0;
-for (const [key, { polyfork }] of Object.entries(manifest.models)) {
+for (const [key, { polyfork, simplify: ratio }] of Object.entries(manifest.models)) {
   const out = resolve(outDir, `${key}.glb`);
   if (!force && (await stat(out).catch(() => null))) {
     console.log(`= ${key} (already there)`);
@@ -39,7 +40,15 @@ for (const [key, { polyfork }] of Object.entries(manifest.models)) {
     const res = await fetch(`https://polyfork.dev/cdn/${polyfork}.glb`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const doc = await io.readBinary(new Uint8Array(await res.arrayBuffer()));
-    await doc.transform(dedup(), flatten(), join(), weld(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+    // Detailed characters are simplified (`simplify`: the share of vertices to keep) so many can
+    // walk on a phone; skins and animation clips are kept.
+    if (ratio) {
+      // Flat shading recomputes normals on the map; without them the corners weld and simplify.
+      for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) prim.setAttribute('NORMAL', null);
+    }
+    const steps = [dedup(), flatten(), join(), weld()];
+    if (ratio) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.02 }));
+    await doc.transform(...steps, prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
     const bytes = await io.writeBinary(doc);
     await writeFile(out, bytes);
     console.log(`+ ${key} ← ${polyfork} (${Math.round(bytes.byteLength / 1024)} KB)`);

@@ -174,7 +174,8 @@ export function population(world: NpcWorld, jobs: readonly FortJob[]): NpcSpec[]
       winterTop: job === 'nwmp' ? '#7a1f22' : WINTER_TOP[Math.floor(rnd() * WINTER_TOP.length)],
       hat: look.hat,
       scale,
-      speed: age === 'kid' ? 2.4 : age === 'elder' ? 0.75 : 1.15 + rnd() * 0.2,
+      // Matched to the character models' walk and run clips, so their feet do not slide (kids run).
+      speed: age === 'kid' ? 2.4 : age === 'elder' ? 0.5 : 0.8 + rnd() * 0.15,
       seed: rnd(),
       lantern: !!look.lantern,
       cane: age === 'elder' && rnd() < 0.6,

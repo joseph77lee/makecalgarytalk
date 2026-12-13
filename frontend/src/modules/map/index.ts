@@ -12,5 +12,7 @@ export const loadMapView = () =>
     .then((t) => t.loadTerrainData())
     .then(() => import('./MapView'))
     .then((m) => ({ default: m.MapView }));
+/** Development only: animals and people walking side by side (`?bench=1`). */
+export const loadModelBench = () => import('./ModelBench').then((m) => ({ default: m.ModelBench }));
 /** Development only: the house look comparison (`?lookbook=1`). */
 export const loadLookbook = () => import('./Lookbook').then((m) => ({ default: m.Lookbook }));

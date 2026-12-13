@@ -83,9 +83,13 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       const y = a.kind === 'bird' ? a.y : terrainHeight(a.x, a.z);
       actor.root.position.set(a.x, y, a.z);
       actor.root.rotation.set(a.tapped > 0 && a.kind === 'horse' ? -Math.sin(a.tapped * 9) * 0.12 : 0, a.heading, a.tapped > 0 && a.kind === 'dog' ? Math.sin(a.tapped * 30) * 0.08 : 0);
-      const moving = a.kind === 'bird' || (a.wait <= 0 && Math.hypot(a.target[0] - a.x, a.target[1] - a.z) > 0.1);
-      animate(actor, a.kind === 'bird' ? 'Fly' : moving ? (a.running ? 'Run' : 'Walk') : 'Idle', a.kind === 'chicken' && moving ? 0 : 1, dt);
-      if (a.kind === 'chicken') actor.root.rotation.x = moving ? 0 : Math.max(0, Math.sin(state.clock.elapsedTime * 8 + a.id)) * 0.35;
+      if (a.kind === 'bird') {
+        animate(actor, 'Fly', 1, dt);
+        return;
+      }
+      const v = groundSpeed(actor, a.x, a.z, dt);
+      actor.move(v);
+      actor.mixer?.update(dt);
     });
     riders.forEach((r, i) => {
       const p = travellerAt(r);
@@ -97,9 +101,12 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
         if (close) {
           // A cart's horse walks ahead of its wagon.
           const ahead = actors.teams[i] ? 1.55 : 0;
-          horse.root.position.set(p.x + Math.sin(p.heading) * ahead, y, p.z + Math.cos(p.heading) * ahead);
+          const hx = p.x + Math.sin(p.heading) * ahead;
+          const hz = p.z + Math.cos(p.heading) * ahead;
+          horse.root.position.set(hx, y, hz);
           horse.root.rotation.set(0, p.heading, 0);
-          animate(horse, moving ? (r.kind === 'rider' && r.speed > 3 ? 'Run' : 'Walk') : 'Idle', 1, dt);
+          horse.move(moving ? groundSpeed(horse, hx, hz, dt) : 0);
+          horse.mixer?.update(dt);
         }
       }
       const wagon = actors.wagons[i];
@@ -133,6 +140,26 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       ))}
     </group>
   );
+}
+
+/**
+ * How fast an actor is really moving over the ground (units a second, smoothed), from where it was
+ * last frame, so its Walk / Run clip can be played at the pace that keeps its feet from sliding.
+ */
+const lastSeen = new WeakMap<Actor, { x: number; z: number; v: number }>();
+function groundSpeed(actor: Actor, x: number, z: number, dt: number): number {
+  const prev = lastSeen.get(actor);
+  if (!prev || dt <= 0) {
+    lastSeen.set(actor, { x, z, v: 0 });
+    return 0;
+  }
+  const step = Math.hypot(x - prev.x, z - prev.z);
+  // A jump (respawn, a turn at a trail's end teleporting the team) is not movement.
+  const raw = step > 2 ? 0 : step / dt;
+  prev.v += (raw - prev.v) * Math.min(1, dt * 6);
+  prev.x = x;
+  prev.z = z;
+  return prev.v < 0.02 ? 0 : prev.v;
 }
 
 function animate(actor: Actor, clip: string, speed: number, dt: number) {

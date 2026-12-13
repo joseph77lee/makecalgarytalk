@@ -32,12 +32,13 @@ export interface Animal {
   y: number;
 }
 
+/** Walk and run speeds, matched to the models' clips (lifeModels gait) so the feet do not slide. */
 const SPEED: Record<AnimalKind, [number, number]> = {
-  dog: [1.1, 3.2],
-  horse: [0.5, 3.4],
-  deer: [0.6, 4.5],
-  bison: [0.35, 2.2],
-  chicken: [0.4, 1.4],
+  dog: [0.2, 0.9],
+  horse: [0.3, 1.6],
+  deer: [0.45, 2.2],
+  bison: [0.3, 1.8],
+  chicken: [0.3, 0.6],
   bird: [3.2, 3.2],
 };
 
@@ -148,10 +149,10 @@ function cumulative(path: Vec2[]): number[] {
 export function travellers(trails: Vec2[][]): Traveller[] {
   const long = trails.filter((t) => t.length > 1).map((t) => ({ t, l: cumulative(t) })).sort((a, b) => b.l[b.l.length - 1] - a.l[a.l.length - 1]);
   const kinds: { kind: Traveller['kind']; job: FortJob | null; speed: number }[] = [
-    { kind: 'rider', job: 'mail_rider', speed: 3.2 },
-    { kind: 'rider', job: 'nwmp', speed: 2.6 },
-    { kind: 'cart', job: null, speed: 0.9 },
-    { kind: 'cart', job: null, speed: 0.8 },
+    { kind: 'rider', job: 'mail_rider', speed: 1.9 },
+    { kind: 'rider', job: 'nwmp', speed: 1.6 },
+    { kind: 'cart', job: null, speed: 0.35 },
+    { kind: 'cart', job: null, speed: 0.32 },
   ];
   if (!long.length) return [];
   return kinds.map((k, i) => {
