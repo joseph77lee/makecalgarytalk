@@ -15,7 +15,7 @@ import { lifeLink } from './lifeLink';
 import { LifeActors, type Modelled } from './lifeActors';
 import { groundSpeed, loadLifeModel, makeActor, PERSON_KEYS, personKey, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
 import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
-import { noProps, PERSON_SCALE, PROP_PARTS, propMatrices, type PropMatrices } from './personProps';
+import { dropProps, hideProps, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
 import { EMOTES, npcLine } from './npcLines';
 import {
   dressFor,
@@ -27,6 +27,7 @@ import {
   REACTIONS,
   settle,
   stepNpc,
+  stepPlay,
   usesUmbrella,
   type NpcContext,
   type NpcSpec,
@@ -181,7 +182,7 @@ export function Life(props: LifeProps) {
 
   // Animals, travellers and boats share the cap with people: a third of it at most.
   const otherCap = Math.max(8, Math.floor(cap / 2));
-  const modelled = useRef<Modelled>({ kinds: new Set(), riders: false, carts: false, canoes: false, cat: false });
+  const modelled = useRef<Modelled>({ kinds: new Set(), riders: false, riderPeople: false, carts: false, canoes: false, cat: false });
 
   // People as Polyfork character models (lifeModels.ts); anyone whose model is missing keeps the code-built rig.
   const [personModels, setPersonModels] = useState<Record<string, LifeModel | null>>({});
@@ -195,13 +196,17 @@ export function Life(props: LifeProps) {
   /** One animated model per person, made the first time they are shown. */
   const personActors = useRef(new Map<number, Actor>());
   const modelGroup = useRef<THREE.Group>(null);
-  const propBuffer = useRef<PropMatrices>(noProps());
+  /** Each shown person's tools, umbrella, lantern, beanie and hair. */
+  const personProps = useRef(new Map<number, PersonProps>());
   useEffect(() => {
-    // New people (the map's houses arrived): drop the old models.
+    // New people (the map's houses arrived): drop the old models and their props.
     const actors = personActors.current;
+    const props = personProps.current;
     return () => {
       for (const a of actors.values()) a.root.removeFromParent();
+      for (const pr of props.values()) dropProps(pr);
       actors.clear();
+      props.clear();
     };
   }, [specs]);
 
@@ -243,6 +248,17 @@ export function Life(props: LifeProps) {
     // Simulate everyone (cheap), draw only the shown ones.
     npcWorld.routeBudget?.refill();
     for (let i = 0; i < specs.length; i++) stepNpc(specs[i], states[i], c, npcWorld, dt);
+    // Children at the same play spot play tag together.
+    const groups = new Map<string, { spec: NpcSpec; s: NpcState }[]>();
+    for (let i = 0; i < specs.length; i++) {
+      const st = states[i];
+      if (st.mode !== 'play' || !st.goal) continue;
+      const key = `${st.goal.at[0]},${st.goal.at[1]}`;
+      const list = groups.get(key);
+      if (list) list.push({ spec: specs[i], s: st });
+      else groups.set(key, [{ spec: specs[i], s: st }]);
+    }
+    for (const kids of groups.values()) stepPlay(kids, kids[0].s.goal!.at, npcWorld, dt, state.clock.elapsedTime);
     const p = parts.current;
     const time = state.clock.elapsedTime;
     // Social idles (§4a): two people standing near each other turn to each other and chat.
@@ -270,7 +286,7 @@ export function Life(props: LifeProps) {
       const other = talkTo.get(id);
       const face = other === undefined ? null : Math.atan2(states[other].x - states[id].x, states[other].z - states[id].z);
       const model = personModels[personKey(specs[id])];
-      const pose = drawPerson(p, i, specs[id], states[id], c, time, face, !!model);
+      const pose = drawPerson(p, i, specs[id], states[id], c, face, !!model);
       if (!model?.person || !pose || !modelGroup.current) return;
       let actor = personActors.current.get(id);
       if (!actor) {
@@ -279,9 +295,19 @@ export function Life(props: LifeProps) {
         modelGroup.current.add(actor.root);
       }
       onScreen.add(id);
-      dressModel(p, i, actor, model.person, specs[id], states[id], c, pose, dt, propBuffer.current);
+      let props = personProps.current.get(id);
+      if (!props) {
+        props = newPersonProps();
+        personProps.current.set(id, props);
+      }
+      dressModel(actor, model.person, specs[id], states[id], c, pose, dt, props, modelGroup.current);
     });
-    for (const [id, actor] of personActors.current) if (!onScreen.has(id)) hideActor(actor);
+    for (const [id, actor] of personActors.current) {
+      if (onScreen.has(id)) continue;
+      hideActor(actor);
+      const props = personProps.current.get(id);
+      if (props) hideProps(props);
+    }
     for (let i = shown.current.length; i < N; i++) for (const k of Object.keys(p)) hidePerson(p, i, k);
     for (const k of Object.keys(p)) {
       const m = p[k];
@@ -468,7 +494,7 @@ export interface Pose {
  * hat blown off by a chinook; the caller poses the model (posePerson) and places its props
  * (personProps) from the returned pose. Both use the same body numbers (personPose.ts).
  */
-function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, spec: NpcSpec, s: NpcState, ctx: NpcContext, time: number, chatFace: number | null, modelled = false): Pose | null {
+function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, spec: NpcSpec, s: NpcState, ctx: NpcContext, chatFace: number | null, modelled = false): Pose | null {
   if (s.mode === 'indoors') {
     for (const k of PERSON_PARTS) hidePerson(p, i, k);
     return null;
@@ -477,17 +503,9 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   let x = s.x;
   let z = s.z;
   let heading = s.heading;
-  let moving = s.mode === 'walk';
-  let stride = s.stride;
-  // Children at play run in small circles (tag); they chase each other.
-  if (s.mode === 'play') {
-    const a = time * 1.6 + spec.seed * 6.28;
-    x += Math.cos(a) * 1.3;
-    z += Math.sin(a) * 1.3;
-    heading = a + Math.PI;
-    moving = true;
-    stride = time * 9;
-  }
+  // Walking, or children running about in a game of tag (stepPlay moves them).
+  const moving = s.mode === 'walk' || (s.mode === 'play' && s.play.moving);
+  const stride = s.stride;
   const y = terrainHeight(x, z);
   const sc = spec.scale;
   const t = s.t;
@@ -587,10 +605,10 @@ const hideActor = (a: Actor) => {
 /**
  * One person as a character model this frame: stands it at the pose, plays Walk/Run at its real
  * pace (or Idle), lays the body pose over the clip, dresses it for the season (winter coat colour,
- * toque instead of its own hat, hat hidden while a chinook has it, hat tipped) and puts its tool,
- * umbrella, lantern and toque on the instanced prop parts at index i.
+ * a beanie instead of its own hat; while a chinook has the hat, the hat is hidden and hair shows) and
+ * puts its tool, umbrella and lantern in its hands (personProps.ts).
  */
-function dressModel(p: Record<string, THREE.InstancedMesh | null>, i: number, actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState, ctx: NpcContext, pose: Pose, dt: number, props: PropMatrices) {
+function dressModel(actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState, ctx: NpcContext, pose: Pose, dt: number, props: PersonProps, world: THREE.Object3D) {
   const body = pose.body;
   actor.root.visible = true;
   actor.root.position.set(pose.x, pose.y + body.lift * PERSON_SCALE - (body.sit ? sitDrop(person) : 0), pose.z);
@@ -601,23 +619,11 @@ function dressModel(p: Record<string, THREE.InstancedMesh | null>, i: number, ac
   posePerson(actor, body);
   const dress = dressFor(spec, ctx.season, ctx.weather);
   const cold = ctx.season === 'winter' && ctx.weather !== 'chinook';
-  const toque = dress.hat === 'toque';
-  actor.dress(cold ? dress.top : null, s.hatOff !== null || (toque && person.hasHat), body.hatLift * PERSON_SCALE);
-  propMatrices(actor, body, { heading: pose.heading, scale: spec.scale, work: JOB_LOOK[spec.job].work, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, toque }, props);
-  const put = (k: string, m: THREE.Matrix4 | null) => {
-    const mesh = p[k];
-    if (!mesh) return;
-    if (m) mesh.setMatrixAt(i, m);
-    else hide(mesh, i);
-  };
-  put('tool', props.tool);
-  put('umbrella', props.umbrella);
-  put('stick', props.stick);
-  put('lantern', props.lantern);
-  if (s.hatOff === null) {
-    put('hatTop', props.toque);
-    hide(p.hatBrim, i);
-  }
+  const beanie = dress.hat === 'toque';
+  const gust = s.hatOff !== null && person.hasHat;
+  actor.dress(cold ? dress.top : null, gust || (beanie && person.hasHat), 0);
+  const tool = s.mode === 'work' ? workTool(JOB_LOOK[spec.job].work) : null;
+  placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie }, props, world);
 }
 
 const C = new THREE.Color();
@@ -781,10 +787,11 @@ function drawTravellers(refs: Record<string, THREE.InstancedMesh | null>, list: 
     const moving = tr.rest <= 0;
     const swing = moving ? Math.sin(tr.stride * 2) * 0.6 : 0;
     if (tr.kind === 'rider' && asModels.riders) {
-      // The horse is a model; the rider sits in its saddle.
+      // The horse is a model; the rider sits in its saddle (a character model when there is one).
       hide(refs.riderHorse, ri);
       for (let l = 0; l < 4; l++) hide(refs.riderLegs, ri * 4 + l);
-      setPart(refs.riderBody, ri, BASE, 0, 0.72 + (moving ? Math.abs(Math.sin(tr.stride * 2)) * 0.02 : 0), -0.05, 0, 0, 0, 0.2, 0.32, 0.14);
+      if (asModels.riderPeople) hide(refs.riderBody, ri);
+      else setPart(refs.riderBody, ri, BASE, 0, 0.72 + (moving ? Math.abs(Math.sin(tr.stride * 2)) * 0.02 : 0), -0.05, 0, 0, 0, 0.2, 0.32, 0.14);
       if (refs.riderBody) refs.riderBody.setColorAt(ri, C.set(tr.job === 'nwmp' ? '#b3262a' : '#6a4a2f'));
       setPart(refs.riderHit, ri, BASE, 0, 0.7, 0, 0, 0, 0, 0.9, 1.6, 1.4);
       ri++;

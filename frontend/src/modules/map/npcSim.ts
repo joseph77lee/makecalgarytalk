@@ -275,6 +275,8 @@ export interface NpcState {
   reaction: Reaction | null;
   /** Chinook: a hat blown off (seconds since; null = on the head). */
   hatOff: number | null;
+  /** Children at play (stepPlay): where they are heading, how fast, how long they wait, who is "it". */
+  play: { to: [number, number] | null; speed: number; wait: number; it: boolean; moving: boolean };
 }
 
 export type Reaction = 'wave' | 'jump' | 'bow' | 'tip' | 'laugh';
@@ -282,7 +284,7 @@ export const REACTIONS: Reaction[] = ['wave', 'jump', 'bow', 'tip', 'laugh'];
 export const REACT_SECONDS = 2.6;
 
 export function initialState(spec: NpcSpec): NpcState {
-  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, t: 0, stride: spec.seed * 10, next: 2 + spec.seed * 8, reaction: null, hatOff: null };
+  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, t: 0, stride: spec.seed * 10, next: 2 + spec.seed * 8, reaction: null, hatOff: null, play: { to: null, speed: 0, wait: spec.seed * 2, it: false, moving: false } };
 }
 
 /** Puts an NPC straight at its current goal (when the map opens, so people are already about). */
@@ -384,4 +386,121 @@ export function react(s: NpcState, reaction: Reaction, face: number): void {
   s.t = 0;
   s.mode = 'react';
   s.heading = face;
+}
+
+// --- children at play: tag ---------------------------------------------------------------------------
+
+/** How far children roam from their play spot, and their paces. */
+export const PLAY_RADIUS = 4.5;
+const PLAY_WALK = 0.6;
+const PLAY_JOG = 1.3;
+const PLAY_RUN = 2.3;
+/** Caught within this distance; chased children notice "it" within FLEE. */
+const TAG = 0.45;
+const FLEE = 2.6;
+
+/** A small deterministic random number from a few integers (no shared random state). */
+const hash = (...n: number[]) => {
+  let h = 2166136261;
+  for (const v of n) h = Math.imul(h ^ Math.floor(v * 1000), 16777619);
+  return ((h >>> 0) % 100000) / 100000;
+};
+
+/**
+ * One step of the children playing at their spot (mutates them): a game of tag. One child is "it" and
+ * runs after the nearest other child; a tagged child becomes "it" after a short pause; children near
+ * "it" run away; the rest wander about, now walking, now jogging, pausing in between. Everyone stays
+ * within PLAY_RADIUS of the spot and on open ground. `time` only seeds choices (deterministic).
+ */
+export function stepPlay(kids: { spec: NpcSpec; s: NpcState }[], spot: Vec2, world: NpcWorld, dt: number, time: number): void {
+  if (!kids.length) return;
+  if (!kids.some((k) => k.s.play.it)) kids[Math.floor(hash(time / 30, kids.length) * kids.length) % kids.length].s.play.it = true;
+  const it = kids.find((k) => k.s.play.it)!;
+  for (const k of kids) {
+    const { spec, s } = k;
+    const p = s.play;
+    p.moving = false;
+    if (p.wait > 0) {
+      p.wait -= dt;
+      continue;
+    }
+    let target: Vec2 | null = null;
+    let speed = 0;
+    if (k === it) {
+      // Chase the nearest other child.
+      let best: NpcState | null = null;
+      let bd = Infinity;
+      for (const o of kids) {
+        if (o === k) continue;
+        const d = Math.hypot(o.s.x - s.x, o.s.z - s.z);
+        if (d < bd) {
+          bd = d;
+          best = o.s;
+        }
+      }
+      if (best && bd < TAG) {
+        // Tagged: they are "it" now, and get a moment before giving chase.
+        p.it = false;
+        best.play.it = true;
+        best.play.wait = 1.2;
+        best.play.to = null;
+        p.wait = 0.4;
+        p.to = null;
+        continue;
+      }
+      if (best) {
+        target = [best.x, best.z];
+        speed = PLAY_RUN;
+      }
+    } else {
+      const d = Math.hypot(it.s.x - s.x, it.s.z - s.z);
+      if (d < FLEE && !it.s.play.wait) {
+        // Run away from "it", toward open ground away from it, inside the play area.
+        const ax = (s.x - it.s.x) / (d || 1);
+        const az = (s.z - it.s.z) / (d || 1);
+        target = [s.x + ax * 2, s.z + az * 2];
+        speed = PLAY_RUN * 0.95;
+        p.to = null;
+      } else {
+        if (!p.to || Math.hypot(p.to[0] - s.x, p.to[1] - s.z) < 0.15) {
+          if (p.to) {
+            // Reached a spot: pause, then off again.
+            p.to = null;
+            p.wait = 0.4 + hash(spec.id, time, 1) * 1.8;
+            continue;
+          }
+          const a = hash(spec.id, time, 2) * Math.PI * 2;
+          const r = Math.sqrt(hash(spec.id, time, 3)) * PLAY_RADIUS * 0.9;
+          p.to = [spot[0] + Math.cos(a) * r, spot[1] + Math.sin(a) * r];
+          p.speed = hash(spec.id, time, 4) < 0.45 ? PLAY_JOG : PLAY_WALK;
+        }
+        target = p.to;
+        speed = p.speed;
+      }
+    }
+    if (!target) continue;
+    // Keep inside the play area.
+    const ox = target[0] - spot[0];
+    const oz = target[1] - spot[1];
+    const od = Math.hypot(ox, oz);
+    if (od > PLAY_RADIUS) target = [spot[0] + (ox / od) * PLAY_RADIUS, spot[1] + (oz / od) * PLAY_RADIUS];
+    const dx = target[0] - s.x;
+    const dz = target[1] - s.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.05) continue;
+    const step = Math.min(d, speed * dt);
+    const nx = s.x + (dx / d) * step;
+    const nz = s.z + (dz / d) * step;
+    if (!world.walkable(nx, nz)) {
+      // Something in the way: choose another spot.
+      p.to = null;
+      p.wait = 0.3;
+      continue;
+    }
+    s.x = nx;
+    s.z = nz;
+    s.heading = Math.atan2(dx, dz);
+    s.stride += step * 5.5;
+    p.moving = true;
+  }
 }

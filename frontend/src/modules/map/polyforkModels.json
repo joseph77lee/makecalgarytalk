@@ -1,5 +1,5 @@
 {
-  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units (longest side). rotate = degrees about the vertical axis so the model's front faces +z (houses: the fort or village square; animals, carts and boats: the way they walk or float). Animals are a little larger than true scale so they read at the map's zoom (like the NPCs). People (`person.*`) are sized by `height` instead of width and simplified (`simplify` = share of vertices kept); `parts` names which garment nodes are the `top` (takes the winter coat colour) and the `hat` (hidden for a toque or a chinook gust, raised to tip it); `recolor` repaints parts by node name (the RCMP officer is the cowboy model in red serge, navy breeches and a brown campaign hat). See docs/character-models.md.",
+  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units (longest side). rotate = degrees about the vertical axis so the model's front faces +z (houses: the fort or village square; animals, carts and boats: the way they walk or float). Animals are a little larger than true scale so they read at the map's zoom (like the NPCs). People (`person.*`) are sized by `height` instead of width and simplified (`simplify` = share of vertices kept); `parts` names which garment nodes are the `top` (takes the winter coat colour) and the `hat` (hidden for a toque or a chinook gust, raised to tip it); `hide` drops parts (a jar, a bag, a kite) and `recolor` repaints parts by node name (the RCMP officer is the cowboy model in red serge, navy breeches and a brown campaign hat). See docs/character-models.md.",
   "models": {
     "house.fort.lv1": {
       "polyfork": "canvas-wall-tent-de8a04",
@@ -171,6 +171,106 @@
       "parts": {
         "hat": [
           "garment-hat"
+        ]
+      }
+    },
+    "donor.beanie": {
+      "polyfork": "warehouse-apprentice-base"
+    },
+    "donor.umbrella": {
+      "polyfork": "elderly-woman-with-an-umbrella-base"
+    },
+    "prop.axe": {
+      "polyfork": "axe-b545d6"
+    },
+    "prop.maul": {
+      "polyfork": "stone-headed-maul-27e8cf"
+    },
+    "prop.lantern": {
+      "polyfork": "farm-lantern-747dc8"
+    },
+    "prop.bucket": {
+      "polyfork": "wooden-teoke-bucket-e65f35"
+    },
+    "prop.book": {
+      "polyfork": "core-rulebook-4aedc7"
+    },
+    "person.farmer.f": {
+      "polyfork": "village-woman-with-water-jar-base",
+      "height": 1.06,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-dress": "#55658a",
+        "garment-headband": "#c9b98a"
+      },
+      "hide": [
+        "garment-necklace",
+        "garment-bracelets",
+        "attach-lefthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-dress"
+        ]
+      }
+    },
+    "person.settler.f": {
+      "polyfork": "woman-with-shopping-bag-base",
+      "height": 1.06,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-coat": "#6b4a3a",
+        "garment-shirt": "#e8e0cc",
+        "garment-trousers": "#3d3a36",
+        "garment-shoes": "#3a2618"
+      },
+      "hide": [
+        "attach-lefthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-coat"
+        ]
+      }
+    },
+    "person.elder.f": {
+      "polyfork": "elderly-woman-with-an-umbrella-base",
+      "height": 1.0,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-cardigan": "#5a4a5a",
+        "garment-top": "#d8d0c0",
+        "garment-hat": "#4a3a2a",
+        "garment-trousers": "#3d3a36"
+      },
+      "hide": [
+        "attach-lefthand-mesh",
+        "attach-righthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-cardigan"
+        ],
+        "hat": [
+          "garment-hat"
+        ]
+      }
+    },
+    "person.child.f": {
+      "polyfork": "kite-kid-base",
+      "height": 0.75,
+      "simplify": 0.35,
+      "recolor": {
+        "garment-hoodie": "#7a4a52",
+        "garment-jeans": "#3d3a36",
+        "garment-shoes": "#4a3020"
+      },
+      "hide": [
+        "attach-righthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-hoodie"
         ]
       }
     }

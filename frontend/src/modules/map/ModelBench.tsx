@@ -10,9 +10,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MapControls } from '@react-three/drei';
-import { contactPoint, footContacts, loadLifeModel, makeActor, posePerson, sitDrop, type Actor, type LifeModel } from './lifeModels';
-import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
-import { noProps, PERSON_SCALE, propMatrices, PROP_PARTS, type PropMatrices } from './personProps';
+import { contactPoint, footContacts, loadLifeModel, makeActor, posePerson, seatAt, sitDrop, type Actor, type LifeModel } from './lifeModels';
+import { chatPose, drivePose, idlePose, reactionPose, REST, ridePose, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
+import { newPersonProps, PERSON_SCALE, placeProps, workTool } from './personProps';
 import type { Reaction, Work } from './npcSim';
 
 interface Lane {
@@ -26,19 +26,23 @@ interface Lane {
 // The speeds lifeSim.ts / npcSim.ts use.
 const LANES: Lane[] = [
   { key: 'animal.horse', label: 'Horse', walk: 0.3, run: 1.6 },
-  { key: 'animal.ridinghorse', label: 'Riding horse', walk: 0.3, run: 1.9 },
-  { key: 'animal.drafthorse', label: 'Draft horse (cart)', walk: 0.35, run: 1.6 },
+  { key: 'animal.ridinghorse', label: 'Riding horse + RCMP rider', walk: 0.3, run: 1.9 },
+  { key: 'animal.drafthorse', label: 'Draft horse + wagon + driver', walk: 0.35, run: 1.6 },
   { key: 'animal.dog', label: 'Dog', walk: 0.2, run: 0.9 },
   { key: 'animal.deer', label: 'Deer', walk: 0.45, run: 2.2 },
   { key: 'animal.bison', label: 'Bison (tinted buffalo)', walk: 0.3, run: 1.8 },
   { key: 'animal.cat', label: 'Cat', walk: 0.15, run: 0.5 },
   { key: 'animal.chicken', label: 'Chicken', walk: 0.3, run: 0.6 },
   { key: 'person.farmer', label: 'Farmer', walk: 0.85, run: 2.4 },
+  { key: 'person.farmer.f', label: 'Farmer (woman)', walk: 0.85, run: 2.4 },
   { key: 'person.settler', label: 'Settler (cowboy)', walk: 0.85, run: 2.4 },
+  { key: 'person.settler.f', label: 'Settler (woman)', walk: 0.85, run: 2.4 },
   { key: 'person.man', label: 'Man', walk: 0.85, run: 2.4 },
-  { key: 'person.woman', label: 'Woman', walk: 0.85, run: 2.4 },
+  { key: 'person.woman', label: 'Woman (basket)', walk: 0.85, run: 2.4 },
   { key: 'person.elder', label: 'Elder with stick', walk: 0.5, run: 1.2 },
-  { key: 'person.child', label: 'Child', walk: 0.6, run: 2.4 },
+  { key: 'person.elder.f', label: 'Elder (woman)', walk: 0.5, run: 1.2 },
+  { key: 'person.child', label: 'Child (boy)', walk: 0.6, run: 2.4 },
+  { key: 'person.child.f', label: 'Child (girl)', walk: 0.6, run: 2.4 },
   { key: 'person.officer', label: 'RCMP officer (red serge)', walk: 0.85, run: 2.4 },
 ];
 const LANE_GAP = 2.4;
@@ -61,39 +65,6 @@ function bodyFor(pose: PoseName, t: number): BodyPose {
   return workPose(pose as Work, t);
 }
 
-/** Props drawn from matrices set every frame. */
-function Props({ propsRef }: { propsRef: { current: PropMatrices } }) {
-  const refs = useRef<Record<string, THREE.Mesh | null>>({});
-  useFrame(() => {
-    for (const k of ['tool', 'umbrella', 'stick', 'lantern', 'toque'] as const) {
-      const m = refs.current[k];
-      const mat = propsRef.current[k];
-      if (!m) continue;
-      m.visible = !!mat;
-      if (mat) m.matrix.copy(mat);
-    }
-  });
-  const geo = { tool: PROP_PARTS.tool, umbrella: PROP_PARTS.umbrella, stick: PROP_PARTS.stick, lantern: PROP_PARTS.lantern, toque: PROP_PARTS.hatTop };
-  const colour = { tool: '#6b5a44', umbrella: '#2b2f45', stick: '#3b2c20', lantern: '#ffcf7a', toque: '#a8322c' };
-  return (
-    <>
-      {(Object.keys(geo) as (keyof typeof geo)[]).map((k) => (
-        <mesh
-          key={k}
-          ref={(m) => {
-            refs.current[k] = m;
-          }}
-          geometry={geo[k]}
-          matrixAutoUpdate={false}
-          visible={false}
-        >
-          <meshStandardMaterial color={colour[k]} flatShading emissive={k === 'lantern' ? '#ffb347' : '#000'} />
-        </mesh>
-      ))}
-    </>
-  );
-}
-
 /** Planted-foot slip per lane (units a second the foot moves while on the ground), for checks. */
 const slip: Record<string, { sum: number; n: number }> = {};
 if (typeof window !== 'undefined') (window as unknown as { __benchReset: () => void }).__benchReset = () => {
@@ -111,9 +82,11 @@ interface Dress {
 const POSE_ROW_Z = (LANES.length / 2) * LANE_GAP + 3;
 const PEOPLE = LANES.filter((l) => l.key.startsWith('person.'));
 
-function Walker({ lane, model, z, mode, match, dress }: { lane: Lane; model: LifeModel; z: number; mode: Mode; match: boolean; dress: Dress }) {
+function Walker({ lane, model, z, mode, match, dress, world, rider, wagon }: { lane: Lane; model: LifeModel; z: number; mode: Mode; match: boolean; dress: Dress; world: { current: THREE.Group | null }; rider?: LifeModel | null; wagon?: LifeModel | null }) {
   const actor = useMemo<Actor>(() => makeActor(model), [model]);
-  const props = useRef<PropMatrices>(noProps());
+  const riderActor = useMemo<Actor | null>(() => (rider ? makeActor(rider) : null), [rider]);
+  const wagonActor = useMemo<Actor | null>(() => (wagon ? makeActor(wagon) : null), [wagon]);
+  const props = useMemo(() => newPersonProps(), []);
   // For checks from the browser console: bone rotations per lane (`__benchActors['person.man'].bones`).
   useEffect(() => {
     const w = window as unknown as { __benchActors?: Record<string, Actor> };
@@ -136,19 +109,26 @@ function Walker({ lane, model, z, mode, match, dress }: { lane: Lane; model: Lif
       const officer = lane.key === 'person.officer';
       const toque = dress.winter && !officer;
       const slot = PEOPLE.indexOf(lane);
-      actor.root.position.set((slot - (PEOPLE.length - 1) / 2) * 1.15, body.lift * PERSON_SCALE - (body.sit ? sitDrop(person) : 0), POSE_ROW_Z);
+      actor.root.position.set((slot - (PEOPLE.length - 1) / 2) * 0.95, body.lift * PERSON_SCALE - (body.sit ? sitDrop(person) : 0), POSE_ROW_Z);
       actor.root.rotation.set(0, 0, 0);
       actor.play('Idle');
       actor.update(dt);
       posePerson(actor, body);
-      actor.dress(dress.winter && !officer ? '#5a3a2a' : null, dress.chinook || (toque && person.hasHat), body.hatLift * PERSON_SCALE);
-      propMatrices(actor, body, { heading: 0, scale: lane.key === 'person.child' ? 0.7 : 1, work: (WORKS as string[]).includes(dress.pose) ? (dress.pose as Work) : 'stand', umbrella: dress.pose === 'umbrella', lantern: dress.pose === 'lantern', toque }, props.current);
+      actor.dress(dress.winter && !officer ? '#5a3a2a' : null, (dress.chinook || toque) && person.hasHat, 0);
+      if (world.current)
+        placeProps(
+          actor,
+          { heading: 0, scale: lane.key.startsWith('person.child') ? 0.7 : 1, tool: (WORKS as string[]).includes(dress.pose) ? workTool(dress.pose as Work) : null, umbrella: dress.pose === 'umbrella', lantern: dress.pose === 'lantern', beanie: toque, hair: dress.chinook && !toque && person.hasHat },
+          props,
+          world.current,
+        );
       return;
     }
-    Object.assign(props.current, noProps());
+    if (world.current && model.person) placeProps(actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: false, hair: false }, props, world.current);
     actor.dress(null, false, 0);
     const v = mode === 'idle' ? 0 : mode === 'run' ? lane.run : lane.walk;
     const s = state.current;
+    if (mode === 'idle') s.x = 0;
     s.x += s.dir * v * dt;
     if (s.x > HALF || s.x < -HALF) {
       s.dir = s.x > HALF ? -1 : 1;
@@ -160,6 +140,13 @@ function Walker({ lane, model, z, mode, match, dress }: { lane: Lane; model: Lif
     if (match) actor.move(v);
     else actor.play(mode === 'idle' ? 'Idle' : mode === 'run' ? 'Run' : 'Walk', 1);
     actor.update(dt);
+    // A rider in the saddle, or a wagon behind the horse with its driver (the same code as the map).
+    if (wagonActor) {
+      const back = s.dir > 0 ? -1.55 : 1.55;
+      wagonActor.root.position.set(s.x + back, 0, z);
+      wagonActor.root.rotation.copy(actor.root.rotation);
+      if (riderActor?.model.person) seatAt(wagonActor, riderActor, drivePose(clock.current, 0.4), dt);
+    } else if (riderActor?.model.person) seatAt(actor, riderActor, ridePose(clock.current, 0.4), dt);
     // Measure how fast a planted foot slides over the ground.
     actor.root.updateMatrixWorld(true);
     feet.forEach((f, i) => {
@@ -180,7 +167,8 @@ function Walker({ lane, model, z, mode, match, dress }: { lane: Lane; model: Lif
   return (
     <>
       <primitive object={actor.root} />
-      {model.person && <Props propsRef={props} />}
+      {riderActor && <primitive object={riderActor.root} />}
+      {wagonActor && <primitive object={wagonActor.root} />}
     </>
   );
 }
@@ -218,10 +206,11 @@ export function ModelBench() {
   const [winter, setWinter] = useState(false);
   const [chinook, setChinook] = useState(false);
   const dress = useMemo<Dress>(() => ({ pose, winter, chinook }), [pose, winter, chinook]);
+  const world = useRef<THREE.Group>(null);
   const laneZ = (i: number) => (i - (LANES.length - 1) / 2) * LANE_GAP;
   useEffect(() => {
     let alive = true;
-    for (const l of LANES) void loadLifeModel(l.key).then((m) => alive && setModels((p) => ({ ...p, [l.key]: m })));
+    for (const k of [...LANES.map((l) => l.key), 'cart.fort']) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
     document.body.style.background = '#d8ecf7';
     return () => {
       alive = false;
@@ -238,10 +227,11 @@ export function ModelBench() {
         </mesh>
         {/* A grid so sliding feet are easy to see. */}
         <gridHelper args={[40, 80, '#6f9446', '#7ea552']} position={[0, 0.01, 0]} />
+        <group ref={world} />
         {LANES.map((l, i) => {
           const m = models[l.key];
           const z = laneZ(i);
-          return m ? <Walker key={`${l.key}-${match}`} lane={l} model={m} z={z} mode={mode} match={match} dress={dress} /> : null;
+          return m ? <Walker key={`${l.key}-${match}`} lane={l} model={m} z={z} mode={mode} match={match} dress={dress} world={world} rider={l.key === 'animal.ridinghorse' ? models['person.officer'] : l.key === 'animal.drafthorse' ? models['person.man'] : undefined} wagon={l.key === 'animal.drafthorse' ? models['cart.fort'] : undefined} /> : null;
         })}
         <MapControls makeDefault target={[0, 0, 0]} />
         <Focus z={focus === null ? null : laneZ(focus)} posing={pose !== 'none'} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FORT_JOB_KEYS } from '../discovery';
-import { dressFor, goalFor, initialState, population, react, REACT_SECONDS, route, settle, settlementExtra, stepNpc, villagePeople, walkFactor, type NpcContext } from './npcSim';
+import { dressFor, goalFor, initialState, PLAY_RADIUS, population, react, REACT_SECONDS, route, settle, settlementExtra, stepNpc, stepPlay, villagePeople, walkFactor, type NpcContext } from './npcSim';
 import { npcLine, seasonLine, TALK_HINTS } from './npcLines';
 import { animatedCap, animals, boats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers } from './lifeSim';
 import { buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot, crossesWater, doorOf, nearbyTrails, walkable, type LifeHouse } from './lifeWorld';
@@ -318,8 +318,57 @@ describe('character models for people', async () => {
   it('dresses the NWMP as officers and children as children', () => {
     const specs = population(world(), FORT_JOB_KEYS);
     for (const s of specs.filter((x) => x.job === 'nwmp')) expect(personKey(s)).toBe('person.officer');
-    for (const s of specs.filter((x) => x.age === 'kid')) expect(personKey(s)).toBe('person.child');
+    for (const s of specs.filter((x) => x.age === 'kid')) expect(['person.child', 'person.child.f']).toContain(personKey(s));
+    // Women and men both appear (except where 1875 says otherwise: the Mounted Police are men).
+    const keys = specs.map(personKey);
+    expect(keys.some((k) => k.endsWith('.f') || k === 'person.woman')).toBe(true);
+    expect(keys.some((k) => !k.endsWith('.f') && k !== 'person.woman')).toBe(true);
     // A mix of people, not one model for everyone.
     expect(new Set(specs.map(personKey)).size).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('children playing tag', () => {
+  const w = world();
+  const kids = population(w, FORT_JOB_KEYS)
+    .filter((sp) => sp.job === 'kids')
+    .slice(0, 4);
+  const spot: [number, number] = [w.plaza[0], w.plaza[1] + 6];
+  const play = () => kids.map((spec, i) => ({ spec, s: { ...initialState(spec), x: spot[0] + i * 0.6, z: spot[1], mode: 'play' as const } }));
+
+  it('has one child who is "it" at a time, and "it" changes as children are tagged', () => {
+    const group = play();
+    expect(group.length).toBeGreaterThanOrEqual(2);
+    const its = new Set<number>();
+    for (let t = 0; t < 1200; t++) {
+      stepPlay(group, spot, w, 0.05, t * 0.05);
+      expect(group.filter((k) => k.s.play.it).length).toBe(1);
+      its.add(group.findIndex((k) => k.s.play.it));
+    }
+    expect(its.size).toBeGreaterThan(1);
+  });
+
+  it('runs, walks and pauses rather than circling, and stays in the play area on open ground', () => {
+    const group = play();
+    const speeds = new Set<string>();
+    let paused = 0;
+    let moved = 0;
+    for (let t = 0; t < 1200; t++) {
+      const before = group.map((k) => [k.s.x, k.s.z]);
+      stepPlay(group, spot, w, 0.05, t * 0.05);
+      group.forEach((k, i) => {
+        const v = Math.hypot(k.s.x - before[i][0], k.s.z - before[i][1]) / 0.05;
+        if (v < 0.01) paused++;
+        else {
+          moved++;
+          speeds.add(v > 1.8 ? 'run' : v > 1 ? 'jog' : 'walk');
+        }
+        expect(Math.hypot(k.s.x - spot[0], k.s.z - spot[1])).toBeLessThanOrEqual(PLAY_RADIUS + 0.7);
+        expect(w.walkable(k.s.x, k.s.z)).toBe(true);
+      });
+    }
+    expect(speeds).toEqual(new Set(['run', 'jog', 'walk']));
+    expect(paused).toBeGreaterThan(50);
+    expect(moved).toBeGreaterThan(paused);
   });
 });

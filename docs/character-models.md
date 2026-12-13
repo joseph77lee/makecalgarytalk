@@ -32,9 +32,16 @@ People (all the same "base" family, 22-bone rig with Idle/Walk/Run, so one pose 
 | `person.man` | man-walking-base | top: jacket |
 | `person.woman` | older-woman-with-a-basket-base | replaced room-attendant (square face looked out of place); top: dress; hat: headscarf |
 | `person.child` | child-base, recoloured | replaced village-child (goggles looked like a cyborg); hoodie → brown wool, leggings → dark trousers |
-| `person.officer` | cowboy-extra-base, recoloured | **historical Mounted Police**: red serge tunic (#a3271f), navy collar/breeches (#1d2233), brown campaign hat (#8a6a44), brown belts (Sam Browne), dark brown boots. Polyfork has no Mountie; the earlier naval-officer model was replaced |
+| `person.officer` | cowboy-extra-base, recoloured | **historical Mounted Police**: red serge tunic (#a3271f), navy collar/breeches (#1d2233), brown campaign hat (#8a6a44), brown belts (Sam Browne), dark brown boots. Polyfork has no Mountie; the earlier naval-officer model was replaced. Always a man (the NWMP had no women in 1875; the RCMP's first women joined in 1974) |
+| `person.farmer.f` | village-woman-with-water-jar-base | jar, necklace, bracelets hidden; dress faded blue |
+| `person.settler.f` | woman-with-shopping-bag-base | bag hidden; brown wool coat |
+| `person.elder.f` | elderly-woman-with-an-umbrella-base | closed umbrella and bag hidden; plum cardigan, brown hat |
+| `person.child.f` | kite-kid-base | kite hidden; dusty red wool top (24 bones: not merged, so no winter recolour) |
 
 Job → model is `personKey(spec)` in `lifeModels.ts` (deterministic per person; tested in `npcSim.test.ts`).
+Women and men share most jobs (a second draw from the seed picks); in 1875 the Mounted Police, the
+mail rider, the blacksmith and the doctor are men, the cook and laundress women. Manifest `hide`
+drops parts a model carries that do not belong (jar, bag, kite, closed umbrella).
 
 Animals: horse, riding horse, draft horse, dog, deer, bison (water buffalo tinted dark — Polyfork has
 no bison), cat, **chicken = chicken-base** (the village chicken had no clips and slid), crow, plus
@@ -72,12 +79,33 @@ base-family people; no Mountie, no bison, no Red River cart in the catalogue.
    `uTop` (winter coat colour on the `top` part), `uHatOff` (hide the hat part: toque, chinook
    gust), `uHatLift` (tipping the hat, in model units = scene ÷ scale). The RCMP officer keeps the
    campaign hat in winter (`dressFor`).
-6. **Props from bones** (`propMatrices`): the tool follows the right hand (handle along the forearm),
-   the umbrella's shaft goes from the left hand up past the head, the lantern hangs from the right
-   hand, the toque sits on the head scaled to the model's head (the code-built hat was too big).
-7. **Sitting:** thighs forward, knees back, hips dropped to the elder's bench (`sitDrop`, seat top
+6. **Held things** (`placeProps`, one mesh per person in world space, placed from the hand bones
+   after posing): Polyfork maul (hammer), axe, farm lantern, wooden bucket and book; code-built
+   fishing rod, broom, spoon, crate and **umbrella** (dome canopy, shaft, hooked handle — Polyfork's
+   only open umbrella is a Japanese bangasa, and the "elderly woman with an umbrella" carries hers
+   closed). Tools: grip near the handle's end, pointing along the forearm turned forward (like a
+   fist round a handle); lanterns and buckets hang straight down; the umbrella stands straight up
+   out of the fist held at chest height. First versions — thin boxes, a flat star canopy pinned
+   over the head, a glowing box for a lantern — looked stuck on, not held.
+7. **Worn things from other models** (`loadPart`): base-family characters share one body and rig,
+   so a garment taken from one fits another when added under the same bone in that bone's space.
+   The **winter beanie** is the warehouse apprentice's (`donor.beanie`), the **hair shown while a
+   chinook has the hat** is the walking man's, recoloured to the wearer's hair (measured before
+   merging). Hiding a hat part alone left a hole in the head (the hair under a hat is not modelled);
+   lifting the hat to tip it pulled the hair with it — tipping is now a hand to the brim and a nod.
+   `loadPart` skins by hand: compressed skins can index joints the part's skeleton does not have.
+8. **Riders and drivers** (`seatAt`): the rider's hips sit on the top of the saddle part
+   (`attach-saddle-mesh`, measured in the Spine bone's space, so the rider bobs with the horse);
+   legs down the horse's sides, spread, reins in both hands (`ridePose`). The wagon driver sits on
+   the front of the box (`drivePose`). NWMP riders are officers, the mail rider a settler, the
+   freighter a man. The old code-built rider body is hidden when they load.
+9. **Sitting:** thighs forward, knees back, hips dropped to the elder's bench (`sitDrop`, seat top
    0.19).
-8. **Code-built rig stays** for the tap boxes, the flying chinook hat and as a fallback when a model
+10. **Children at play** (`stepPlay`, npcSim.ts): a game of tag at their play spot — one child is
+    "it" and runs at the nearest child, a tagged child becomes "it" after a pause, children near
+    "it" run away, the rest wander, walking or jogging, pausing in between, within 4.5 units of the
+    spot on open ground. It replaced a fixed circle round the spot, which looked mechanical.
+11. **Code-built rig stays** for the tap boxes, the flying chinook hat and as a fallback when a model
    is missing; it uses the same `personPose` numbers.
 
 ## 4. Not overlapping (people, animals, buildings)
@@ -107,6 +135,9 @@ base-family people; no Mountie, no bison, no Red River cart in the catalogue.
    arrives, model mapping), `obstacles.test.ts`.
 
 ## 6. Known gaps
+
+- The settler woman wears trousers (the model's); a long skirt would suit 1875 better.
+- The girl model has 24 bones, so its parts are not merged (more draw calls, no winter coat colour).
 
 - Work and reaction movements are code poses over the Idle clip, not hand-made animations: good at
   map zoom, plain up close.

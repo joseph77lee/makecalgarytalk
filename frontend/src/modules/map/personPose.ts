@@ -27,17 +27,21 @@ export interface BodyPose {
   legL: number;
   legR: number;
   knee: number;
+  /** Thighs apart (astride a horse). */
+  legSpread: number;
   /** Whole body lifted (jump), scene units at full size. */
   lift: number;
-  /** Hat raised off the head (tipping it), scene units. */
+  /** Hat raised off the head (code-built rig only), scene units. */
   hatLift: number;
+  /** Head nodded forward (tipping the hat, bowing). */
+  nod: number;
   /** A tool in the right hand (which one depends on the work). */
   tool: boolean;
   /** Sitting (on the elder's bench). */
   sit: boolean;
 }
 
-export const REST: BodyPose = { armL: 0, armR: 0, armSideL: 0.08, armSideR: -0.08, foreL: 0, foreR: 0, lean: 0, twist: 0, legL: 0, legR: 0, knee: 0, lift: 0, hatLift: 0, tool: false, sit: false };
+export const REST: BodyPose = { armL: 0, armR: 0, armSideL: 0.08, armSideR: -0.08, foreL: 0, foreR: 0, lean: 0, twist: 0, legL: 0, legR: 0, knee: 0, legSpread: 0, lift: 0, hatLift: 0, nod: 0, tool: false, sit: false };
 
 const pose = (p: Partial<BodyPose>): BodyPose => ({ ...REST, ...p });
 
@@ -59,11 +63,13 @@ export function workPose(work: Work, t: number): BodyPose {
     case 'fish':
       return pose({ armR: -1.3 + Math.sin(t * 0.8) * 0.1, foreR: -0.3, tool: true });
     case 'feed':
-      return pose({ armR: -0.6 - Math.max(0, Math.sin(t * 2.5)) * 1.0, foreR: -0.3, lean: 0.1 });
+      // Bucket in the left hand, scattering with the right.
+      return pose({ armR: -0.6 - Math.max(0, Math.sin(t * 2.5)) * 1.0, foreR: -0.3, armL: -0.15, armSideL: 0.2, lean: 0.1 });
     case 'hang':
       return pose({ armR: -2.8 + Math.sin(t * 2) * 0.2, armL: -2.8 + Math.sin(t * 2) * 0.2 });
     case 'teach':
-      return pose({ armR: -1.8 + Math.sin(t * 1.5) * 0.3, foreR: -0.4 });
+      // Book held at the chest in the left hand, pointing with the right.
+      return pose({ armR: -1.8 + Math.sin(t * 1.5) * 0.3, foreR: -0.4, armL: -0.45, foreL: -1.6, armSideL: -0.1 });
     case 'sit':
       return sitPose(t, 0);
     default:
@@ -81,9 +87,10 @@ export function reactionPose(r: Reaction, t: number): BodyPose {
     case 'jump':
       return pose({ lift: Math.max(0, Math.sin(Math.min(t, 1.2) * Math.PI * 2.5)) * 0.18 });
     case 'bow':
-      return pose({ lean: 0.6 * arc });
+      return pose({ lean: 0.6 * arc, nod: 0.3 * arc });
     case 'tip':
-      return pose({ hatLift: 0.12 * arc, armR: -2.2 * arc, foreR: -1.2 * arc });
+      // Hand up to the brim and a nod (the code-built rig also lifts its hat).
+      return pose({ hatLift: 0.12 * arc, armR: -2.0 * arc, foreR: -1.9 * arc, armSideR: -0.08 + 0.25 * arc, nod: 0.35 * arc });
     case 'laugh':
       return pose({ lean: -0.15 + Math.sin(t * 18) * 0.06, armL: -0.4, armR: -0.4, foreL: -0.8, foreR: -0.8 });
   }
@@ -107,6 +114,16 @@ export function idlePose(t: number, seed: number): BodyPose {
 
 /** Holding an umbrella up in the left hand (rain), on top of whatever else. */
 export function withUmbrella(p: BodyPose): BodyPose {
-  // Hand at chest height and out to the side, so the shaft clears the face.
-  return { ...p, armL: -0.55, foreL: -1.35, armSideL: 0.35 };
+  // Fist at chest height, out to the side, forearm upright: the shaft stands clear of the face.
+  return { ...p, armL: -0.35, foreL: -1.5, armSideL: 0.3 };
+}
+
+/** Astride a saddle, reins in both hands. */
+export function ridePose(t: number, seed: number): BodyPose {
+  return pose({ sit: true, legL: -0.55, legR: -0.55, knee: 0.7, legSpread: 0.42, armL: -0.3, armR: -0.3, foreL: -1.0, foreR: -1.0, armSideL: -0.05, armSideR: 0.05, lean: 0.06 + Math.sin(t * 1.3 + seed) * 0.02 });
+}
+
+/** On a wagon seat, reins in both hands. */
+export function drivePose(t: number, seed: number): BodyPose {
+  return pose({ sit: true, legL: -1.45, legR: -1.45, knee: 1.35, legSpread: 0.12, armL: -0.7, armR: -0.7, foreL: -0.7, foreR: -0.7, lean: 0.12 + Math.sin(t * 0.9 + seed) * 0.02 });
 }

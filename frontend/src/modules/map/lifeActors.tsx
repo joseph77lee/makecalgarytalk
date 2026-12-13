@@ -10,7 +10,8 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Animal, AnimalKind, Boat, Traveller } from './lifeSim';
 import { nearest, travellerAt } from './lifeSim';
-import { groundSpeed, loadLifeModel, makeActor, type Actor, type LifeModel } from './lifeModels';
+import { groundSpeed, loadLifeModel, makeActor, seatAt, type Actor, type LifeModel } from './lifeModels';
+import { drivePose, ridePose } from './personPose';
 import { terrainHeight, waterLevel, type Vec2 } from './scene';
 import { ALLEY_DISTANCE } from './zoom';
 
@@ -24,12 +25,16 @@ const KIND_KEY: Record<AnimalKind, string> = {
   chicken: 'animal.chicken',
   bird: 'animal.bird',
 };
-const KEYS = [...Object.values(KIND_KEY), 'animal.ridinghorse', 'animal.drafthorse', 'cart.fort', 'boat.canoe', 'animal.cat'];
+const KEYS = [...Object.values(KIND_KEY), 'animal.ridinghorse', 'animal.drafthorse', 'cart.fort', 'boat.canoe', 'animal.cat', 'person.officer', 'person.settler', 'person.man'];
+/** Who rides or drives: the Mounted Police officer, the mail rider, a freighter on the wagon seat. */
+const riderKey = (r: Traveller) => (r.kind === 'cart' ? 'person.man' : r.job === 'nwmp' ? 'person.officer' : 'person.settler');
 
 /** Which things are drawn as models (the rest keep their code-built stand-ins). */
 export interface Modelled {
   kinds: Set<string>;
   riders: boolean;
+  /** The riders themselves are character models (no code-built body on the horse). */
+  riderPeople: boolean;
   carts: boolean;
   canoes: boolean;
   cat: boolean;
@@ -53,6 +58,7 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       riders: riders.map((r) => (r.kind === 'rider' ? make('animal.ridinghorse') : null)),
       wagons: riders.map((r) => (r.kind === 'cart' ? make('cart.fort') : null)),
       teams: riders.map((r) => (r.kind === 'cart' ? make('animal.drafthorse') : null)),
+      people: riders.map((r) => make(riderKey(r))),
       canoes: fleet.map((b) => (b.kind === 'canoe' ? make('boat.canoe') : null)),
       cats: [catSpot ? make('animal.cat') : null],
     };
@@ -62,6 +68,7 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
     modelledRef.current = {
       kinds: new Set(herd.filter((_, i) => actors.animals[i]).map((a) => a.kind)),
       riders: actors.riders.some(Boolean),
+      riderPeople: actors.riders.some(Boolean) && actors.people.some(Boolean),
       carts: actors.wagons.some(Boolean) && actors.teams.some(Boolean),
       canoes: actors.canoes.some(Boolean),
       cat: !!actors.cats[0],
@@ -115,6 +122,13 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
         wagon.root.position.set(p.x, y, p.z);
         wagon.root.rotation.set(0, p.heading, 0);
       }
+      // The officer or mail rider in the saddle; the freighter on the wagon seat.
+      const person = actors.people[i];
+      const mount = r.kind === 'cart' ? wagon : actors.riders[i];
+      if (person) {
+        person.root.visible = close && !!mount;
+        if (close && mount) seatAt(mount, person, r.kind === 'cart' ? drivePose(state.clock.elapsedTime, i) : ridePose(state.clock.elapsedTime, i), dt);
+      }
     });
     fleet.forEach((b, i) => {
       const c = actors.canoes[i];
@@ -132,7 +146,7 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
     });
   });
 
-  const all = [...actors.animals, ...actors.riders, ...actors.wagons, ...actors.teams, ...actors.canoes, ...actors.cats].filter((a): a is Actor => !!a);
+  const all = [...actors.animals, ...actors.riders, ...actors.wagons, ...actors.teams, ...actors.people, ...actors.canoes, ...actors.cats].filter((a): a is Actor => !!a);
   return (
     <group>
       {all.map((a) => (
