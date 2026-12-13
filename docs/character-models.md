@@ -34,7 +34,7 @@ People (all the same "base" family, 22-bone rig with Idle/Walk/Run, so one pose 
 | `person.child` | child-base, recoloured | replaced village-child (goggles looked like a cyborg); hoodie → brown wool, leggings → dark trousers |
 | `person.officer` | cowboy-extra-base, recoloured | **historical Mounted Police**: red serge tunic (#a3271f), navy collar/breeches (#1d2233), brown campaign hat (#8a6a44), brown belts (Sam Browne), dark brown boots. Polyfork has no Mountie; the earlier naval-officer model was replaced. Always a man (the NWMP had no women in 1875; the RCMP's first women joined in 1974) |
 | `person.farmer.f` | village-woman-with-water-jar-base | jar, necklace, bracelets hidden; dress faded blue |
-| `person.settler.f` | woman-with-shopping-bag-base | bag hidden; brown wool coat |
+| `person.settler.f` | village-woman-with-water-jar-base | long dark brown wool dress (replaced the shopping-bag woman, who wore trousers); jar, jewellery hidden |
 | `person.elder.f` | elderly-woman-with-an-umbrella-base | closed umbrella and bag hidden; plum cardigan, brown hat |
 | `person.child.f` | kite-kid-base | kite hidden; dusty red wool top (24 bones: not merged, so no winter recolour) |
 
@@ -136,7 +136,7 @@ base-family people; no Mountie, no bison, no Red River cart in the catalogue.
 
 ## 6. Known gaps
 
-- The settler woman wears trousers (the model's); a long skirt would suit 1875 better.
+- The farmer and settler women share one model (different dress colours); no other base-family woman wears a long skirt.
 - The girl model has 24 bones, so its parts are not merged (more draw calls, no winter coat colour).
 
 - Work and reaction movements are code poses over the Idle clip, not hand-made animations: good at
@@ -144,3 +144,27 @@ base-family people; no Mountie, no bison, no Red River cart in the catalogue.
 - People's slip while walking is about 12–23 % (inside the clips).
 - No real-phone fps measured yet (≈30 skinned people + ≈30 animals on a phone).
 - The toque and umbrella are code-built shapes, not Polyfork models.
+
+## 7. Eras: the people must change with the city
+
+Everything above is the **Fort Era (1875)** cast. When the city moves to a new era (requirement §5,
+"Clothing follows era and season"), the people must change too, not only the buildings. This is
+planned work, not optional polish:
+
+- **Railway Era (M10, 1883+):** re-dress every role for the 1880s — women in bustled skirts and
+  jackets, men in sack suits, waistcoats and bowlers, railway uniforms — and add models for the new
+  jobs (station master, porter, telegraph operator, shopkeeper). The Mounted Police keep red serge.
+- **Later eras (updates):** each era gets its own cast the same way.
+
+How to do it with this pipeline:
+
+1. Manifest keys per era: `person.<era>.<role>` (e.g. `person.railway.settler.f`); the Fort Era keys
+   stay as they are.
+2. `personKey(spec)` takes the era (from the era engine) and picks that era's key, falling back to
+   the nearest earlier era's model when one is missing.
+3. Stay in one Polyfork family (`-base`); use `parts` (top, hat), `recolor`, `hide` and, where a
+   garment is missing, carry one over from another base model (`loadPart` for rigid things; a
+   skinned garment such as a skirt would need joint remapping — not built yet).
+4. Held props by era (lanterns become lamps, tools change) through `personProps.ts`.
+5. Check every role and pose in `?bench=1` (add the era's lanes), then the map, then record the
+   choices here.

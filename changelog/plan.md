@@ -11,6 +11,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-13 — v3.10
+**Changed:** M10 gets a scope item for Railway Era character models (every person model re-dressed for the 1880s through the same character pipeline, plus models for the new jobs). The after-launch list now says each later era needs its own character set. Header: plan version and last-updated date.
+
+**Why:** Operator, 2026-12-13: the people models must change as the eras change, and this modelling work must be recorded so it is not forgotten. The M9 character pipeline (docs/character-models.md) makes the people Fort Era (1875) specific.
+
+**Previous (verbatim):**
+- `| Plan version | v3.9 |`
+- `| Last updated | 2026-12-10 |`
+- `- [ ] Railway Era models (station, general store, post office, frame house styles) and NPC jobs (station master, porter, telegraph operator, shopkeeper)`
+- `Era 3+ models and features (role elections, events calendar, league, help board), group buildings (requirement v2.1 §7.5), local business buildings, sponsors, market boost, custom houses, era-limited and festival skins, paid gifts, photoreal cinematic layer, web push, weekly digest email, AI moderation, weekday fixed content, era slider and onboarding journey, private messages. Each needs the operator's go-ahead and a plan change.`
+
 
 ### 2026-12-11 — v3.9
 **Changed:** Based on requirement v2.5. M7B back to 🟦 with a v2.5 revision (union villages removed in M6/M7 code, one road per village). New module **M7C Terrain & Rivers** after M7B (stage 2): real elevation, one terrain and one water surface for the whole city. Stage 2 playtest now covers M5–M7C.

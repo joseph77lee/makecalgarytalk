@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.9 |
+| Plan version | v3.10 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-10 |
+| Last updated | 2026-12-13 |
 | Based on | `requirement.md` v2.5 |
 | Current module | M10 Railway Era (next; M2–M9 🟨 waiting for the operator's check) |
 
@@ -452,6 +452,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 **Scope**
 - [ ] Era engine: total registered residents (never decreases), thresholds, teaser from 30, silhouette and progress for the next era, "coming soon" beyond implemented eras
 - [ ] Railway Era models (station, general store, post office, frame house styles) and NPC jobs (station master, porter, telegraph operator, shopkeeper)
+- [ ] Railway Era character models: every Fort Era person model re-dressed for the 1880s (women's bustled skirts, men's sack suits and bowlers, railway uniforms; the Mounted Police keep red serge) and models for the new jobs, through the M9 character pipeline (`person.<era>.<role>` keys, same Polyfork base family, `parts`/`recolor`/`hide`, held props from bones), checked in `?bench=1` before the map — see docs/character-models.md §7
 - [ ] Railway Era house set (`house.railway.lv1`…`lv8`, Polyfork free models picked with the operator, same pipeline as M7A)
 - [ ] CPR main line on its reserved corridor (M7B), trails become graded streets with boardwalks, bridges replace fords and the ferry; log drives on the Bow
 - [ ] Transition event: countdown in the Square, low-poly cutscene (first train arriving), fireworks, shareable clip
@@ -535,7 +536,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 ## After launch — updates (not planned yet)
 
-Era 3+ models and features (role elections, events calendar, league, help board), group buildings (requirement v2.1 §7.5), local business buildings, sponsors, market boost, custom houses, era-limited and festival skins, paid gifts, photoreal cinematic layer, web push, weekly digest email, AI moderation, weekday fixed content, era slider and onboarding journey, private messages. Each needs the operator's go-ahead and a plan change.
+Era 3+ models and features — including each era's own character set (people's clothing, jobs and props change with every era, through the same character pipeline) — (role elections, events calendar, league, help board), group buildings (requirement v2.1 §7.5), local business buildings, sponsors, market boost, custom houses, era-limited and festival skins, paid gifts, photoreal cinematic layer, web push, weekly digest email, AI moderation, weekday fixed content, era slider and onboarding journey, private messages. Each needs the operator's go-ahead and a plan change.
 
 ---
 

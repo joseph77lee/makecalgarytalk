@@ -215,21 +215,21 @@
       }
     },
     "person.settler.f": {
-      "polyfork": "woman-with-shopping-bag-base",
+      "polyfork": "village-woman-with-water-jar-base",
       "height": 1.06,
       "simplify": 0.3,
       "recolor": {
-        "garment-coat": "#6b4a3a",
-        "garment-shirt": "#e8e0cc",
-        "garment-trousers": "#3d3a36",
-        "garment-shoes": "#3a2618"
+        "garment-dress": "#5e4636",
+        "garment-headband": "#2f2a28"
       },
       "hide": [
+        "garment-necklace",
+        "garment-bracelets",
         "attach-lefthand-mesh"
       ],
       "parts": {
         "top": [
-          "garment-coat"
+          "garment-dress"
         ]
       }
     },
