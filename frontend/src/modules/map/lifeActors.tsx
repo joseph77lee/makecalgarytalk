@@ -10,7 +10,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Animal, AnimalKind, Boat, Traveller } from './lifeSim';
 import { nearest, travellerAt } from './lifeSim';
-import { loadLifeModel, makeActor, type Actor, type LifeModel } from './lifeModels';
+import { groundSpeed, loadLifeModel, makeActor, type Actor, type LifeModel } from './lifeModels';
 import { terrainHeight, waterLevel, type Vec2 } from './scene';
 import { ALLEY_DISTANCE } from './zoom';
 
@@ -140,26 +140,6 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       ))}
     </group>
   );
-}
-
-/**
- * How fast an actor is really moving over the ground (units a second, smoothed), from where it was
- * last frame, so its Walk / Run clip can be played at the pace that keeps its feet from sliding.
- */
-const lastSeen = new WeakMap<Actor, { x: number; z: number; v: number }>();
-function groundSpeed(actor: Actor, x: number, z: number, dt: number): number {
-  const prev = lastSeen.get(actor);
-  if (!prev || dt <= 0) {
-    lastSeen.set(actor, { x, z, v: 0 });
-    return 0;
-  }
-  const step = Math.hypot(x - prev.x, z - prev.z);
-  // A jump (respawn, a turn at a trail's end teleporting the team) is not movement.
-  const raw = step > 2 ? 0 : step / dt;
-  prev.v += (raw - prev.v) * Math.min(1, dt * 6);
-  prev.x = x;
-  prev.z = z;
-  return prev.v < 0.02 ? 0 : prev.v;
 }
 
 function animate(actor: Actor, clip: string, speed: number, dt: number) {

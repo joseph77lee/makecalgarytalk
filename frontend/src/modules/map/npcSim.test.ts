@@ -299,3 +299,27 @@ describe('walking around things (no overlaps)', () => {
     expect(herd.filter((a, i) => a.kind !== 'bird' && Math.hypot(a.x - start[i][0], a.z - start[i][1]) > 0.5).length).toBeGreaterThan(herd.length / 2);
   });
 });
+
+describe('character models for people', async () => {
+  const { personKey, PERSON_KEYS } = await import('./lifeModels');
+  const manifest = (await import('./polyforkModels.json')).default as { models: Record<string, unknown> };
+
+  it('gives every person a model that exists, always the same one', () => {
+    const specs = population(world(), FORT_JOB_KEYS);
+    for (const s of specs) {
+      const k = personKey(s);
+      expect(PERSON_KEYS).toContain(k);
+      expect(manifest.models[k]).toBeTruthy();
+      expect(personKey(s)).toBe(k);
+    }
+    for (const k of PERSON_KEYS) expect(manifest.models[k]).toBeTruthy();
+  });
+
+  it('dresses the NWMP as officers and children as children', () => {
+    const specs = population(world(), FORT_JOB_KEYS);
+    for (const s of specs.filter((x) => x.job === 'nwmp')) expect(personKey(s)).toBe('person.officer');
+    for (const s of specs.filter((x) => x.age === 'kid')) expect(personKey(s)).toBe('person.child');
+    // A mix of people, not one model for everyone.
+    expect(new Set(specs.map(personKey)).size).toBeGreaterThanOrEqual(5);
+  });
+});

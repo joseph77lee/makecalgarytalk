@@ -11,6 +11,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import manifest from './polyforkModels.json';
+import type { NpcSpec } from './npcSim';
 
 const MODELS = manifest.models as Record<string, { polyfork: string; width?: number; height?: number; rotate?: number; tint?: string; recolor?: Record<string, string> }>;
 
@@ -259,3 +260,50 @@ export function contactPoint(f: FootContact, out: THREE.Vector3): THREE.Vector3 
   }
   return out;
 }
+
+/**
+ * How fast an actor is really moving over the ground (units a second, smoothed), from where it was
+ * last frame, so its Walk / Run clip can be played at the pace that keeps its feet from sliding.
+ */
+const lastSeen = new WeakMap<Actor, { x: number; z: number; v: number }>();
+export function groundSpeed(actor: Actor, x: number, z: number, dt: number): number {
+  const prev = lastSeen.get(actor);
+  if (!prev || dt <= 0) {
+    lastSeen.set(actor, { x, z, v: 0 });
+    return 0;
+  }
+  const step = Math.hypot(x - prev.x, z - prev.z);
+  // A jump (respawn, a turn at a trail's end teleporting the team) is not movement.
+  const raw = step > 2 ? 0 : step / dt;
+  prev.v += (raw - prev.v) * Math.min(1, dt * 6);
+  prev.x = x;
+  prev.z = z;
+  return prev.v < 0.02 ? 0 : prev.v;
+}
+
+/** Which character model each person wears (always the same for the same person). */
+export function personKey(spec: NpcSpec): string {
+  if (spec.age === 'kid') return 'person.child';
+  const pickWoman = spec.seed < 0.5;
+  switch (spec.job) {
+    case 'nwmp':
+      return 'person.officer';
+    case 'farmer':
+      return 'person.farmer';
+    case 'elder':
+      return pickWoman ? 'person.woman' : 'person.elder';
+    case 'cook':
+    case 'laundress':
+      return 'person.woman';
+    case 'trader':
+    case 'mail_rider':
+      return 'person.settler';
+    case 'teacher':
+      return pickWoman ? 'person.woman' : 'person.man';
+    case 'doctor':
+      return 'person.elder';
+    default:
+      return pickWoman && spec.job !== 'blacksmith' ? 'person.settler' : 'person.man';
+  }
+}
+export const PERSON_KEYS = ['person.child', 'person.officer', 'person.farmer', 'person.woman', 'person.elder', 'person.settler', 'person.man'];

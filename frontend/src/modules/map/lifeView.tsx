@@ -5,7 +5,7 @@
  * December festival. Only at alley zoom and within the animated caps; every per-frame update is in
  * useFrame on instanced meshes through refs (no React state per frame). Client only.
  */
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { FortJob } from '../discovery';
@@ -13,6 +13,7 @@ import { separate, type Body } from './obstacles';
 import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
 import { LifeActors, type Modelled } from './lifeActors';
+import { groundSpeed, loadLifeModel, makeActor, PERSON_KEYS, personKey, type Actor, type LifeModel } from './lifeModels';
 import { EMOTES, npcLine } from './npcLines';
 import {
   dressFor,
@@ -187,6 +188,27 @@ export function Life(props: LifeProps) {
   const otherCap = Math.max(8, Math.floor(cap / 2));
   const modelled = useRef<Modelled>({ kinds: new Set(), riders: false, carts: false, canoes: false, cat: false });
 
+  // People as Polyfork character models (lifeModels.ts); anyone whose model is missing keeps the code-built rig.
+  const [personModels, setPersonModels] = useState<Record<string, LifeModel | null>>({});
+  useEffect(() => {
+    let alive = true;
+    for (const k of PERSON_KEYS) void loadLifeModel(k).then((m) => alive && setPersonModels((prev) => ({ ...prev, [k]: m })));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  /** One animated model per person, made the first time they are shown. */
+  const personActors = useRef(new Map<number, Actor>());
+  const modelGroup = useRef<THREE.Group>(null);
+  useEffect(() => {
+    // New people (the map's houses arrived): drop the old models.
+    const actors = personActors.current;
+    return () => {
+      for (const a of actors.values()) a.root.removeFromParent();
+      actors.clear();
+    };
+  }, [specs]);
+
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const t = (state.controls as unknown as Controls)?.target;
@@ -247,11 +269,27 @@ export function Life(props: LifeProps) {
         talkTo.set(best, a);
       }
     }
+    const onScreen = new Set<number>();
     shown.current.forEach((id, i) => {
       const other = talkTo.get(id);
       const face = other === undefined ? null : Math.atan2(states[other].x - states[id].x, states[other].z - states[id].z);
-      drawPerson(p, i, specs[id], states[id], c, time, face);
+      const model = personModels[personKey(specs[id])];
+      const pose = drawPerson(p, i, specs[id], states[id], c, time, face, !!model);
+      if (!model || !pose || !modelGroup.current) return;
+      let actor = personActors.current.get(id);
+      if (!actor) {
+        actor = makeActor(model);
+        personActors.current.set(id, actor);
+        modelGroup.current.add(actor.root);
+      }
+      onScreen.add(id);
+      actor.root.visible = true;
+      actor.root.position.set(pose.x, pose.y, pose.z);
+      actor.root.rotation.set(pose.lean, pose.heading, 0);
+      actor.move(groundSpeed(actor, pose.x, pose.z, dt));
+      actor.mixer?.update(dt);
     });
+    for (const [id, actor] of personActors.current) if (!onScreen.has(id)) hideActor(actor);
     for (let i = shown.current.length; i < N; i++) for (const k of Object.keys(p)) hidePerson(p, i, k);
     for (const k of Object.keys(p)) {
       const m = p[k];
@@ -381,6 +419,7 @@ export function Life(props: LifeProps) {
   return (
     <group ref={group}>
       {/* People */}
+      <group ref={modelGroup} />
       <Part geometry={PARTS.leg} count={N * 2} material={materials.solid} refSet={set('leg')} />
       <Part geometry={PARTS.arm} count={N * 2} material={materials.solid} refSet={set('arm')} />
       <Part geometry={PARTS.torso} count={N} material={materials.solid} refSet={set('torso')} />
@@ -420,10 +459,23 @@ function hidePerson(p: Record<string, THREE.InstancedMesh | null>, i: number, k:
 }
 
 const BASE = new THREE.Matrix4();
-function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, spec: NpcSpec, s: NpcState, ctx: NpcContext, time: number, chatFace: number | null) {
+/** Where a person stands this frame, for their character model (null: indoors, not drawn). */
+interface Pose {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  lean: number;
+}
+
+/**
+ * Poses one person: the code-built rig, or (`modelled`) only its tap box, umbrella and lantern while
+ * the character model stands at the returned pose.
+ */
+function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, spec: NpcSpec, s: NpcState, ctx: NpcContext, time: number, chatFace: number | null, modelled = false): Pose | null {
   if (s.mode === 'indoors') {
     for (const k of PERSON_PARTS) hidePerson(p, i, k);
-    return;
+    return null;
   }
   const look = JOB_LOOK[spec.job];
   let x = s.x;
@@ -583,7 +635,20 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   if (ctx.phase === 'night' && spec.lantern) setPart(p.lantern, i, torsoBase, 0.15, 0.02, 0.06, 0, 0, 0);
   else hide(p.lantern, i);
   setPart(p.hit, i, BASE, 0, 0, 0, 0, 0, 0);
+  if (modelled) {
+    // The model is the body (its own hat, clothes and, for the elder, stick).
+    for (const k of MODEL_HIDES) hidePerson(p, i, k);
+    if (!usesUmbrella(spec, ctx.weather)) hide(p.stick, i);
+  }
+  return { x, y: y + lift * PERSON_SCALE, z, heading, lean: lean * 0.6 };
 }
+
+/** Code-built parts the character model replaces. */
+const MODEL_HIDES = ['leg', 'arm', 'torso', 'head', 'hair', 'hatTop', 'hatBrim', 'tool'];
+
+const hideActor = (a: Actor) => {
+  a.root.visible = false;
+};
 
 const C = new THREE.Color();
 function colourPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, spec: NpcSpec, ctx: NpcContext) {
