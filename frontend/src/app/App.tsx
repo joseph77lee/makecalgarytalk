@@ -1,11 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadModelBench, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type FortJob } from '../modules/discovery';
-import { EraChip, EraCountdown, EraProgress, useEras } from '../modules/eras';
+import { ArrivalOverlay, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard } from '../modules/questions';
@@ -286,7 +286,16 @@ function Sheets({
           favouriteKeys={favouriteKeys}
           header={
             <>
-              <EraCountdown onReplay={(n) => useEras.getState().play(n)} onMuseum={(key) => useEras.getState().openMuseum(key)} />
+              <EraCountdown
+                onReplay={(n) => {
+                  onOpen(null);
+                  useEras.getState().play(n);
+                }}
+                onMuseum={(key) => {
+                  onOpen(null);
+                  useEras.getState().openMuseum(key);
+                }}
+              />
               <BuildSection client={client} polity="settlement" canVote={viewer === 'ready'} />
               <PollsStrip client={client} canVote={viewer === 'ready'} />
             </>
@@ -371,7 +380,20 @@ function Shell({ client }: { client: SupabaseClient }) {
   }, [client, loadMap, loadEras, userId, tab, writing]);
   const residents = useMapData((s) => s.residents);
   const shownEra = useEras((s) => s.shown);
-  const eraTeaser = useEras((s) => !!s.status?.next?.teaser);
+  // The arrival cutscene: plays by itself once for residents who were here before the era came.
+  const cutscenePlaying = useEras((s) => (s.playing !== null && !s.done ? s.playKey : null));
+  const finishCutscene = useEras((s) => s.finish);
+  const arrival = useEras((s) => s.status?.arrival ?? null);
+  const autoPlayed = useRef(false);
+  useEffect(() => {
+    if (arrival && userId && tab === 'map' && !autoPlayed.current) {
+      autoPlayed.current = true;
+      useEras.getState().play(arrival.n, true);
+    }
+  }, [arrival, userId, tab]);
+  const inCutscene = useEras((s) => s.playing !== null || s.museum !== null);
+  // The railway's silhouettes: only while the railway is the next era (never in the museum).
+  const eraTeaser = useEras((s) => s.status?.next?.key === 'railway' && s.status.next.teaser && s.museum === null);
   const loadFavourites = useFavourites((s) => s.load);
   useEffect(() => void loadFavourites(userId ? client : null), [client, loadFavourites, userId]);
   const shellViewer = useViewer();
@@ -434,15 +456,19 @@ function Shell({ client }: { client: SupabaseClient }) {
         festival={festival}
         onMeetNpc={meetNpc}
         onFindCat={findCat}
-        paused={open !== null || writing}
+        paused={(open !== null || writing) && cutscenePlaying === null}
         era={shownEra}
         eraTeaser={eraTeaser}
+        cutscene={cutscenePlaying}
+        onCutsceneEnd={finishCutscene}
         />
       </Suspense>
       <div className="tilt-top" aria-hidden="true" />
       <div className="tilt-bottom" aria-hidden="true" />
       {/* Top stack, left on wide screens like the prototype; the empty space lets taps reach the map. */}
-      <header className="pointer-events-none relative w-full max-w-[440px] px-3 pt-[max(12px,env(safe-area-inset-top))]">
+      <ArrivalOverlay client={client} />
+      <MuseumBanner client={client} />
+      <header className={`pointer-events-none relative w-full max-w-[440px] px-3 pt-[max(12px,env(safe-area-inset-top))] ${inCutscene ? 'invisible' : ''}`}>
         <div className="panel px-3 py-[9px]">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[19px] font-bold tracking-[-0.01em]">
@@ -454,7 +480,7 @@ function Shell({ client }: { client: SupabaseClient }) {
           <WeatherTicker weather={weather} />
         </div>
       </header>
-      <main className="pointer-events-none relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
+      <main className={`pointer-events-none relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2 ${inCutscene ? 'invisible' : ''}`}>
         {devError && (
           <p className="panel px-3 py-2.5 text-sm text-accent" role="alert">
             {devError}
@@ -463,7 +489,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
         <Screen tab={tab} client={client} onOpen={openPlace} />
       </main>
-      <footer className="pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
+      <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>
         <BottomNav active={tab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={false} />
       </footer>
       <Sheets

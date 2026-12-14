@@ -11,7 +11,14 @@ interface EraStore {
   seen: (client: SupabaseClient, n: number) => Promise<void>;
   /** The arrival cutscene playing (era number), or null. */
   playing: number | null;
-  play: (n: number | null) => void;
+  /** Bumped on every play, so the map restarts the cutscene. */
+  playKey: number;
+  /** Played by itself on arrival (marked seen when it ends), not replayed from the board. */
+  auto: boolean;
+  /** The cutscene has finished (the share card shows). */
+  done: boolean;
+  play: (n: number | null, auto?: boolean) => void;
+  finish: () => void;
   /** The era shown in the Era Museum (its key), or null. */
   museum: string | null;
   openMuseum: (key: string | null) => void;
@@ -31,7 +38,11 @@ export const useEras = create<EraStore>((set, get) => ({
     }
   },
   playing: null,
-  play: (n) => set({ playing: n }),
+  playKey: 0,
+  auto: false,
+  done: false,
+  play: (n, auto = false) => set((st) => ({ playing: n, auto, done: false, playKey: st.playKey + 1 })),
+  finish: () => set({ done: true }),
   museum: null,
   openMuseum: (key) => set({ museum: key }),
   seen: async (client, n) => {
@@ -44,3 +55,7 @@ export const useEras = create<EraStore>((set, get) => ({
     }
   },
 }));
+
+// Development only: the store the app really uses (a dynamic import from the console can load a
+// second copy of this module after hot reloads), for screen checks.
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __eras?: typeof useEras }).__eras = useEras;

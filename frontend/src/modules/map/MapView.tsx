@@ -38,7 +38,8 @@ import { WaterClock, WeatherEffects } from './weatherFx';
 import { lifeLink } from './lifeLink';
 import { Life, type LifeBubble } from './lifeView';
 import { ALLEY_DISTANCE } from './zoom';
-import { Boardwalks, Railway } from './railway';
+import { Boardwalks, Railway, type SceneRef } from './railway';
+import { CutsceneDirector } from './cutsceneView';
 import { railwayFootprints } from './railwayLine';
 import { boatStarts, buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
 import { bankDistance } from './scene';
@@ -90,6 +91,9 @@ export interface MapViewProps {
   era?: string;
   /** The next era's teaser shows (its landmarks as silhouettes). */
   eraTeaser?: boolean;
+  /** Play the Railway Era's arrival cutscene (a new number plays it again), or null. */
+  cutscene?: number | null;
+  onCutsceneEnd?: () => void;
 }
 
 /** The part of drei's MapControls this file uses. */
@@ -637,8 +641,14 @@ function CameraRig({ pan }: { pan: number }) {
 const RAIL_CLEAR = new SegmentIndex(6, 2);
 for (const l of LINES) if (l.kind === 'rail') RAIL_CLEAR.add(l.points, CORRIDOR_HALF.rail);
 
-export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false }: MapViewProps) {
+export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false, cutscene = null, onCutsceneEnd }: MapViewProps) {
   const railway = era !== 'fort';
+  // The cutscene's clock, shared by the director and the railway (null when not playing).
+  const sceneRef = useMemo<SceneRef>(() => ({ current: null }), []);
+  useEffect(() => {
+    // Development only: the cutscene clock, for screen checks.
+    if (import.meta.env.DEV) (window as unknown as { __scene?: SceneRef }).__scene = sceneRef;
+  }, [sceneRef]);
   const houses = useMapData((s) => s.houses);
   const stages = useMapData((s) => s.stages);
   const buildings = useMapData((s) => s.buildings);
@@ -925,7 +935,8 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
           <MarketLotModel half={MARKET_HALF} />
         </group>
         <Houses houses={houses} placed={placed} yards={yards} favourites={favourites} villageCodes={villageCodes} era={era} glow={l.glow} snow={snow} onOpen={onOpenHouse} />
-        <Railway arrived={railway} teaser={!railway && eraTeaser} snow={snow} glow={l.glow} />
+        <Railway arrived={railway || cutscene !== null} teaser={!railway && eraTeaser} snow={snow} glow={l.glow} sceneRef={sceneRef} />
+        {cutscene !== null && <CutsceneDirector key={cutscene} sceneRef={sceneRef} onEnd={() => onCutsceneEnd?.()} />}
         <Buildings placed={placedBuildings} glow={l.glow} snow={snow} />
         <Halls halls={layout.halls} villages={layout.villages} glow={l.glow} snow={snow} onOpen={onOpenHall} />
         <group>

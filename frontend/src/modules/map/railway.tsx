@@ -12,6 +12,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { loadLifeModel, makeActor, type Actor, type LifeModel } from './lifeModels';
 import { sampleTrack, stationSpot, trackAt, trainFront, type TrackPoint } from './railwayLine';
+import { cutsceneAt } from './cutscene';
 import { groundHeight, RAILWAY_LOTS, bankDistance, type Vec2 } from './scene';
 import type { DrawnRoad } from './layout';
 import { PLAZA } from './cityData';
@@ -66,7 +67,10 @@ function runs(track: TrackPoint[], keep: (p: TrackPoint) => boolean): TrackPoint
 
 const near = (p: TrackPoint) => Math.max(Math.abs(p.x), Math.abs(p.z)) < DETAIL_HALF;
 
-function Track({ track, snow }: { track: TrackPoint[]; snow: number }) {
+/** The arrival cutscene's clock (seconds in), or null when it is not playing. */
+export type SceneRef = { current: number | null };
+
+function Track({ track, snow, sceneRef, stationS }: { track: TrackPoint[]; snow: number; sceneRef?: SceneRef; stationS: number }) {
   const geos = useMemo(() => {
     const ballast = runs(track, (p) => !p.bridge).map((r) => ribbon(r, 0, 0.95, -0.02, snow > 0.5 ? '#cfcac0' : '#8c8378'));
     const deck = runs(track, (p) => p.bridge).map((r) => ribbon(r, 0, 1.0, -0.03, '#6b4e32'));
@@ -93,13 +97,35 @@ function Track({ track, snow }: { track: TrackPoint[]; snow: number }) {
     });
     if (bentRef.current) bentRef.current.instanceMatrix.needsUpdate = true;
   }, [ties, bents]);
+  // The cutscene lays the track from the station outward: ties appear, then ballast and rails.
+  const laid = useRef<THREE.Group>(null);
+  const wasPlaying = useRef(false);
+  useFrame(() => {
+    const t = sceneRef?.current ?? null;
+    const mesh = tieRef.current;
+    if (!mesh || (t === null && !wasPlaying.current)) return;
+    const reach = t === null ? Infinity : cutsceneAt(t).track * DETAIL_HALF;
+    wasPlaying.current = t !== null;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    ties.forEach((p, i) => {
+      const on = Math.abs(p.s - stationS) <= reach;
+      m.compose(new THREE.Vector3(p.x, p.y + 0.035, p.z), q.setFromAxisAngle(up, Math.atan2(p.dx, p.dz)), new THREE.Vector3(on ? 1 : 0, on ? 1 : 0, on ? 1 : 0));
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (laid.current) laid.current.visible = t === null || cutsceneAt(t).track >= 0.98;
+  });
   return (
     <group>
+      <group ref={laid}>
       {[...geos.ballast, ...geos.deck, ...geos.rails].map((g, i) => (
         <mesh key={i} geometry={g} receiveShadow>
           <meshStandardMaterial vertexColors flatShading roughness={0.95} side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-6} />
         </mesh>
       ))}
+      </group>
       <instancedMesh key={`t${ties.length}`} ref={tieRef} args={[undefined, undefined, ties.length]} receiveShadow>
         <boxGeometry args={[0.78, 0.04, 0.11]} />
         <meshStandardMaterial color="#4a3726" flatShading />
@@ -178,7 +204,7 @@ export function StationModel({ ghost = false, glow = 0 }: { ghost?: boolean; glo
 }
 
 /** A static Polyfork building (the general store, the post office) by asset key. */
-function ModelAt({ assetKey, at, ghost }: { assetKey: string; at: Vec2; ghost: boolean }) {
+function ModelAt({ assetKey, at, ghost, sceneRef, part }: { assetKey: string; at: Vec2; ghost: boolean; sceneRef?: SceneRef; part: 'store' | 'office' }) {
   const [model, setModel] = useState<LifeModel | null>(null);
   useEffect(() => {
     let alive = true;
@@ -203,7 +229,13 @@ function ModelAt({ assetKey, at, ghost }: { assetKey: string; at: Vec2; ghost: b
   if (!root) return null;
   // Facing the plaza.
   const rotation = Math.atan2(0 - at[0], 13.5 - at[1]);
-  return <primitive object={root} position={[at[0], groundHeight(at[0], at[1]) - 0.04, at[1]]} rotation={[0, rotation, 0]} />;
+  return (
+    <group position={[at[0], groundHeight(at[0], at[1]) - 0.04, at[1]]} rotation={[0, rotation, 0]}>
+      <Rising sceneRef={sceneRef} part={part}>
+        <primitive object={root} />
+      </Rising>
+    </group>
+  );
 }
 
 const show = (o: THREE.Object3D, on: boolean) => {
@@ -211,7 +243,7 @@ const show = (o: THREE.Object3D, on: boolean) => {
 };
 
 /** The steam train: locomotive, tender and two carriages following the track, with smoke. */
-function Train({ track, stationS }: { track: TrackPoint[]; stationS: number }) {
+function Train({ track, stationS, sceneRef }: { track: TrackPoint[]; stationS: number; sceneRef?: SceneRef }) {
   const [models, setModels] = useState<Record<string, LifeModel | null>>({});
   useEffect(() => {
     let alive = true;
@@ -239,7 +271,11 @@ function Train({ track, stationS }: { track: TrackPoint[]; stationS: number }) {
     if (!cars.length) return;
     const t = (state.controls as unknown as Controls)?.target;
     const close = !!t && state.camera.position.distanceTo(t) < ALLEY_DISTANCE * 1.6;
-    const front = trainFront(stationS, state.clock.elapsedTime);
+    // In the cutscene the first train rolls in on the cutscene's clock; otherwise the timetable.
+    const scene = sceneRef?.current ?? null;
+    const behind = scene === null ? 0 : cutsceneAt(scene).trainBehind;
+    const front = scene === null ? trainFront(stationS, state.clock.elapsedTime) : { s: stationS - (behind ?? 0), moving: (behind ?? 0) > 0.01, speed: 0 };
+    const hidden = scene !== null && behind === null;
     // Development only: where the train is relative to the station (screen checks time their shots).
     if (import.meta.env.DEV) (window as unknown as { __train?: { ds: number; moving: boolean } }).__train = { ds: front.s - stationS, moving: front.moving };
     let headX = 0;
@@ -248,7 +284,7 @@ function Train({ track, stationS }: { track: TrackPoint[]; stationS: number }) {
     let headH = 0;
     cars.forEach((c, i) => {
       const p = trackAt(track, front.s - c.offset);
-      show(c.actor.root, close);
+      show(c.actor.root, close && !hidden);
       c.actor.root.position.set(p.x, p.y + 0.06, p.z);
       c.actor.root.rotation.set(0, p.heading, 0);
       if (i === 0) {
@@ -272,7 +308,7 @@ function Train({ track, stationS }: { track: TrackPoint[]; stationS: number }) {
         p.z = stackZ;
       }
       const k = p.age / 4.9;
-      const s = close ? 0.14 + k * 0.42 : 0;
+      const s = close && !hidden ? 0.14 + k * 0.42 : 0;
       m.compose(new THREE.Vector3(p.x + k * 0.8, p.y + k * 2.2, p.z + k * 0.4), new THREE.Quaternion(), new THREE.Vector3(s, s, s));
       smoke.current!.setMatrixAt(i, m);
     });
@@ -315,22 +351,37 @@ function Stakes({ track }: { track: TrackPoint[] }) {
  * Everything of the Railway Era. `arrived`: the city is in the Railway Era (or later);
  * `teaser`: before that, the next era's silhouettes show.
  */
-export function Railway({ arrived, teaser, snow, glow }: { arrived: boolean; teaser: boolean; snow: number; glow: number }) {
+/** A landmark that rises out of the ground during the cutscene (`part` of cutsceneAt). */
+function Rising({ sceneRef, part, children }: { sceneRef?: SceneRef; part: 'station' | 'store' | 'office'; children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const t = sceneRef?.current ?? null;
+    if (!ref.current) return;
+    const k = t === null ? 1 : cutsceneAt(t)[part];
+    ref.current.scale.set(1, Math.max(0.001, k), 1);
+    ref.current.visible = k > 0.002;
+  });
+  return <group ref={ref}>{children}</group>;
+}
+
+export function Railway({ arrived, teaser, snow, glow, sceneRef }: { arrived: boolean; teaser: boolean; snow: number; glow: number; sceneRef?: SceneRef }) {
   const track = useMemo(() => sampleTrack(), []);
   const station = useMemo(() => stationSpot(track), [track]);
   if (!station || (!arrived && !teaser)) return null;
   const ghost = !arrived;
   return (
     <group>
-      {arrived ? <Track track={track} snow={snow} /> : <Stakes track={track} />}
+      {arrived ? <Track track={track} snow={snow} sceneRef={sceneRef} stationS={station.s} /> : <Stakes track={track} />}
       <group position={[station.x, groundHeight(station.x, station.z) - 0.02, station.z]} rotation={[0, station.rotation, 0]}>
-        <StationModel ghost={ghost} glow={glow} />
+        <Rising sceneRef={sceneRef} part="station">
+          <StationModel ghost={ghost} glow={glow} />
+        </Rising>
       </group>
-      {RAILWAY_LOTS.map((l) => (
-        <ModelAt key={l.key} assetKey={l.key} at={l.at} ghost={ghost} />
+      {RAILWAY_LOTS.map((l, i) => (
+        <ModelAt key={l.key} assetKey={l.key} at={l.at} ghost={ghost} sceneRef={sceneRef} part={i === 0 ? 'store' : 'office'} />
       ))}
       {/* The train stops with its carriages at the platform (the engine a little past the station). */}
-      {arrived && <Train track={track} stationS={station.s + 5.5} />}
+      {arrived && <Train track={track} stationS={station.s + 5.5} sceneRef={sceneRef} />}
     </group>
   );
 }

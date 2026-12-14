@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchStages, type CommunityStage } from '../communities';
-import { fetchMapBuildings, type MapBuilding } from '../construction';
+import { fetchStages, parseStages, type CommunityStage } from '../communities';
+import { fetchMapBuildings, parseMapBuildings, type MapBuilding } from '../construction';
 
 export interface MapHouse {
   id: string;
@@ -125,6 +125,10 @@ interface MapState {
   spots: Spots;
   setSpots: (spots: Spots) => void;
   load: (client: SupabaseClient) => Promise<void>;
+  /** The Era Museum: the map shows a saved city (eras_museum snapshot) until `leaveMuseum`. */
+  museum: boolean;
+  showMuseum: (snapshot: unknown) => void;
+  leaveMuseum: (client: SupabaseClient) => Promise<void>;
   /** Opening the Fort Calgary board marks the newest post as seen (the badge resets). */
   markFortSeen: () => void;
   flyTo: (x: number, z: number, distance?: number) => void;
@@ -144,7 +148,27 @@ export const useMapData = create<MapState>((set, get) => ({
   focus: null,
   spots: { mine: null, halls: {} },
   setSpots: (spots) => set({ spots }),
+  museum: false,
+  showMuseum: (snapshot) => {
+    const o = (snapshot ?? {}) as Obj;
+    set({
+      museum: true,
+      // Saved without whose house is whose (nobody's "mine" in the museum).
+      houses: parseMapHouses((Array.isArray(o.houses) ? o.houses : []).map((h) => ({ ...(h as Obj), mine: false }))),
+      signposts: parseSignposts(o.signposts ?? []),
+      stages: parseStages(o.stages ?? []),
+      buildings: parseMapBuildings(o.buildings ?? []),
+      yards: {},
+      residents: typeof o.residents === 'number' ? o.residents : 0,
+    });
+  },
+  leaveMuseum: async (client) => {
+    set({ museum: false });
+    await get().load(client);
+  },
   load: async (client) => {
+    // The museum keeps its saved city until it is left.
+    if (get().museum) return;
     try {
       const [houses, signposts, board, newCount, residents, yards, stages, buildings] = await Promise.all([
         client.rpc('houses_settlement'),

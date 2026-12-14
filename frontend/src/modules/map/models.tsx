@@ -388,6 +388,28 @@ export function YardItemModel({ item, glow }: { item: string; glow: number }) {
           <Mat color="#c86a3a" />
         </mesh>
       );
+    case 'fort_plaque':
+      // Original resident of the Fort Era: a small stone with a brass plaque and a little flag.
+      return (
+        <group>
+          <mesh position={[0, 0.18, 0]} castShadow>
+            <boxGeometry args={[0.46, 0.36, 0.22]} />
+            <Mat color={PALETTE.stone} />
+          </mesh>
+          <mesh position={[0, 0.22, 0.115]}>
+            <boxGeometry args={[0.3, 0.16, 0.02]} />
+            <Mat color="#c9a23f" />
+          </mesh>
+          <mesh position={[0.17, 0.55, 0]} castShadow>
+            <cylinderGeometry args={[0.012, 0.012, 0.42, 4]} />
+            <Mat color={PALETTE.log} />
+          </mesh>
+          <mesh position={[0.27, 0.69, 0]}>
+            <boxGeometry args={[0.2, 0.12, 0.01]} />
+            <Mat color="#a8322c" />
+          </mesh>
+        </group>
+      );
     default:
       return (
         <mesh position={[0, 0.2, 0]}>
