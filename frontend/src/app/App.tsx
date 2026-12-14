@@ -8,6 +8,7 @@ import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discov
 import { MarketScreen, useMarket } from '../modules/market';
 import { NotifySettings } from '../modules/notify';
 import { OperatorCard, trackVisit } from '../modules/ops';
+import { InviteCard, InviteWelcome, useGrowth, useInviteClaim } from '../modules/growth';
 import { ArrivalOverlay, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
@@ -153,11 +154,15 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
   const myLevel = useMapData((s) => s.houses.find((h) => h.mine)?.level ?? 1);
   // Yard slots by level (requirement.md v2.1 §9): Lv4 one, Lv6 three; the server checks again.
   const yardSlots = myLevel >= 6 ? 3 : myLevel >= 4 ? 1 : 0;
+  // From an invite link: offer the inviter's community first.
+  const invite = useGrowth((s) => s.preview);
+  const suggested = invite?.communityCode && invite.communityName ? { code: invite.communityCode, name: invite.communityName, by: invite.inviterName } : null;
   switch (tab) {
     case 'map':
       // The map is behind; the crier card and a Places button float over it.
       return (
         <>
+          {viewer !== 'ready' && <InviteWelcome />}
           <CrierCard
             client={client}
             canAnswer={viewer === 'ready'}
@@ -179,6 +184,7 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
           <MyHouseCard key={userId ?? 'none'} client={client} />
           <MySocialCard key={`social-${userId ?? 'none'}`} client={client} yardSlots={yardSlots} />
           <JournalCard key={`journal-${userId ?? 'none'}`} client={client} />
+          <InviteCard client={client} userKey={userId ?? 'none'} />
           <NotifySettings key={`notify-${userId ?? 'none'}`} client={client} />
           <OperatorCard client={client} userKey={userId ?? 'none'} />
           <Card title="Account">
@@ -186,9 +192,12 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
           </Card>
         </>
       ) : (
-        <Card title="Home">
-          <AccountPanel client={client} />
-        </Card>
+        <>
+          <InviteWelcome />
+          <Card title="Home">
+            <AccountPanel client={client} suggested={suggested} />
+          </Card>
+        </>
       );
   }
 }
@@ -398,6 +407,10 @@ function Shell({ client }: { client: SupabaseClient }) {
   const loadFavourites = useFavourites((s) => s.load);
   useEffect(() => void loadFavourites(userId ? client : null), [client, loadFavourites, userId]);
   const shellViewer = useViewer();
+  // Invite links (requirement §6.2): read once, recorded when the newcomer is ready.
+  const startGrowth = useGrowth((s) => s.start);
+  useEffect(() => startGrowth(client), [client, startGrowth]);
+  useInviteClaim(client, shellViewer === 'ready');
   const flyTo = useMapData((s) => s.flyTo);
   const openPlace = (p: OpenPlace | null) => {
     if (p?.place === 'fort') {

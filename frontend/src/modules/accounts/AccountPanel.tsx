@@ -11,6 +11,8 @@ interface Props {
   client: SupabaseClient;
   /** Short line above the sign-in form, e.g. why signing in is needed here. */
   reason?: string;
+  /** From an invite link: the inviter's community, offered first (requirement §6.2). */
+  suggested?: { code: string; name: string; by: string | null } | null;
 }
 
 const inputClass =
@@ -148,7 +150,7 @@ function NameForm({ client }: { client: SupabaseClient }) {
   );
 }
 
-function CommunityStep({ client }: { client: SupabaseClient }) {
+function CommunityStep({ client, suggested }: { client: SupabaseClient; suggested?: Props['suggested'] }) {
   const setCommunity = useAccount((s) => s.setCommunity);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -171,6 +173,13 @@ function CommunityStep({ client }: { client: SupabaseClient }) {
           {error}
         </p>
       )}
+      {suggested && (
+        <button type="button" disabled={busy} onClick={() => void pick(suggested.code)} className="min-h-11 w-full rounded-xl bg-accent px-3 font-semibold text-on-accent disabled:opacity-50">
+          I live in {suggested.name}
+          {suggested.by ? ` too (like ${suggested.by})` : ''}
+        </button>
+      )}
+      {suggested && <p className="text-[12.5px] text-muted">Or choose another community:</p>}
       <CommunityPicker client={client} busy={busy} onPick={pick} />
     </div>
   );
@@ -222,7 +231,7 @@ function ChangeCommunity({ client, current, changeFrom }: { client: SupabaseClie
 }
 
 /** Sign in, choose a name, or see who is signed in. */
-export function AccountPanel({ client, reason }: Props) {
+export function AccountPanel({ client, reason, suggested }: Props) {
   const { status, email, profile, error } = useAccount();
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
@@ -237,7 +246,7 @@ export function AccountPanel({ client, reason }: Props) {
   }
   if (!profile) return <p className="text-muted">Loading your account…</p>;
   if (!profile.displayName) return <NameForm client={client} />;
-  if (!profile.communityCode) return <CommunityStep client={client} />;
+  if (!profile.communityCode) return <CommunityStep client={client} suggested={suggested} />;
 
   return (
     <div className="space-y-3">
