@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.5 |
+| Document version | v2.6 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-11 |
+| Last updated | 2026-12-14 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
 
 **How this document changes:** follow `CLAUDE.md` (changelog entry at the top of `changelog/requirement.md` first, with the previous text, then edit the body and bump the version). The full v1 text (v1.65) is kept verbatim in `changelog/requirement-v1.65.md` and at git tag `v1-final`.
@@ -69,7 +69,7 @@ Every Material earned counts for all three layers at once.
 
 ### 4.3 Life on the map
 - **No player avatar.** Life comes from non-controllable NPCs, horses, smoke and flags. Tapping a landmark, house or NPC opens a bottom sheet or a reaction. [v1.0]
-- **Seasons** (spring, summer, autumn, winter), **weather** (clear, cloudy, rain, snow, fog, storm with lightning, chinook) and **time of day** (day, sunset, night with lit windows, lamps and campfire glow). Winter: snow on ground and roofs, the river freezes; chinook partly melts snow and adds the western cloud arch. Winter deciduous trees show trunk and branches, not grey blobs. All values come from the server (§15). [v1.0]
+- **Seasons** (spring, summer, autumn, winter), **weather** (clear, cloudy, rain, snow, fog, storm with lightning, chinook) and **time of day** (day, sunset, night with lit windows, lamps and campfire glow). Winter: snow on ground and roofs, the river freezes; chinook partly melts snow and adds the western cloud arch. Winter deciduous trees are snow-covered (white crowns), never grey blobs. All values come from the server (§15). [v1.0]
 - **Clouds:** drifting low-poly clouds and their shadows follow the weather (more and darker on cloudy and rainy days). [v1.0]
 - **Cinematic layer** (photoreal AI images and video at the same camera angle for the landing hero, era cutscenes, Era Museum and Reels; zooming from the photoreal aerial shot into the low-poly map) [Update]. v1.0 era cutscenes are made from the low-poly scene itself (§5.3).
 
@@ -518,7 +518,7 @@ All TypeScript (+ SQL), serverless. No always-on backend server.
 - Merge the era progress bar and the Town Crier card into one compact card; the season/weather/time test panel is dev-only and never in the production build.
 - Labels never overlap the top card or the bottom navigation.
 - Closer default zoom; three zoom levels; NPCs and smoke animate only at alley zoom (§4.2).
-- Winter deciduous trees: trunk and branches, not grey blobs.
+- Winter deciduous trees: snow-covered crowns, not bare branches or grey blobs.
 - Rain, snow and water waves move to GPU shaders.
 - Era progress uses the 50-resident Railway threshold from server data, not hardcoded text.
 - Season, time of day and weather come from the server (§15); remove `new Date().getMonth()`.

@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.10 |
+| Plan version | v3.11 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-13 |
-| Based on | `requirement.md` v2.5 |
+| Last updated | 2026-12-14 |
+| Based on | `requirement.md` v2.6 |
 | Current module | M10 Railway Era (🟨 ready for playtest; M2–M10 🟨 waiting for the operator's check; next M11) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.

@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-14 — v3.11
+**Changed:** Header: based on requirement v2.6 (winter deciduous trees snow-covered); plan version and last-updated date. No module scope changed.
+
+**Why:** requirement.md v2.6 (operator, 2026-12-14); PLAN must follow every requirement version bump.
+
+**Previous (verbatim):**
+- `| Plan version | v3.10 |`
+- `| Last updated | 2026-12-13 |`
+- `` | Based on | `requirement.md` v2.5 | ``
+
 ### 2026-12-13 — v3.10
 **Changed:** M10 gets a scope item for Railway Era character models (every person model re-dressed for the 1880s through the same character pipeline, plus models for the new jobs). The after-launch list now says each later era needs its own character set. Header: plan version and last-updated date.
 

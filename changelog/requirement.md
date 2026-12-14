@@ -11,6 +11,16 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-14 — v2.6
+**Changed:** Winter deciduous trees are drawn as snow-covered trees (a white, snow-laden crown), not as bare trunks and branches (§3 seasons line, §19.7).
+
+**Why:** Operator, 2026-12-14: "겨울에 나뭇가지만 있는 나무 말고 그냥 눈 덮인 나무로 표현해줘" — the bare-branch trees did not read well on the map; snow-covered trees fit the winter look.
+
+**Previous (verbatim):**
+- §3: `Winter deciduous trees show trunk and branches, not grey blobs.`
+- §19.7: `- Winter deciduous trees: trunk and branches, not grey blobs.`
+- Header: `| Document version | v2.5 |`, `| Last updated | 2026-12-11 |`
+
 
 ### 2026-12-11 — v2.5
 **Changed:**

@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
 import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DayPhase } from '../common';
 import { BuildingModel, ScaffoldModel } from './buildings';
 import { Compass, CompassRig } from './compass';
@@ -199,9 +198,6 @@ function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots
   const trunks = useRef<THREE.InstancedMesh>(null);
   const crowns = useRef<THREE.InstancedMesh>(null);
   const cones = useRef<THREE.InstancedMesh>(null);
-  const branches = useRef<THREE.InstancedMesh>(null);
-  const branchGeometry = useMemo(() => bareBranches(), []);
-  useEffect(() => () => branchGeometry.dispose(), [branchGeometry]);
 
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
@@ -215,15 +211,13 @@ function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots
       trunks.current?.setMatrixAt(i, m);
       m.compose(v.set(t.x, y + 2.4 * t.scale, t.z), q.setFromAxisAngle(up, t.shade * 6), sc.set(1.05 * t.scale, 1.35 * t.scale, 1.05 * t.scale));
       crowns.current?.setMatrixAt(i, m);
-      m.compose(v.set(t.x, y + 1.4 * t.scale, t.z), q.setFromAxisAngle(up, t.shade * 6), sc.setScalar(t.scale));
-      branches.current?.setMatrixAt(i, m);
     });
     conifers.forEach((t, i) => {
       const y = terrainHeight(t.x, t.z);
       m.compose(v.set(t.x, y + 1.7 * t.scale, t.z), q.identity(), sc.set(1.1 * t.scale, 2 * t.scale, 1.1 * t.scale));
       cones.current?.setMatrixAt(i, m);
     });
-    for (const r of [trunks, crowns, cones, branches]) if (r.current) r.current.instanceMatrix.needsUpdate = true;
+    for (const r of [trunks, crowns, cones]) if (r.current) r.current.instanceMatrix.needsUpdate = true;
   }, [broad, conifers]);
 
   useLayoutEffect(() => {
@@ -232,6 +226,9 @@ function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots
     const c = new THREE.Color();
     broad.forEach((t, i) => {
       c.set(leaves[Math.floor(t.shade * leaves.length)]);
+      // Winter: snow-laden crowns (requirement v2.6), whiter the more snow lies; a little of the
+      // bark colour shows through so they never read as grey blobs or floating snowballs.
+      if (season === 'winter') c.lerp(white, 0.72 + 0.2 * Math.min(1, Math.max(0, snow)) - t.shade * 0.06);
       crowns.current?.setColorAt(i, c);
     });
     conifers.forEach((t, i) => {
@@ -262,9 +259,7 @@ function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots
     } else {
       m.compose(new THREE.Vector3(t.x, y + 2.4 * t.scale, t.z), q, new THREE.Vector3(1.05 * t.scale, 1.35 * t.scale, 1.05 * t.scale));
       crowns.current?.setMatrixAt(s.i, m);
-      m.compose(new THREE.Vector3(t.x, y + 1.4 * t.scale, t.z), q, new THREE.Vector3(t.scale, t.scale, t.scale));
-      branches.current?.setMatrixAt(s.i, m);
-      for (const r of [crowns, branches]) if (r.current) r.current.instanceMatrix.needsUpdate = true;
+      if (crowns.current) crowns.current.instanceMatrix.needsUpdate = true;
     }
     if (done) shake.current = null;
   });
@@ -283,14 +278,10 @@ function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots
         <cylinderGeometry args={[0.11, 0.16, 1.5, 5]} />
         <meshStandardMaterial color="#6e5038" flatShading />
       </instancedMesh>
-      {/* In winter broadleaf trees are bare: trunks only, no grey blobs (§19.7). */}
-      <instancedMesh ref={crowns} args={[undefined, undefined, broad.length]} castShadow visible={season !== 'winter'} onClick={tapTree(false)}>
+      {/* In winter broadleaf crowns are snow-covered (requirement v2.6 §19.7). */}
+      <instancedMesh ref={crowns} args={[undefined, undefined, broad.length]} castShadow onClick={tapTree(false)}>
         <icosahedronGeometry args={[1, 0]} />
         <meshStandardMaterial flatShading roughness={0.9} />
-      </instancedMesh>
-      {/* Winter broadleaf trees: trunk and branches. */}
-      <instancedMesh ref={branches} args={[branchGeometry, undefined, broad.length]} castShadow visible={season === 'winter'}>
-        <meshStandardMaterial color="#6e5038" flatShading />
       </instancedMesh>
       <instancedMesh ref={cones} args={[undefined, undefined, conifers.length]} castShadow onClick={tapTree(true)}>
         <coneGeometry args={[1, 1.7, 7]} />
@@ -298,26 +289,6 @@ function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots
       </instancedMesh>
     </group>
   );
-}
-
-/** A bare tree's branches (merged low-poly cylinders), drawn on top of the trunk in winter. */
-function bareBranches(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const add = (len: number, radius: number, tilt: number, turn: number, y: number) => {
-    const g = new THREE.CylinderGeometry(radius * 0.5, radius, len, 4);
-    g.translate(0, len / 2, 0);
-    g.rotateZ(tilt);
-    g.rotateY(turn);
-    g.translate(0, y, 0);
-    parts.push(g.toNonIndexed());
-  };
-  add(1.5, 0.11, 0, 0, 0.7);
-  for (let i = 0; i < 5; i++) add(1.1 + (i % 2) * 0.3, 0.06, 0.55 + (i % 3) * 0.12, (i / 5) * Math.PI * 2, 1.1 + (i % 2) * 0.35);
-  for (let i = 0; i < 4; i++) add(0.6, 0.035, 0.9, (i / 4) * Math.PI * 2 + 0.4, 1.9);
-  const merged = mergeGeometries(parts)!;
-  parts.forEach((g) => g.dispose());
-  merged.computeVertexNormals();
-  return merged;
 }
 
 /** Height of a house's roof ridge (labels and the favourite star sit just above it). */
