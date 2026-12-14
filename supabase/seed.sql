@@ -43,3 +43,7 @@ insert into accounts.profiles (user_id, display_name, community_code) values
   ('d0000000-0000-4000-8000-00000000de01', 'Ann', 'MAH'),
   ('d0000000-0000-4000-8000-00000000de02', 'Ben', 'AUB')
 on conflict (user_id) do update set display_name = excluded.display_name, community_code = excluded.community_code;
+
+-- Development only: Ann is an operator (the admin screen, M12). Production operators are added by
+-- hand (docs/launch.md).
+insert into ops.operators (user_id) values ('d0000000-0000-4000-8000-00000000de01') on conflict do nothing;
