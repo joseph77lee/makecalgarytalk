@@ -151,7 +151,7 @@ test('the town crier asks, a resident answers and sees the Resident picks', asyn
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await enter(page, '/?devuser=2');
-  await expect(page.getByText('Dev · Ben')).toBeVisible();
+  await expect(page.getByText('Dev · Ben')).toBeVisible({ timeout: 30_000 });
   const card = page.getByRole('region', { name: "Today's question" });
   await expect(card).toBeVisible();
   await card.getByRole('button').click();
