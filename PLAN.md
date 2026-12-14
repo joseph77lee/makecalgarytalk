@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.12 |
+| Plan version | v3.13 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-14 |
 | Based on | `requirement.md` v2.7 |
-| Current module | M14 Payments & Legal (🟨 ready for playtest; M2–M14 🟨 waiting for the operator's check; next M15) |
+| Current module | M15 Launch Readiness (⬜ next; M0–M14 ✅ merged to main 2026-12-14) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -49,25 +49,25 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 |---|---|---|---|---|---|
 | 1 | M0 | Foundation | FE + BE | — | ✅ |
 | 1 | M1 | Talk & Materials | BE + FE | M0 | ✅ |
-| 1 | M2 | Houses | BE + FE | M1 | 🟨 |
-| 1 | M3 | Daily Question | BE + FE | M1, M2 | 🟨 |
-| 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | 🟨 |
+| 1 | M2 | Houses | BE + FE | M1 | ✅ |
+| 1 | M3 | Daily Question | BE + FE | M1, M2 | ✅ |
+| 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | ✅ |
 | — | | **Stage 1 playtest** | | M0–M4 | |
-| 2 | M5 | Relationships | BE + FE | M4 | 🟨 |
-| 2 | M6 | Community Stages | BE + FE (R3F) | M4 | 🟨 |
-| 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | 🟨 |
-| 2 | M7A | Look Pass | FE (R3F) + data | M7 | 🟨 |
-| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟨 |
-| 2 | M7C | Terrain & Rivers | data + FE (R3F) | M7B | 🟨 |
+| 2 | M5 | Relationships | BE + FE | M4 | ✅ |
+| 2 | M6 | Community Stages | BE + FE (R3F) | M4 | ✅ |
+| 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | ✅ |
+| 2 | M7A | Look Pass | FE (R3F) + data | M7 | ✅ |
+| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | ✅ |
+| 2 | M7C | Terrain & Rivers | data + FE (R3F) | M7B | ✅ |
 | — | | **Stage 2 playtest** | | M5–M7C | |
-| 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | 🟨 |
-| 3 | M9 | NPCs & Discovery | BE + FE (R3F) | M8 | 🟨 |
+| 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ✅ |
+| 3 | M9 | NPCs & Discovery | BE + FE (R3F) | M8 | ✅ |
 | — | | **Stage 3 playtest** | | M8–M9 | |
-| 4 | M10 | Railway Era | BE + FE (R3F) | M9 | 🟨 |
-| 4 | M11 | Verification & Marketplace | BE + FE | M10 | 🟨 |
-| 4 | M12 | Operations | BE + FE | M11 | 🟨 |
-| 4 | M13 | Growth & Sharing | BE + FE | M10 | 🟨 |
-| 4 | M14 | Payments & Legal | BE + FE | M12 | 🟨 |
+| 4 | M10 | Railway Era | BE + FE (R3F) | M9 | ✅ |
+| 4 | M11 | Verification & Marketplace | BE + FE | M10 | ✅ |
+| 4 | M12 | Operations | BE + FE | M11 | ✅ |
+| 4 | M13 | Growth & Sharing | BE + FE | M10 | ✅ |
+| 4 | M14 | Payments & Legal | BE + FE | M12 | ✅ |
 | 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -144,7 +144,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Testing without sign-in:** in development the app signs in as Dev One (Ann, Mahogany) automatically; the Dev panel switches to Dev Two (Ben, Auburn Bay) or Visitor (`?devuser=1|2|visitor`, remembered on the device). Both dev accounts are seeded with profiles and dated 30 days back. Production builds contain none of it.
 - **Follow-ups:** M2 reads house level from `materials.total_of()`; M3 adds `daily_answer` grants; M4 replaces the places list with buildings (badges, bubbles, flying to places); M6 creates halls (the write sheet already takes a `hallName`); M11 replaces `accounts.is_verified()`.
 
-### M2 — Houses 🟨
+### M2 — Houses ✅
 **Goal:** every resident owns a house that levels up from their Materials.
 
 **Scope**
@@ -169,7 +169,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested / gaps:** Lv7/Lv8 can't be reached until M11/M7; badges list waits for badges (M5); house rows exist only for residents who opened Home (`houses.ensure`) — M4 must create missing rows when it lays out the settlement.
 - **Follow-ups:** M3 adds daily answers to `talk.last_talk_day()` (or a shared Talk-activity function); M4 draws `asset_key` models at `slot_seed` spots and opens `houses_get` on tap.
 
-### M3 — Daily Question 🟨
+### M3 — Daily Question ✅
 **Goal:** one Town Crier question per Calgary day that turns answers into lasting community knowledge.
 
 **Scope**
@@ -193,7 +193,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested / gaps:** a live Calgary-midnight rollover in the browser (rotation is a pure function of the day, tested in SQL); per-community questions (M6); place names are not matched against the community's real places (data is in `data/calgary/source/community_real_places.json` if suggestions are wanted later).
 - **Follow-ups:** M4 puts the crier card in the map's top card and draws signposts for `place_name` answers; M12 adds the scheduling screen over `questions.schedule`.
 
-### M4 — Fort Map & First Screen 🟨
+### M4 — Fort Map & First Screen ✅
 **Goal:** the low-poly Fort Era map from `docs/references/fort-era.html`, live on the first screen and driven by real data.
 
 **Scope**
@@ -226,7 +226,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 **Stage 1 playtest:** sign up, choose community, answer the welcome question, see the cabin on the map, post, react, comment, level to Lv3 with a second account.
 
-### M5 — Relationships 🟨
+### M5 — Relationships ✅
 **Goal:** reasons to visit each other's houses and come back.
 
 **Scope**
@@ -249,7 +249,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** e2e does not cover the guestbook (house taps are canvas clicks; covered by 37 DB tests and a manual two-user screen check); gifts and badge awarding only in DB tests; the wreath and yard items were checked with temporary local rows (Lv4+ is not reachable quickly).
 - **Follow-ups:** M11 adds completed trades as a relationship for gifts; M12 may email the return summary; the return summary's "new neighbours" counts only my community.
 
-### M6 — Community Stages 🟨
+### M6 — Community Stages ✅
 **Goal:** communities grow from a flag to an independent village at their real place.
 
 **Scope**
@@ -272,7 +272,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not done / gaps:** "N to go" is shown in halls only (not next to tags in Fort Calgary, not in invite links — invites come later); no alley paths or community sign model beyond the hall flag; village area does not draw paths to a gate; no trees on the city ground; a growing village/town looks the same as a village until M7 buildings; operators cannot see or override unions yet (M12 admin).
 - **Not tested:** phone performance at city zoom (laptop long tasks 85 ms at map start); verification-gated independence (switch is false until M11); many villages at once on screen; e2e does not cover halls (DB tests: 39 stage cases incl. exact thresholds, 30-day window, never down, snapshot, union form/exit, questions by stage; Vitest: layout and city data).
 
-### M7 — Construction & Votes 🟨
+### M7 — Construction & Votes ✅
 **Goal:** residents decide and build together.
 
 **Scope**
@@ -297,7 +297,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 **Stage 2 playtest:** two or more accounts in two communities: guestbooks, gifts, alley, a vote, construction finishing, an independence move (seeded).
 
-### M7A — Look Pass 🟨
+### M7A — Look Pass ✅
 **Goal:** the map looks the way the operator wants before more models are built on it (stage 2 feedback, 2026-12-10).
 
 **Scope**
@@ -319,7 +319,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not done / gaps:** tone mapping and exposure unchanged (Polyfork models looked right under the current lights; revisit if they look dark on phones); the fort's inner buildings, halls and community buildings are still code-built; Lv4 (false-front) has no glass faces, so no window glow; houses within one view do not switch LOD individually (zoom-based only).
 - **Not tested:** real phones (laptop: 120 fps, longest task 123 ms at map start; e2e locally slower with many seeded residents — local timeout 120 s); the fallback path in a browser (unit-tested only).
 
-### M7B — Roads & Neighbourhood Layout 🟨
+### M7B — Roads & Neighbourhood Layout ✅
 **Goal:** the settlement and villages look like places with streets, laid out like the real city but never tied to real addresses (requirement v2.3 principle 8, §4.5, §10.2).
 
 **Scope**
@@ -356,7 +356,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Known gaps:** villages hold fewer lots inside their outline than the earlier grid (Mahogany ~75; Hillhurst's data is mostly park/school/shops, so it fills mostly overflow lanes and homesteads); the settlement holds ~810 houses before homesteads; Bridgeland, East Village, Ramsay and Sunnyside (centres inside the settlement square) have no link road; an inner village shares land with the settlement; a new house can still take a small hall's lot (as in M6); CPR/CTrain reserved but not drawn (M10 / Update).
 - **Not tested:** real phones (laptop production build: longest map-start task 87–94 ms; first build of the settlement tree ~70 ms in tests); many villages at once; e2e does not cover roads (Vitest: 34 layout/road tests incl. corridors from raw lines, determinism, never moving older houses, roads reaching the plaza, links drawn only for existing villages, lanes out of rivers, roads dipping under fords with stepping stones, joined road pieces, fords/ferry, village fill and overflow; screen checks: fort plaza and quarter roads, Banff Trail hall, Auburn Bay & Mahogany, Hillhurst incl. its ford, city view, phone 390×844). Map chunk 1.71 MB / 429 KB gzip.
 
-### M7C — Terrain & Rivers 🟨
+### M7C — Terrain & Rivers ✅
 **Goal:** one terrain and one water surface for the whole city that follow Calgary's real relief and lie exactly where the rivers are drawn (requirement v2.5 §4.1).
 
 **Scope**
@@ -388,7 +388,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Known gaps / not tested:** real phone performance not measured (mesh build ~0.2 s on a laptop, more on phones); `fortScene.json` still ships its unused distance fields (~330 KB raw) because `build_city_layout.py` reads them — move them to a build-only file later; link roads (`cityLayout.json`) are still routed on `cityWater.png` (rivers only, no islands/lakes); the banks at 2-unit cells look stepped in close views; one settlement trail fords the tip of a small pond north of the fort; water surface far from the fort follows coarse cells; no flowing water yet (M8).
 - **Follow-ups:** M8 rebases onto this branch (its water shader must use the new Water mesh/material in MapView); bridges (M10) can use `waterEdgeDistance` and `waterLevel`.
 
-### M8 — Weather & Time 🟨
+### M8 — Weather & Time ✅
 **Goal:** the map follows real Calgary weather, seasons and time of day.
 
 **Scope**
@@ -415,7 +415,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked:** every state on desktop, storm and Hold the Wall at phone size, fps at phone size on a laptop GPU (clear/storm/snow all 75 fps, no drop), unit 277, pgTAP 466, e2e 2.
 - **Not tested / gaps:** real phone fps; the chinook arch only shows looking west; cloud shadows are angular low-poly patches (very visible on snow); the chinook rule is a draft to tune with real data; the scheduler itself (pg_cron) runs only after the operator sets it up.
 
-### M9 — NPCs & Discovery 🟨
+### M9 — NPCs & Discovery ✅
 **Goal:** a lively fort with people to watch and tap.
 
 **Scope**
@@ -446,7 +446,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Second review (2026-12-13):** riders and wagon drivers are character models seated on the saddle / wagon front (`seatAt`, `ridePose`, `drivePose`); children play tag (`stepPlay`) instead of circling; held things come from the hand bones (Polyfork maul, axe, lantern, bucket, book; code-built rod, broom, spoon, crate and a proper umbrella); the winter beanie and the hair shown when a chinook takes a hat are parts carried over from other base-family models (`loadPart`); tipping the hat is a hand to the brim and a nod; women for farmer, settler, elder and child (the 1875 Mounted Police stay men). Details and traps in `docs/character-models.md`.
 - **Not tested / gaps:** real phone fps (≈30 skinned people + animals; laptop at phone size 75 fps); riders and wagon drivers on the map only through the bench (trails are away from the plaza view); work and reaction movements are code poses over Idle, plain up close; people's walk slip is 12–23 % (inside the clips); the "Met everyone" badge end to end in the browser (tested in pgTAP); some job props sit a little off their NPC; the Red River cart is a four-wheel freight wagon model.
 
-### M10 — Railway Era 🟨
+### M10 — Railway Era ✅
 **Goal:** the first era transition as a city-wide event.
 
 **Scope**
@@ -472,7 +472,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** bench close-ups (official with cap, shopkeeper); map day/summer and winter night with the railway people placed and tappable (station master meeting recorded on the server, line bubble shown); teaser view; phone 390×844 map and journal ("At the station" 0/4); cutscene to the end with fireworks and the share card; museum shows the Fort Era city. Unit 334, pgTAP 532, e2e 2 (the e2e helper skips the arrival when the local city has reached the Railway Era).
 - **Not done / not tested / for the operator:** bustled skirts, sack suits and bowlers (recolours of base models for now); the locomotive is a British-style Polyfork model, not a CPR 4-4-0; the station is code-built; `house.railway` changes only Lv3 so far (picks to confirm); railway NPC history line "first train August 1883" marked *to verify* (docs/npc-lines.md); real phone fps with the train and railway people; the first-visit prologue still says "Enter the Fort Era" in the Railway Era; original-resident badges exist for the Fort Era only (railway originals come with era 3, an Update); the market label says "opening soon" until M11 builds the marketplace.
 
-### M11 — Verification & Marketplace 🟨
+### M11 — Verification & Marketplace ✅
 **Goal:** safe trades between verified neighbours.
 
 **Scope**
@@ -497,7 +497,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** phone 390×844 in the browser: 18+ gate → verification (2 earlier days seeded locally, real check with an emulated position) → "Verified resident" → sale listed (+3) → Ben proposes Tue 2:30 PM at CPS District 8 → Ann confirms → both done → both reviews (+10 toast); map shows the hall and two stalls. Unit 344, pgTAP 624.
 - **Not done / not tested / for the operator:** email reminders (day before, 1 hour before) are M12; reading listings needs no 18+ declaration (only posting and trading do) — confirm; no listing photos; no chat between traders (spot + time only, by design for safety); past trades list beyond live ones; operator tools for reports and the switch are M12 (admin); trade Materials daily cap 3 not tested in pgTAP (it is materials.rule); real phone geolocation accuracy not tested; e2e: the first test is slow locally (≈3 min with three 3D pages) and timed out once under load — passed on rerun.
 
-### M12 — Operations 🟨
+### M12 — Operations ✅
 **Goal:** the operator can run the site in 30–45 minutes a day.
 
 **Scope**
@@ -525,7 +525,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Requirement v2.7 additions (2026-12-14, after the operator's review):** comments and guestbook entries have a Report link (`talk_report_comment`, `social_report_entry`; same 3-qualified-reports rule; a hidden one is taken off at once with `removed_at` + `hidden_at`, so no read function changed); they are in the operator's queue (restore / remove with Materials revoked — the owner's guestbook Materials too) and can be sanctioned by item. **Suspensions** tab lists sanctions in force with **Lift** (`ops_sanctions`, `ops_lift`). A banned resident's house fades over 30 Calgary days (`houses.fade_of` → `fade` in `houses_settlement`; the map shrinks and sinks it under dormant vines, then stops drawing it; the lot stays in the list so no house moves; lifting brings it back). A suspension leaves no public mark (operator's choice: only bans fade). pgTAP `moderation.test.sql` (25). Checked: Ben's house at 15 days of a ban (smaller, vines), lifted from Ann's phone screen; the comment report reasons.
 - **Not done / not tested / for the operator:** choosing the email provider and SMTP secrets (launch); trade reminder emails tested in pgTAP only (not sent through Mailpit); suspended residents can still change their house name/status line and give Helpful (not routed through require_writer); metrics are computed on read (fine at launch scale; snapshot later if slow); the Market switch, catalogue and questions screens were only spot-checked on the phone.
 
-### M13 — Growth & Sharing 🟨
+### M13 — Growth & Sharing ✅
 **Goal:** every resident can bring neighbours in.
 
 **Scope**
@@ -544,7 +544,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** visitor with Ann's invite link sees the invitation card; Ann's invite card on a phone; build output has the manifest, `sw.js` and icons. Unit 363, pgTAP 749, e2e 2.
 - **Not done / not tested / for the operator:** the Pages Function was not run on Cloudflare (no local wrangler) — only its pure helpers are tested; previews must be checked after deploy (launch.md §4). The full sign-up-with-invite flow in the browser (needs a fresh email sign-in) — tested in pgTAP only. The share card download was not caught in the headless check. `?community=` links preview but do not open the hall yet. The install prompt was not seen on a real phone. `frontend/public/_headers` (security/cache headers) does not exist yet — for M15.
 
-### M14 — Payments & Legal 🟨
+### M14 — Payments & Legal ✅
 **Goal:** support the site and meet legal duties before opening.
 
 **Scope**

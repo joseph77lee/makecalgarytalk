@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-14 — v3.13
+**Changed:** M2–M14 marked ✅ and merged to `main` (the whole stacked chain at once). Header: current module M15, plan version.
+
+**Why:** Operator, 2026-12-14: too many branches; merge the finished modules (all of M2–M14) and test the merged site for real. The user check that each "Done when" asks for is replaced by this real-site test; bugs found there are fixed as 🔁 Reopened on `fix/m<number>-<topic>` branches. CI was green on every module branch.
+
+**Previous (verbatim):**
+- `| Current module | M14 Payments & Legal (🟨 ready for playtest; M2–M14 🟨 waiting for the operator's check; next M15) |`
+- `| Plan version | v3.12 |`
+- The module table rows and section headings of M2–M14 were 🟨.
+
 ### 2026-12-14 — v3.12
 **Changed:** Header: based on requirement v2.7 (reports on comments and guestbook entries, lifting sanctions, banned houses fade). The work is added to M12 (scope item below) before M13 starts.
 
