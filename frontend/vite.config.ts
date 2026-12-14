@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // `npm run dev:phone` (mode "phone", dev only): HTTPS with a self-signed certificate on the local
 // network so a phone on the same Wi-Fi can open the site (and later use its GPS, which browsers
@@ -12,7 +13,52 @@ const LOCAL_SUPABASE = 'http://127.0.0.1:55421';
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), ...(mode === 'phone' ? [basicSsl()] : [])],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(mode === 'phone' ? [basicSsl()] : []),
+    // PWA (requirement §14, §19.1): installable, the app shell cached; 3D models and terrain are
+    // cached on first use (never precached: they are large). No service worker in development.
+    VitePWA({
+      registerType: 'autoUpdate',
+      injectRegister: 'script-defer',
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'MakeCalgaryTalk',
+        short_name: 'CalgaryTalk',
+        description: 'Calgary neighbours sharing local news, answering a daily question and trading safely, on a city that grows with every post.',
+        theme_color: '#c23b2c',
+        background_color: '#d8ecf7',
+        display: 'standalone',
+        start_url: '/',
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['models/**', 'og.png'],
+        maximumFileSizeToCacheInBytes: 4_000_000,
+        // Links with ?post= etc. are served by the Pages middleware for previews; the app shell
+        // still answers navigations offline.
+        navigateFallback: '/index.html',
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/models/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'models', expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+        ],
+      },
+    }),
+  ],
   server: {
     // Port 5180 matches supabase/config.toml site_url and the email-link redirect list.
     port: mode === 'phone' ? 5181 : 5180,

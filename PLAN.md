@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-14 |
 | Based on | `requirement.md` v2.7 |
-| Current module | M12 Operations (🟨 ready for playtest; M2–M12 🟨 waiting for the operator's check; next M13) |
+| Current module | M13 Growth & Sharing (🟨 ready for playtest; M2–M13 🟨 waiting for the operator's check; next M14) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -66,7 +66,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M10 | Railway Era | BE + FE (R3F) | M9 | 🟨 |
 | 4 | M11 | Verification & Marketplace | BE + FE | M10 | 🟨 |
 | 4 | M12 | Operations | BE + FE | M11 | 🟨 |
-| 4 | M13 | Growth & Sharing | BE + FE | M10 | ⬜ |
+| 4 | M13 | Growth & Sharing | BE + FE | M10 | 🟨 |
 | 4 | M14 | Payments & Legal | BE + FE | M12 | ⬜ |
 | 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
@@ -525,16 +525,24 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Requirement v2.7 additions (2026-12-14, after the operator's review):** comments and guestbook entries have a Report link (`talk_report_comment`, `social_report_entry`; same 3-qualified-reports rule; a hidden one is taken off at once with `removed_at` + `hidden_at`, so no read function changed); they are in the operator's queue (restore / remove with Materials revoked — the owner's guestbook Materials too) and can be sanctioned by item. **Suspensions** tab lists sanctions in force with **Lift** (`ops_sanctions`, `ops_lift`). A banned resident's house fades over 30 Calgary days (`houses.fade_of` → `fade` in `houses_settlement`; the map shrinks and sinks it under dormant vines, then stops drawing it; the lot stays in the list so no house moves; lifting brings it back). A suspension leaves no public mark (operator's choice: only bans fade). pgTAP `moderation.test.sql` (25). Checked: Ben's house at 15 days of a ban (smaller, vines), lifted from Ann's phone screen; the comment report reasons.
 - **Not done / not tested / for the operator:** choosing the email provider and SMTP secrets (launch); trade reminder emails tested in pgTAP only (not sent through Mailpit); suspended residents can still change their house name/status line and give Helpful (not routed through require_writer); metrics are computed on read (fine at launch scale; snapshot later if slow); the Market switch, catalogue and questions screens were only spot-checked on the phone.
 
-### M13 — Growth & Sharing ⬜
+### M13 — Growth & Sharing 🟨
 **Goal:** every resident can bring neighbours in.
 
 **Scope**
-- [ ] Invite links preselecting the inviter's community; invite Materials when the friend writes their first Talk (cap 10/month)
-- [ ] Era share card image ("Calgary: N residents until …") with invite link
-- [ ] OG previews for shared links (posts, houses, communities)
-- [ ] PWA: manifest, install prompt once after sign-up (iPhone "Add to Home Screen" guidance)
+- [x] Invite links preselecting the inviter's community; invite Materials when the friend writes their first Talk (cap 10/month)
+- [x] Era share card image ("Calgary: N residents until …") with invite link
+- [x] OG previews for shared links (posts, houses, communities)
+- [x] PWA: manifest, install prompt once after sign-up (iPhone "Add to Home Screen" guidance)
 
 **Done when:** a shared link previews correctly in common apps and an invited friend lands in the right community with the reward recorded once.
+
+**Handoff**
+- **Server `growth` (`20261216100000_growth_core.sql`):** invite code = first 8 hex of the salted public key (`growth.code_of`; stable, unguessable, no ids in links). `growth_invite_preview(code)` (anon: inviter's first name, community, way to independence), `growth_claim(code)` (once; not own link, not after 7 days, not after a first Talk), triggers on `talk.posts` / `talk.comments` / `talk.activity` reward the inviter 20 (`materials.rule` gained `invite`; at most 10 rewarded invites a Calgary month), `growth_me()` (code, counts, "This era: N Talks, M invited"), `growth_og(kind, id)` (link preview titles; day-level public facts; hidden/removed posts and faded houses give nothing). pgTAP `growth.test.sql` (24).
+- **Client `growth` module:** `?invite=` is read once and kept for the visit (sessionStorage); a visitor sees "Ann invited you to Mahogany"; the community step offers the inviter's community first ("I live in Mahogany too"); the claim runs when the newcomer has a name and community. Home: **Invite neighbours** card (link, Share / Copy, the contribution line, **Share era card** — a 1200×630 canvas image "Calgary: N residents until <next era>" with the link, shared as a file where the phone allows, else downloaded). `?house=<id>` links open that house.
+- **Link previews:** `frontend/functions/_middleware.ts` (Cloudflare Pages Function) fills title/description/OG tags for `?post=`, `?house=`, `?community=`, `?invite=` from `growth_og`; the pure helpers are in `growth/og.ts` (tested). Default tags and `/og.png` (the site card) in `index.html`. Setup: docs/launch.md §4 (Functions variables `SUPABASE_URL`, `SUPABASE_ANON_KEY`).
+- **PWA:** `vite-plugin-pwa` 2.0.0 (generateSW, autoUpdate; app shell precached ≈2.4 MB; models and fonts cached on first use, never precached; no service worker in dev). Icons 192/512/maskable + apple-touch-icon from `favicon.svg`. `InstallPrompt` once after joining: the browser's install button where available, Share → Add to Home Screen guidance on iPhone Safari, nothing when installed.
+- **Checked (2026-12-14):** visitor with Ann's invite link sees the invitation card; Ann's invite card on a phone; build output has the manifest, `sw.js` and icons. Unit 363, pgTAP 749, e2e 2.
+- **Not done / not tested / for the operator:** the Pages Function was not run on Cloudflare (no local wrangler) — only its pure helpers are tested; previews must be checked after deploy (launch.md §4). The full sign-up-with-invite flow in the browser (needs a fresh email sign-in) — tested in pgTAP only. The share card download was not caught in the headless check. `?community=` links preview but do not open the hall yet. The install prompt was not seen on a real phone. `frontend/public/_headers` (security/cache headers) does not exist yet — for M15.
 
 ### M14 — Payments & Legal ⬜
 **Goal:** support the site and meet legal duties before opening.

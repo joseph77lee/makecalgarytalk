@@ -8,7 +8,7 @@ import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discov
 import { MarketScreen, useMarket } from '../modules/market';
 import { NotifySettings } from '../modules/notify';
 import { OperatorCard, trackVisit } from '../modules/ops';
-import { InviteCard, InviteWelcome, useGrowth, useInviteClaim } from '../modules/growth';
+import { InstallPrompt, InviteCard, InviteWelcome, useGrowth, useInviteClaim } from '../modules/growth';
 import { ArrivalOverlay, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
@@ -88,6 +88,12 @@ function devFestivalOverride(live: boolean): boolean {
 /** The post id of a shared link (`?post=<uuid>`), if any. */
 function linkedPost(): string | null {
   const id = new URLSearchParams(window.location.search).get('post');
+  return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
+/** A shared house link (?house=<id>) opens that house (link previews, requirement §14). */
+function linkedHouse(): string | null {
+  const id = new URLSearchParams(window.location.search).get('house');
   return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
 }
 
@@ -334,7 +340,9 @@ function Shell({ client }: { client: SupabaseClient }) {
   // A shared link (?post=<id>) opens Fort Calgary with that post (requirement.md v2.1 §7.1).
   const [open, setOpen] = useState<OpenPlace | null>(() => {
     const id = linkedPost();
-    return id ? { place: 'fort', postId: id } : null;
+    if (id) return { place: 'fort', postId: id };
+    const house = linkedHouse();
+    return house ? { place: 'house', houseId: house } : null;
   });
   const [writing, setWriting] = useState(false);
   useAccountSession(client);
@@ -508,6 +516,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         )}
         {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
         {userId && <StandingNotice client={client} userKey={userId} />}
+        <InstallPrompt ready={shellViewer === 'ready'} />
         <Screen tab={activeTab} client={client} onOpen={openPlace} />
       </main>
       <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>

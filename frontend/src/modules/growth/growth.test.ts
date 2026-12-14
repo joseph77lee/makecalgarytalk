@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { captureInvite, contributionLine, forgetInvite, inviteUrl, isInviteCode, parseMe, parsePreview } from './growth';
 import { cardText } from './shareCard';
+import { installWay } from './install';
 
 afterEach(() => forgetInvite());
 
@@ -41,5 +42,19 @@ describe('era share card', () => {
       link: 'makecalgarytalk.com/?invite=X',
     });
     expect(cardText({ residents: 69, nextName: null, left: null, communityName: null, link: 'x' }).headline).toBe('Calgary: 69 residents and growing');
+  });
+});
+
+
+describe('add to home screen', () => {
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const chromeIos = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1';
+  const android = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  it('offers the right way, and nothing once installed', () => {
+    expect(installWay({ standalone: false, userAgent: iphone, canPrompt: false })).toBe('ios');
+    expect(installWay({ standalone: false, userAgent: chromeIos, canPrompt: false })).toBe('none');
+    expect(installWay({ standalone: false, userAgent: android, canPrompt: true })).toBe('native');
+    expect(installWay({ standalone: false, userAgent: android, canPrompt: false })).toBe('none');
+    expect(installWay({ standalone: true, userAgent: iphone, canPrompt: true })).toBe('none');
   });
 });

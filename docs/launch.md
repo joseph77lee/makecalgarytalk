@@ -88,9 +88,17 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
 3. Environment variables (Production and Preview):
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TURNSTILE_SITE_KEY`,
    `VITE_GOOGLE_LINKING=true` (after step 6), `VITE_EMAIL_LINKING=true` (after SMTP, step 3), `NODE_VERSION=20`.
+   For link previews (PLAN.md M13), also the Functions variables `SUPABASE_URL` and
+   `SUPABASE_ANON_KEY` (the same values without the `VITE_` prefix). Pages picks up
+   `frontend/functions/_middleware.ts` by itself (root directory `frontend`).
 4. Custom domains: add `makecalgarytalk.com` (and `www` → redirect).
+   Check link previews after deploy: paste a `?post=<id>` and an `?invite=<code>` link into the
+   Facebook Sharing Debugger and an iMessage/WhatsApp chat; each shows its own title and the card
+   image (`/og.png`). A link without one of those shows the site's default preview.
+   PWA: Chrome DevTools → Application → Manifest shows MakeCalgaryTalk with 3 icons; `sw.js` must
+   not be cached by the CDN for long (Pages serves it with revalidation by default).
 5. Web Analytics: enable for the site (no cookies, no code change).
-6. `frontend/public/_headers` sets security and cache headers automatically.
+6. Security and cache headers: `frontend/public/_headers` does not exist yet in v2 (it was v1's); add it before launch (M15).
 
 ## 5. Turnstile (operator, Cloudflare dashboard → Turnstile)
 Add a widget for `makecalgarytalk.com` (+ `localhost` if wanted). Site key → Pages env
