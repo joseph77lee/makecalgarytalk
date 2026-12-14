@@ -5,14 +5,8 @@ import { rewardText, useMyMaterials } from '../materials';
 import { useBoards } from './boardStore';
 import { PostCard } from './PostCard';
 import { viewerBlockedText, type Viewer } from './viewer';
-import { addComment, COMMENT_MAX, dayLabel, earningHint, fetchPost, reportPost, type Comment, type Post, type ReportReason } from './talk';
-
-const REPORT_REASONS: { value: ReportReason; label: string }[] = [
-  { value: 'spam', label: 'Spam or ads' },
-  { value: 'personal_info', label: 'Personal information' },
-  { value: 'hate', label: 'Hate or harassment' },
-  { value: 'other', label: 'Something else' },
-];
+import { addComment, COMMENT_MAX, dayLabel, earningHint, fetchPost, REPORT_REASONS, reportComment, reportPost, type Comment, type Post, type ReportReason } from './talk';
+import { ReportLink } from './ReportLink';
 
 interface Props {
   client: SupabaseClient;
@@ -113,6 +107,15 @@ export function PostSheet({ client, postId, viewer, onClose }: Props) {
                   <b className="text-ink">{c.mine ? 'You' : (c.authorName ?? 'A neighbour')}</b> · {dayLabel(c.day, c.daysAgo, today)}
                 </p>
                 <p className="whitespace-pre-wrap break-words">{c.body}</p>
+                {!c.mine && viewerBlockedText(viewer) === null && (
+                  <ReportLink
+                    onReport={(reason) =>
+                      reportComment(client, c.id, reason)
+                        .then(() => showToast('Thanks. We will review it.'))
+                        .catch((err) => showToast(errorMessage(err), 'error'))
+                    }
+                  />
+                )}
               </div>
             ))}
           </section>

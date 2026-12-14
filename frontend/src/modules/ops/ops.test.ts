@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseImport, parseMetrics, parseQueue, parseSwitch, percent } from './ops';
+import { parseImport, parseMetrics, parseQueue, parseSanctions, parseSwitch, percent } from './ops';
 
 describe('question import', () => {
   it('reads plain lines, days and seasons', () => {
@@ -27,6 +27,14 @@ describe('ops parsers', () => {
     expect(q.map((i) => i.kind)).toEqual(['post', 'listing']);
     expect(q[0].reasons).toEqual(['spam']);
     expect(() => parseQueue({ posts: [] })).toThrow();
+    const more = parseQueue({ posts: [], listings: [], comments: [{ ...item, kind: 'comment' }], entries: [{ ...item, id: 'z', kind: 'entry' }] });
+    expect(more.map((i) => i.kind)).toEqual(['comment', 'entry']);
+    expect(() => parseQueue({ posts: [{ ...item, kind: 'poll' }], listings: [] })).toThrow();
+  });
+  it('reads sanctions in force', () => {
+    expect(parseSanctions([{ id: 's', kind: 'ban', reason: 'Spam', until_day: null, day: '2026-12-14', author_name: 'Bo' }])).toEqual([
+      { id: 's', kind: 'ban', reason: 'Spam', untilDay: null, day: '2026-12-14', authorName: 'Bo' },
+    ]);
   });
   it('reads the switch and metrics', () => {
     expect(parseSwitch({ mode: 'auto', open: true, railway_reached: true })).toEqual({ mode: 'auto', open: true, railwayReached: true });

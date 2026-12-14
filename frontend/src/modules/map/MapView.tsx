@@ -336,7 +336,8 @@ function Houses({
     () =>
       placed.flatMap((p) => {
         const h = byId.get(p.id);
-        if (!h) return [];
+        // A banned resident's house is gone after 30 days (its lot stays reserved).
+        if (!h || h.fade >= 1) return [];
         return [{
           id: h.id,
           // Houses follow the city's era (the Railway Era's Lv3 is a frame cottage, §9).
@@ -346,6 +347,8 @@ function Houses({
           z: p.z,
           rotation: p.rotation,
           colour: h.level >= 3 && h.colour ? (HOUSE_COLOURS[h.colour] ?? null) : null,
+          // Fading: shrinks and sinks under its vines.
+          ...(h.fade > 0 ? { scale: 1 - 0.6 * h.fade, y: terrainHeight(p.x, p.z) - 0.05 - 0.4 * h.fade } : {}),
         }];
       }),
     [placed, byId, era],
@@ -355,7 +358,7 @@ function Houses({
       <HouseInstances items={instances} glow={glow} snow={snow} />
       {placed.map((p) => {
         const h = byId.get(p.id);
-        if (!h) return null;
+        if (!h || h.fade >= 1) return null;
         const yard = yards[h.id];
         const size = houseSize(h.level);
         // The wreath hangs above the door; the star floats over the roof ridge.
@@ -365,7 +368,7 @@ function Houses({
             lifeLink.houseTapped(h.id);
             onOpen(h.id);
           })}>
-            <HouseExtras level={h.level} dormant={h.dormant} lanterns={h.lanterns} glow={glow} />
+            <HouseExtras level={h.level} dormant={h.dormant || h.fade > 0} lanterns={h.fade > 0 ? 0 : h.lanterns} glow={glow} />
             {yard?.items.map((y) => {
               const spot = YARD_SPOTS[y.slot];
               return spot ? (
@@ -679,7 +682,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
     const byId = new Map(houses.map((h) => [h.id, h]));
     return placed.flatMap((p) => {
       const h = byId.get(p.id);
-      return h ? [{ id: p.id, x: p.x, z: p.z, rotation: p.rotation, communityCode: h.communityCode, dormant: h.dormant, top: houseTop(h.level) + 0.15, half: houseWidth(houseKey(era, h.level)) / 2 }] : [];
+      return h && h.fade < 1 ? [{ id: p.id, x: p.x, z: p.z, rotation: p.rotation, communityCode: h.communityCode, dormant: h.dormant || h.fade > 0, top: houseTop(h.level) + 0.15, half: houseWidth(houseKey(era, h.level)) / 2 }] : [];
     });
   }, [houses, placed, era]);
   const bSpots = useMemo(() => buildingSpots(buildings, layout.villages), [buildings, layout.villages]);

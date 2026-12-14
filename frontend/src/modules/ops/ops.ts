@@ -5,8 +5,11 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+export type QueueKind = 'post' | 'listing' | 'comment' | 'entry';
+export const QUEUE_LABEL: Record<QueueKind, string> = { post: 'Post', listing: 'Listing', comment: 'Comment', entry: 'Guestbook entry' };
+
 export interface QueueItem {
-  kind: 'post' | 'listing';
+  kind: QueueKind;
   id: string;
   body: string;
   authorName: string | null;
@@ -78,11 +81,12 @@ const num = (x: Obj, k: string) => (typeof x[k] === 'number' ? (x[k] as number) 
 
 export function parseQueue(raw: unknown): QueueItem[] {
   const o = obj(raw, 'queue');
-  const items = [...arr(o.posts, 'posts'), ...arr(o.listings, 'listings')];
+  // Comments and guestbook entries came with requirement v2.7; older servers send none.
+  const items = [...arr(o.posts, 'posts'), ...arr(o.listings, 'listings'), ...arr(o.comments ?? [], 'comments'), ...arr(o.entries ?? [], 'entries')];
   return items.map((r) => {
     const q = obj(r, 'item');
     return {
-      kind: q.kind === 'listing' ? 'listing' : 'post',
+      kind: (['post', 'listing', 'comment', 'entry'] as QueueKind[]).includes(q.kind as QueueKind) ? (q.kind as QueueKind) : fail('kind'),
       id: str(q, 'id'),
       body: str(q, 'body'),
       authorName: strOrNull(q, 'author_name'),
@@ -192,6 +196,22 @@ export const moderate = (c: SupabaseClient, kind: QueueItem['kind'], id: string,
   rpc(c, 'ops_moderate', { kind, item_id: id, action }, parseQueue);
 export const sanction = (c: SupabaseClient, a: { kind: QueueItem['kind']; id: string; sanction: 'warn' | 'suspend' | 'ban'; reason: string; days: number | null }) =>
   rpc(c, 'ops_sanction', { kind: a.kind, item_id: a.id, sanction: a.sanction, reason: a.reason, days: a.days }, (r) => strOrNull(obj(r, 'sanction'), 'author_name'));
+export interface SanctionInForce {
+  id: string;
+  kind: 'suspend' | 'ban';
+  reason: string;
+  untilDay: string | null;
+  day: string;
+  authorName: string | null;
+}
+export function parseSanctions(raw: unknown): SanctionInForce[] {
+  return arr(raw, 'sanctions').map((r) => {
+    const s = obj(r, 'sanction');
+    return { id: str(s, 'id'), kind: s.kind === 'ban' ? 'ban' : 'suspend', reason: str(s, 'reason'), untilDay: strOrNull(s, 'until_day'), day: str(s, 'day'), authorName: strOrNull(s, 'author_name') };
+  });
+}
+export const fetchSanctions = (c: SupabaseClient) => rpc(c, 'ops_sanctions', undefined, parseSanctions);
+export const liftSanction = (c: SupabaseClient, id: string) => rpc(c, 'ops_lift', { sanction_id: id }, parseSanctions);
 export const fetchSwitch = (c: SupabaseClient, mode?: MarketMode) => rpc(c, 'ops_market', mode ? { mode } : {}, parseSwitch);
 export const fetchQuestions = (c: SupabaseClient) => rpc(c, 'ops_questions', { days: 14 }, parseQuestions);
 export const importQuestions = (c: SupabaseClient, rows: { prompt: string; season: string; day?: string }[]) =>

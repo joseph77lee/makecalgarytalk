@@ -3,6 +3,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export type Category = 'general' | 'question' | 'event';
 export type ReportReason = 'spam' | 'personal_info' | 'hate' | 'other';
 
+export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+  { value: 'spam', label: 'Spam or ads' },
+  { value: 'personal_info', label: 'Personal information' },
+  { value: 'hate', label: 'Hate or harassment' },
+  { value: 'other', label: 'Something else' },
+];
+
+
 export interface Post {
   id: string;
   category: Category | 'market';
@@ -223,6 +231,11 @@ export async function setHelpful(
   if (error) throw new Error(error.message);
   const o = obj(data, 'helpful');
   return { helpfulCount: int(o, 'helpful_count', 'helpful'), iHelpful: bool(o, 'i_helpful', 'helpful'), earned: int(o, 'earned', 'helpful') };
+}
+
+export async function reportComment(client: SupabaseClient, commentId: string, reason: ReportReason): Promise<void> {
+  const { error } = await client.rpc('talk_report_comment', { comment_id: commentId, reason });
+  if (error) throw new Error(error.message);
 }
 
 export async function reportPost(client: SupabaseClient, postId: string, reason: ReportReason): Promise<void> {

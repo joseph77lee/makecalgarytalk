@@ -10,6 +10,8 @@ export interface MapHouse {
   level: number;
   colour: string | null;
   dormant: boolean;
+  /** A banned resident's house fading over 30 days (0 = not fading, 1 = gone; requirement v2.7 §12.1). */
+  fade: number;
   lanterns: number;
   slotSeed: number;
   mine: boolean;
@@ -52,6 +54,7 @@ export function parseMapHouses(raw: unknown): MapHouse[] {
       level: o.level as number,
       colour: typeof o.colour === 'string' ? o.colour : null,
       dormant: o.dormant as boolean,
+      fade: typeof o.fade === 'number' ? Math.min(1, Math.max(0, o.fade)) : 0,
       lanterns: o.lanterns as number,
       slotSeed: o.slot_seed as number,
       mine: o.mine as boolean,

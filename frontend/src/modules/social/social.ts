@@ -147,6 +147,7 @@ export const writeEntry = (c: SupabaseClient, actionId: string, houseId: string,
   rpc(c, 'social_guestbook_write', { action_id: actionId, house_id: houseId, body }, (r) => int(o(r, 'write'), 'earned'));
 export const deleteEntry = (c: SupabaseClient, id: string) => rpc(c, 'social_guestbook_delete', { entry_id: id }, none);
 export const blockAuthor = (c: SupabaseClient, id: string) => rpc(c, 'social_block_author', { entry_id: id }, none);
+export const reportEntry = (c: SupabaseClient, id: string, reason: string) => rpc(c, 'social_report_entry', { entry_id: id, reason }, none);
 export const setFavourite = (c: SupabaseClient, houseId: string, on: boolean) => rpc(c, 'social_set_favourite', { house_id: houseId, favourite: on }, none);
 export const fetchMine = (c: SupabaseClient) => rpc(c, 'social_mine', {}, parseMine);
 export const placeItem = (c: SupabaseClient, itemId: string, slot: number | null) => rpc(c, 'social_place_item', { item_id: itemId, slot }, none);

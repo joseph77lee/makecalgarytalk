@@ -18,6 +18,8 @@ export interface HouseInstance {
   rotation: number;
   /** Roof colour (hex), or null for the model's own. */
   colour: string | null;
+  /** Size (1 = full); a fading house shrinks into the ground. */
+  scale?: number;
 }
 
 /** One house material for the map (one map on screen); its uniforms follow time and season. */
@@ -50,7 +52,8 @@ function KeyInstances({ geometry, items, material }: { geometry: THREE.BufferGeo
     const up = new THREE.Vector3(0, 1, 0);
     const one = new THREE.Vector3(1, 1, 1);
     const v = new THREE.Vector3();
-    items.forEach((h, i) => mesh.setMatrixAt(i, m.compose(v.set(h.x, h.y, h.z), q.setFromAxisAngle(up, h.rotation), one)));
+    const s = new THREE.Vector3();
+    items.forEach((h, i) => mesh.setMatrixAt(i, m.compose(v.set(h.x, h.y, h.z), q.setFromAxisAngle(up, h.rotation), h.scale === undefined ? one : s.setScalar(h.scale))));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [items, geo]);

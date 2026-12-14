@@ -11,6 +11,16 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-14 — v2.7
+**Changed:** §12.1 — comments and guestbook entries can be reported too (same auto-hide rule as posts); the operator can lift a suspension or ban; a banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back); a suspension shows no public mark (the usual dormant vines appear on their own when someone stops writing).
+
+**Why:** Operator, 2026-12-14: asked for vines and a slow fade for suspended accounts, a lift button, and report buttons on guestbook entries and comments. Agreed after review: only bans fade — a suspension is short (1–365 days) and a visible mark would publicly shame residents who come back.
+
+**Previous (verbatim):**
+- §12.1: `- **Auto-hide:** a post is hidden when 3 different qualified residents report it. Qualified = house **Lv3+ and account 7+ days old**, or a verified resident. The operator reviews hidden posts daily and restores or removes them.`
+- §12.1: `- Operator actions: hide, remove, warn, suspend, ban (admin screen, §20.1). Removed posts revoke their Materials.`
+- Header: `| Document version | v2.6 |`
+
 ### 2026-12-14 — v2.6
 **Changed:** Winter deciduous trees are drawn as snow-covered trees (a white, snow-laden crown), not as bare trunks and branches (§3 seasons line, §19.7).
 

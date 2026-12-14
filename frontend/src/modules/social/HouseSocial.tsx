@@ -10,12 +10,14 @@ import {
   fetchMine,
   giftItem,
   recordVisit,
+  reportEntry,
   setFavourite,
   writeEntry,
   type HouseSocial as HouseSocialData,
   type Item,
 } from './social';
 import { useFavourites } from './store';
+import { ReportLink } from '../talk';
 
 interface Props {
   client: SupabaseClient;
@@ -151,6 +153,15 @@ export function HouseSocial({ client, houseId, mine, canWrite }: Props) {
               <b className="text-ink">{g.mine ? 'You' : (g.authorName ?? 'A neighbour')}</b> · {dayText(g.daysAgo, g.day)}
             </p>
             <p className="whitespace-pre-wrap break-words text-sm">{g.body}</p>
+            {!g.mine && canWrite && (
+              <ReportLink
+                onReport={(reason) =>
+                  reportEntry(client, g.id, reason)
+                    .then(() => showToast('Thanks. We will review it.'))
+                    .catch((e) => showToast(errorMessage(e), 'error'))
+                }
+              />
+            )}
             {g.canDelete && (
               <div className="mt-1 flex gap-3 text-xs">
                 <button type="button" className="text-muted underline" onClick={() => void act(() => deleteEntry(client, g.id), 'Note removed')}>

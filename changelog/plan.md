@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-14 — v3.12
+**Changed:** Header: based on requirement v2.7 (reports on comments and guestbook entries, lifting sanctions, banned houses fade). The work is added to M12 (scope item below) before M13 starts.
+
+**Why:** requirement.md v2.7 (operator, 2026-12-14).
+
+**Previous (verbatim):**
+- `| Plan version | v3.11 |`
+- `` | Based on | `requirement.md` v2.6 | ``
+- M12 scope had no item for these.
+
 ### 2026-12-14 — v3.11
 **Changed:** Header: based on requirement v2.6 (winter deciduous trees snow-covered); plan version and last-updated date. No module scope changed.
 

@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.11 |
+| Plan version | v3.12 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-14 |
-| Based on | `requirement.md` v2.6 |
+| Based on | `requirement.md` v2.7 |
 | Current module | M12 Operations (🟨 ready for playtest; M2–M12 🟨 waiting for the operator's check; next M13) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
@@ -508,6 +508,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Building catalogue management
 - [x] Metrics dashboard (§20.3), day-level own analytics events
 - [x] Email notifications: new guestbook entry, trade reminders (day before, 1 hour before); per-type toggles; max 3 per day; transactional email service
+- [x] Reports on comments and guestbook entries; lift a suspension or ban; a banned resident's house fades over 30 days (requirement v2.7)
 
 **Done when:** the operator handles a report, schedules a week of questions, posts Calgary Today and reads the metrics on a phone; emails arrive via the local mail server.
 
@@ -521,7 +522,8 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Metrics (§20.3):** `ops_metrics` — first-Talk conversion (sign-ups in 30 days who answered WELCOME), 7-day return (cohort 8–37 days, `accounts.seen`), Talk volume (writers ÷ residents), question participation (answers ÷ visits), completed trades with both reviews, independent villages; paying conversion waits for M14. Per-day table for 14 days. Own analytics: `ops.events` counts one visit per browser and Calgary day (`ops_track`, no ids or times).
 - **Email (`notify` module):** queue `notify.outbox` filled by triggers on `social.guestbook` (owner, not own entries) and `market.trades` (confirmed → reminders the day before and 1 hour before for both sides if still ahead; cancelled / completed / no-show → dropped). Per-kind settings (`notify_prefs`, `notify_set`; turning off drops queued ones) on Home; at most 3 a Calgary day; stale reminders (> 2 h late) skipped; failures retry every 10 minutes, then give up after 3 attempts. Edge Function `notify-send` claims due emails (service role), composes text + HTML (`compose.ts`, unit-tested from Vitest) and sends over SMTP. Operator setup: docs/launch.md §2b (service, secrets, pg_cron every 5 minutes).
 - **Checked (2026-12-14):** phone 390×844 as Ann: operator card → reports (warned Ben, restored the post), Calgary Today posted (badge + source in Fort Calgary), 3 questions imported (2 scheduled), metrics; as Ben: the warning notice. Guestbook email received in Mailpit through `notify-send` (403 without the secret). Unit 353, pgTAP 700 (`ops` 52, `notify` 24), e2e 2.
-- **Not done / not tested / for the operator:** choosing the email provider and SMTP secrets (launch); trade reminder emails tested in pgTAP only (not sent through Mailpit); suspended residents can still change their house name/status line and give Helpful (not routed through require_writer); no lifting of sanctions in the UI yet (`accounts.lift_sanction` exists); guestbook entries and comments are not in the reports queue (they have no report button); metrics are computed on read (fine at launch scale; snapshot later if slow); the Market switch, catalogue and questions screens were only spot-checked on the phone.
+- **Requirement v2.7 additions (2026-12-14, after the operator's review):** comments and guestbook entries have a Report link (`talk_report_comment`, `social_report_entry`; same 3-qualified-reports rule; a hidden one is taken off at once with `removed_at` + `hidden_at`, so no read function changed); they are in the operator's queue (restore / remove with Materials revoked — the owner's guestbook Materials too) and can be sanctioned by item. **Suspensions** tab lists sanctions in force with **Lift** (`ops_sanctions`, `ops_lift`). A banned resident's house fades over 30 Calgary days (`houses.fade_of` → `fade` in `houses_settlement`; the map shrinks and sinks it under dormant vines, then stops drawing it; the lot stays in the list so no house moves; lifting brings it back). A suspension leaves no public mark (operator's choice: only bans fade). pgTAP `moderation.test.sql` (25). Checked: Ben's house at 15 days of a ban (smaller, vines), lifted from Ann's phone screen; the comment report reasons.
+- **Not done / not tested / for the operator:** choosing the email provider and SMTP secrets (launch); trade reminder emails tested in pgTAP only (not sent through Mailpit); suspended residents can still change their house name/status line and give Helpful (not routed through require_writer); metrics are computed on read (fine at launch scale; snapshot later if slow); the Market switch, catalogue and questions screens were only spot-checked on the phone.
 
 ### M13 — Growth & Sharing ⬜
 **Goal:** every resident can bring neighbours in.

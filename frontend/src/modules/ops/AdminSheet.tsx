@@ -4,6 +4,10 @@ import { BottomSheet, errorMessage, showToast } from '../common';
 import { fetchNotices, type Notice } from '../talk';
 import {
   fetchCatalogue,
+  fetchSanctions,
+  liftSanction,
+  QUEUE_LABEL,
+  type SanctionInForce,
   fetchMetrics,
   fetchQueue,
   fetchQuestions,
@@ -27,9 +31,10 @@ import {
   type UpcomingDay,
 } from './ops';
 
-type Section = 'reports' | 'today' | 'questions' | 'market' | 'catalogue' | 'metrics';
+type Section = 'reports' | 'sanctions' | 'today' | 'questions' | 'market' | 'catalogue' | 'metrics';
 const SECTIONS: [Section, string][] = [
   ['reports', 'Reports'],
+  ['sanctions', 'Suspensions'],
   ['today', 'Calgary Today'],
   ['questions', 'Questions'],
   ['market', 'Market'],
@@ -70,7 +75,7 @@ function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: Q
     <article className="space-y-1.5 rounded-xl bg-chip px-3 py-2 text-[13px]">
       <p className="flex justify-between gap-2 text-muted">
         <span>
-          {item.kind === 'post' ? 'Post' : 'Listing'} · <b className="text-ink">{item.authorName ?? 'deleted'}</b> · {item.communityName ?? 'Calgary'} · {item.day}
+          {QUEUE_LABEL[item.kind]} · <b className="text-ink">{item.authorName ?? 'deleted'}</b> · {item.communityName ?? 'Calgary'} · {item.day}
         </span>
         <span className={item.hidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}</span>
       </p>
@@ -115,13 +120,40 @@ function Reports({ client }: { client: SupabaseClient }) {
       .catch((e) => showToast(errorMessage(e), 'error'));
   }, [client]);
   if (!q) return <p className="text-muted">Loading…</p>;
-  if (q.length === 0) return <p className="text-muted">Nothing to review. Hidden and reported posts and listings appear here.</p>;
+  if (q.length === 0) return <p className="text-muted">Nothing to review. Hidden and reported posts, comments, guestbook entries and listings appear here.</p>;
   return (
     <div className="space-y-2">
       {q.map((item) => (
         <ReportItem key={`${item.kind}-${item.id}`} client={client} item={item} onQueue={setQ} />
       ))}
     </div>
+  );
+}
+
+function Sanctions({ client }: { client: SupabaseClient }) {
+  const { busy, run } = useAction();
+  const [list, setList] = useState<SanctionInForce[] | null>(null);
+  useEffect(() => {
+    fetchSanctions(client)
+      .then(setList)
+      .catch((e) => showToast(errorMessage(e), 'error'));
+  }, [client]);
+  if (!list) return <p className="text-muted">Loading…</p>;
+  if (list.length === 0) return <p className="text-muted">No suspensions or bans in force.</p>;
+  return (
+    <ul className="space-y-1.5">
+      {list.map((s) => (
+        <li key={s.id} className="flex items-start justify-between gap-2 rounded-xl bg-chip px-3 py-2 text-[13px]">
+          <span>
+            <b>{s.authorName ?? 'deleted'}</b> · {s.kind === 'ban' ? `banned since ${s.day} (house fades over 30 days)` : `suspended until ${s.untilDay}`}
+            <span className="block text-muted">{s.reason}</span>
+          </span>
+          <button type="button" disabled={busy} onClick={() => void run(() => liftSanction(client, s.id), setList)} className={`${btn} shrink-0 bg-panel`}>
+            Lift
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -425,6 +457,7 @@ export function AdminSheet({ client, onClose }: { client: SupabaseClient; onClos
       </div>
       <div className="text-sm">
         {section === 'reports' && <Reports client={client} />}
+        {section === 'sanctions' && <Sanctions client={client} />}
         {section === 'today' && <Today client={client} />}
         {section === 'questions' && <Questions client={client} />}
         {section === 'market' && <MarketSwitchPanel client={client} />}

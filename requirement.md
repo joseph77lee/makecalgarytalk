@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.6 |
+| Document version | v2.7 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-14 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -339,8 +339,8 @@ Show **personal contribution** next to the era bar: "This era: 12 Talks, 2 resid
 ## 12. Moderation, governance and votes
 
 ### 12.1 Moderation [v1.0]
-- **Auto-hide:** a post is hidden when 3 different qualified residents report it. Qualified = house **Lv3+ and account 7+ days old**, or a verified resident. The operator reviews hidden posts daily and restores or removes them.
-- Operator actions: hide, remove, warn, suspend, ban (admin screen, §20.1). Removed posts revoke their Materials.
+- **Auto-hide:** a post, comment or guestbook entry is hidden when 3 different qualified residents report it. Qualified = house **Lv3+ and account 7+ days old**, or a verified resident. The operator reviews hidden items daily and restores or removes them.
+- Operator actions: hide, remove, warn, suspend, ban, and lift a suspension or ban (admin screen, §20.1). Removed posts revoke their Materials. A banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back). A suspension shows no public mark.
 - Banned: personal information, hate, harassment, election campaigning or party promotion, spam ads, prohibited market items (weapons, drugs, alcohol, tobacco/cannabis, animals, recalled items, etc.).
 - AI pre-flagging of risky posts [Update].
 
