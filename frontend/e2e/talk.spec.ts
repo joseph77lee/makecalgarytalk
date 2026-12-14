@@ -27,7 +27,7 @@ async function passArrival(page: Page) {
   // Wait for the era status (the app's dev hook), then only for a cutscene the server says is due.
   const due = await page
     .waitForFunction(() => {
-      const eras = (window as unknown as { __eras?: { getState: () => { status: { arrival: unknown } | null; playing: number | null } } }).__eras;
+      const eras = (globalThis as unknown as { __eras?: { getState: () => { status: { arrival: unknown } | null; playing: number | null } } }).__eras;
       const st = eras?.getState();
       return st?.status ? { arrival: st.status.arrival !== null, playing: st.playing !== null } : null;
     }, undefined, { timeout: 15000 })
