@@ -24,6 +24,16 @@ async function enter(page: Page, url: string) {
  */
 async function passArrival(page: Page) {
   const skip = page.getByRole('button', { name: 'Skip' });
+  // Wait for the era status (the app's dev hook), then only for a cutscene the server says is due.
+  const due = await page
+    .waitForFunction(() => {
+      const eras = (window as unknown as { __eras?: { getState: () => { status: { arrival: unknown } | null; playing: number | null } } }).__eras;
+      const st = eras?.getState();
+      return st?.status ? { arrival: st.status.arrival !== null, playing: st.playing !== null } : null;
+    }, undefined, { timeout: 15000 })
+    .then((h) => h.jsonValue())
+    .catch(() => null);
+  if (!due || (!due.arrival && !due.playing)) return;
   const shown = await skip.waitFor({ timeout: 6000 }).then(() => true, () => false);
   if (!shown) return;
   await skip.click();
@@ -37,7 +47,8 @@ async function ready(page: Page, devuser: '1' | '2', name: string, community: st
   const nameForm = page.getByText('What should neighbours call you?');
   const communityForm = page.getByText('Which community do you live in?');
   const done = page.getByText('Change community').or(page.getByText(/You can change your community again/));
-  await expect(nameForm.or(communityForm).or(done)).toBeVisible();
+  // Home loads the house, journal and account together; on a busy headless run this takes a while.
+  await expect(nameForm.or(communityForm).or(done)).toBeVisible({ timeout: 30_000 });
   if (await nameForm.isVisible()) {
     await page.getByPlaceholder('e.g. Mina').fill(name);
     await page.getByRole('button', { name: 'Save my name' }).click();

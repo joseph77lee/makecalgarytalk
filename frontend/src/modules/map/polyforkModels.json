@@ -414,6 +414,22 @@
           "garment-headscarf"
         ]
       }
+    },
+    "building.market_hall": {
+      "polyfork": "covered-market-hall-171a0a",
+      "width": 4.2
+    },
+    "stall.t1": {
+      "polyfork": "market-stall-94937d",
+      "width": 1.15
+    },
+    "stall.t2": {
+      "polyfork": "market-stall-7423ce",
+      "width": 1.35
+    },
+    "stall.t3": {
+      "polyfork": "market-stall-9d0b29",
+      "width": 1.5
     }
   }
 }

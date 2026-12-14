@@ -5,6 +5,7 @@ import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadModelBench, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
+import { MarketScreen, useMarket } from '../modules/market';
 import { ArrivalOverlay, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
@@ -28,23 +29,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
     <section className="panel px-3 py-2.5">
       <h1 className="mb-1.5 text-[17px] font-bold">{title}</h1>
       {children}
-    </section>
-  );
-}
-
-/** The Town Crier's card style from the prototype: red megaphone, small caption, one strong line. */
-function CrierLine({ caption, line }: { caption: string; line: string }) {
-  return (
-    <section className="panel flex items-center gap-2.5 px-3 py-2.5">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" className="flex-none">
-        <circle cx="17" cy="17" r="17" fill="#c23b2c" />
-        <path d="M9 15h5l7-5v14l-7-5H9z" fill="#fff" />
-        <path d="M24 13c1.6 1.2 1.6 6.8 0 8" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-      </svg>
-      <div>
-        <small className="block text-[12.5px] text-muted">{caption}</small>
-        <strong className="block text-[14.5px] leading-snug font-semibold">{line}</strong>
-      </div>
     </section>
   );
 }
@@ -184,7 +168,7 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
         </>
       );
     case 'market':
-      return <CrierLine caption="Neighbour market" line="The market opens when the railway arrives." />;
+      return <MarketScreen client={client} signedIn={viewer === 'ready'} />;
     case 'home':
       // Home: my house first, then my account (requirement.md v2.1 §7.1; the map flies here in M4).
       return viewer === 'ready' ? (
@@ -392,6 +376,17 @@ function Shell({ client }: { client: SupabaseClient }) {
     }
   }, [arrival, userId, tab]);
   const inCutscene = useEras((s) => s.playing !== null || s.museum !== null);
+  // The Market tab appears once the operator switch opens the marketplace (requirement §13.1).
+  const marketOpen = useEras((s) => s.status?.marketOpen === true);
+  // Traders' stalls on the market lot, refreshed with the map.
+  const loadStalls = useMarket((s) => s.loadStalls);
+  const stalls = useMarket((s) => s.stalls);
+  useEffect(() => {
+    if (marketOpen) void loadStalls(client);
+  }, [client, loadStalls, marketOpen, tab, userId]);
+  const mapMarket = useMemo(() => ({ open: marketOpen, stalls: stalls.map((x) => ({ key: x.key, tier: x.tier })) }), [marketOpen, stalls]);
+  // If the switch closes while the Market tab is open, show the map.
+  const activeTab: Tab = tab === 'market' && !marketOpen ? 'map' : tab;
   // The railway's silhouettes: only while the railway is the next era (never in the museum).
   // Development only: `?era=fort&teaser=1` shows the railway's teaser (stakes and silhouettes) on any data.
   const devTeaser = import.meta.env.DEV && new URLSearchParams(window.location.search).has('teaser');
@@ -463,6 +458,8 @@ function Shell({ client }: { client: SupabaseClient }) {
         eraTeaser={eraTeaser}
         cutscene={cutscenePlaying}
         onCutsceneEnd={finishCutscene}
+        market={mapMarket}
+        onOpenMarket={() => setTab('market')}
         />
       </Suspense>
       <div className="tilt-top" aria-hidden="true" />
@@ -489,10 +486,10 @@ function Shell({ client }: { client: SupabaseClient }) {
           </p>
         )}
         {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
-        <Screen tab={tab} client={client} onOpen={openPlace} />
+        <Screen tab={activeTab} client={client} onOpen={openPlace} />
       </main>
       <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>
-        <BottomNav active={tab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={false} />
+        <BottomNav active={activeTab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={marketOpen} />
       </footer>
       <Sheets
         client={client}

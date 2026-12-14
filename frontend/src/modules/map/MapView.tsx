@@ -14,7 +14,6 @@ import {
   FavouriteStar,
   FortModel,
   HouseExtras,
-  MarketLotModel,
   NoticeBoardModel,
   SignpostModel,
   SmallHallModel,
@@ -39,6 +38,8 @@ import { Life, type LifeBubble } from './lifeView';
 import { ALLEY_DISTANCE } from './zoom';
 import { Boardwalks, Railway, type SceneRef } from './railway';
 import { CutsceneDirector } from './cutsceneView';
+import { MarketPlace } from './marketPlace';
+import type { MapStall } from './marketLayout';
 import { railwayFootprints, railwaySpots } from './railwayLine';
 import { boatStarts, buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
 import { bankDistance } from './scene';
@@ -52,7 +53,6 @@ import {
   groundColours,
   LEAVES,
   LOT_HALF,
-  MARKET_HALF,
   MARKET_LOT,
   NOTICE_BOARD,
   SETTLEMENT_LOTS,
@@ -72,6 +72,9 @@ export interface MapViewProps {
   phase: DayPhase;
   onOpenFort: () => void;
   onOpenNotices: () => void;
+  /** The marketplace (requirement §13): open or not, and the stalls of the busiest traders. */
+  market?: { open: boolean; stalls: MapStall[] };
+  onOpenMarket?: () => void;
   onOpenHouse: (houseId: string) => void;
   /** A small hall or a village hall: the board of its community. */
   onOpenHall: (codes: string[], name: string) => void;
@@ -97,6 +100,8 @@ export interface MapViewProps {
 
 /** The part of drei's MapControls this file uses. */
 type MapControlsImpl = { target: THREE.Vector3 };
+
+const NO_MARKET: { open: boolean; stalls: MapStall[] } = { open: false, stalls: [] };
 
 /** Default camera offset from its target (oblique, no rotation); closer than the prototype so people can be tapped. */
 const CAMERA_OFFSET = new THREE.Vector3(24, 34, 42);
@@ -612,7 +617,7 @@ function CameraRig({ pan }: { pan: number }) {
 const RAIL_CLEAR = new SegmentIndex(6, 2);
 for (const l of LINES) if (l.kind === 'rail') RAIL_CLEAR.add(l.points, CORRIDOR_HALF.rail);
 
-export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false, cutscene = null, onCutsceneEnd }: MapViewProps) {
+export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false, cutscene = null, onCutsceneEnd, market = NO_MARKET, onOpenMarket }: MapViewProps) {
   const railway = era !== 'fort';
   // The cutscene's clock, shared by the director and the railway (null when not playing).
   const sceneRef = useMemo<SceneRef>(() => ({ current: null }), []);
@@ -741,7 +746,13 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         id: 'market',
         at: [MARKET_LOT[0], 3.4, MARKET_LOT[1]],
         maxDistance: DETAIL_DISTANCE,
-        content: <span className={`${pill} font-normal text-muted`}>{railway ? 'Market · opening soon' : 'Market · opens with the railway'}</span>,
+        content: market.open ? (
+          <button type="button" onClick={onOpenMarket} className={pill}>
+            Market
+          </button>
+        ) : (
+          <span className={`${pill} font-normal text-muted`}>{railway ? 'Market · opening soon' : 'Market · opens with the railway'}</span>
+        ),
       },
       { id: 'bow', at: riverLabelSpot('Bow River'), content: <span className={waterText}>Bow River</span> },
       { id: 'elbow', at: riverLabelSpot('Elbow River'), content: <span className={waterText}>Elbow River</span> },
@@ -826,7 +837,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
       });
     }
     return out;
-  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings, lifeBubble, festival, phase, bubbleAt, railway]);
+  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings, lifeBubble, festival, phase, bubbleAt, railway, market.open, onOpenMarket]);
 
   useEffect(() => {
     document.body.style.background = `linear-gradient(${sky[0]}, ${sky[1]})`;
@@ -905,9 +916,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
             <boxGeometry args={[2.4, 2.2, 1.6]} />
           </mesh>
         </group>
-        <group position={[MARKET_LOT[0], terrainHeight(MARKET_LOT[0], MARKET_LOT[1]), MARKET_LOT[1]]}>
-          <MarketLotModel half={MARKET_HALF} />
-        </group>
+        <MarketPlace open={market.open} stalls={market.stalls} onOpen={onOpenMarket} />
         <Houses houses={houses} placed={placed} yards={yards} favourites={favourites} villageCodes={villageCodes} era={era} glow={l.glow} snow={snow} onOpen={onOpenHouse} />
         <Railway arrived={railway || cutscene !== null} teaser={!railway && eraTeaser} snow={snow} glow={l.glow} sceneRef={sceneRef} />
         {cutscene !== null && <CutsceneDirector key={cutscene} sceneRef={sceneRef} onEnd={() => onCutsceneEnd?.()} />}

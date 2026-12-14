@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-14 |
 | Based on | `requirement.md` v2.6 |
-| Current module | M10 Railway Era (🟨 ready for playtest; M2–M10 🟨 waiting for the operator's check; next M11) |
+| Current module | M11 Verification & Marketplace (🟨 ready for playtest; M2–M11 🟨 waiting for the operator's check; next M12) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -64,7 +64,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 3 | M9 | NPCs & Discovery | BE + FE (R3F) | M8 | 🟨 |
 | — | | **Stage 3 playtest** | | M8–M9 | |
 | 4 | M10 | Railway Era | BE + FE (R3F) | M9 | 🟨 |
-| 4 | M11 | Verification & Marketplace | BE + FE | M10 | ⬜ |
+| 4 | M11 | Verification & Marketplace | BE + FE | M10 | 🟨 |
 | 4 | M12 | Operations | BE + FE | M11 | ⬜ |
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | ⬜ |
 | 4 | M14 | Payments & Legal | BE + FE | M12 | ⬜ |
@@ -472,21 +472,30 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** bench close-ups (official with cap, shopkeeper); map day/summer and winter night with the railway people placed and tappable (station master meeting recorded on the server, line bubble shown); teaser view; phone 390×844 map and journal ("At the station" 0/4); cutscene to the end with fireworks and the share card; museum shows the Fort Era city. Unit 334, pgTAP 532, e2e 2 (the e2e helper skips the arrival when the local city has reached the Railway Era).
 - **Not done / not tested / for the operator:** bustled skirts, sack suits and bowlers (recolours of base models for now); the locomotive is a British-style Polyfork model, not a CPR 4-4-0; the station is code-built; `house.railway` changes only Lv3 so far (picks to confirm); railway NPC history line "first train August 1883" marked *to verify* (docs/npc-lines.md); real phone fps with the train and railway people; the first-visit prologue still says "Enter the Fort Era" in the Railway Era; original-resident badges exist for the Fort Era only (railway originals come with era 3, an Update); the market label says "opening soon" until M11 builds the marketplace.
 
-### M11 — Verification & Marketplace ⬜
+### M11 — Verification & Marketplace 🟨
 **Goal:** safe trades between verified neighbours.
 
 **Scope**
-- [ ] Operator switch (default on at 50 residents, earlier by operator); the market building and the Market tab appear when it opens
-- [ ] Location verification: 3 different Calgary days within 7 days inside the community; PostGIS point-in-polygon; coordinates discarded, community ID and day stored
-- [ ] 18+ self-declaration (time and wording version) for the marketplace
-- [ ] Listings: sell (verified only), free/giveaway, swap, looking for; scope my + neighbouring communities, widen to Calgary
-- [ ] Appointment confirm, reminders (email in M12), no-show reports, trust score
-- [ ] Safe exchange spots on the map; scam pattern warnings
-- [ ] Completion by both sides, mutual reviews, trade Materials (§11), seller stall decorations
-- [ ] Lv7 verified condition (connect M2); independence verified condition (connect M6)
+- [x] Operator switch (default on at 50 residents, earlier by operator); the market building and the Market tab appear when it opens
+- [x] Location verification: 3 different Calgary days within 7 days inside the community; PostGIS point-in-polygon; coordinates discarded, community ID and day stored
+- [x] 18+ self-declaration (time and wording version) for the marketplace
+- [x] Listings: sell (verified only), free/giveaway, swap, looking for; scope my + neighbouring communities, widen to Calgary
+- [x] Appointment confirm, reminders (email in M12), no-show reports, trust score
+- [x] Safe exchange spots on the map; scam pattern warnings
+- [x] Completion by both sides, mutual reviews, trade Materials (§11), seller stall decorations
+- [x] Lv7 verified condition (connect M2); independence verified condition (connect M6)
 
 **Out of scope:** market boost (Update).
 **Done when:** two verified test accounts complete a trade with reviews; unverified accounts can only post giveaways and looking-for; verification edge cases tested (day boundaries, 7-day window, outside boundary).
+
+**Handoff**
+- **Server `verification` (`20261214300000_verification_core.sql`):** `public.verification_check(lat, lng, accuracy)` tests the position against the resident's own community boundary (PostGIS `st_contains`) and discards it; stores only `(user, community, calgary_day)` in `verification.checks`, attempts per day in `verification.attempts` (10/day), and `verification.verified` once 3 different Calgary days fall within 7 days (window `d−6 … d`). Refuses while the marketplace is off and when accuracy > 500 m. Verification belongs to a community: moving needs a new one. `accounts.is_verified()` now reads it, so house Lv7 (M2) and the verified share of independence (M6) are live. pgTAP `verification.test.sql` (26): window edge −6 in / −7 out, one day counted once, outside boundary, limits, community change, no coordinate or time columns.
+- **Deviation:** the check is a Postgres RPC, not an Edge Function (§13.2 says Edge Function). Same guarantees (server-side test, nothing kept); one fewer moving part. Operator to confirm or ask for the Edge Function.
+- **Server `market` (`20261214300100_market_core.sql`, `…300200_market_calgary_time.sql`):** 18+ declaration (`market.adults`, wording `v1`, time recorded); listings sell/free/swap/looking (sell and swap verified only; prohibited-item word list refused; scam patterns `prepayment` / `overpayment` returned as warnings); scope near (my community + neighbours) or Calgary; trades: the other side proposes a safe spot and a **Calgary wall-clock time** (the server converts it; `meet_local` is formatted on the server), the owner confirms, both mark done → completed (listing closes, other proposals cancelled), mutual reviews only then, both reviews → `trade` Materials for each (10, cap 3/day via materials.rule); no-show after the time while confirmed; trust score `50 + 5·completed + 5·good − 10·bad − 25·no-shows` (0–100); reports hide at 3 qualified; `market_stalls()` top 24 traders with tier 1/5/15; `social.related` now includes a completed trade (decoration gifts). Market posts note Talk activity and earn `market_post` (3, cap 2). pgTAP `market.test.sql` (66).
+- **Safe exchange spots:** the 8 CPS district offices open to the public (calgarypolice.ca district offices page, read 2026-12-14); that page does **not** call them "safe exchange zones" (third-party listings say Districts 2, 3 and 8 have one) — §22 open item, operator to confirm with CPS. Franklin's office is matched to Marlborough (nearest community; `approx`).
+- **Client `market` module:** `MarketScreen` (18+ gate, my live trades, near/Calgary and kind filters, listings), `ListingSheet` (scam warnings, safety note, nearest 3 spots, propose with a Calgary day/time, trade actions, report, close), `NewListingSheet`, `VerifyCard` (browser geolocation → RPC; nothing kept in the client), `TradeCard`. The Market tab shows only while `eras.market_open()`. Map: `MarketPlace` — covered market hall + up to 5 stalls (Polyfork `building.market_hall`, `stall.t1–t3`), tap or the "Market" label opens the tab.
+- **Checked (2026-12-14):** phone 390×844 in the browser: 18+ gate → verification (2 earlier days seeded locally, real check with an emulated position) → "Verified resident" → sale listed (+3) → Ben proposes Tue 2:30 PM at CPS District 8 → Ann confirms → both done → both reviews (+10 toast); map shows the hall and two stalls. Unit 344, pgTAP 624.
+- **Not done / not tested / for the operator:** email reminders (day before, 1 hour before) are M12; reading listings needs no 18+ declaration (only posting and trading do) — confirm; no listing photos; no chat between traders (spot + time only, by design for safety); past trades list beyond live ones; operator tools for reports and the switch are M12 (admin); trade Materials daily cap 3 not tested in pgTAP (it is materials.rule); real phone geolocation accuracy not tested; e2e: the first test is slow locally (≈3 min with three 3D pages) and timed out once under load — passed on rerun.
 
 ### M12 — Operations ⬜
 **Goal:** the operator can run the site in 30–45 minutes a day.

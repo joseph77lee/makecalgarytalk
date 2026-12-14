@@ -1,6 +1,7 @@
 export { useMapData, type MapHouse } from './mapStore';
 export type { MapSeason } from './scene';
 export type { MapViewProps } from './MapView';
+export type { MapStall } from './marketLayout';
 export type { MapWeather, MapWeatherState } from './weatherLook';
 export { isFestival } from './festival';
 /**
