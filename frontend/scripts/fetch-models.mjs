@@ -32,7 +32,7 @@ const io = new NodeIO()
 
 await mkdir(outDir, { recursive: true });
 let failed = 0;
-for (const [key, { polyfork, simplify: ratio }] of Object.entries(manifest.models)) {
+for (const [key, { polyfork, simplify: ratio, preserveBody }] of Object.entries(manifest.models)) {
   const out = resolve(outDir, `${key}.glb`);
   if (!force && (await stat(out).catch(() => null))) {
     console.log(`= ${key} (already there)`);
@@ -44,13 +44,37 @@ for (const [key, { polyfork, simplify: ratio }] of Object.entries(manifest.model
     const doc = await io.readBinary(new Uint8Array(await res.arrayBuffer()));
     // Detailed characters are simplified (`simplify`: the share of vertices to keep) so many can
     // walk on a phone; skins and animation clips are kept.
-    if (ratio) {
+    // When `preserveBody` is set, keep the `body` mesh (head/face/eyes) intact and simplify only garments.
+    const bodyMeshes = new Set();
+    if (preserveBody) {
+      for (const node of doc.getRoot().listNodes()) {
+        if (node.getName() === 'body' && node.getMesh()) bodyMeshes.add(node.getMesh());
+      }
+    }
+    if (ratio && !preserveBody) {
       // Flat shading recomputes normals on the map; without them the corners weld and simplify.
       for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) prim.setAttribute('NORMAL', null);
     }
     const steps = [dedup(), flatten(), join(), weld()];
-    if (ratio) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.02 }));
-    await doc.transform(...steps, prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+    if (ratio && !preserveBody) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.02 }));
+    await doc.transform(...steps);
+    if (ratio && preserveBody) {
+      for (const mesh of doc.getRoot().listMeshes()) {
+        if (bodyMeshes.has(mesh)) continue;
+        for (const prim of mesh.listPrimitives()) {
+          const indices = prim.getIndices();
+          const pos = prim.getAttribute('POSITION');
+          if (!indices || !pos) continue;
+          const srcIdx = new Uint32Array(indices.getArray());
+          if (srcIdx.length <= 36) continue;
+          const srcPos = new Float32Array(pos.getArray());
+          const target = Math.min(srcIdx.length, Math.max(12, Math.floor((srcIdx.length / 3) * ratio) * 3));
+          const [dstIdx] = MeshoptSimplifier.simplify(srcIdx, srcPos, 3, target, 0.02);
+          indices.setArray(srcIdx.length < 65535 ? new Uint16Array(dstIdx) : dstIdx);
+        }
+      }
+    }
+    await doc.transform(prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
     const bytes = await io.writeBinary(doc);
     await writeFile(out, bytes);
     console.log(`+ ${key} ← ${polyfork} (${Math.round(bytes.byteLength / 1024)} KB)`);

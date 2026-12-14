@@ -140,6 +140,30 @@
       "polyfork": "stage-and-freight-office-c5a38a",
       "width": 3.5,
       "simplify": 0.7
+    },
+    "person.v2.man": {
+      "polyfork": "man-walking-base",
+      "height": 1.1,
+      "simplify": 0.45,
+      "preserveBody": true
+    },
+    "person.v2.woman": {
+      "polyfork": "older-woman-with-a-basket-base",
+      "height": 1.06,
+      "simplify": 0.45,
+      "preserveBody": true
+    },
+    "person.v2.settler": {
+      "polyfork": "cowboy-extra-base",
+      "height": 1.12,
+      "simplify": 0.45,
+      "preserveBody": true
+    },
+    "person.v2.farmer": {
+      "polyfork": "farm-worker-with-spade-base",
+      "height": 1.1,
+      "simplify": 0.45,
+      "preserveBody": true
     }
   }
 }

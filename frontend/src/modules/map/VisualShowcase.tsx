@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { DayPhase } from '../common';
 import { BuildingModel } from './buildings';
 import { houseKey, houseMaterial, loadHouse } from './houseAssets';
@@ -501,15 +502,155 @@ function HousesTab({
 const WINTER_COATS = ['#384a63', '#4d5a43', '#6b3b3b', '#5a4636', '#3d3e45'];
 const BEANIE_TONES = ['#8b2c24', '#2e455d', '#4e5b3f', '#6b5336', '#46414d'];
 
+interface ShowcasePerson {
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer | null;
+  headParts: THREE.Object3D[];
+  toque: THREE.Group;
+}
+
+/** Builds a cozy low-poly Canadian knit toque (folded cuff + rounded dome + pom-pom) in Head-bone local space. */
+function buildKnitToque(headR: number, browY: number, crownH: number, colorHex: string): THREE.Group {
+  const g = new THREE.Group();
+  const mainCol = new THREE.Color(colorHex);
+  const cuffCol = mainCol.clone().multiplyScalar(0.82);
+  const pomCol = mainCol.clone().lerp(new THREE.Color('#f4efe4'), 0.45);
+
+  const cuffMat = new THREE.MeshStandardMaterial({ color: cuffCol, flatShading: true, roughness: 0.95 });
+  const domeMat = new THREE.MeshStandardMaterial({ color: mainCol, flatShading: true, roughness: 0.95 });
+  const pomMat = new THREE.MeshStandardMaterial({ color: pomCol, flatShading: true, roughness: 0.98 });
+
+  // Folded ribbed cuff sitting cleanly at the hairline above the eyebrows (tilted slightly back)
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.06, 0.36, 12), cuffMat);
+  cuff.scale.set(headR, crownH, headR * 1.08);
+  cuff.position.set(0, browY + crownH * 0.14, -headR * 0.08);
+  cuff.rotation.x = -0.22;
+  cuff.castShadow = true;
+  g.add(cuff);
+
+  // Full rounded knit dome completely covering the top of the skull
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), domeMat);
+  dome.scale.set(headR * 1.01, crownH * 1.16, headR * 1.08);
+  dome.position.set(0, browY + crownH * 0.22, -headR * 0.1);
+  dome.rotation.x = -0.22;
+  dome.castShadow = true;
+  g.add(dome);
+
+  // Cozy knit pom-pom on top
+  const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(headR * 0.34, 0), pomMat);
+  pom.position.set(0, browY + crownH * 1.4, -headR * 0.32);
+  pom.castShadow = true;
+  g.add(pom);
+
+  return g;
+}
+
+interface RawPersonAsset {
+  scene: THREE.Group;
+  clips: THREE.AnimationClip[];
+}
+
+const showcasePersonCache = new Map<string, Promise<RawPersonAsset | null>>();
+
+function loadShowcasePersonRaw(key: string): Promise<RawPersonAsset | null> {
+  let p = showcasePersonCache.get(key);
+  if (!p) {
+    p = gltfLoader
+      .loadAsync(`${import.meta.env.BASE_URL}models/showcase/${key}.glb`)
+      .then((gltf) => ({ scene: gltf.scene, clips: gltf.animations }))
+      .catch(() => null);
+    showcasePersonCache.set(key, p);
+  }
+  return p;
+}
+
+/** Prepares a face-preserved V2 showcase character: SkeletonUtils clone, smooth skin on `body`, fitted knit toque. */
+function buildShowcasePerson(
+  raw: RawPersonAsset,
+  height: number,
+  coatParts: string[],
+  coatColor: string,
+  toqueColor: string,
+): ShowcasePerson {
+  const inner = cloneSkinned(raw.scene) as THREE.Group;
+  inner.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(inner);
+  const size = box.getSize(new THREE.Vector3());
+  const s = height / Math.max(size.y, 1e-4);
+  const centre = box.getCenter(new THREE.Vector3());
+  inner.position.set(-centre.x, -box.min.y, -centre.z);
+
+  const root = new THREE.Group();
+  const scaled = new THREE.Group();
+  scaled.scale.setScalar(s);
+  scaled.add(inner);
+  root.add(scaled);
+
+  let headBone: THREE.Object3D | null = null;
+  const headParts: THREE.Object3D[] = [];
+
+  inner.traverse((o) => {
+    if (/Head$/i.test(o.name) && (o as THREE.Bone).isBone) headBone = o;
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    if (/garment-(hair|hat|headscarf|cap|headband)/i.test(m.name)) headParts.push(m);
+    if (/attach-(lefthand|righthand)-mesh/i.test(m.name)) m.visible = false;
+    m.castShadow = true;
+    m.frustumCulled = false;
+
+    const isBody = m.name === 'body';
+    const isCoat = coatParts.includes(m.name);
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const next = mats.map((mat) => {
+      const c = (mat as THREE.MeshStandardMaterial).clone();
+      // Smooth normals on `body` (preserves friendly human face & crisp eyes); flat-shaded on clothes.
+      c.flatShading = !isBody;
+      c.roughness = isBody ? 0.78 : 0.92;
+      if (isCoat) {
+        c.vertexColors = false;
+        c.color.set(coatColor);
+        c.needsUpdate = true;
+      }
+      return c;
+    });
+    m.material = Array.isArray(m.material) ? next : next[0];
+  });
+
+  // Measure the true skull height (excluding hats/hair!) in Head-bone local space.
+  for (const h of headParts) h.visible = false;
+  root.updateMatrixWorld(true);
+  const headWorld = new THREE.Vector3();
+  if (headBone) (headBone as THREE.Object3D).getWorldPosition(headWorld);
+  const totalBox = new THREE.Box3().setFromObject(root);
+  const headTopScene = Math.max(0.14, totalBox.max.y - headWorld.y);
+  const headWorldScale = new THREE.Vector3();
+  if (headBone) (headBone as THREE.Object3D).getWorldScale(headWorldScale);
+  const toLocal = 1 / Math.max(headWorldScale.y, 1e-4);
+  const localTop = headTopScene * toLocal;
+  // Sit the folded cuff snugly at the hairline just above the eyebrows (~52% up from Head bone to skull top).
+  const toque = buildKnitToque(localTop * 0.45, localTop * 0.52, localTop * 0.44, toqueColor);
+  if (headBone) (headBone as THREE.Object3D).add(toque);
+
+  const mixer = raw.clips.length ? new THREE.AnimationMixer(inner) : null;
+  const idle = raw.clips.find((c) => /idle/i.test(c.name)) ?? raw.clips[0];
+  if (mixer && idle) mixer.clipAction(idle).play();
+
+  return { root, mixer, headParts, toque };
+}
+
 /** Animated NPC & Vehicle comparison row for Tab 5. */
-function LifeTab({ snow }: { snow: number }) {
+function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
   const [models, setModels] = useState<Record<string, LifeModel | null>>({});
+  const [v2Raw, setV2Raw] = useState<Record<string, RawPersonAsset | null>>({});
   const worldRef = useRef<THREE.Group>(null);
 
   useEffect(() => {
     let alive = true;
     const keys = ['person.man', 'person.woman', 'person.farmer', 'person.settler', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
+    for (const k of ['person.v2.man', 'person.v2.woman', 'person.v2.settler', 'person.v2.farmer']) {
+      void loadShowcasePersonRaw(k).then((g) => alive && setV2Raw((p) => ({ ...p, [k]: g })));
+    }
     return () => {
       alive = false;
     };
@@ -527,8 +668,19 @@ function LifeTab({ snow }: { snow: number }) {
     const horse = models['animal.drafthorse'];
     const wagon = models['cart.fort'];
 
-    const beforeNpc = [man, farmer, settler].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
-    const afterNpc = [man, woman, farmer, settler, man].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
+    // BEFORE row: old simplify=0.3 characters with clipping donor beanie
+    const beforeNpc = [man, woman, settler, farmer].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
+
+    // AFTER row: face-preserved V2 characters (smooth skin, full eyes, proper fitted knit toque)
+    const v2Specs: { key: string; height: number; coat: string[]; coatCol: string; toqueCol: string }[] = [
+      { key: 'person.v2.man', height: 1.1, coat: ['garment-jacket'], coatCol: WINTER_COATS[0], toqueCol: BEANIE_TONES[0] },
+      { key: 'person.v2.woman', height: 1.06, coat: ['garment-dress'], coatCol: WINTER_COATS[1], toqueCol: BEANIE_TONES[1] },
+      { key: 'person.v2.settler', height: 1.12, coat: ['garment-shirt'], coatCol: WINTER_COATS[2], toqueCol: BEANIE_TONES[2] },
+      { key: 'person.v2.farmer', height: 1.1, coat: ['garment-shirt', 'garment-gilet'], coatCol: WINTER_COATS[3], toqueCol: BEANIE_TONES[3] },
+    ];
+    const afterNpc = v2Specs
+      .map((s) => (v2Raw[s.key] ? buildShowcasePerson(v2Raw[s.key]!, s.height, s.coat, s.coatCol, s.toqueCol) : null))
+      .filter((x): x is ShowcasePerson => !!x);
 
     const birdBefore = bird ? makeActor(bird) : null;
     const birdAfter = bird ? makeActor(bird) : null;
@@ -561,44 +713,32 @@ function LifeTab({ snow }: { snow: number }) {
     const driverAfter = man ? makeActor(man) : null;
 
     return { beforeNpc, afterNpc, birdBefore, birdAfter, locoBefore, locoAfter, tenderAfter, horseBefore, wagonBefore, driverBefore, horseAfter, wagonAfter, driverAfter };
-  }, [models]);
+  }, [models, v2Raw]);
+
+  useEffect(() => {
+    actors.afterNpc.forEach((p, i) => {
+      p.root.position.set(-7.5 + i * 1.45, 0, 2.2);
+      p.toque.visible = winterHat;
+      // Hide hair/original hat when wearing the winter toque so zero hair clips through the crown.
+      for (const h of p.headParts) h.visible = !winterHat;
+    });
+  }, [actors.afterNpc, winterHat]);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const t = clock.elapsedTime;
     const w = worldRef.current;
 
-    // Before winter NPCs: identical brown coat & red beanie
+    // Before winter NPCs: crushed face (simplify=0.3) + identical brown coat & clipping donor beanie
     actors.beforeNpc.forEach((n, i) => {
-      n.actor.root.position.set(-7.5 + i * 1.35, 0, -2.5);
+      n.actor.root.position.set(-7.5 + i * 1.45, 0, -2.5);
       n.actor.play('Idle');
       n.actor.update(dt);
       posePerson(n.actor, idlePose(t, i));
-      n.actor.dress('#5a3a2a', !!n.actor.model.person?.hasHat, 0);
-      if (w) placeProps(n.actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: true, hair: false, cap: false }, n.props, w);
+      n.actor.dress('#5a3a2a', winterHat && !!n.actor.model.person?.hasHat, 0);
+      if (w) placeProps(n.actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: winterHat, hair: false, cap: false }, n.props, w);
     });
-
-    // After winter NPCs: varied coat palette + varied beanie tint
-    actors.afterNpc.forEach((n, i) => {
-      n.actor.root.position.set(-7.5 + i * 1.35, 0, 2.2);
-      n.actor.play('Idle');
-      n.actor.update(dt);
-      posePerson(n.actor, idlePose(t, i + 2));
-      n.actor.dress(WINTER_COATS[i % WINTER_COATS.length], !!n.actor.model.person?.hasHat, 0);
-      if (w) {
-        placeProps(n.actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: true, hair: false, cap: false }, n.props, w);
-        // Vary beanie tint per resident in the showcase preview (clone once to avoid mutating shared material)
-        const beanie = n.props.worn.get('beanie');
-        if (beanie) {
-          const mat = beanie.material as THREE.MeshStandardMaterial;
-          if (!beanie.userData.tinted) {
-            beanie.material = mat.clone();
-            beanie.userData.tinted = true;
-          }
-          (beanie.material as THREE.MeshStandardMaterial).color.set(BEANIE_TONES[i % BEANIE_TONES.length]);
-        }
-      }
-    });
+    actors.afterNpc.forEach((p) => p.mixer?.update(dt));
 
     // Crows
     if (actors.birdBefore) {
@@ -657,7 +797,7 @@ function LifeTab({ snow }: { snow: number }) {
         <primitive key={`bn-${i}`} object={n.actor.root} />
       ))}
       {actors.afterNpc.map((n, i) => (
-        <primitive key={`an-${i}`} object={n.actor.root} />
+        <primitive key={`an-${i}`} object={n.root} />
       ))}
       {actors.birdBefore && <primitive object={actors.birdBefore.root} />}
       {actors.birdAfter && <primitive object={actors.birdAfter.root} />}
@@ -717,10 +857,12 @@ function PerfMonitor({ onSample }: { onSample: (p: PerfSnapshot) => void }) {
 /** Syncs shared houseMaterial uniforms + resets camera cleanly when switching tabs. */
 function SceneRig({
   tab,
+  faceCloseUp,
   glow,
   snow,
 }: {
   tab: TabId;
+  faceCloseUp: boolean;
   glow: number;
   snow: number;
 }) {
@@ -728,13 +870,22 @@ function SceneRig({
   useEffect(() => {
     const spec = TABS.find((t) => t.id === tab);
     if (!spec) return;
+    if (tab === 'life' && faceCloseUp) {
+      camera.position.set(-5.35, 1.4, 6.2);
+      const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
+      if (c?.target) {
+        c.target.set(-5.35, 0.85, 2.2);
+        c.update?.();
+      }
+      return;
+    }
     camera.position.set(...spec.cam);
     const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
     if (c?.target) {
       c.target.set(...spec.target);
       c.update?.();
     }
-  }, [tab, camera, controls]);
+  }, [tab, faceCloseUp, camera, controls]);
   useFrame(() => {
     SHARED_BUILDING_MAT.uniforms.uGlow.value = glow;
     SHARED_BUILDING_MAT.uniforms.uSnow.value = snow;
@@ -749,6 +900,8 @@ export function VisualShowcase() {
   const [snow, setSnow] = useState(0);
   const [paint, setPaint] = useState(false);
   const [farLod, setFarLod] = useState(false);
+  const [winterHat, setWinterHat] = useState(true);
+  const [faceCloseUp, setFaceCloseUp] = useState(false);
   const [perf, setPerf] = useState<PerfSnapshot>({ fps: 0, calls: 0, triangles: 0, geometries: 0 });
   const [modelTris, setModelTris] = useState<Record<string, number>>({});
 
@@ -809,9 +962,9 @@ export function VisualShowcase() {
         {tab === 'landmarks' && <LandmarksTab snow={snow} glow={light.glow} onStats={recordStats} />}
         {tab === 'buildings' && <BuildingsTab snow={snow} glow={light.glow} onStats={recordStats} />}
         {tab === 'houses' && <HousesTab snow={snow} glow={light.glow} paint={paint} onStats={recordStats} />}
-        {tab === 'life' && <LifeTab snow={snow} />}
+        {tab === 'life' && <LifeTab snow={snow} winterHat={winterHat} />}
 
-        <SceneRig tab={tab} glow={light.glow} snow={snow} />
+        <SceneRig tab={tab} faceCloseUp={faceCloseUp} glow={light.glow} snow={snow} />
         <PerfMonitor onSample={setPerf} />
         <MapControls makeDefault enableRotate />
       </Canvas>
@@ -902,6 +1055,24 @@ export function VisualShowcase() {
             >
               Roof paint: {paint ? 'ON' : 'OFF'}
             </button>
+          )}
+          {tab === 'life' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setWinterHat((v) => !v)}
+                className={`rounded-md px-2 py-0.5 font-semibold ${winterHat ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+              >
+                Winter Toque: {winterHat ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFaceCloseUp((v) => !v)}
+                className={`rounded-md px-2 py-0.5 font-semibold ${faceCloseUp ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+              >
+                Face Close-up: {faceCloseUp ? 'ON' : 'OFF'}
+              </button>
+            </>
           )}
         </div>
       </div>
