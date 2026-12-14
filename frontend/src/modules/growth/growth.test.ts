@@ -1,9 +1,21 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureInvite, contributionLine, forgetInvite, inviteUrl, isInviteCode, parseMe, parsePreview } from './growth';
 import { cardText } from './shareCard';
 import { installWay } from './install';
 
-afterEach(() => forgetInvite());
+// Node has no (or an experimental) sessionStorage; use the same small in-memory one everywhere.
+beforeEach(() => {
+  const store = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  });
+});
+afterEach(() => {
+  forgetInvite();
+  vi.unstubAllGlobals();
+});
 
 describe('invite links', () => {
   it('accepts only 8-character codes', () => {
