@@ -4,7 +4,7 @@
 -- both sides done, mutual reviews only after completion and trade Materials only after both reviews
 -- (daily cap 3), no-shows and trust, stalls, relationships, reports, privacy of meeting times.
 begin;
-select plan(65);
+select plan(66);
 
 delete from market.reports; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -126,15 +126,16 @@ set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select is(jsonb_array_length(public.market_listing((select v from ids where k = 'shovel')) -> 'spots'), 3, 'the three nearest safe spots are suggested');
 select is((public.market_listing((select v from ids where k = 'shovel')) -> 'spots' -> 0 ->> 'id'), 'cps-d8-midnapore', 'nearest to Mahogany: Midnapore');
-select throws_ok($$ select public.market_propose(gen_random_uuid(), (select v from ids where k = 'shovel'), 'nowhere', now() + interval '1 day') $$,
+select throws_ok($$ select public.market_propose(gen_random_uuid(), (select v from ids where k = 'shovel'), 'nowhere', (now() + interval '1 day') at time zone 'America/Edmonton') $$,
   '22023', 'choose a safe exchange spot', 'a trade needs a safe spot');
-select throws_ok($$ select public.market_propose(gen_random_uuid(), (select v from ids where k = 'shovel'), 'cps-d8-midnapore', now() - interval '1 hour') $$,
+select throws_ok($$ select public.market_propose(gen_random_uuid(), (select v from ids where k = 'shovel'), 'cps-d8-midnapore', (now() - interval '1 hour') at time zone 'America/Edmonton') $$,
   '22023', 'choose a time within the next 30 days', 'not in the past');
-select throws_ok($$ select public.market_propose(gen_random_uuid(), (select v from ids where k = 'shovel'), 'cps-d8-midnapore', now() + interval '31 days') $$,
+select throws_ok($$ select public.market_propose(gen_random_uuid(), (select v from ids where k = 'shovel'), 'cps-d8-midnapore', (now() + interval '31 days') at time zone 'America/Edmonton') $$,
   '22023', 'choose a time within the next 30 days', 'not beyond 30 days');
-select is((public.market_propose('e0000000-0000-4000-8000-0000000000a1', (select v from ids where k = 'shovel'), 'cps-d8-midnapore', now() + interval '1 day') ->> 'status'),
-  'proposed', 'Ben proposes a spot and a time');
-select throws_ok($$ select public.market_propose(gen_random_uuid(), (select v from ids where k = 'shovel'), 'cps-d8-midnapore', now() + interval '2 days') $$,
+select is((public.market_propose('e0000000-0000-4000-8000-0000000000a1', (select v from ids where k = 'shovel'), 'cps-d8-midnapore', (common.calgary_day(now()) + 1) + time '14:30') ->> 'meet_local'),
+  to_char((common.calgary_day(now()) + 1) + time '14:30', 'Dy Mon FMDD, ') || '2:30 PM', 'Ben proposes 2:30 p.m. Calgary time tomorrow, shown back as Calgary time');
+select is((public.market_my_trades() -> 0 ->> 'status'), 'proposed', 'the trade waits for the owner');
+select throws_ok($$ select public.market_propose(gen_random_uuid(), (select v from ids where k = 'shovel'), 'cps-d8-midnapore', (now() + interval '2 days') at time zone 'America/Edmonton') $$,
   '23505', 'you already have a trade on this listing', 'one live trade per listing and resident');
 reset role;
 insert into ids select 'trade', id from market.trades;
