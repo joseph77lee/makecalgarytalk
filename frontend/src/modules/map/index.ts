@@ -17,3 +17,9 @@ export const loadMapView = () =>
 export const loadModelBench = () => import('./ModelBench').then((m) => ({ default: m.ModelBench }));
 /** Development only: the house look comparison (`?lookbook=1`). */
 export const loadLookbook = () => import('./Lookbook').then((m) => ({ default: m.Lookbook }));
+/** Development only: Before/After visual showcase & optimization bench (`?showcase=1`). */
+export const loadVisualShowcase = () =>
+  import('./terrainData')
+    .then((t) => t.loadTerrainData())
+    .then(() => import('./VisualShowcase'))
+    .then((m) => ({ default: m.VisualShowcase }));

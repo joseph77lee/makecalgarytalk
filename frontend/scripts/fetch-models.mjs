@@ -17,8 +17,10 @@ import { dedup, flatten, join, meshopt, prune, simplify, weld } from '@gltf-tran
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const manifest = JSON.parse(await readFile(resolve(root, 'src/modules/map/polyforkModels.json'), 'utf8'));
-const outDir = resolve(root, 'public/models');
+const showcase = process.argv.includes('--showcase');
+const manifestPath = showcase ? 'src/modules/map/showcaseModels.json' : 'src/modules/map/polyforkModels.json';
+const manifest = JSON.parse(await readFile(resolve(root, manifestPath), 'utf8'));
+const outDir = resolve(root, showcase ? 'public/models/showcase' : 'public/models');
 const force = process.argv.includes('--force');
 
 await MeshoptEncoder.ready;

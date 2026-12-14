@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
-import { isFestival, loadLookbook, loadMapView, loadModelBench, useMapData, type MapWeather } from '../modules/map';
+import { isFestival, loadLookbook, loadMapView, loadModelBench, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
 import { declareAdult, MarketScreen, useMarket } from '../modules/market';
 import { SupportCard, usePayments } from '../modules/payments';
@@ -26,6 +26,7 @@ const MapView = lazy(loadMapView);
 
 const Lookbook = import.meta.env.DEV ? lazy(loadLookbook) : null;
 const ModelBench = import.meta.env.DEV ? lazy(loadModelBench) : null;
+const VisualShowcase = import.meta.env.DEV ? lazy(loadVisualShowcase) : null;
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel').then((m) => ({ default: m.DevPanel }))) : null;
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -570,6 +571,13 @@ export function App() {
           <p className="text-muted">Missing settings: {config.missing.join(', ')}. See frontend/.env.example.</p>
         </Card>
       </div>
+    );
+  }
+  if (VisualShowcase && new URLSearchParams(window.location.search).has('showcase')) {
+    return (
+      <Suspense fallback={null}>
+        <VisualShowcase />
+      </Suspense>
     );
   }
   if (ModelBench && new URLSearchParams(window.location.search).has('bench')) {
