@@ -17,6 +17,15 @@ interface Props {
   highlight?: boolean;
 }
 
+/** The site name of a source link ("newsroom.calgary.ca"). */
+function sourceHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'link';
+  }
+}
+
 export function PostCard({ client, post, viewer, onOpen, full, highlight }: Props) {
   const patch = useBoards((s) => s.patch);
   const refreshMaterials = useMyMaterials((s) => s.refresh);
@@ -47,13 +56,18 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
   return (
     <article className={`panel px-3 py-2.5 ${highlight ? 'outline-2 outline-accent' : ''}`}>
       <header className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px] text-muted">
-        <span className="rounded-full bg-chip px-2 py-0.5 font-semibold text-ink">{CATEGORY_LABEL[post.category]}</span>
+        {post.crier ? (
+          <span className="rounded-full bg-accent px-2 py-0.5 font-semibold text-on-accent">Calgary Today</span>
+        ) : (
+          <span className="rounded-full bg-chip px-2 py-0.5 font-semibold text-ink">{CATEGORY_LABEL[post.category]}</span>
+        )}
         {post.popular && <span className="rounded-full bg-gold px-2 py-0.5 font-semibold text-black">Popular</span>}
         <span>
           <b className="text-ink">{post.mine ? 'You' : (post.authorName ?? 'A neighbour')}</b>
           {post.communityName && ` · ${post.communityName}`} · {dayLabel(post.day, post.daysAgo, today)}
         </span>
       </header>
+      {post.question && <p className="mb-0.5 text-[12.5px] italic text-muted">Answer to “{post.question}”</p>}
       {post.hidden && (
         <p className="mb-1 rounded-lg bg-chip px-2 py-1 text-xs text-accent">Hidden after reports. The operator will review it.</p>
       )}
@@ -63,6 +77,15 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
         </button>
       ) : (
         <p className={`whitespace-pre-wrap break-words ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
+      )}
+      {post.placeName && <p className="mt-1 text-xs font-semibold text-accent">Place: {post.placeName}</p>}
+      {post.sourceUrl && (
+        <p className="mt-1 text-xs">
+          Source:{' '}
+          <a href={post.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-accent underline">
+            {sourceHost(post.sourceUrl)}
+          </a>
+        </p>
       )}
       <footer className="mt-2 flex items-center gap-2">
         {!post.mine ? (

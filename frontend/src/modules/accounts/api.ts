@@ -71,3 +71,16 @@ export async function signOut(client: SupabaseClient): Promise<void> {
   const { error } = await client.auth.signOut({ scope: 'local' });
   if (error) throw new Error(error.message);
 }
+
+/** Everything the site keeps about me (requirement §18). */
+export async function exportMyData(client: SupabaseClient): Promise<unknown> {
+  const { data, error } = await client.rpc('accounts_export');
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Deletes my account for good; `confirm` must be "DELETE". */
+export async function deleteMyAccount(client: SupabaseClient, confirm: string): Promise<void> {
+  const { error } = await client.rpc('accounts_delete_me', { confirm });
+  if (error) throw new Error(error.message);
+}

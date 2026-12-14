@@ -37,3 +37,5 @@ data/calgary/source/.overpass_cache.json
 
 # Polyfork kit sources and original meshes: never commit (fetched by script, see requirement.md 19.6)
 /polyfork/
+# Compressed Polyfork models written by `npm run fetch-models` (deployed, never committed)
+frontend/public/models/

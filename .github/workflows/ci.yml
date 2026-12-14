@@ -75,6 +75,10 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
+      # Polyfork models are self-hosted, never committed; the map falls back to code-built houses
+      # if the download fails, so this step never fails the run.
+      - run: npm run fetch-models
+        working-directory: frontend
       - run: npm run e2e
         working-directory: frontend
       - uses: actions/upload-artifact@v4

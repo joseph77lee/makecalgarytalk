@@ -11,6 +11,105 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-14 — v3.13
+**Changed:** M2–M14 marked ✅ and merged to `main` (the whole stacked chain at once). Header: current module M15, plan version.
+
+**Why:** Operator, 2026-12-14: too many branches; merge the finished modules (all of M2–M14) and test the merged site for real. The user check that each "Done when" asks for is replaced by this real-site test; bugs found there are fixed as 🔁 Reopened on `fix/m<number>-<topic>` branches. CI was green on every module branch.
+
+**Previous (verbatim):**
+- `| Current module | M14 Payments & Legal (🟨 ready for playtest; M2–M14 🟨 waiting for the operator's check; next M15) |`
+- `| Plan version | v3.12 |`
+- The module table rows and section headings of M2–M14 were 🟨.
+
+### 2026-12-14 — v3.12
+**Changed:** Header: based on requirement v2.7 (reports on comments and guestbook entries, lifting sanctions, banned houses fade). The work is added to M12 (scope item below) before M13 starts.
+
+**Why:** requirement.md v2.7 (operator, 2026-12-14).
+
+**Previous (verbatim):**
+- `| Plan version | v3.11 |`
+- `` | Based on | `requirement.md` v2.6 | ``
+- M12 scope had no item for these.
+
+### 2026-12-14 — v3.11
+**Changed:** Header: based on requirement v2.6 (winter deciduous trees snow-covered); plan version and last-updated date. No module scope changed.
+
+**Why:** requirement.md v2.6 (operator, 2026-12-14); PLAN must follow every requirement version bump.
+
+**Previous (verbatim):**
+- `| Plan version | v3.10 |`
+- `| Last updated | 2026-12-13 |`
+- `` | Based on | `requirement.md` v2.5 | ``
+
+### 2026-12-13 — v3.10
+**Changed:** M10 gets a scope item for Railway Era character models (every person model re-dressed for the 1880s through the same character pipeline, plus models for the new jobs). The after-launch list now says each later era needs its own character set. Header: plan version and last-updated date.
+
+**Why:** Operator, 2026-12-13: the people models must change as the eras change, and this modelling work must be recorded so it is not forgotten. The M9 character pipeline (docs/character-models.md) makes the people Fort Era (1875) specific.
+
+**Previous (verbatim):**
+- `| Plan version | v3.9 |`
+- `| Last updated | 2026-12-10 |`
+- `- [ ] Railway Era models (station, general store, post office, frame house styles) and NPC jobs (station master, porter, telegraph operator, shopkeeper)`
+- `Era 3+ models and features (role elections, events calendar, league, help board), group buildings (requirement v2.1 §7.5), local business buildings, sponsors, market boost, custom houses, era-limited and festival skins, paid gifts, photoreal cinematic layer, web push, weekly digest email, AI moderation, weekday fixed content, era slider and onboarding journey, private messages. Each needs the operator's go-ahead and a plan change.`
+
+
+### 2026-12-11 — v3.9
+**Changed:** Based on requirement v2.5. M7B back to 🟦 with a v2.5 revision (union villages removed in M6/M7 code, one road per village). New module **M7C Terrain & Rivers** after M7B (stage 2): real elevation, one terrain and one water surface for the whole city. Stage 2 playtest now covers M5–M7C.
+
+**Why:** Operator review on 2026-12-11 (requirement v2.5): the union rule was too vague; the fort square and city view used separate terrain/water that did not line up; the land should follow Calgary's real relief.
+
+**Previous (verbatim):**
+- `| Plan version | v3.8 |`
+- `| Based on | `requirement.md` v2.4 |`
+- `| Current module | M8 Weather & Time (🟦, resumes on its branch after the M7B revision; M2–M7B 🟨 waiting for the operator's check) |`
+- `| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟨 |`
+- `| — | | **Stage 2 playtest** | | M5–M7B | |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).`
+
+
+### 2026-12-11 — v3.8
+**Changed:** Based on requirement v2.4. M7B goes back to 🟦 with a revision checklist (roads only where they lead to residents, tree-like curving roads from a plaza, curved village lanes, smooth noisy road drawing). M8 is paused mid-way (work in progress committed on its branch) and resumes after the revision.
+
+**Why:** Operator review of M7B on 2026-12-11: trails to the city edge looked meaningless and the ring road with straight spokes looked unnatural (requirement v2.4).
+
+**Previous (verbatim):**
+- `| Plan version | v3.7 |`
+- `| Based on | `requirement.md` v2.3 |`
+- `| Current module | M8 Weather & Time (⬜ next; M2–M7B 🟨 waiting for the operator's check) |`
+- `| 2 | M7B | Roads & Neighbourhood Layout | data + FE (R3F) | M7A | 🟨 |`
+- `| 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | ⬜ |`
+- `### M7B — Roads & Neighbourhood Layout 🟨`
+
+
+### 2026-12-10 — v3.7
+**Changed:** Based on requirement v2.3. New module **M7B Roads & Neighbourhood Layout** after M7A (still stage 2): era roads and reserved rail/CTrain corridors, settlement streets and lanes from the fort gate, independent villages laid out from their community's real outline, main roads, centre and residential areas ("recognisable, not exact"), fords/ferry crossings. M9 gains riders and carts on the trails; M10 gains the CPR line on its reserved corridor, trails becoming streets, bridges, the Railway Era house set and log drives. Current module: M7B (next session).
+
+**Why:** Operator review on 2026-12-10 (requirement v2.3): houses alone look empty; roads should grow by era and rail/CTrain areas must be reserved before houses take them (houses never move); villages should develop like the real communities without tying houses to real addresses.
+
+**Previous (verbatim):**
+- `| Plan version | v3.6 |`
+- `| Based on | `requirement.md` v2.2 |`
+- `| Current module | Stage 2 playtest (M2–M7A 🟨 waiting for the operator's check; next M8) |`
+- `| — | | **Stage 2 playtest** | | M5–M7A | |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).`
+- `- [ ] River traffic by era: ferry, canoes and rafts on the Bow and Elbow in the Fort Era (log drives arrive with the Railway Era in M10)` (M9; a travellers line is added after it)
+- `- [ ] Railway Era models (station, general store, post office, frame house styles) and NPC jobs (station master, porter, telegraph operator, shopkeeper)` (M10; road, rail and house-set lines are added after it)
+
+
+### 2026-12-10 — v3.6
+**Changed:** Based on requirement v2.2 (free camera rotation with a compass). New module **M7A Look Pass** before M8 (stage 2 playtest feedback): continuous city rivers (M6 bug), free rotation and compass, a better house and cabin look chosen from side-by-side options, more trees (fort area and city ground). M8 gains clouds; M9 gains wandering and running animals and river traffic by era (ferries, canoes and rafts in the Fort Era; log drives arrive with the Railway Era in M10). M2–M7 handoffs were written while building on stacked branches (no plan version bump at the time).
+
+**Why:** Operator review of stage 2 on 2026-12-10: wants to see the map from every side, dislikes the cabin and house look, wants more trees, animals, clouds and boats on the rivers, and saw the city rivers broken. Look direction is fixed now so later modules build in the chosen style.
+
+**Previous (verbatim):**
+- `| Plan version | v3.5 |`
+- `| Last updated | 2026-12-09 |`
+- `| Based on | `requirement.md` v2.1 |`
+- `| Current module | Stage 2 playtest (M2–M7 🟨 waiting for the operator's check; next M8) |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).`
+- `- [ ] Winter deciduous trees as trunk and branches` (M8; the clouds line is added after it)
+- `- [ ] Weather reactions (rain, snow, chinook, storm)` (M9; animal and river traffic lines are added after it)
+
 
 ### 2026-12-10 — v3.5
 **Changed:** M1 Talk & Materials 🟨 → ✅ (operator played it); current module M2; M1 handoff notes the dev sign-in skip.

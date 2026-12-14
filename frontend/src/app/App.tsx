@@ -1,12 +1,31 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
-import { BottomSheet, getSupabaseClient, readSupabaseConfig, Toaster, useServerTimeRefresh } from '../modules/common';
-import { MaterialsCard, useMyMaterials } from '../modules/materials';
-import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type Place, type Viewer } from '../modules/talk';
+import { AccountPanel, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
+import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
+import { HouseSheet, MyHouseCard } from '../modules/houses';
+import { isFestival, loadLookbook, loadMapView, loadModelBench, useMapData, type MapWeather } from '../modules/map';
+import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
+import { declareAdult, MarketScreen, useMarket } from '../modules/market';
+import { SupportCard, usePayments } from '../modules/payments';
+import { NotifySettings } from '../modules/notify';
+import { OperatorCard, trackVisit } from '../modules/ops';
+import { InstallPrompt, InviteCard, InviteWelcome, useGrowth, useInviteClaim } from '../modules/growth';
+import { ArrivalOverlay, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
+import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
+import { progressLine, type CommunityStage } from '../modules/communities';
+import { CrierCard } from '../modules/questions';
+import { BuildSection } from '../modules/construction';
+import { PollsStrip } from '../modules/polls';
+import { HouseSocial, MySocialCard, ReturnSummary, useFavourites } from '../modules/social';
+import { useMyMaterials } from '../modules/materials';
+import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type HallPlace, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
 
 // Dev-only panel: the import is inside a DEV check so production builds leave it out.
+const MapView = lazy(loadMapView);
+
+const Lookbook = import.meta.env.DEV ? lazy(loadLookbook) : null;
+const ModelBench = import.meta.env.DEV ? lazy(loadModelBench) : null;
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel').then((m) => ({ default: m.DevPanel }))) : null;
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -14,23 +33,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
     <section className="panel px-3 py-2.5">
       <h1 className="mb-1.5 text-[17px] font-bold">{title}</h1>
       {children}
-    </section>
-  );
-}
-
-/** The Town Crier's card style from the prototype: red megaphone, small caption, one strong line. */
-function CrierCard({ caption, line }: { caption: string; line: string }) {
-  return (
-    <section className="panel flex items-center gap-2.5 px-3 py-2.5">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" className="flex-none">
-        <circle cx="17" cy="17" r="17" fill="#c23b2c" />
-        <path d="M9 15h5l7-5v14l-7-5H9z" fill="#fff" />
-        <path d="M24 13c1.6 1.2 1.6 6.8 0 8" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-      </svg>
-      <div>
-        <small className="block text-[12.5px] text-muted">{caption}</small>
-        <strong className="block text-[14.5px] leading-snug font-semibold">{line}</strong>
-      </div>
     </section>
   );
 }
@@ -56,29 +58,192 @@ function useAccountChanges(client: SupabaseClient) {
   }, [client, userId, community, invalidate, refreshMaterials, clearMaterials]);
 }
 
-interface OpenPlace {
-  place: Place;
-  highlightId?: string;
+type OpenPlace =
+  | { place: Place; highlightId?: string; postId?: string }
+  | { place: 'house'; houseId: string }
+  | { place: 'hall'; codes: string[]; name: string }
+  | { place: 'list' };
+
+/**
+ * Development only: `?phase=day|sunset|night` and `?season=…` override the server values to check
+ * the map's looks (requirement.md v2.1 §19.7: the test controls are dev-only).
+ */
+function devMapOverride<P extends string, S extends string>(phase: P, season: S): { phase: P; season: S } {
+  if (!import.meta.env.DEV) return { phase, season };
+  const q = new URLSearchParams(window.location.search);
+  const p = q.get('phase');
+  const ss = q.get('season');
+  return {
+    phase: (p === 'day' || p === 'sunset' || p === 'night' ? p : phase) as P,
+    season: (ss === 'spring' || ss === 'summer' || ss === 'autumn' || ss === 'winter' ? ss : season) as S,
+  };
+}
+
+/** Development only: `?festival=1|0` forces the December festival on or off. */
+function devFestivalOverride(live: boolean): boolean {
+  if (!import.meta.env.DEV) return live;
+  const f = new URLSearchParams(window.location.search).get('festival');
+  return f === '1' ? true : f === '0' ? false : live;
+}
+
+/** The post id of a shared link (`?post=<uuid>`), if any. */
+function linkedPost(): string | null {
+  const id = new URLSearchParams(window.location.search).get('post');
+  return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
+/** A shared house link (?house=<id>) opens that house (link previews, requirement §14). */
+function linkedHouse(): string | null {
+  const id = new URLSearchParams(window.location.search).get('house');
+  return id && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
+const PROLOGUE_KEY = 'mct.prologueSeen';
+/** How often the weather is read again (the server syncs ECCC every 30 minutes). */
+const WEATHER_REFRESH_MS = 10 * 60_000;
+
+/**
+ * Prologue: Mohkinstsis (requirement.md v2.1 §5.1, §5.2): a short, respectful introduction of the
+ * land on the first visit, then the Fort Era. Facts to be checked against official sources (M15).
+ */
+function Prologue() {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(PROLOGUE_KEY) === null;
+    } catch {
+      return false;
+    }
+  });
+  if (!open) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(PROLOGUE_KEY, '1');
+    } catch {
+      // Private mode: shown again next time.
+    }
+    setOpen(false);
+  };
+  return (
+    <BottomSheet title="Mohkinstsis" onClose={close}>
+      <div className="space-y-3">
+        <p>
+          Long before the fort, the place where the Bow and Elbow rivers meet was <b>Mohkinstsis</b>, a meeting place of the
+          Blackfoot Confederacy, the Tsuut'ina and the Stoney Nakoda.
+        </p>
+        <p>
+          In 1875 the North-West Mounted Police built <b>Fort Calgary</b> here. A settlement grew around it, and from it, the city.
+        </p>
+        <p className="text-muted">Pitch your tent, share what's happening in your neighbourhood, and watch the town grow with every post.</p>
+        <button type="button" onClick={close} className="min-h-11 w-full rounded-xl bg-accent font-semibold text-on-accent">
+          Enter the Fort Era
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** Flies the map to my house when Home opens. */
+function useFlyHome(tab: Tab) {
+  const mine = useMapData((s) => s.spots.mine);
+  const flyTo = useMapData((s) => s.flyTo);
+  const known = mine !== null;
+  useEffect(() => {
+    if (tab !== 'home' || !mine) return;
+    flyTo(mine[0], mine[1] + 4, 70);
+    // Fly once per visit to Home (and once the map has placed my house), not on every map reload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, flyTo, known]);
 }
 
 function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onOpen: (p: OpenPlace) => void }) {
   const viewer = useViewer();
+  const userId = useAccount((s) => s.profile?.userId ?? null);
+  const myLevel = useMapData((s) => s.houses.find((h) => h.mine)?.level ?? 1);
+  // Yard slots by level (requirement.md v2.1 §9): Lv4 one, Lv6 three; the server checks again.
+  const yardSlots = myLevel >= 6 ? 3 : myLevel >= 4 ? 1 : 0;
+  // From an invite link: offer the inviter's community first.
+  const invite = useGrowth((s) => s.preview);
+  // Supporting the site (requirement §17): my state, reloaded when Home opens.
+  const paymentsMe = usePayments((s) => s.me);
+  const loadPayments = usePayments((s) => s.load);
+  useEffect(() => {
+    if (tab === 'home' && viewer === 'ready') void loadPayments(client);
+  }, [tab, viewer, client, loadPayments]);
+  const suggested = invite?.communityCode && invite.communityName ? { code: invite.communityCode, name: invite.communityName, by: invite.inviterName } : null;
   switch (tab) {
     case 'map':
-      // Until the map is built (M4) the places list is the way into the boards.
-      return <PlacesList onOpen={(place) => onOpen({ place })} />;
-    case 'market':
-      return <CrierCard caption="Neighbour market" line="The market opens when the railway arrives." />;
-    case 'home':
+      // The map is behind; the crier card and a Places button float over it.
       return (
         <>
-          <Card title="Home">
+          {viewer !== 'ready' && <InviteWelcome />}
+          <CrierCard
+            client={client}
+            canAnswer={viewer === 'ready'}
+            blockedText={viewer === 'signedOut' ? 'Sign in on Home to answer.' : 'Choose your name and community on Home to answer.'}
+            userKey={userId ?? 'visitor'}
+          />
+          <button type="button" onClick={() => onOpen({ place: 'list' })} className="panel self-start px-3 py-1.5 text-[13px] font-semibold">
+            Places list
+          </button>
+        </>
+      );
+    case 'market':
+      return <MarketScreen client={client} signedIn={viewer === 'ready'} />;
+    case 'home':
+      // Home: my house first, then my account (requirement.md v2.1 §7.1; the map flies here in M4).
+      return viewer === 'ready' ? (
+        <>
+          {/* Keyed by user: a different signed-in user always loads their own house. */}
+          <MyHouseCard key={userId ?? 'none'} client={client} skins={paymentsMe?.skins ?? []} />
+          <MySocialCard key={`social-${userId ?? 'none'}`} client={client} yardSlots={yardSlots} />
+          <JournalCard key={`journal-${userId ?? 'none'}`} client={client} />
+          <InviteCard client={client} userKey={userId ?? 'none'} />
+          <SupportCard client={client} onDeclareAdult={() => declareAdult(client).then(() => undefined)} />
+          <NotifySettings key={`notify-${userId ?? 'none'}`} client={client} />
+          <OperatorCard client={client} userKey={userId ?? 'none'} />
+          <Card title="Account">
             <AccountPanel client={client} />
           </Card>
-          {viewer !== 'signedOut' && <MaterialsCard client={client} />}
+        </>
+      ) : (
+        <>
+          <InviteWelcome />
+          <Card title="Home">
+            <AccountPanel client={client} suggested={suggested} />
+          </Card>
         </>
       );
   }
+}
+
+/** Halls on the map, for the places list: small halls (alley) and village halls. */
+function hallsFrom(stages: CommunityStage[]): HallPlace[] {
+  const out: HallPlace[] = [];
+  for (const s of stages) {
+    if (s.stage !== 'flag') out.push({ id: s.code, codes: [s.code], name: s.name, line: s.stage === 'alley' ? 'Small hall' : 'Village hall' });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Where my posts also show: my community's hall once it has one (requirement.md v2.1 §7.6). */
+function myHallName(stages: CommunityStage[], code: string | null): string | null {
+  const s = code ? stages.find((x) => x.code === code) : undefined;
+  if (!s || s.stage === 'flag') return null;
+  return s.stage === 'alley' ? `the ${s.name} hall` : `the ${s.name} village hall`;
+}
+
+/** Who builds at a hall: an independent village builds its own; a small hall builds with the fort. */
+function hallPolity(stages: CommunityStage[], codes: string[]): string | null {
+  const s = stages.find((x) => x.code === codes[0]);
+  if (!s) return null;
+  return s.stage === 'flag' || s.stage === 'alley' ? null : `c:${s.code}`;
+}
+
+/** A hall's subtitle: whose posts, and how far to the next stage. */
+function hallSubtitle(stages: CommunityStage[], codes: string[]): string {
+  const lines = codes.map((c) => stages.find((s) => s.code === c)).filter((s): s is CommunityStage => !!s);
+  if (lines.length === 0) return 'Posts by residents of this community';
+  return `Posts by ${lines[0].name} residents · ${progressLine(lines[0])}`;
 }
 
 /** The sheets over the map: a board, the notices, or the write sheet. */
@@ -99,9 +264,26 @@ function Sheets({
 }) {
   const viewer = useViewer();
   const profile = useAccount((s) => s.profile);
+  const houses = useMapData((s) => s.houses);
+  const stages = useMapData((s) => s.stages);
+  const hallPlaces = useMemo(() => hallsFrom(stages), [stages]);
+  const favouriteKeys = useFavourites((s) => s.keys);
   const myCommunity = profile?.communityCode && profile.communityName ? { code: profile.communityCode, name: profile.communityName } : null;
   return (
     <>
+      {open?.place === 'list' && (
+        <BottomSheet title="Places" onClose={() => onOpen(null)}>
+          <PlacesList onOpen={(place) => onOpen({ place })} halls={hallPlaces} onOpenHall={(codes, name) => onOpen({ place: 'hall', codes, name })} />
+        </BottomSheet>
+      )}
+      {open?.place === 'house' && (
+        <HouseSheet
+          client={client}
+          houseId={open.houseId}
+          extra={<HouseSocial client={client} houseId={open.houseId} mine={houses.some((h) => h.mine && h.id === open.houseId)} canWrite={viewer === 'ready'} />}
+          onClose={() => onOpen(null)}
+        />
+      )}
       {open?.place === 'fort' && (
         <BoardSheet
           client={client}
@@ -110,7 +292,40 @@ function Sheets({
           title="Fort Calgary"
           subtitle="Everything Calgary residents post"
           myCommunity={myCommunity}
-          highlightId={open.highlightId}
+          highlightId={'highlightId' in open ? open.highlightId : undefined}
+          openPostId={'postId' in open ? open.postId : undefined}
+          favouriteKeys={favouriteKeys}
+          header={
+            <>
+              <EraCountdown
+                onReplay={(n) => {
+                  onOpen(null);
+                  useEras.getState().play(n);
+                }}
+                onMuseum={(key) => {
+                  onOpen(null);
+                  useEras.getState().openMuseum(key);
+                }}
+              />
+              <BuildSection client={client} polity="settlement" canVote={viewer === 'ready'} />
+              <PollsStrip client={client} canVote={viewer === 'ready'} />
+            </>
+          }
+          onWrite={() => onWriting(true)}
+          onClose={() => onOpen(null)}
+        />
+      )}
+      {open?.place === 'hall' && (
+        <BoardSheet
+          client={client}
+          viewer={viewer}
+          community={open.codes[0]}
+          members={open.codes.length > 1 ? open.codes.map((c) => ({ code: c, name: stages.find((s) => s.code === c)?.name ?? c })) : undefined}
+          title={open.codes.length > 1 ? `${open.name} village hall` : `${open.name} hall`}
+          subtitle={hallSubtitle(stages, open.codes)}
+          header={hallPolity(stages, open.codes) && <BuildSection client={client} polity={hallPolity(stages, open.codes)!} canVote={viewer === 'ready'} />}
+          myCommunity={myCommunity}
+          favouriteKeys={favouriteKeys}
           onWrite={() => onWriting(true)}
           onClose={() => onOpen(null)}
         />
@@ -118,7 +333,7 @@ function Sheets({
       {open?.place === 'notices' && <NoticeSheet client={client} onClose={() => onOpen(null)} />}
       {writing &&
         (viewer === 'ready' ? (
-          <WriteSheet client={client} hallName={null} onPosted={onPosted} onClose={() => onWriting(false)} />
+          <WriteSheet client={client} hallName={myHallName(stages, profile?.communityCode ?? null)} onPosted={onPosted} onClose={() => onWriting(false)} />
         ) : (
           <BottomSheet title="Join your neighbours" onClose={() => onWriting(false)}>
             <AccountPanel client={client} reason="Sign in to share news with your neighbours." />
@@ -130,52 +345,212 @@ function Sheets({
 
 function Shell({ client }: { client: SupabaseClient }) {
   const [tab, setTab] = useState<Tab>('map');
-  const [open, setOpen] = useState<OpenPlace | null>(null);
+  // A shared link (?post=<id>) opens Fort Calgary with that post (requirement.md v2.1 §7.1).
+  const [open, setOpen] = useState<OpenPlace | null>(() => {
+    const id = linkedPost();
+    if (id) return { place: 'fort', postId: id };
+    const house = linkedHouse();
+    return house ? { place: 'house', houseId: house } : null;
+  });
   const [writing, setWriting] = useState(false);
   useAccountSession(client);
   useServerTimeRefresh(client);
   useAccountChanges(client);
   const devError = useDevUser(client);
+  useFlyHome(tab);
+  const loadMap = useMapData((s) => s.load);
+  const markFortSeen = useMapData((s) => s.markFortSeen);
+  const userId = useAccount((s) => s.profile?.userId ?? null);
+  const season = useServerTime((s) => s.value?.season ?? 'winter');
+  const sun = useServerTime((s) => s.value);
+  const offsetMs = useServerTime((s) => s.offsetMs);
+  const now = useNow(60_000);
+  const livePhase = sun ? dayPhase(new Date(now.getTime() + offsetMs), sun.sunrise, sun.sunset) : 'day';
+  const { phase, season: shownSeason } = devMapOverride(livePhase, season);
+  // Real Calgary weather (requirement.md v2.3 §15.2), refreshed every 10 minutes.
+  const loadWeather = useWeather((s) => s.load);
+  useEffect(() => {
+    void loadWeather(client);
+    const id = window.setInterval(() => void loadWeather(client), WEATHER_REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [client, loadWeather]);
+  const recordSeen = useWeather((s) => s.seen);
+  useEffect(() => void recordSeen(client, userId), [client, recordSeen, userId]);
+  const liveWeather = useWeather((s) => s.value);
+  const weather = useMemo(() => devWeatherOverride(liveWeather, window.location.search, import.meta.env.DEV), [liveWeather]);
+  const mapWeather = useMemo<MapWeather>(() => {
+    // A forced dev season without a forced snow cover shows that season's usual ground.
+    const q = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
+    const forcedSeason = q?.has('season') && !q.has('snow');
+    const snow = forcedSeason ? (shownSeason === 'winter' ? 1 : 0) : (weather?.snowCover ?? (shownSeason === 'winter' ? 0.8 : 0));
+    return { state: weather?.state ?? 'clear', snow };
+  }, [weather, shownSeason]);
+  // The map reloads when the user changes, on tab changes, and after writing; the era with it.
+  const loadEras = useEras((s) => s.load);
+  useEffect(() => {
+    void loadMap(client);
+    void loadEras(client);
+  }, [client, loadMap, loadEras, userId, tab, writing]);
+  const residents = useMapData((s) => s.residents);
+  const shownEra = useEras((s) => s.shown);
+  // The arrival cutscene: plays by itself once for residents who were here before the era came.
+  const cutscenePlaying = useEras((s) => (s.playing !== null && !s.done ? s.playKey : null));
+  const finishCutscene = useEras((s) => s.finish);
+  const arrival = useEras((s) => s.status?.arrival ?? null);
+  const autoPlayed = useRef(false);
+  useEffect(() => {
+    if (arrival && userId && tab === 'map' && !autoPlayed.current) {
+      autoPlayed.current = true;
+      useEras.getState().play(arrival.n, true);
+    }
+  }, [arrival, userId, tab]);
+  const inCutscene = useEras((s) => s.playing !== null || s.museum !== null);
+  // The Market tab appears once the operator switch opens the marketplace (requirement §13.1).
+  const marketOpen = useEras((s) => s.status?.marketOpen === true);
+  // Traders' stalls on the market lot, refreshed with the map.
+  const loadStalls = useMarket((s) => s.loadStalls);
+  const stalls = useMarket((s) => s.stalls);
+  useEffect(() => {
+    if (marketOpen) void loadStalls(client);
+  }, [client, loadStalls, marketOpen, tab, userId]);
+  const mapMarket = useMemo(() => ({ open: marketOpen, stalls: stalls.map((x) => ({ key: x.key, tier: x.tier })) }), [marketOpen, stalls]);
+  // If the switch closes while the Market tab is open, show the map.
+  const activeTab: Tab = tab === 'market' && !marketOpen ? 'map' : tab;
+  // The railway's silhouettes: only while the railway is the next era (never in the museum).
+  // Development only: `?era=fort&teaser=1` shows the railway's teaser (stakes and silhouettes) on any data.
+  const devTeaser = import.meta.env.DEV && new URLSearchParams(window.location.search).has('teaser');
+  const eraTeaser = useEras((s) => (s.status?.next?.key === 'railway' && s.status.next.teaser && s.museum === null) || (devTeaser && s.shown === 'fort'));
+  const loadFavourites = useFavourites((s) => s.load);
+  useEffect(() => void loadFavourites(userId ? client : null), [client, loadFavourites, userId]);
+  const shellViewer = useViewer();
+  // Invite links (requirement §6.2): read once, recorded when the newcomer is ready.
+  const startGrowth = useGrowth((s) => s.start);
+  useEffect(() => startGrowth(client), [client, startGrowth]);
+  useInviteClaim(client, shellViewer === 'ready');
+  // Back from Stripe Checkout (?support=thanks|cancelled).
+  useEffect(() => {
+    const r = new URLSearchParams(window.location.search).get('support');
+    if (r === 'thanks') showToast('Thank you for supporting the town! Your thanks arrive as soon as Stripe confirms.', 'reward');
+    else if (r === 'cancelled') showToast('Checkout cancelled. Nothing was charged.');
+  }, []);
+  const flyTo = useMapData((s) => s.flyTo);
+  const openPlace = (p: OpenPlace | null) => {
+    if (p?.place === 'fort') {
+      markFortSeen();
+      flyTo(0, 4, 90);
+    }
+    if (p?.place === 'notices') flyTo(3, 9);
+    if (p?.place === 'hall') {
+      const spot = useMapData.getState().spots.halls[p.codes[0]];
+      if (spot) flyTo(spot[0], spot[1] + 4, 80);
+    }
+    setOpen(p);
+  };
+  useEffect(() => {
+    if (linkedPost()) flyTo(0, 4);
+  }, [flyTo]);
+  // NPC journal and the hidden cat (requirement.md v2.5 §4a, §16): the map reports taps; the
+  // discovery module records them (signed-in residents) and the badges they earn.
+  const calgaryDay = useServerTime((s) => s.value?.calgaryDay ?? null);
+  // Own day-level analytics: one visit per browser and Calgary day (requirement §20.3).
+  useEffect(() => {
+    if (calgaryDay) trackVisit(client, calgaryDay);
+  }, [client, calgaryDay]);
+  const festival = useMemo(() => devFestivalOverride(isFestival(calgaryDay)), [calgaryDay]);
+  const loadJournal = useDiscovery((s) => s.load);
+  useEffect(() => void loadJournal(client), [client, loadJournal, userId]);
+  const meet = useDiscovery((s) => s.meet);
+  const catFound = useDiscovery((s) => s.findCat);
+  const meetNpc = useCallback(
+    (job: Job) => {
+      if (!userId) return;
+      meet(client, job)
+        .then((j) => {
+          if (!j) return;
+          if (j.newBadge) showToast('You met everyone in the fort! A hitching post is on its way to your yard.');
+          else showToast(`Met the ${jobTitle(job).toLowerCase()} — added to your Fort journal (${j.met.length}/${j.jobs.length}).`);
+        })
+        .catch(() => {});
+    },
+    [client, meet, userId],
+  );
+  const findCat = useCallback(() => {
+    if (!userId) return;
+    catFound(client)
+      .then((j) => j?.newBadge && showToast('You found the fort cat! A cat’s bowl is on its way to your yard.'))
+      .catch(() => {});
+  }, [client, catFound, userId]);
 
   return (
     <div className="flex h-full flex-col">
+      <Suspense fallback={null}>
+        <MapView
+        season={shownSeason}
+        phase={phase}
+        weather={mapWeather}
+        onOpenFort={() => openPlace({ place: 'fort' })}
+        onOpenNotices={() => openPlace({ place: 'notices' })}
+        onOpenHouse={(houseId) => openPlace({ place: 'house', houseId })}
+        onOpenHall={(codes, name) => openPlace({ place: 'hall', codes, name })}
+        calgaryDay={calgaryDay}
+        festival={festival}
+        onMeetNpc={meetNpc}
+        onFindCat={findCat}
+        paused={(open !== null || writing) && cutscenePlaying === null}
+        era={shownEra}
+        eraTeaser={eraTeaser}
+        cutscene={cutscenePlaying}
+        onCutsceneEnd={finishCutscene}
+        market={mapMarket}
+        onOpenMarket={() => setTab('market')}
+        />
+      </Suspense>
       <div className="tilt-top" aria-hidden="true" />
       <div className="tilt-bottom" aria-hidden="true" />
-      {/* Top stack, left on wide screens like the prototype (the map will fill the rest in M4). */}
-      <header className="relative w-full max-w-[440px] px-3 pt-[max(12px,env(safe-area-inset-top))]">
-        <div className="panel flex items-center justify-between gap-2 px-3 py-[9px]">
-          <span className="text-[19px] font-bold tracking-[-0.01em]">
-            MakeCalgary<b className="text-accent">Talk</b>
-          </span>
-          {/* Era chip: fixed text until the era comes from the server (M4). */}
-          <span className="whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[12.5px] font-semibold text-on-accent">
-            Ch. 1 · Fort Era 1875
-          </span>
+      {/* Top stack, left on wide screens like the prototype; the empty space lets taps reach the map. */}
+      <ArrivalOverlay client={client} />
+      <MuseumBanner client={client} />
+      <header className={`pointer-events-none relative w-full max-w-[440px] px-3 pt-[max(12px,env(safe-area-inset-top))] ${inCutscene ? 'invisible' : ''}`}>
+        <div className="panel px-3 py-[9px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[19px] font-bold tracking-[-0.01em]">
+              MakeCalgary<b className="text-accent">Talk</b>
+            </span>
+            <EraChip />
+          </div>
+          <EraProgress residents={residents} />
+          <WeatherTicker weather={weather} />
         </div>
       </header>
-      <main className="relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2">
+      <main className={`pointer-events-none relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2 ${inCutscene ? 'invisible' : ''}`}>
         {devError && (
           <p className="panel px-3 py-2.5 text-sm text-accent" role="alert">
             {devError}
           </p>
         )}
-        <Screen tab={tab} client={client} onOpen={setOpen} />
+        {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
+        {userId && <StandingNotice client={client} userKey={userId} />}
+        <InstallPrompt ready={shellViewer === 'ready'} />
+        <Screen tab={activeTab} client={client} onOpen={openPlace} />
       </main>
-      <footer className="relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
-        <BottomNav active={tab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={false} />
+      <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>
+        <BottomNav active={activeTab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={marketOpen} />
       </footer>
       <Sheets
         client={client}
         open={open}
         writing={writing}
-        onOpen={setOpen}
+        onOpen={openPlace}
         onWriting={setWriting}
         onPosted={(postId) => {
           setWriting(false);
           setTab('map');
+          flyTo(0, 4);
           setOpen({ place: 'fort', highlightId: postId });
         }}
       />
+      <Prologue />
+      {shellViewer === 'ready' && userId && <ReturnSummary key={userId} client={client} userKey={userId} />}
       <Toaster />
       {DevPanel && (
         <Suspense fallback={null}>
@@ -195,6 +570,20 @@ export function App() {
           <p className="text-muted">Missing settings: {config.missing.join(', ')}. See frontend/.env.example.</p>
         </Card>
       </div>
+    );
+  }
+  if (ModelBench && new URLSearchParams(window.location.search).has('bench')) {
+    return (
+      <Suspense fallback={null}>
+        <ModelBench />
+      </Suspense>
+    );
+  }
+  if (Lookbook && new URLSearchParams(window.location.search).has('lookbook')) {
+    return (
+      <Suspense fallback={null}>
+        <Lookbook />
+      </Suspense>
     );
   }
   return <Shell client={getSupabaseClient(config.config)} />;

@@ -1,0 +1,80 @@
+/**
+ * What NPCs say when tapped (requirement.md v2.5 §4a): local trivia, a seasonal or weather line, or a
+ * gentle hint toward Talk. A reviewed list: historical lines are checked against official sources
+ * (Parks Canada / Canadian Register of Historic Places "Fort Calgary", The Canadian Encyclopedia
+ * "Calgary", Alberta Online Encyclopedia trail articles); see docs/npc-lines.md for the sources and
+ * the respectful-depiction review. Lines rotate so repeated taps stay fun.
+ */
+import type { Job } from '../discovery';
+import type { MapSeason } from './scene';
+import type { MapWeatherState } from './weatherLook';
+
+/** Facts about Fort Calgary and the confluence, said by anyone. */
+export const FORT_TRIVIA = [
+  'The North-West Mounted Police built this fort in 1875.',
+  'The fort stands where the Bow and the Elbow meet.',
+  'The Blackfoot name for this place is Mohkínstsis.',
+  'The fort was first called Fort Brisebois, after the officer who led the troop here.',
+  'Colonel Macleod named it Fort Calgary in 1876, after a place on the Isle of Mull.',
+  'The I.G. Baker Company put up the first log buildings.',
+  'Trails run from here south to Fort Macleod and north to Edmonton.',
+];
+
+/** A line or two per job, about their own work. */
+export const JOB_LINES: Record<Job, string[]> = {
+  nwmp: ['F Troop came west to build this post.', 'All quiet at the gate today.'],
+  blacksmith: ['Every horse on the trail needs shoes.', 'Mind the sparks!'],
+  carpenter: ['These logs were cut upriver and floated down to the fort.', 'Another cabin by the end of the week.'],
+  trader: ['Flour, tea and nails came up the trail from Fort Benton.', 'Fresh goods when the next cart train arrives.'],
+  cook: ['Bannock’s nearly ready.', 'Stew for the whole fort tonight.'],
+  laundress: ['The Bow is cold, but the wind dries everything fast.', 'Washing day again!'],
+  farmer: ['The soil here is good, if the frost holds off.', 'The oats are coming along.'],
+  teacher: ['Lessons start when the bell rings.', 'More families every year means more pupils.'],
+  doctor: ['Keep warm and drink plenty of water.', 'My bag goes everywhere with me.'],
+  mail_rider: ['Letters come up the trail from Fort Macleod.', 'Mail goes out at first light.'],
+  fisher: ['The trout are biting in the Bow today.', 'The Elbow runs clear after the spring melt.'],
+  kids: ['Tag, you’re it!', 'Race you to the plaza!'],
+  elder: ['I remember when there was nothing here but the rivers.', 'Sit a while, the view is fine.'],
+  // Railway Era (to verify against official sources before launch, docs/npc-lines.md).
+  station_master: ['The first train reached Calgary in August 1883.', 'All aboard — the train leaves on time.'],
+  porter: ['Mind your trunk, it came all the way from Winnipeg.', 'Bags to the platform, please.'],
+  telegraph_operator: ['The wire runs beside the tracks, east and west.', 'Tap, tap — news from down the line.'],
+  shopkeeper: ['Fresh goods come in by train now.', 'Flour, nails and calico, all in stock.'],
+};
+
+/** Weather and season lines. */
+export function seasonLine(season: MapSeason, weather: MapWeatherState): string {
+  if (weather === 'chinook') return 'A chinook! The snow will be gone by supper.';
+  if (weather === 'storm') return 'Best get inside before the storm hits.';
+  if (weather === 'rain') return 'Good rain for the fields.';
+  if (weather === 'snow') return 'Fresh snow — perfect for a snowman.';
+  if (weather === 'fog') return 'Can hardly see the river in this fog.';
+  return { spring: 'The ice is going out on the Bow.', summer: 'Long days on the prairie.', autumn: 'The poplars are turning gold.', winter: 'Mind the ice on the river.' }[season];
+}
+
+/** Gentle hints toward Talk (never pushy). */
+export const TALK_HINTS = [
+  'The town crier has a new question today.',
+  'Neighbours post news on the Fort Calgary board.',
+  'Have you written on the board yet? Your neighbours would like to hear from you.',
+];
+
+export interface LineContext {
+  season: MapSeason;
+  weather: MapWeatherState;
+}
+
+/**
+ * The n-th line an NPC of `job` says (n counts that NPC's taps): its own lines and the fort's trivia
+ * in turn, a weather/season line every third tap and a Talk hint every fourth.
+ */
+export function npcLine(job: Job, n: number, ctx: LineContext): string {
+  if (n % 4 === 3) return TALK_HINTS[Math.floor(n / 4) % TALK_HINTS.length];
+  if (n % 3 === 2) return seasonLine(ctx.season, ctx.weather);
+  const own = JOB_LINES[job];
+  const pool = [...own, ...FORT_TRIVIA];
+  return pool[(n + own.length * Math.floor(n / pool.length)) % pool.length];
+}
+
+/** The emote bubble shown with a reaction. */
+export const EMOTES = ['!', '♥', '♪'] as const;

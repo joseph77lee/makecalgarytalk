@@ -1,0 +1,707 @@
+/**
+ * Animals, the riders' and carts' horses, the wagon and the canoe as Polyfork free models
+ * (polyforkModels.json, self-hosted by `npm run fetch-models`; requirement.md §19.6). The animals
+ * are rigged with Walk / Idle / Run clips, so each one on screen is a light clone (shared geometry
+ * and materials, its own skeleton) with an AnimationMixer. If a model is missing the life layer
+ * draws its code-built stand-in instead.
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import manifest from './polyforkModels.json';
+import type { NpcSpec } from './npcSim';
+import { REST, type BodyPose } from './personPose';
+
+interface ModelSpec {
+  polyfork: string;
+  width?: number;
+  height?: number;
+  rotate?: number;
+  tint?: string;
+  /** New colour for a part (by node name), e.g. the RCMP's red serge. */
+  recolor?: Record<string, string>;
+  /** Character parts by role: `top` takes the winter coat colour, `hat` can be hidden or raised. */
+  parts?: { top?: string[]; hat?: string[] };
+  /** Parts left out (things the model carries that do not belong in 1875: a jar, a bag, a kite). */
+  hide?: string[];
+}
+const MODELS = manifest.models as Record<string, ModelSpec>;
+
+export interface LifeModel {
+  /** The model scaled to its width (or height), standing on y = 0, centred, facing +z. */
+  scene: THREE.Group;
+  clips: THREE.AnimationClip[];
+  /** Ground speed of each clip at normal speed (scene units a second), from its feet. */
+  gait: Record<string, number>;
+  /** Characters only: body measures in the rest pose (scene units) for posing and props. */
+  person?: PersonBody;
+  /** Saddled horses and wagons: where a rider or driver sits, in the given bone's own space ('' = the model's root). */
+  seat?: { bone: string; at: THREE.Vector3 };
+}
+
+export interface PersonBody {
+  /** Scene units per model unit (the model is scaled to its height). */
+  scale: number;
+  /** From the Head bone up to the top of the head. */
+  headTop: number;
+  /** Height of the hips above the feet. */
+  hips: number;
+  /** Hip joint to knee. */
+  thigh: number;
+  /** Has a hat of its own (part `hat`). */
+  hasHat: boolean;
+  /** Hair colour (for the hair shown when the hat is off). */
+  hair: string;
+}
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const cache = new Map<string, Promise<LifeModel | null>>();
+
+/** Loads a life model once (null if it is not there: the caller draws its stand-in). */
+export function loadLifeModel(key: string): Promise<LifeModel | null> {
+  let p = cache.get(key);
+  if (!p) {
+    const spec = MODELS[key];
+    p = spec
+      ? loader
+          .loadAsync(`${import.meta.env.BASE_URL}models/${key}.glb`)
+          .then((gltf) => {
+            const inner = gltf.scene;
+            if (spec.rotate) inner.rotation.y = (spec.rotate * Math.PI) / 180;
+            inner.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(inner);
+            const size = box.getSize(new THREE.Vector3());
+            const s = spec.height ? spec.height / Math.max(size.y, 1e-4) : (spec.width ?? 1) / Math.max(size.x, size.z, 1e-4);
+            const centre = box.getCenter(new THREE.Vector3());
+            inner.position.set(-centre.x, -box.min.y, -centre.z);
+            const scene = new THREE.Group();
+            const scaled = new THREE.Group();
+            scaled.scale.setScalar(s);
+            scaled.add(inner);
+            scene.add(scaled);
+            // Before merging (the parts lose their names): where a rider sits, the hair colour.
+            const seat = saddleSeat(scene, inner);
+            const hair = averageColour(inner, /hair/i);
+            mergeSkinned(inner, spec.recolor ?? {}, spec.parts ?? {}, spec.hide ?? []);
+            inner.traverse((o) => {
+              const m = o as THREE.Mesh;
+              if (!m.isMesh) return;
+              if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals();
+              m.castShadow = true;
+              m.frustumCulled = false;
+              const mats = Array.isArray(m.material) ? m.material : [m.material];
+              const out = mats.map((mat) => {
+                const c = (mat as THREE.MeshStandardMaterial).clone();
+                c.flatShading = true;
+                if (spec.tint) c.color.multiply(new THREE.Color(spec.tint).multiplyScalar(2.2));
+                return c;
+              });
+              m.material = Array.isArray(m.material) ? out : out[0];
+            });
+            // A wagon's driver sits on the front of the box (the wagon faces +z).
+            const wagonSeat = key.startsWith('cart.') ? { bone: '', at: new THREE.Vector3(0, size.y * s * 0.66, size.z * s * 0.17) } : undefined;
+            const model: LifeModel = { scene, clips: gltf.animations, gait: {}, seat: seat ?? wagonSeat };
+            for (const clip of gltf.animations) model.gait[clip.name] = measureGait(model, clip);
+            if (key.startsWith('person.')) model.person = { ...measureBody(scene, s, spec.height ?? size.y * s, !!spec.parts?.hat?.length), hair };
+            return model;
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
+    cache.set(key, p);
+  }
+  return p;
+}
+
+/** One animated copy of a model. */
+export interface Actor {
+  root: THREE.Object3D;
+  mixer: THREE.AnimationMixer | null;
+  /** Plays a clip by name ('Walk', 'Idle', 'Run'), cross-fading from the current one. */
+  play: (name: string, speed?: number) => void;
+  /** Plays Walk or Run so the feet match a ground speed (units a second; 0 = Idle). */
+  move: (groundSpeed: number) => void;
+  /** The skeleton's bones by name (Hips, Spine, RightArm, Head...). */
+  bones: Map<string, THREE.Object3D>;
+  model: LifeModel;
+  /** Characters: coat colour (null = the model's own), hat hidden, hat raised (scene units). */
+  dress: (top: string | null, hatOff: boolean, hatLift: number) => void;
+  /**
+   * Advances the clips by dt, first undoing last frame's pose (`posePerson`). The mixer only writes a
+   * bone when the clip's value changed, so a posed bone that the clip holds still would otherwise
+   * keep turning further every frame. Always use this instead of `mixer.update`.
+   */
+  update: (dt: number) => void;
+  /** Bones `posePerson` turned this frame, with the clip's rotation to put back. */
+  posed: { bone: THREE.Object3D; was: THREE.Quaternion }[];
+}
+
+export function makeActor(model: LifeModel): Actor {
+  const root = cloneSkinned(model.scene);
+  const bones = new Map<string, THREE.Object3D>();
+  root.traverse((o) => {
+    if ((o as THREE.Bone).isBone) bones.set(o.name, o);
+  });
+  // Characters: each gets its own copy of the shared shader's settings (coat colour, hat).
+  let look: PersonLook | null = null;
+  if (model.person) {
+    root.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (m.isSkinnedMesh && m.geometry.attributes.part && !look) {
+        look = personMaterial();
+        m.material = look.material;
+      }
+    });
+  }
+  const personLook = look as PersonLook | null;
+  const mixer = model.clips.length ? new THREE.AnimationMixer(root) : null;
+  const actions = new Map<string, THREE.AnimationAction>();
+  for (const clip of model.clips) if (mixer) actions.set(clip.name, mixer.clipAction(clip));
+  let current: THREE.AnimationAction | null = null;
+  const play = (name: string, speed = 1) => {
+    const next = actions.get(name) ?? actions.get('Idle') ?? null;
+    if (!next) return;
+    next.timeScale = speed;
+    if (next === current) return;
+    next.reset().play();
+    if (current) next.crossFadeFrom(current, 0.25, false);
+    current = next;
+  };
+  const walk = model.gait.Walk || 0;
+  const run = model.gait.Run || 0;
+  const posed: { bone: THREE.Object3D; was: THREE.Quaternion }[] = [];
+  return {
+    root,
+    mixer,
+    bones,
+    model,
+    posed,
+    update: (dt) => {
+      for (const p of posed) p.bone.quaternion.copy(p.was);
+      posed.length = 0;
+      mixer?.update(dt);
+    },
+    dress: (top, hatOff, hatLift) => {
+      if (!personLook) return;
+      const u = personLook.uniforms;
+      u.uTopOn.value = top ? 1 : 0;
+      if (top) u.uTop.value.set(top);
+      u.uHatOff.value = hatOff ? 1 : 0;
+      u.uHatLift.value = model.person ? hatLift / model.person.scale : 0;
+    },
+    play,
+    move: (v) => {
+      if (v < 0.02 || !walk) return play('Idle');
+      // Whichever clip needs the smaller change of pace (walk below the geometric mean of the two
+      // clip speeds, run above it); the clip's speed then follows the ground speed.
+      const useRun = run > 0 && v > Math.sqrt(walk * run);
+      play(useRun ? 'Run' : 'Walk', Math.min(3, Math.max(0.3, v / (useRun ? run : walk))));
+    },
+  };
+}
+
+/**
+ * Joins a character's skinned meshes (Polyfork characters come as several parts, each with its own
+ * skin over the same bones) into one, so a person is one draw call. Material colours are baked into
+ * vertex colours; `recolor` gives a part (by node name) a new colour, e.g. the NWMP's red serge coat.
+ * Left as it is if the parts do not share the same bones.
+ */
+function mergeSkinned(root: THREE.Object3D, recolor: Record<string, string>, roles: { top?: string[]; hat?: string[] }, hide: string[]): void {
+  const all: THREE.SkinnedMesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) all.push(o as THREE.SkinnedMesh);
+  });
+  for (const p of all) if (hide.includes(p.name)) p.visible = false;
+  const parts = all.filter((p) => !hide.includes(p.name));
+  if (parts.length < 2) return;
+  const bones = parts[0].skeleton.bones;
+  const same = parts.every((p) => p.skeleton.bones.length === bones.length && p.skeleton.bones.every((b, i) => b === bones[i]) && p.bindMatrix.equals(parts[0].bindMatrix));
+  if (!same) return;
+  // Compressed models quantise each part's positions differently and fold the dequantisation into
+  // that skin's inverse bind matrices; bring every part into the first part's space.
+  const ref = parts[0].skeleton.boneInverses[0].clone().invert();
+  const geos = parts.map((p) => {
+    const src = p.geometry.index ? p.geometry.toNonIndexed() : p.geometry;
+    const n = src.attributes.position.count;
+    const g = new THREE.BufferGeometry();
+    const rel = ref.clone().multiply(p.skeleton.boneInverses[0]);
+    const pos = new Float32Array(n * 3);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(src.attributes.position, i).applyMatrix4(rel);
+      pos.set([v.x, v.y, v.z], i * 3);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const idx = new Uint16Array(n * 4);
+    const wts = new Float32Array(n * 4);
+    const si = src.attributes.skinIndex;
+    const sw = src.attributes.skinWeight;
+    for (let i = 0; i < n; i++) {
+      idx.set([si.getX(i), si.getY(i), si.getZ(i), si.getW(i)], i * 4);
+      wts.set([sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)], i * 4);
+    }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(wts, 4));
+    // Vertex colour × material colour, baked.
+    const own = recolor[p.name];
+    const mc = own ? new THREE.Color(own) : (((Array.isArray(p.material) ? p.material[0] : p.material) as THREE.MeshStandardMaterial).color ?? new THREE.Color('#999'));
+    const sc = own ? undefined : src.attributes.color;
+    const col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.set(sc ? [sc.getX(i) * mc.r, sc.getY(i) * mc.g, sc.getZ(i) * mc.b] : [mc.r, mc.g, mc.b], i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // Which part each vertex belongs to: 0 body, 1 top (takes the winter coat colour), 2 hat.
+    const role = roles.hat?.includes(p.name) ? PART_HAT : roles.top?.includes(p.name) ? PART_TOP : 0;
+    g.setAttribute('part', new THREE.BufferAttribute(new Float32Array(n).fill(role), 1));
+    return g;
+  });
+  const merged = mergeGeometries(geos);
+  if (!merged) return;
+  merged.computeVertexNormals();
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+  const mesh = new THREE.SkinnedMesh(merged, material);
+  mesh.bind(parts[0].skeleton, parts[0].bindMatrix);
+  parts[0].parent?.add(mesh);
+  // Polyfork characters keep their bones under the body mesh: an empty node with the same transform
+  // takes each part's place, so the bones keep the space their animation tracks are written in.
+  for (const p of all) {
+    const kids = p.children.filter((c) => !all.includes(c as THREE.SkinnedMesh));
+    if (kids.length) {
+      const holder = new THREE.Object3D();
+      holder.name = p.name;
+      holder.position.copy(p.position);
+      holder.quaternion.copy(p.quaternion);
+      holder.scale.copy(p.scale);
+      p.parent?.add(holder);
+      for (const c of kids) holder.add(c);
+    }
+    p.parent?.remove(p);
+  }
+}
+
+/**
+ * How fast a clip carries the body over the ground: the feet's backward speed (relative to the
+ * body) while they are planted, measured over one loop. Playing the clip at movingSpeed / gait
+ * keeps the feet from sliding.
+ */
+function measureGait(model: LifeModel, clip: THREE.AnimationClip): number {
+  const root = cloneSkinned(model.scene);
+  const feet = footContacts(root);
+  if (!feet.length || clip.duration <= 0) return 0;
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(clip).play();
+  const steps = 72;
+  const dt = clip.duration / steps;
+  const track = feet.map(() => [] as { y: number; z: number }[]);
+  const v = new THREE.Vector3();
+  for (let i = 0; i <= steps; i++) {
+    mixer.setTime(i * dt);
+    root.updateMatrixWorld(true);
+    feet.forEach((f, k) => {
+      contactPoint(f, v);
+      track[k].push({ y: v.y, z: v.z });
+    });
+  }
+  const speeds: number[] = [];
+  for (const samples of track) {
+    const ys = samples.map((s) => s.y);
+    const lo = Math.min(...ys);
+    const hi = Math.max(...ys);
+    const band = lo + (hi - lo) * 0.2;
+    for (let i = 1; i < samples.length; i++) {
+      if (samples[i].y <= band && samples[i - 1].y <= band) {
+        const back = (samples[i - 1].z - samples[i].z) / dt;
+        if (back > 0) speeds.push(back);
+      }
+    }
+  }
+  mixer.stopAllAction();
+  if (!speeds.length) return 0;
+  speeds.sort((a, b) => a - b);
+  return speeds[Math.floor(speeds.length / 2)];
+}
+
+/** Each foot bone with its toe bone (if the rig has one): the lower of the two touches the ground. */
+export interface FootContact {
+  foot: THREE.Object3D;
+  toe: THREE.Object3D | null;
+}
+
+export function footContacts(root: THREE.Object3D): FootContact[] {
+  const out: FootContact[] = [];
+  root.traverse((o) => {
+    if (!/foot$/i.test(o.name) || /toe/i.test(o.name)) return;
+    let toe: THREE.Object3D | null = null;
+    o.traverse((c) => {
+      if (!toe && c !== o && /toe/i.test(c.name)) toe = c;
+    });
+    out.push({ foot: o, toe });
+  });
+  return out;
+}
+
+const TOE = new THREE.Vector3();
+/** Where a foot meets the ground: the lower of its ankle and toe (world space). */
+export function contactPoint(f: FootContact, out: THREE.Vector3): THREE.Vector3 {
+  f.foot.getWorldPosition(out);
+  if (f.toe) {
+    f.toe.getWorldPosition(TOE);
+    if (TOE.y < out.y) out.copy(TOE);
+  }
+  return out;
+}
+
+/**
+ * How fast an actor is really moving over the ground (units a second, smoothed), from where it was
+ * last frame, so its Walk / Run clip can be played at the pace that keeps its feet from sliding.
+ */
+const lastSeen = new WeakMap<Actor, { x: number; z: number; v: number }>();
+export function groundSpeed(actor: Actor, x: number, z: number, dt: number): number {
+  const prev = lastSeen.get(actor);
+  if (!prev || dt <= 0) {
+    lastSeen.set(actor, { x, z, v: 0 });
+    return 0;
+  }
+  const step = Math.hypot(x - prev.x, z - prev.z);
+  // A jump (respawn, a turn at a trail's end teleporting the team) is not movement.
+  const raw = step > 2 ? 0 : step / dt;
+  prev.v += (raw - prev.v) * Math.min(1, dt * 6);
+  prev.x = x;
+  prev.z = z;
+  return prev.v < 0.02 ? 0 : prev.v;
+}
+
+/**
+ * Which character model each person wears (always the same for the same person). Women and men
+ * share most jobs; in 1875 the Mounted Police, the mail rider, the blacksmith and the doctor were
+ * men, and the laundress and the cook are women here.
+ */
+export function personKey(spec: NpcSpec, era = 'fort'): string {
+  const fort = fortKey(spec);
+  if (era === 'fort') return fort;
+  // Railway Era (1883–): the railway's people in uniform, the town in 1880s dress; the Mounted
+  // Police, farmers, children and the elderly keep their look.
+  switch (spec.job) {
+    case 'station_master':
+    case 'porter':
+      return 'person.railway.official';
+    case 'telegraph_operator':
+      return 'person.railway.clerk';
+    case 'shopkeeper':
+      return 'person.railway.shopkeeper';
+  }
+  if (fort === 'person.man' || (fort === 'person.settler' && spec.job !== 'mail_rider')) return 'person.railway.man';
+  if (fort === 'person.settler.f') return 'person.railway.woman';
+  return fort;
+}
+
+function fortKey(spec: NpcSpec): string {
+  // A second draw from the seed, so being a woman does not follow other seed-based choices.
+  const woman = (spec.seed * 7919) % 1 < 0.5;
+  if (spec.age === 'kid') return woman ? 'person.child.f' : 'person.child';
+  switch (spec.job) {
+    case 'nwmp':
+      return 'person.officer';
+    case 'mail_rider':
+      return 'person.settler';
+    case 'blacksmith':
+      return 'person.man';
+    case 'doctor':
+      return 'person.elder';
+    case 'cook':
+    case 'laundress':
+      return 'person.woman';
+    case 'farmer':
+      return woman ? 'person.farmer.f' : 'person.farmer';
+    case 'elder':
+      return woman ? 'person.elder.f' : 'person.elder';
+    case 'trader':
+      return woman ? 'person.settler.f' : 'person.settler';
+    case 'teacher':
+      return woman ? 'person.woman' : 'person.man';
+    default:
+      return woman ? 'person.settler.f' : spec.seed < 0.5 ? 'person.man' : 'person.settler';
+  }
+}
+export const PERSON_KEYS = ['person.child', 'person.child.f', 'person.officer', 'person.farmer', 'person.farmer.f', 'person.woman', 'person.elder', 'person.elder.f', 'person.settler', 'person.settler.f', 'person.man'];
+/** Extra character models of the Railway Era. */
+export const RAILWAY_PERSON_KEYS = ['person.railway.man', 'person.railway.official', 'person.railway.clerk', 'person.railway.woman', 'person.railway.shopkeeper'];
+
+// --- characters: parts, look and pose -----------------------------------------------------------------
+
+const PART_TOP = 1;
+const PART_HAT = 2;
+
+interface PersonLook {
+  material: THREE.MeshStandardMaterial;
+  uniforms: { uTop: { value: THREE.Color }; uTopOn: { value: number }; uHatOff: { value: number }; uHatLift: { value: number } };
+}
+
+/**
+ * A character's material: vertex colours as modelled, except the `top` part can take another colour
+ * (winter coats) and the `hat` part can be hidden (a toque instead, or blown off by a chinook) or
+ * raised (tipping it). One shader program for everyone; each person has their own uniforms.
+ */
+function personMaterial(): PersonLook {
+  const uniforms = { uTop: { value: new THREE.Color() }, uTopOn: { value: 0 }, uHatOff: { value: 0 }, uHatLift: { value: 0 } };
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader =
+      'attribute float part;\nuniform vec3 uTop;\nuniform float uTopOn;\nuniform float uHatOff;\nuniform float uHatLift;\n' +
+      shader.vertexShader
+        .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR\n  if (part > 0.5 && part < 1.5 && uTopOn > 0.5) vColor.rgb = uTop;\n#endif')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  if (part > 1.5) { transformed.y += uHatLift; transformed *= 1.0 - uHatOff; }');
+  };
+  material.customProgramCacheKey = () => 'person-look-1';
+  return { material, uniforms };
+}
+
+/** Rest-pose measures of a character (scene units). */
+function measureBody(scene: THREE.Object3D, scale: number, height: number, hasHat: boolean): Omit<PersonBody, 'hair'> {
+  scene.updateMatrixWorld(true);
+  const at = (name: string) => {
+    const b = scene.getObjectByName(name);
+    return b ? b.getWorldPosition(new THREE.Vector3()) : null;
+  };
+  const head = at('Head');
+  const hips = at('Hips');
+  const upLeg = at('LeftUpLeg');
+  const knee = at('LeftLeg');
+  return {
+    scale,
+    headTop: head ? Math.max(0.05, height - head.y) : height * 0.12,
+    hips: hips?.y ?? height * 0.5,
+    thigh: upLeg && knee ? upLeg.distanceTo(knee) : height * 0.24,
+    hasHat,
+  };
+}
+
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
+const AXIS_Z = new THREE.Vector3(0, 0, 1);
+const _rootQ = new THREE.Quaternion();
+const _parentQ = new THREE.Quaternion();
+const _turn = new THREE.Quaternion();
+const _axis = new THREE.Vector3();
+
+/** Turns a bone about one of the character's own axes (x left, y up, z forward), whatever the rig's bone axes are. */
+function turn(actor: Actor, name: string, axis: THREE.Vector3, angle: number): void {
+  const bone = actor.bones.get(name);
+  if (!bone || !angle || !bone.parent) return;
+  if (!actor.posed.some((p) => p.bone === bone)) actor.posed.push({ bone, was: bone.quaternion.clone() });
+  bone.parent.getWorldQuaternion(_parentQ);
+  _axis.copy(axis).applyQuaternion(_rootQ).applyQuaternion(_parentQ.invert()).normalize();
+  bone.quaternion.premultiply(_turn.setFromAxisAngle(_axis, angle));
+  bone.updateMatrixWorld(true);
+}
+
+/**
+ * Lays a body pose (personPose.ts) over the clip just played: call after `actor.update(dt)`, every
+ * frame (a frame without it leaves the clip's own pose, since `update` undoes the last one).
+ * Angles are relative to the clip's pose; the arms' rest is the clip's own hang.
+ */
+export function posePerson(actor: Actor, p: BodyPose): void {
+  actor.root.updateMatrixWorld(true);
+  actor.root.getWorldQuaternion(_rootQ);
+  turn(actor, 'Spine', AXIS_X, p.lean);
+  turn(actor, 'Spine', AXIS_Y, p.twist);
+  turn(actor, 'RightArm', AXIS_X, p.armR);
+  turn(actor, 'LeftArm', AXIS_X, p.armL);
+  turn(actor, 'RightArm', AXIS_Z, p.armSideR - REST.armSideR);
+  turn(actor, 'LeftArm', AXIS_Z, p.armSideL - REST.armSideL);
+  turn(actor, 'RightForeArm', AXIS_X, p.foreR);
+  turn(actor, 'LeftForeArm', AXIS_X, p.foreL);
+  turn(actor, 'LeftUpLeg', AXIS_X, p.legL);
+  turn(actor, 'RightUpLeg', AXIS_X, p.legR);
+  turn(actor, 'LeftLeg', AXIS_X, p.knee);
+  turn(actor, 'RightLeg', AXIS_X, p.knee);
+  turn(actor, 'Head', AXIS_X, p.nod);
+  turn(actor, 'LeftUpLeg', AXIS_Z, p.legSpread);
+  turn(actor, 'RightUpLeg', AXIS_Z, -p.legSpread);
+}
+
+/** How far a sitting character drops so its hips rest on the elder's bench (seat top 0.19). */
+export const sitDrop = (body: PersonBody): number => Math.max(0, body.hips - 0.22);
+
+/** World position of a bone (e.g. 'RightHand', 'Head'). */
+export function boneAt(actor: Actor, name: string, out: THREE.Vector3): THREE.Vector3 | null {
+  const bone = actor.bones.get(name);
+  return bone ? bone.getWorldPosition(out) : null;
+}
+
+/** The top middle of a saddle (part `attach-saddle-mesh`), in the Spine bone's own space; null if no saddle. */
+function saddleSeat(scene: THREE.Object3D, inner: THREE.Object3D): LifeModel['seat'] {
+  const saddle = inner.getObjectByName('attach-saddle-mesh');
+  const spine = inner.getObjectByName('Spine');
+  if (!saddle || !spine) return undefined;
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(saddle);
+  const top = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);
+  return { bone: 'Spine', at: spine.worldToLocal(top) };
+}
+
+/** Average vertex × material colour of the meshes whose names match (e.g. the hair parts). */
+function averageColour(root: THREE.Object3D, name: RegExp): string {
+  const sum = new THREE.Color(0, 0, 0);
+  let n = 0;
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !name.test(m.name)) return;
+    const base = ((Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial).color ?? new THREE.Color(1, 1, 1);
+    const c = m.geometry.attributes.color;
+    const count = m.geometry.attributes.position.count;
+    for (let i = 0; i < count; i += 7) {
+      sum.r += (c ? c.getX(i) : 1) * base.r;
+      sum.g += (c ? c.getY(i) : 1) * base.g;
+      sum.b += (c ? c.getZ(i) : 1) * base.b;
+      n++;
+    }
+  });
+  return n ? new THREE.Color(sum.r / n, sum.g / n, sum.b / n).getHexString().replace(/^/, '#') : '#4a3424';
+}
+
+// --- parts carried over from other models (same Polyfork base body) ---------------------------------
+
+const rawCache = new Map<string, Promise<THREE.Group | null>>();
+function loadRaw(key: string): Promise<THREE.Group | null> {
+  let p = rawCache.get(key);
+  if (!p) {
+    p = MODELS[key]
+      ? loader
+          .loadAsync(`${import.meta.env.BASE_URL}models/${key}.glb`)
+          .then((g) => {
+            g.scene.updateMatrixWorld(true);
+            return g.scene;
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
+    rawCache.set(key, p);
+  }
+  return p;
+}
+
+/**
+ * A part of another base-family character (a beanie, hair, an umbrella in the hand), as a plain
+ * mesh in the space of one bone. Base-family characters share one body and rig, so the part sits on
+ * any of them when added under the same bone: it is placed as its own model wore it.
+ * `colour` repaints it (e.g. the hair colour of the wearer).
+ */
+const partCache = new Map<string, Promise<THREE.BufferGeometry | null>>();
+export function loadPart(key: string, part: string, bone: string): Promise<THREE.BufferGeometry | null> {
+  const id = `${key}/${part}/${bone}`;
+  let p = partCache.get(id);
+  if (!p) {
+    p = loadRaw(key).then((scene) => {
+      const mesh = scene?.getObjectByName(part) as THREE.SkinnedMesh | undefined;
+      const b = scene?.getObjectByName(bone);
+      if (!mesh || !b) return null;
+      const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+      const n = src.attributes.position.count;
+      const toBone = b.matrixWorld.clone().invert();
+      const v = new THREE.Vector3();
+      const pos = new Float32Array(n * 3);
+      // Skinned at rest (bone world × inverse bind × bind matrix, by weight), then into the bone's
+      // space. Done by hand: the compressed skin's joint lists can be shorter than the indices.
+      const bones = mesh.isSkinnedMesh ? mesh.skeleton.bones : [];
+      const inverses = mesh.isSkinnedMesh ? mesh.skeleton.boneInverses : [];
+      const si = src.attributes.skinIndex;
+      const sw = src.attributes.skinWeight;
+      const rest = new THREE.Vector3();
+      const one = new THREE.Vector3();
+      const m4 = new THREE.Matrix4();
+      for (let i = 0; i < n; i++) {
+        rest.fromBufferAttribute(src.attributes.position, i);
+        if (mesh.isSkinnedMesh && si && sw) {
+          rest.applyMatrix4(mesh.bindMatrix);
+          v.set(0, 0, 0);
+          let total = 0;
+          for (let k = 0; k < 4; k++) {
+            const w = sw.getComponent(i, k);
+            const bi = Math.round(si.getComponent(i, k));
+            if (!w || !bones[bi] || !inverses[bi]) continue;
+            m4.multiplyMatrices(bones[bi].matrixWorld, inverses[bi]);
+            v.addScaledVector(one.copy(rest).applyMatrix4(m4), w);
+            total += w;
+          }
+          if (total > 0) v.multiplyScalar(1 / total);
+          else v.copy(rest).applyMatrix4(mesh.matrixWorld);
+        } else v.copy(rest).applyMatrix4(mesh.matrixWorld);
+        v.applyMatrix4(toBone);
+        pos.set([v.x, v.y, v.z], i * 3);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const base = ((Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial).color ?? new THREE.Color(1, 1, 1);
+      const sc = src.attributes.color;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set(sc ? [sc.getX(i) * base.r, sc.getY(i) * base.g, sc.getZ(i) * base.b] : [base.r, base.g, base.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      return g;
+    });
+    partCache.set(id, p);
+  }
+  return p;
+}
+
+/** A whole small model (a tool, a lantern) as one geometry with its colours, sized to `length` along its longest side. */
+const propCache = new Map<string, Promise<THREE.BufferGeometry | null>>();
+export function loadProp(key: string, length: number): Promise<THREE.BufferGeometry | null> {
+  const id = `${key}@${length}`;
+  let p = propCache.get(id);
+  if (!p) {
+    p = loadRaw(key).then((scene) => {
+      if (!scene) return null;
+      const geos: THREE.BufferGeometry[] = [];
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
+        const n = g.attributes.position.count;
+        const out = new THREE.BufferGeometry();
+        const pos = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) pos.set([g.attributes.position.getX(i), g.attributes.position.getY(i), g.attributes.position.getZ(i)], i * 3);
+        out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const base = ((Array.isArray(m.material) ? m.material[0] : m.material) as THREE.MeshStandardMaterial).color ?? new THREE.Color(1, 1, 1);
+        const sc = g.attributes.color;
+        const col = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) col.set(sc ? [sc.getX(i) * base.r, sc.getY(i) * base.g, sc.getZ(i) * base.b] : [base.r, base.g, base.b], i * 3);
+        out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geos.push(out);
+      });
+      const merged = geos.length ? mergeGeometries(geos) : null;
+      if (!merged) return null;
+      merged.computeBoundingBox();
+      const size = merged.boundingBox!.getSize(new THREE.Vector3());
+      merged.scale(length / Math.max(size.x, size.y, size.z), length / Math.max(size.x, size.y, size.z), length / Math.max(size.x, size.y, size.z));
+      merged.computeVertexNormals();
+      return merged;
+    });
+    propCache.set(id, p);
+  }
+  return p;
+}
+
+const _seat = new THREE.Vector3();
+const _seatQ = new THREE.Quaternion();
+/**
+ * Seats a rider in a horse's saddle this frame (call after the horse's `update`): the rider's hips
+ * on the saddle's top, facing the horse's way, bobbing with the horse's back, legs astride.
+ */
+export function seatAt(horse: Actor, rider: Actor, body: BodyPose, dt: number): boolean {
+  const seat = horse.model.seat;
+  const bone = seat && (seat.bone ? horse.bones.get(seat.bone) : horse.root);
+  const person = rider.model.person;
+  if (!seat || !bone || !person) return false;
+  horse.root.updateMatrixWorld(true);
+  bone.localToWorld(_seat.copy(seat.at));
+  horse.root.getWorldQuaternion(_seatQ);
+  rider.root.position.set(_seat.x, _seat.y - person.hips * 0.92, _seat.z);
+  rider.root.quaternion.copy(_seatQ);
+  rider.root.visible = horse.root.visible;
+  rider.play('Idle');
+  rider.update(dt);
+  posePerson(rider, body);
+  return true;
+}

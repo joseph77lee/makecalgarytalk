@@ -26,6 +26,70 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
      and common.calgary_day_start('2026-12-31') = '2026-12-31 06:00:00+00';  -- expect true
   ```
 
+## 2a. Weather sync (operator + Claude Code; PLAN.md M8)
+- Deploy the function: `supabase functions deploy weather-sync` (its JWT check is off in
+  `config.toml`; it only accepts its own secret header).
+- Set its secret (operator types a long random value): `supabase secrets set WEATHER_SYNC_SECRET=<value>`.
+- Schedule it every 30 minutes (SQL editor; enable the `pg_net` extension first). Keep the secret in
+  Vault so it never sits in a migration or in git:
+  ```sql
+  select vault.create_secret('<the same value>', 'weather_sync_secret');
+  select cron.schedule('weather-sync', '*/30 * * * *', $$
+    select net.http_post(
+      url := 'https://<project-ref>.supabase.co/functions/v1/weather-sync',
+      headers := jsonb_build_object('x-weather-sync-secret',
+        (select decrypted_secret from vault.decrypted_secrets where name = 'weather_sync_secret')),
+      timeout_milliseconds := 20000);
+  $$);
+  ```
+- Check: `select * from public.weather_now();` shows a recent observation; if ECCC fails, the map
+  keeps the last weather and falls back to the season default after 3 hours.
+
+## 2b. Email notifications (operator + Claude Code; PLAN.md M12)
+- Choose a transactional email service with SMTP (e.g. Resend, Postmark, Amazon SES) and verify the
+  sending domain `makecalgarytalk.com` there (SPF and DKIM records in Cloudflare DNS). Do not use the
+  Supabase Auth SMTP limit for these.
+- Deploy: `supabase functions deploy notify-send` (JWT check off in `config.toml`; it accepts only
+  its own secret header).
+- Secrets (operator types the values; never in git):
+  `supabase secrets set NOTIFY_SECRET=<long random> SMTP_HOST=<host> SMTP_PORT=465 SMTP_SECURE=true SMTP_USER=<user> SMTP_PASS=<password> MAIL_FROM="MakeCalgaryTalk <hello@makecalgarytalk.com>" SITE_URL=https://makecalgarytalk.com`
+- Schedule every 5 minutes (SQL editor, `pg_net` enabled), secret in Vault:
+  ```sql
+  select vault.create_secret('<the same NOTIFY_SECRET>', 'notify_secret');
+  select cron.schedule('notify-send', '*/5 * * * *', $$
+    select net.http_post(
+      url := 'https://<project-ref>.supabase.co/functions/v1/notify-send',
+      headers := jsonb_build_object('x-notify-secret',
+        (select decrypted_secret from vault.decrypted_secrets where name = 'notify_secret')),
+      timeout_milliseconds := 30000);
+  $$);
+  ```
+- Check: write in a test account's guestbook; within 5 minutes the email arrives;
+  `select status, reason, count(*) from notify.outbox group by 1, 2;` shows `sent`.
+- Locally: `supabase functions serve notify-send --env-file <file with NOTIFY_SECRET, SITE_URL,
+  SMTP_HOST=inbucket, SMTP_PORT=1025>` and `curl -X POST -H "x-notify-secret: …"
+  http://127.0.0.1:55421/functions/v1/notify-send`; mail shows at http://127.0.0.1:55424.
+
+## 2c. Payments — Stripe (operator + Claude Code; PLAN.md M14)
+- Stripe account for MakeCalgaryTalk; start in **test mode**. Settings → Tax: register for GST/HST
+  in Canada (and Alberta has no PST); confirm the tax code `txcd_10000000` (electronically supplied
+  services) used in `payments-checkout/session.ts` with an accountant, or change it there.
+- Settings → Billing → Customer portal: turn it on (cancel subscriptions), and in Customer emails
+  include the link to manage the subscription — the Terms tell monthly supporters to cancel there.
+- Deploy: `supabase functions deploy payments-checkout payments-webhook` (the webhook's JWT check is
+  off in `config.toml`; Stripe signs its calls).
+- Webhook: Developers → Webhooks → add endpoint
+  `https://<project-ref>.supabase.co/functions/v1/payments-webhook` with events
+  `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`,
+  `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`,
+  `charge.refunded`. Copy its signing secret.
+- Secrets: `supabase secrets set STRIPE_SECRET_KEY=<sk_test_… then sk_live_…> STRIPE_WEBHOOK_SECRET=<whsec_…> SITE_URL=https://makecalgarytalk.com`
+- Test (test mode, card 4242 4242 4242 4242): one-time $3, monthly $3 (then cancel in the portal),
+  each pack; resend one event from the Stripe dashboard and check nothing is recorded twice:
+  `select product_key, amount_cents, status from payments.purchases order by created_at desc;`
+  Refund a pack in the dashboard: its roof colours disappear.
+- Set the monthly server cost for the "covered" bar: Home → Operator tools → Market → Server costs bar.
+
 ## 3. Auth settings (operator, Supabase dashboard → Authentication)
 - **Sign In / Providers**: Anonymous sign-ins **on**; "Allow manual linking" **on**.
 - **URL Configuration**: Site URL `https://makecalgarytalk.com`; redirect URLs
@@ -44,9 +108,17 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
 3. Environment variables (Production and Preview):
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TURNSTILE_SITE_KEY`,
    `VITE_GOOGLE_LINKING=true` (after step 6), `VITE_EMAIL_LINKING=true` (after SMTP, step 3), `NODE_VERSION=20`.
+   For link previews (PLAN.md M13), also the Functions variables `SUPABASE_URL` and
+   `SUPABASE_ANON_KEY` (the same values without the `VITE_` prefix). Pages picks up
+   `frontend/functions/_middleware.ts` by itself (root directory `frontend`).
 4. Custom domains: add `makecalgarytalk.com` (and `www` → redirect).
+   Check link previews after deploy: paste a `?post=<id>` and an `?invite=<code>` link into the
+   Facebook Sharing Debugger and an iMessage/WhatsApp chat; each shows its own title and the card
+   image (`/og.png`). A link without one of those shows the site's default preview.
+   PWA: Chrome DevTools → Application → Manifest shows MakeCalgaryTalk with 3 icons; `sw.js` must
+   not be cached by the CDN for long (Pages serves it with revalidation by default).
 5. Web Analytics: enable for the site (no cookies, no code change).
-6. `frontend/public/_headers` sets security and cache headers automatically.
+6. Security and cache headers: `frontend/public/_headers` does not exist yet in v2 (it was v1's); add it before launch (M15).
 
 ## 5. Turnstile (operator, Cloudflare dashboard → Turnstile)
 Add a widget for `makecalgarytalk.com` (+ `localhost` if wanted). Site key → Pages env
@@ -66,12 +138,13 @@ Add a widget for `makecalgarytalk.com` (+ `localhost` if wanted). Site key → P
 Create `hello@makecalgarytalk.com` forwarding to the operator's inbox. Send a test mail.
 
 ## 8. Operator access to the dashboard
-After signing in on the live site with Google, find your user id (Supabase → Authentication →
-Users) and run in the SQL editor:
+After signing in on the live site, find your user id (Supabase → Authentication → Users) and
+run in the SQL editor:
 ```sql
-insert into admin.operators (user_id, note) values ('<your-user-id>', 'operator');
+insert into ops.operators (user_id) values ('<your-user-id>');
 ```
-Then open `https://makecalgarytalk.com/?admin`.
+Then Home shows **Operator tools** (reports, Calgary Today, notices, questions, market switch,
+buildings, metrics). Every operator action is written to `ops.log`.
 
 ## 9. Account deletion requests
 Supabase → Authentication → Users → delete the user. Every game table references `auth.users`

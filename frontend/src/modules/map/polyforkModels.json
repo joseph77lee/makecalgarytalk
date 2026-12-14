@@ -1,0 +1,435 @@
+{
+  "about": "Asset keys drawn with Polyfork free models (requirement.md v2.2 §19.6). `npm run fetch-models` downloads, compresses and self-hosts them under public/models/ (git-ignored). Width = footprint in scene units (longest side). rotate = degrees about the vertical axis so the model's front faces +z (houses: the fort or village square; animals, carts and boats: the way they walk or float). Animals are a little larger than true scale so they read at the map's zoom (like the NPCs). People (`person.*`) are sized by `height` instead of width and simplified (`simplify` = share of vertices kept); `parts` names which garment nodes are the `top` (takes the winter coat colour) and the `hat` (hidden for a toque or a chinook gust, raised to tip it); `hide` drops parts (a jar, a bag, a kite) and `recolor` repaints parts by node name (the RCMP officer is the cowboy model in red serge, navy breeches and a brown campaign hat). See docs/character-models.md.",
+  "models": {
+    "house.fort.lv1": {
+      "polyfork": "canvas-wall-tent-de8a04",
+      "width": 2.0
+    },
+    "house.fort.lv2": {
+      "polyfork": "log-cabin-4fac3b",
+      "width": 2.4
+    },
+    "house.fort.lv3": {
+      "polyfork": "porch-log-cabin-d2f3ef",
+      "width": 2.9
+    },
+    "house.fort.lv4": {
+      "polyfork": "western-street-false-front-5af8e0",
+      "width": 2.8
+    },
+    "house.fort.lv5": {
+      "polyfork": "two-storey-family-house-c63c4a",
+      "width": 3.0
+    },
+    "house.fort.lv6": {
+      "polyfork": "farmhouse-0c3d8a",
+      "width": 3.8
+    },
+    "house.fort.lv7": {
+      "polyfork": "stone-farmhouse-billet-2dbbf2",
+      "width": 3.4
+    },
+    "house.fort.lv8": {
+      "polyfork": "hotel-b43f66",
+      "width": 3.8
+    },
+    "animal.horse": {
+      "polyfork": "horse-base",
+      "width": 1.35
+    },
+    "animal.dog": {
+      "polyfork": "farm-dog-723730",
+      "width": 0.6
+    },
+    "animal.deer": {
+      "polyfork": "deer-base",
+      "width": 1.0
+    },
+    "animal.bison": {
+      "polyfork": "water-buffalo-base",
+      "width": 1.6,
+      "tint": "#4a3626"
+    },
+    "animal.chicken": {
+      "polyfork": "chicken-base",
+      "width": 0.3,
+      "simplify": 0.35
+    },
+    "animal.bird": {
+      "polyfork": "crow-base",
+      "width": 0.3
+    },
+    "animal.cat": {
+      "polyfork": "cat-option-b-base",
+      "width": 0.32
+    },
+    "animal.ridinghorse": {
+      "polyfork": "saddled-horse-da86d3",
+      "width": 1.45
+    },
+    "animal.drafthorse": {
+      "polyfork": "draft-horse-519160",
+      "width": 1.45
+    },
+    "cart.fort": {
+      "polyfork": "four-wheel-wagon-adb946",
+      "width": 2.2
+    },
+    "boat.canoe": {
+      "polyfork": "wooden-canoe-1d00c5",
+      "width": 1.5
+    },
+    "person.farmer": {
+      "polyfork": "farm-worker-with-spade-base",
+      "height": 1.1,
+      "simplify": 0.3,
+      "parts": {
+        "top": [
+          "garment-shirt",
+          "garment-gilet"
+        ]
+      }
+    },
+    "person.elder": {
+      "polyfork": "older-person-with-stick-base",
+      "height": 1.05,
+      "simplify": 0.3,
+      "parts": {
+        "top": [
+          "garment-cardigan"
+        ],
+        "hat": [
+          "garment-cap"
+        ]
+      }
+    },
+    "person.settler": {
+      "polyfork": "cowboy-extra-base",
+      "height": 1.12,
+      "simplify": 0.3,
+      "parts": {
+        "top": [
+          "garment-shirt"
+        ],
+        "hat": [
+          "garment-hat"
+        ]
+      }
+    },
+    "person.man": {
+      "polyfork": "man-walking-base",
+      "height": 1.1,
+      "simplify": 0.3,
+      "parts": {
+        "top": [
+          "garment-jacket"
+        ]
+      }
+    },
+    "person.woman": {
+      "polyfork": "older-woman-with-a-basket-base",
+      "height": 1.06,
+      "simplify": 0.35,
+      "parts": {
+        "top": [
+          "garment-dress"
+        ],
+        "hat": [
+          "garment-headscarf"
+        ]
+      }
+    },
+    "person.child": {
+      "polyfork": "child-base",
+      "height": 0.75,
+      "simplify": 0.35,
+      "recolor": {
+        "garment-hoodie": "#8a6a3a",
+        "garment-leggings": "#3d3a36",
+        "garment-shoes": "#4a3020",
+        "garment-backpack": "#5a3a22"
+      },
+      "parts": {
+        "top": [
+          "garment-hoodie"
+        ]
+      }
+    },
+    "person.officer": {
+      "polyfork": "cowboy-extra-base",
+      "height": 1.12,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-shirt": "#a3271f",
+        "garment-neckerchief": "#1d2233",
+        "garment-jeans": "#1d2233",
+        "garment-hat": "#8a6a44",
+        "garment-belt": "#5a3a22",
+        "garment-gunbelt": "#5a3a22",
+        "garment-boots": "#3a2618"
+      },
+      "parts": {
+        "hat": [
+          "garment-hat"
+        ]
+      }
+    },
+    "donor.beanie": {
+      "polyfork": "warehouse-apprentice-base"
+    },
+    "donor.umbrella": {
+      "polyfork": "elderly-woman-with-an-umbrella-base"
+    },
+    "prop.axe": {
+      "polyfork": "axe-b545d6"
+    },
+    "prop.maul": {
+      "polyfork": "stone-headed-maul-27e8cf"
+    },
+    "prop.lantern": {
+      "polyfork": "farm-lantern-747dc8"
+    },
+    "prop.bucket": {
+      "polyfork": "wooden-teoke-bucket-e65f35"
+    },
+    "prop.book": {
+      "polyfork": "core-rulebook-4aedc7"
+    },
+    "person.farmer.f": {
+      "polyfork": "village-woman-with-water-jar-base",
+      "height": 1.06,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-dress": "#55658a",
+        "garment-headband": "#c9b98a"
+      },
+      "hide": [
+        "garment-necklace",
+        "garment-bracelets",
+        "attach-lefthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-dress"
+        ]
+      }
+    },
+    "person.settler.f": {
+      "polyfork": "village-woman-with-water-jar-base",
+      "height": 1.06,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-dress": "#5e4636",
+        "garment-headband": "#2f2a28"
+      },
+      "hide": [
+        "garment-necklace",
+        "garment-bracelets",
+        "attach-lefthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-dress"
+        ]
+      }
+    },
+    "person.elder.f": {
+      "polyfork": "elderly-woman-with-an-umbrella-base",
+      "height": 1.0,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-cardigan": "#5a4a5a",
+        "garment-top": "#d8d0c0",
+        "garment-hat": "#4a3a2a",
+        "garment-trousers": "#3d3a36"
+      },
+      "hide": [
+        "attach-lefthand-mesh",
+        "attach-righthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-cardigan"
+        ],
+        "hat": [
+          "garment-hat"
+        ]
+      }
+    },
+    "person.child.f": {
+      "polyfork": "kite-kid-base",
+      "height": 0.75,
+      "simplify": 0.35,
+      "recolor": {
+        "garment-hoodie": "#7a4a52",
+        "garment-jeans": "#3d3a36",
+        "garment-shoes": "#4a3020"
+      },
+      "hide": [
+        "attach-righthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-hoodie"
+        ]
+      }
+    },
+    "house.railway.lv1": {
+      "polyfork": "canvas-wall-tent-de8a04",
+      "width": 2.0
+    },
+    "house.railway.lv2": {
+      "polyfork": "log-cabin-4fac3b",
+      "width": 2.4
+    },
+    "house.railway.lv3": {
+      "polyfork": "porch-front-cottage-620c29",
+      "width": 2.9
+    },
+    "house.railway.lv4": {
+      "polyfork": "western-street-false-front-5af8e0",
+      "width": 2.8
+    },
+    "house.railway.lv5": {
+      "polyfork": "two-storey-family-house-c63c4a",
+      "width": 3.0
+    },
+    "house.railway.lv6": {
+      "polyfork": "farmhouse-0c3d8a",
+      "width": 3.8
+    },
+    "house.railway.lv7": {
+      "polyfork": "stone-farmhouse-billet-2dbbf2",
+      "width": 3.4
+    },
+    "house.railway.lv8": {
+      "polyfork": "hotel-b43f66",
+      "width": 3.8
+    },
+    "building.general_store": {
+      "polyfork": "general-store-a2187a",
+      "width": 3.2
+    },
+    "building.post_office": {
+      "polyfork": "telegraph-and-post-office-71d3ff",
+      "width": 2.8
+    },
+    "train.loco": {
+      "polyfork": "tender-steam-locomotive-8e2a82",
+      "width": 3.4
+    },
+    "train.tender": {
+      "polyfork": "coal-tender-0e3647",
+      "width": 2.1
+    },
+    "train.carriage": {
+      "polyfork": "passenger-carriage-de9d58",
+      "width": 4.6
+    },
+    "person.railway.man": {
+      "polyfork": "man-walking-base",
+      "height": 1.1,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-jacket": "#3b302a",
+        "garment-jeans": "#2e2a28",
+        "garment-shoes": "#1e1a18",
+        "garment-tee": "#e8e0cc"
+      },
+      "parts": {
+        "top": [
+          "garment-jacket"
+        ]
+      }
+    },
+    "person.railway.official": {
+      "polyfork": "man-walking-base",
+      "height": 1.1,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-jacket": "#1f2a44",
+        "garment-jeans": "#1f2a44",
+        "garment-shoes": "#141414",
+        "garment-tee": "#e8e0cc"
+      },
+      "parts": {
+        "top": [
+          "garment-jacket"
+        ]
+      }
+    },
+    "person.railway.clerk": {
+      "polyfork": "man-walking-base",
+      "height": 1.1,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-tee": "#ece6d6",
+        "garment-jeans": "#2f2a28",
+        "garment-shoes": "#1e1a18"
+      },
+      "hide": [
+        "garment-jacket"
+      ],
+      "parts": {
+        "top": [
+          "garment-tee"
+        ]
+      }
+    },
+    "person.railway.woman": {
+      "polyfork": "village-woman-with-water-jar-base",
+      "height": 1.06,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-dress": "#5a3a4a",
+        "garment-headband": "#3a2a2a"
+      },
+      "hide": [
+        "garment-necklace",
+        "garment-bracelets",
+        "attach-lefthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-dress"
+        ]
+      }
+    },
+    "person.railway.shopkeeper": {
+      "polyfork": "older-woman-with-a-basket-base",
+      "height": 1.06,
+      "simplify": 0.35,
+      "recolor": {
+        "garment-dress": "#2f4a3a",
+        "garment-apron": "#efe8da"
+      },
+      "hide": [
+        "attach-righthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-dress"
+        ],
+        "hat": [
+          "garment-headscarf"
+        ]
+      }
+    },
+    "building.market_hall": {
+      "polyfork": "covered-market-hall-171a0a",
+      "width": 4.2
+    },
+    "stall.t1": {
+      "polyfork": "market-stall-94937d",
+      "width": 1.15
+    },
+    "stall.t2": {
+      "polyfork": "market-stall-7423ce",
+      "width": 1.35
+    },
+    "stall.t3": {
+      "polyfork": "market-stall-9d0b29",
+      "width": 1.5
+    }
+  }
+}

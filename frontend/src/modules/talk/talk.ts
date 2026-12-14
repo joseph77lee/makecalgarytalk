@@ -3,6 +3,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export type Category = 'general' | 'question' | 'event';
 export type ReportReason = 'spam' | 'personal_info' | 'hate' | 'other';
 
+export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+  { value: 'spam', label: 'Spam or ads' },
+  { value: 'personal_info', label: 'Personal information' },
+  { value: 'hate', label: 'Hate or harassment' },
+  { value: 'other', label: 'Something else' },
+];
+
+
 export interface Post {
   id: string;
   category: Category | 'market';
@@ -19,6 +27,14 @@ export interface Post {
   iHelpful: boolean;
   popular: boolean;
   hidden: boolean;
+  /** For an answer: the question it answers. */
+  question: string | null;
+  /** A public place named in an answer (a signpost on the map later). */
+  placeName: string | null;
+  /** "Calgary Today" by the Town Crier account (operator, requirement §20.1). */
+  crier: boolean;
+  /** Its public source (https only). */
+  sourceUrl: string | null;
 }
 
 export interface Notice {
@@ -98,7 +114,11 @@ export function parsePost(raw: unknown): Post {
     commentCount: int(o, 'comment_count', 'post'),
     iHelpful: bool(o, 'i_helpful', 'post'),
     popular: bool(o, 'popular', 'post'),
+    question: strOrNull(o, 'question', 'post'),
+    placeName: strOrNull(o, 'place_name', 'post'),
     hidden: bool(o, 'hidden', 'post'),
+    crier: o.crier === true,
+    sourceUrl: typeof o.source_url === 'string' && o.source_url.startsWith('https://') ? o.source_url : null,
   };
 }
 
@@ -213,7 +233,20 @@ export async function setHelpful(
   return { helpfulCount: int(o, 'helpful_count', 'helpful'), iHelpful: bool(o, 'i_helpful', 'helpful'), earned: int(o, 'earned', 'helpful') };
 }
 
+export async function reportComment(client: SupabaseClient, commentId: string, reason: ReportReason): Promise<void> {
+  const { error } = await client.rpc('talk_report_comment', { comment_id: commentId, reason });
+  if (error) throw new Error(error.message);
+}
+
 export async function reportPost(client: SupabaseClient, postId: string, reason: ReportReason): Promise<void> {
   const { error } = await client.rpc('talk_report', { post_id: postId, reason });
   if (error) throw new Error(error.message);
+}
+
+/** The latest posts of some authors (public keys) — the favourite neighbours strip. */
+export async function fetchByAuthors(client: SupabaseClient, authorKeys: string[], pageSize = 3): Promise<Post[]> {
+  if (authorKeys.length === 0) return [];
+  const { data, error } = await client.rpc('talk_by_authors', { author_keys: authorKeys, page_size: pageSize });
+  if (error) throw new Error(error.message);
+  return parsePosts(data);
 }
