@@ -460,3 +460,8 @@ enabled = true
 # not a user JWT (requirement.md v2.3 §15.2; PLAN.md M8 handoff).
 [functions.weather-sync]
 verify_jwt = false
+
+# notify-send is called by the database scheduler with its own secret header (NOTIFY_SECRET), not a
+# user JWT (requirement.md v2.6 §14; PLAN.md M12 handoff).
+[functions.notify-send]
+verify_jwt = false

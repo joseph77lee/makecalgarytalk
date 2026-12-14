@@ -68,3 +68,14 @@ describe('resolveDevChoice', () => {
     expect(resolveDevChoice(url, remembered)).toBe(choice);
   });
 });
+
+describe('standing', () => {
+  it('reads a suspension notice and the block', async () => {
+    const { parseStanding, dayName } = await import('./standing');
+    const s = parseStanding({ blocked: true, blocked_kind: 'suspend', until_day: '2026-12-17', notice: { id: 'n1', kind: 'suspend', reason: 'Spam', until_day: '2026-12-17', day: '2026-12-14' } });
+    expect(s).toMatchObject({ blocked: true, blockedKind: 'suspend', untilDay: '2026-12-17', notice: { kind: 'suspend', reason: 'Spam' } });
+    expect(parseStanding({ blocked: false, notice: null }).notice).toBeNull();
+    expect(() => parseStanding({ blocked: false, notice: { id: 'x', kind: 'fine', reason: 'r', day: 'd' } })).toThrow();
+    expect(dayName('2026-12-17')).toBe('Dec 17');
+  });
+});

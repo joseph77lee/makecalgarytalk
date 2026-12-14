@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-14 |
 | Based on | `requirement.md` v2.6 |
-| Current module | M11 Verification & Marketplace (🟨 ready for playtest; M2–M11 🟨 waiting for the operator's check; next M12) |
+| Current module | M12 Operations (🟨 ready for playtest; M2–M12 🟨 waiting for the operator's check; next M13) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -65,7 +65,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | — | | **Stage 3 playtest** | | M8–M9 | |
 | 4 | M10 | Railway Era | BE + FE (R3F) | M9 | 🟨 |
 | 4 | M11 | Verification & Marketplace | BE + FE | M10 | 🟨 |
-| 4 | M12 | Operations | BE + FE | M11 | ⬜ |
+| 4 | M12 | Operations | BE + FE | M11 | 🟨 |
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | ⬜ |
 | 4 | M14 | Payments & Legal | BE + FE | M12 | ⬜ |
 | 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |
@@ -497,19 +497,31 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** phone 390×844 in the browser: 18+ gate → verification (2 earlier days seeded locally, real check with an emulated position) → "Verified resident" → sale listed (+3) → Ben proposes Tue 2:30 PM at CPS District 8 → Ann confirms → both done → both reviews (+10 toast); map shows the hall and two stalls. Unit 344, pgTAP 624.
 - **Not done / not tested / for the operator:** email reminders (day before, 1 hour before) are M12; reading listings needs no 18+ declaration (only posting and trading do) — confirm; no listing photos; no chat between traders (spot + time only, by design for safety); past trades list beyond live ones; operator tools for reports and the switch are M12 (admin); trade Materials daily cap 3 not tested in pgTAP (it is materials.rule); real phone geolocation accuracy not tested; e2e: the first test is slow locally (≈3 min with three 3D pages) and timed out once under load — passed on rerun.
 
-### M12 — Operations ⬜
+### M12 — Operations 🟨
 **Goal:** the operator can run the site in 30–45 minutes a day.
 
 **Scope**
-- [ ] Admin screen (operators only): reports queue, restore/remove, warn/suspend/ban
-- [ ] Marketplace switch control
-- [ ] Daily question scheduling (bulk import of reviewed drafts)
-- [ ] "Calgary Today" posts by the Town Crier account; notices on the notice board
-- [ ] Building catalogue management
-- [ ] Metrics dashboard (§20.3), day-level own analytics events
-- [ ] Email notifications: new guestbook entry, trade reminders (day before, 1 hour before); per-type toggles; max 3 per day; transactional email service
+- [x] Admin screen (operators only): reports queue, restore/remove, warn/suspend/ban
+- [x] Marketplace switch control
+- [x] Daily question scheduling (bulk import of reviewed drafts)
+- [x] "Calgary Today" posts by the Town Crier account; notices on the notice board
+- [x] Building catalogue management
+- [x] Metrics dashboard (§20.3), day-level own analytics events
+- [x] Email notifications: new guestbook entry, trade reminders (day before, 1 hour before); per-type toggles; max 3 per day; transactional email service
 
 **Done when:** the operator handles a report, schedules a week of questions, posts Calgary Today and reads the metrics on a phone; emails arrive via the local mail server.
+
+**Handoff**
+- **Operators:** `ops.operators` (added by hand in SQL; dev seed makes Ann one). Home shows **Operator tools** → `AdminSheet` (phone sheet with Reports, Calgary Today + notices, Questions, Market, Buildings, Metrics). Every action → `ops.log`. All `public.ops_*` RPCs refuse non-operators.
+- **Moderation:** queue = hidden or reported posts (`talk.moderation_queue`) and listings (`market.moderation_queue`); restore (reports stop counting) or remove (Materials revoked; a removed listing cancels its live trades). Sanctions are chosen **by item** (`ops_sanction(kind, item_id, …)`), so the operator never handles user ids: warn / suspend 1–365 days (ends at the start of its Calgary day) / ban, stored in `accounts.sanctions`. `talk.require_writer` now refuses suspended and banned accounts — every content write (posts, comments, answers, guestbook, polls, votes, market) goes through it. Residents see the notice once (`StandingNotice`, "I understand") and a short line while blocked.
+- **Town Crier:** a system account (`talk.crier_id()`, no email, no community → not a resident, no house). `ops_post_today` posts Calgary Today in the main stream (`community_code 'CALGARY'`, https source required, Facebook links refused); posts show a "Calgary Today" badge and the source site. Notices: `ops_post_notice` / `ops_remove_notice`.
+- **Questions:** `ops_import_questions` (paste lines `day | season | question`; same wording is not added twice; past days refused), per-day schedule with a bank dropdown or back to the rotation (`questions.schedule_day`, `questions.upcoming`).
+- **Market switch:** `ops_market('auto'|'on'|'off')` over `eras.settings.market_override`.
+- **Buildings:** `construction.catalogue.active`; `options_for` offers only active buildings; rename and goal changes. New buildings still need a 3D model, so adding keys stays a code change.
+- **Metrics (§20.3):** `ops_metrics` — first-Talk conversion (sign-ups in 30 days who answered WELCOME), 7-day return (cohort 8–37 days, `accounts.seen`), Talk volume (writers ÷ residents), question participation (answers ÷ visits), completed trades with both reviews, independent villages; paying conversion waits for M14. Per-day table for 14 days. Own analytics: `ops.events` counts one visit per browser and Calgary day (`ops_track`, no ids or times).
+- **Email (`notify` module):** queue `notify.outbox` filled by triggers on `social.guestbook` (owner, not own entries) and `market.trades` (confirmed → reminders the day before and 1 hour before for both sides if still ahead; cancelled / completed / no-show → dropped). Per-kind settings (`notify_prefs`, `notify_set`; turning off drops queued ones) on Home; at most 3 a Calgary day; stale reminders (> 2 h late) skipped; failures retry every 10 minutes, then give up after 3 attempts. Edge Function `notify-send` claims due emails (service role), composes text + HTML (`compose.ts`, unit-tested from Vitest) and sends over SMTP. Operator setup: docs/launch.md §2b (service, secrets, pg_cron every 5 minutes).
+- **Checked (2026-12-14):** phone 390×844 as Ann: operator card → reports (warned Ben, restored the post), Calgary Today posted (badge + source in Fort Calgary), 3 questions imported (2 scheduled), metrics; as Ben: the warning notice. Guestbook email received in Mailpit through `notify-send` (403 without the secret). Unit 353, pgTAP 700 (`ops` 52, `notify` 24), e2e 2.
+- **Not done / not tested / for the operator:** choosing the email provider and SMTP secrets (launch); trade reminder emails tested in pgTAP only (not sent through Mailpit); suspended residents can still change their house name/status line and give Helpful (not routed through require_writer); no lifting of sanctions in the UI yet (`accounts.lift_sanction` exists); guestbook entries and comments are not in the reports queue (they have no report button); metrics are computed on read (fine at launch scale; snapshot later if slow); the Market switch, catalogue and questions screens were only spot-checked on the phone.
 
 ### M13 — Growth & Sharing ⬜
 **Goal:** every resident can bring neighbours in.

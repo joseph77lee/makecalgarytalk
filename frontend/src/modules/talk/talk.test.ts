@@ -28,6 +28,11 @@ describe('parsePost', () => {
     expect(p).toMatchObject({ id: 'p1', authorName: 'Ann', communityName: 'Mahogany', daysAgo: 0, helpfulCount: 2, iHelpful: true });
   });
   it('accepts a missing author name (deleted account)', () => expect(parsePost({ ...raw, author_name: null }).authorName).toBeNull());
+  it('reads Calgary Today by the Town Crier with its https source only', () => {
+    expect(parsePost({ ...raw, crier: true, source_url: 'https://newsroom.calgary.ca/x' })).toMatchObject({ crier: true, sourceUrl: 'https://newsroom.calgary.ca/x' });
+    expect(parsePost({ ...raw, source_url: 'javascript:alert(1)' }).sourceUrl).toBeNull();
+    expect(parsePost(raw)).toMatchObject({ crier: false, sourceUrl: null });
+  });
   it.each([
     ['category', { ...raw, category: 'news' }],
     ['popular', { ...raw, popular: 'yes' }],

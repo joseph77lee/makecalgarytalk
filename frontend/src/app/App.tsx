@@ -1,11 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
+import { AccountPanel, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadModelBench, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
 import { MarketScreen, useMarket } from '../modules/market';
+import { NotifySettings } from '../modules/notify';
+import { OperatorCard, trackVisit } from '../modules/ops';
 import { ArrivalOverlay, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
@@ -177,6 +179,8 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
           <MyHouseCard key={userId ?? 'none'} client={client} />
           <MySocialCard key={`social-${userId ?? 'none'}`} client={client} yardSlots={yardSlots} />
           <JournalCard key={`journal-${userId ?? 'none'}`} client={client} />
+          <NotifySettings key={`notify-${userId ?? 'none'}`} client={client} />
+          <OperatorCard client={client} userKey={userId ?? 'none'} />
           <Card title="Account">
             <AccountPanel client={client} />
           </Card>
@@ -413,6 +417,10 @@ function Shell({ client }: { client: SupabaseClient }) {
   // NPC journal and the hidden cat (requirement.md v2.5 §4a, §16): the map reports taps; the
   // discovery module records them (signed-in residents) and the badges they earn.
   const calgaryDay = useServerTime((s) => s.value?.calgaryDay ?? null);
+  // Own day-level analytics: one visit per browser and Calgary day (requirement §20.3).
+  useEffect(() => {
+    if (calgaryDay) trackVisit(client, calgaryDay);
+  }, [client, calgaryDay]);
   const festival = useMemo(() => devFestivalOverride(isFestival(calgaryDay)), [calgaryDay]);
   const loadJournal = useDiscovery((s) => s.load);
   useEffect(() => void loadJournal(client), [client, loadJournal, userId]);
@@ -486,6 +494,7 @@ function Shell({ client }: { client: SupabaseClient }) {
           </p>
         )}
         {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
+        {userId && <StandingNotice client={client} userKey={userId} />}
         <Screen tab={activeTab} client={client} onOpen={openPlace} />
       </main>
       <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>

@@ -23,6 +23,10 @@ export interface Post {
   question: string | null;
   /** A public place named in an answer (a signpost on the map later). */
   placeName: string | null;
+  /** "Calgary Today" by the Town Crier account (operator, requirement §20.1). */
+  crier: boolean;
+  /** Its public source (https only). */
+  sourceUrl: string | null;
 }
 
 export interface Notice {
@@ -105,6 +109,8 @@ export function parsePost(raw: unknown): Post {
     question: strOrNull(o, 'question', 'post'),
     placeName: strOrNull(o, 'place_name', 'post'),
     hidden: bool(o, 'hidden', 'post'),
+    crier: o.crier === true,
+    sourceUrl: typeof o.source_url === 'string' && o.source_url.startsWith('https://') ? o.source_url : null,
   };
 }
 

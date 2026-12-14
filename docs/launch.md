@@ -45,6 +45,31 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
 - Check: `select * from public.weather_now();` shows a recent observation; if ECCC fails, the map
   keeps the last weather and falls back to the season default after 3 hours.
 
+## 2b. Email notifications (operator + Claude Code; PLAN.md M12)
+- Choose a transactional email service with SMTP (e.g. Resend, Postmark, Amazon SES) and verify the
+  sending domain `makecalgarytalk.com` there (SPF and DKIM records in Cloudflare DNS). Do not use the
+  Supabase Auth SMTP limit for these.
+- Deploy: `supabase functions deploy notify-send` (JWT check off in `config.toml`; it accepts only
+  its own secret header).
+- Secrets (operator types the values; never in git):
+  `supabase secrets set NOTIFY_SECRET=<long random> SMTP_HOST=<host> SMTP_PORT=465 SMTP_SECURE=true SMTP_USER=<user> SMTP_PASS=<password> MAIL_FROM="MakeCalgaryTalk <hello@makecalgarytalk.com>" SITE_URL=https://makecalgarytalk.com`
+- Schedule every 5 minutes (SQL editor, `pg_net` enabled), secret in Vault:
+  ```sql
+  select vault.create_secret('<the same NOTIFY_SECRET>', 'notify_secret');
+  select cron.schedule('notify-send', '*/5 * * * *', $$
+    select net.http_post(
+      url := 'https://<project-ref>.supabase.co/functions/v1/notify-send',
+      headers := jsonb_build_object('x-notify-secret',
+        (select decrypted_secret from vault.decrypted_secrets where name = 'notify_secret')),
+      timeout_milliseconds := 30000);
+  $$);
+  ```
+- Check: write in a test account's guestbook; within 5 minutes the email arrives;
+  `select status, reason, count(*) from notify.outbox group by 1, 2;` shows `sent`.
+- Locally: `supabase functions serve notify-send --env-file <file with NOTIFY_SECRET, SITE_URL,
+  SMTP_HOST=inbucket, SMTP_PORT=1025>` and `curl -X POST -H "x-notify-secret: …"
+  http://127.0.0.1:55421/functions/v1/notify-send`; mail shows at http://127.0.0.1:55424.
+
 ## 3. Auth settings (operator, Supabase dashboard → Authentication)
 - **Sign In / Providers**: Anonymous sign-ins **on**; "Allow manual linking" **on**.
 - **URL Configuration**: Site URL `https://makecalgarytalk.com`; redirect URLs
@@ -85,12 +110,13 @@ Add a widget for `makecalgarytalk.com` (+ `localhost` if wanted). Site key → P
 Create `hello@makecalgarytalk.com` forwarding to the operator's inbox. Send a test mail.
 
 ## 8. Operator access to the dashboard
-After signing in on the live site with Google, find your user id (Supabase → Authentication →
-Users) and run in the SQL editor:
+After signing in on the live site, find your user id (Supabase → Authentication → Users) and
+run in the SQL editor:
 ```sql
-insert into admin.operators (user_id, note) values ('<your-user-id>', 'operator');
+insert into ops.operators (user_id) values ('<your-user-id>');
 ```
-Then open `https://makecalgarytalk.com/?admin`.
+Then Home shows **Operator tools** (reports, Calgary Today, notices, questions, market switch,
+buildings, metrics). Every operator action is written to `ops.log`.
 
 ## 9. Account deletion requests
 Supabase → Authentication → Users → delete the user. Every game table references `auth.users`
