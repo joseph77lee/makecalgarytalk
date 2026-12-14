@@ -5,6 +5,7 @@ import { HouseIcon } from './HouseIcon';
 import {
   COLOUR_HEX,
   COLOURS,
+  SKIN_COLOURS,
   fetchMyHouse,
   progress,
   saveColour,
@@ -34,7 +35,7 @@ function dayText(daysAgo: number, day: string): string {
 }
 
 /** My house on Home (requirement.md v2.1 §9): level, progress, settings by unlock, my posts. */
-export function MyHouseCard({ client }: { client: SupabaseClient }) {
+export function MyHouseCard({ client, skins = [] }: { client: SupabaseClient; skins?: string[] }) {
   const [house, setHouse] = useState<MyHouse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
@@ -134,7 +135,7 @@ export function MyHouseCard({ client }: { client: SupabaseClient }) {
         <div className="space-y-1">
           <p className="text-[12.5px] font-semibold text-muted">House colour</p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="House colour">
-            {COLOURS.map((c: HouseColour) => (
+            {[...COLOURS, ...SKIN_COLOURS.filter((s) => skins.includes(s))].map((c: HouseColour) => (
               <button
                 key={c}
                 type="button"

@@ -5,6 +5,8 @@ import { fetchNotices, type Notice } from '../talk';
 import {
   fetchCatalogue,
   fetchSanctions,
+  fetchServerCost,
+  type ServerCost,
   liftSanction,
   QUEUE_LABEL,
   type SanctionInForce,
@@ -326,6 +328,38 @@ function MarketSwitchPanel({ client }: { client: SupabaseClient }) {
   );
 }
 
+function ServerCostPanel({ client }: { client: SupabaseClient }) {
+  const { busy, run } = useAction();
+  const [c, setC] = useState<ServerCost | null>(null);
+  const [dollars, setDollars] = useState('');
+  useEffect(() => {
+    fetchServerCost(client)
+      .then((x) => {
+        setC(x);
+        setDollars(String(x.monthlyCostCents / 100));
+      })
+      .catch((e) => showToast(errorMessage(e), 'error'));
+  }, [client]);
+  if (!c) return null;
+  return (
+    <div className="space-y-1.5 border-t border-line pt-3 text-[13.5px]">
+      <p className="font-bold">Server costs bar</p>
+      <p>
+        This month: ${(c.thisMonthCents / 100).toFixed(2)} of ${(c.monthlyCostCents / 100).toFixed(2)} ({c.percent}% covered, before tax).
+      </p>
+      <div className="flex items-end gap-1.5">
+        <label className="w-32">
+          <span className="text-[12px] text-muted">Monthly cost ($)</span>
+          <input inputMode="decimal" value={dollars} onChange={(e) => setDollars(e.target.value.replace(/[^\d.]/g, ''))} className={input} />
+        </label>
+        <button type="button" disabled={busy || !(Number(dollars) > 0)} onClick={() => void run(() => fetchServerCost(client, Math.round(Number(dollars) * 100)), setC)} className={`${btn} bg-panel`}>
+          Save
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function CatalogueRow({ client, b, onList }: { client: SupabaseClient; b: CatalogueItem; onList: (l: CatalogueItem[]) => void }) {
   const { busy, run } = useAction();
   const [name, setName] = useState(b.name);
@@ -460,7 +494,12 @@ export function AdminSheet({ client, onClose }: { client: SupabaseClient; onClos
         {section === 'sanctions' && <Sanctions client={client} />}
         {section === 'today' && <Today client={client} />}
         {section === 'questions' && <Questions client={client} />}
-        {section === 'market' && <MarketSwitchPanel client={client} />}
+        {section === 'market' && (
+          <>
+            <MarketSwitchPanel client={client} />
+            <ServerCostPanel client={client} />
+          </>
+        )}
         {section === 'catalogue' && <Catalogue client={client} />}
         {section === 'metrics' && <MetricsPanel client={client} />}
       </div>

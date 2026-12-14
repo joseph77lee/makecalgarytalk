@@ -212,6 +212,16 @@ export function parseSanctions(raw: unknown): SanctionInForce[] {
 }
 export const fetchSanctions = (c: SupabaseClient) => rpc(c, 'ops_sanctions', undefined, parseSanctions);
 export const liftSanction = (c: SupabaseClient, id: string) => rpc(c, 'ops_lift', { sanction_id: id }, parseSanctions);
+export interface ServerCost {
+  monthlyCostCents: number;
+  percent: number;
+  thisMonthCents: number;
+}
+export function parseServerCost(raw: unknown): ServerCost {
+  const o = obj(raw, 'server cost');
+  return { monthlyCostCents: num(o, 'monthly_cost_cents'), percent: num(obj(o.covered, 'covered'), 'percent'), thisMonthCents: num(o, 'this_month_cents') };
+}
+export const fetchServerCost = (c: SupabaseClient, cents?: number) => rpc(c, 'ops_server_cost', cents ? { cents } : {}, parseServerCost);
 export const fetchSwitch = (c: SupabaseClient, mode?: MarketMode) => rpc(c, 'ops_market', mode ? { mode } : {}, parseSwitch);
 export const fetchQuestions = (c: SupabaseClient) => rpc(c, 'ops_questions', { days: 14 }, parseQuestions);
 export const importQuestions = (c: SupabaseClient, rows: { prompt: string; season: string; day?: string }[]) =>

@@ -70,6 +70,26 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
   SMTP_HOST=inbucket, SMTP_PORT=1025>` and `curl -X POST -H "x-notify-secret: …"
   http://127.0.0.1:55421/functions/v1/notify-send`; mail shows at http://127.0.0.1:55424.
 
+## 2c. Payments — Stripe (operator + Claude Code; PLAN.md M14)
+- Stripe account for MakeCalgaryTalk; start in **test mode**. Settings → Tax: register for GST/HST
+  in Canada (and Alberta has no PST); confirm the tax code `txcd_10000000` (electronically supplied
+  services) used in `payments-checkout/session.ts` with an accountant, or change it there.
+- Settings → Billing → Customer portal: turn it on (cancel subscriptions), and in Customer emails
+  include the link to manage the subscription — the Terms tell monthly supporters to cancel there.
+- Deploy: `supabase functions deploy payments-checkout payments-webhook` (the webhook's JWT check is
+  off in `config.toml`; Stripe signs its calls).
+- Webhook: Developers → Webhooks → add endpoint
+  `https://<project-ref>.supabase.co/functions/v1/payments-webhook` with events
+  `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`,
+  `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`,
+  `charge.refunded`. Copy its signing secret.
+- Secrets: `supabase secrets set STRIPE_SECRET_KEY=<sk_test_… then sk_live_…> STRIPE_WEBHOOK_SECRET=<whsec_…> SITE_URL=https://makecalgarytalk.com`
+- Test (test mode, card 4242 4242 4242 4242): one-time $3, monthly $3 (then cancel in the portal),
+  each pack; resend one event from the Stripe dashboard and check nothing is recorded twice:
+  `select product_key, amount_cents, status from payments.purchases order by created_at desc;`
+  Refund a pack in the dashboard: its roof colours disappear.
+- Set the monthly server cost for the "covered" bar: Home → Operator tools → Market → Server costs bar.
+
 ## 3. Auth settings (operator, Supabase dashboard → Authentication)
 - **Sign In / Providers**: Anonymous sign-ins **on**; "Allow manual linking" **on**.
 - **URL Configuration**: Site URL `https://makecalgarytalk.com`; redirect URLs

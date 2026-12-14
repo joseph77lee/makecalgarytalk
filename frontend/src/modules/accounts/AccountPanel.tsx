@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { MyData } from './MyData';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, msUntil, useNow } from '../common';
 import { CommunityPicker } from '../communities';
@@ -271,6 +272,7 @@ export function AccountPanel({ client, reason, suggested }: Props) {
       >
         Sign out
       </button>
+      <MyData client={client} />
     </div>
   );
 }

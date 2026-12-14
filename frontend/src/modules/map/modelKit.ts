@@ -23,6 +23,9 @@ export const HOUSE_COLOURS: Record<string, string> = {
   plum: '#7a3f6b',
   white: '#efe9dc',
   charcoal: '#3b3f45',
+  // Supporter pack roofs (requirement §17).
+  gold: '#d4a537',
+  copper: '#b0643a',
 };
 
 /** A roof prism: width along x, depth along z, height h; base at y = 0. */

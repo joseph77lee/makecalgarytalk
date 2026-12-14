@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const COLOURS = ['red', 'ochre', 'green', 'teal', 'blue', 'plum', 'white', 'charcoal'] as const;
-export type HouseColour = (typeof COLOURS)[number];
+/** Roof skins from supporter packs (requirement §17); only their owners can choose them. */
+export const SKIN_COLOURS = ['gold', 'copper'] as const;
+export type HouseColour = (typeof COLOURS)[number] | (typeof SKIN_COLOURS)[number];
 
 export const COLOUR_HEX: Record<HouseColour, string> = {
   red: '#b5322a',
@@ -12,6 +14,8 @@ export const COLOUR_HEX: Record<HouseColour, string> = {
   plum: '#7a3f6b',
   white: '#efe9dc',
   charcoal: '#3b3f45',
+  gold: '#d4a537',
+  copper: '#b0643a',
 };
 
 export type Needs = 'first_talk' | 'verified' | 'top_contributor' | null;
@@ -80,7 +84,7 @@ export function parseHouse(raw: unknown): House {
   const level = int(o, 'level');
   if (level < 1 || level > 8) fail('level');
   const colour = strOrNull(o, 'colour');
-  if (colour !== null && !(COLOURS as readonly string[]).includes(colour)) fail('colour');
+  if (colour !== null && !([...COLOURS, ...SKIN_COLOURS] as readonly string[]).includes(colour)) fail('colour');
   return {
     id: str(o, 'id'),
     ownerName: strOrNull(o, 'owner_name'),

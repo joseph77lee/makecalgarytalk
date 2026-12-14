@@ -19,6 +19,7 @@ export {
   type Trade,
   type Verification,
 } from './market';
+export { declareAdult } from './market';
 export { useMarket } from './store';
 export { MarketScreen } from './MarketScreen';
 export { VerifyCard } from './VerifyCard';

@@ -29,7 +29,9 @@ export function siteLink(siteUrl: string, path: string): string {
 
 export function compose(q: Queued, siteUrl: string): Email {
   const url = siteLink(siteUrl, q.link);
-  const footer = 'You get this because of your MakeCalgaryTalk account. Turn these emails off any time on Home → Account → Email notifications.';
+  // CASL: who sends it, how to reach us, and how to stop these emails.
+  const footer =
+    'Sent by MakeCalgaryTalk, Calgary, Alberta, Canada · hello@makecalgarytalk.com. You get this because of your MakeCalgaryTalk account. Turn these emails off any time on Home → Account → Email notifications.';
   const text = `${q.body}\n\nOpen MakeCalgaryTalk: ${url}\n\n—\n${footer}\n`;
   const paras = q.body
     .split(/\n{2,}/)

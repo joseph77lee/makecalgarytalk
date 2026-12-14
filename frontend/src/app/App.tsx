@@ -5,7 +5,8 @@ import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadModelBench, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
-import { MarketScreen, useMarket } from '../modules/market';
+import { declareAdult, MarketScreen, useMarket } from '../modules/market';
+import { SupportCard, usePayments } from '../modules/payments';
 import { NotifySettings } from '../modules/notify';
 import { OperatorCard, trackVisit } from '../modules/ops';
 import { InstallPrompt, InviteCard, InviteWelcome, useGrowth, useInviteClaim } from '../modules/growth';
@@ -162,6 +163,12 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
   const yardSlots = myLevel >= 6 ? 3 : myLevel >= 4 ? 1 : 0;
   // From an invite link: offer the inviter's community first.
   const invite = useGrowth((s) => s.preview);
+  // Supporting the site (requirement §17): my state, reloaded when Home opens.
+  const paymentsMe = usePayments((s) => s.me);
+  const loadPayments = usePayments((s) => s.load);
+  useEffect(() => {
+    if (tab === 'home' && viewer === 'ready') void loadPayments(client);
+  }, [tab, viewer, client, loadPayments]);
   const suggested = invite?.communityCode && invite.communityName ? { code: invite.communityCode, name: invite.communityName, by: invite.inviterName } : null;
   switch (tab) {
     case 'map':
@@ -187,10 +194,11 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
       return viewer === 'ready' ? (
         <>
           {/* Keyed by user: a different signed-in user always loads their own house. */}
-          <MyHouseCard key={userId ?? 'none'} client={client} />
+          <MyHouseCard key={userId ?? 'none'} client={client} skins={paymentsMe?.skins ?? []} />
           <MySocialCard key={`social-${userId ?? 'none'}`} client={client} yardSlots={yardSlots} />
           <JournalCard key={`journal-${userId ?? 'none'}`} client={client} />
           <InviteCard client={client} userKey={userId ?? 'none'} />
+          <SupportCard client={client} onDeclareAdult={() => declareAdult(client).then(() => undefined)} />
           <NotifySettings key={`notify-${userId ?? 'none'}`} client={client} />
           <OperatorCard client={client} userKey={userId ?? 'none'} />
           <Card title="Account">
@@ -419,6 +427,12 @@ function Shell({ client }: { client: SupabaseClient }) {
   const startGrowth = useGrowth((s) => s.start);
   useEffect(() => startGrowth(client), [client, startGrowth]);
   useInviteClaim(client, shellViewer === 'ready');
+  // Back from Stripe Checkout (?support=thanks|cancelled).
+  useEffect(() => {
+    const r = new URLSearchParams(window.location.search).get('support');
+    if (r === 'thanks') showToast('Thank you for supporting the town! Your thanks arrive as soon as Stripe confirms.', 'reward');
+    else if (r === 'cancelled') showToast('Checkout cancelled. Nothing was charged.');
+  }, []);
   const flyTo = useMapData((s) => s.flyTo);
   const openPlace = (p: OpenPlace | null) => {
     if (p?.place === 'fort') {

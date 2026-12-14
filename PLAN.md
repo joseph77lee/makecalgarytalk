@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-14 |
 | Based on | `requirement.md` v2.7 |
-| Current module | M13 Growth & Sharing (🟨 ready for playtest; M2–M13 🟨 waiting for the operator's check; next M14) |
+| Current module | M14 Payments & Legal (🟨 ready for playtest; M2–M14 🟨 waiting for the operator's check; next M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -67,7 +67,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M11 | Verification & Marketplace | BE + FE | M10 | 🟨 |
 | 4 | M12 | Operations | BE + FE | M11 | 🟨 |
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | 🟨 |
-| 4 | M14 | Payments & Legal | BE + FE | M12 | ⬜ |
+| 4 | M14 | Payments & Legal | BE + FE | M12 | 🟨 |
 | 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -544,18 +544,26 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** visitor with Ann's invite link sees the invitation card; Ann's invite card on a phone; build output has the manifest, `sw.js` and icons. Unit 363, pgTAP 749, e2e 2.
 - **Not done / not tested / for the operator:** the Pages Function was not run on Cloudflare (no local wrangler) — only its pure helpers are tested; previews must be checked after deploy (launch.md §4). The full sign-up-with-invite flow in the browser (needs a fresh email sign-in) — tested in pgTAP only. The share card download was not caught in the headless check. `?community=` links preview but do not open the hall yet. The install prompt was not seen on a real phone. `frontend/public/_headers` (security/cache headers) does not exist yet — for M15.
 
-### M14 — Payments & Legal ⬜
+### M14 — Payments & Legal 🟨
 **Goal:** support the site and meet legal duties before opening.
 
 **Scope**
-- [ ] Stripe Checkout: one-time support (from $3), monthly $3/$5, supporter packs ($4.99/$9.99/$19.99); Stripe Tax for GST; webhook → Edge Function, idempotent by Stripe event ID
-- [ ] 18+ check for payments; first offer only after 2 weeks and house Lv3
-- [ ] Supporters' Monument (opt-in), monthly supporter badge and lantern, "server costs N% covered" bar
-- [ ] Terms of Use (incl. trades, refunds, content removal), Privacy Policy (PIPEDA; Alberta PIPA check), credits page — rewritten from `docs/legal-drafts`
-- [ ] Account settings: delete account (self-serve) with the §18 retention rules; data export on request
-- [ ] Email consent handling (CASL)
+- [x] Stripe Checkout: one-time support (from $3), monthly $3/$5, supporter packs ($4.99/$9.99/$19.99); Stripe Tax for GST; webhook → Edge Function, idempotent by Stripe event ID
+- [x] 18+ check for payments; first offer only after 2 weeks and house Lv3
+- [x] Supporters' Monument (opt-in), monthly supporter badge and lantern, "server costs N% covered" bar
+- [x] Terms of Use (incl. trades, refunds, content removal), Privacy Policy (PIPEDA; Alberta PIPA check), credits page — rewritten from `docs/legal-drafts`
+- [x] Account settings: delete account (self-serve) with the §18 retention rules; data export on request
+- [x] Email consent handling (CASL)
 
 **Done when:** test-mode purchases of every item record correctly once (including webhook retries) and account deletion removes personal data as specified, tested end to end.
+
+**Handoff**
+- **Server `payments` (`20261217100000_payments_core.sql`):** six products (support once from $3, monthly $3/$5, packs $4.99/$9.99/$19.99). `payments_prepare` (signed in, 18+ via the shared declaration `market.adults`, account ≥ 14 days and house Lv3, amount $3–$500, one monthly at a time) creates `payments.checkouts`; `payments_record` (service role) records each Stripe event once (`payments.events` by event id; purchases unique by Stripe session/invoice id): `paid`, `invoice_paid` (works before or after the subscription event; later invoices by subscription id), `subscription` status, `refunded` (full refunds; a pack's roof skins are taken back). Rewards: packs → `pioneer_supporter` badge + pioneer flag, $9.99 gold roof, $19.99 gold + copper roofs (`payments.entitlements`, `houses_set_colour` allows them only to owners); monthly → `monthly_supporter` badge + supporter lantern; Monument opt-in (`payments_monument`, days only); "server costs N% covered" from this Calgary month's paid amounts (before tax) over `payments.settings.monthly_cost_cents` (operator: Market → Server costs bar). Never Materials.
+- **Edge Functions:** `payments-checkout` (as the resident: prepare → Stripe Checkout Session with inline CAD prices, `automatic_tax`, tax code `txcd_10000000` to confirm, checkout id in client_reference_id and metadata on session/payment/subscription; idempotency key per checkout) and `payments-webhook` (signature via `constructEventAsync` + SubtleCrypto; `normalize.ts` reduces events, old and new invoice shapes; 500 → Stripe retries). stripe@23.3.0. Setup: docs/launch.md §2c.
+- **Accounts (`20261217100100_accounts_delete_export.sql`):** `accounts_delete_me('DELETE')` deletes the auth user (every table cascades or clears the link; purchases kept with no person for tax; monthly support must be cancelled first); `accounts_export()` returns everything kept. Home → Account → Your data (download, delete) and legal links.
+- **Legal pages:** `/terms`, `/privacy`, `/credits` (static `frontend/public/*.html` + `legal.css`; excluded from the service worker's app-shell fallback). Rewritten for v2 from `docs/legal-drafts` (v1). CASL: no commercial email is sent; notification emails now identify the sender with a contact address and say how to turn them off.
+- **Checked (2026-12-14):** webhook end to end locally with the real Stripe SDK — bad signature 400, first event recorded (purchase, Pioneer badge), the same event again reported duplicate; checkout function locally up to the Stripe call (prepare row created, amount < $3 refused; Stripe refused the dummy key → 502 message); support card, data panel and privacy page on a phone. Unit 370, pgTAP 791 (`payments` 42), e2e 2.
+- **Not done / not tested / for the operator:** no real Stripe test-mode run (needs the operator's test keys and webhook endpoint — launch.md §2c lists the steps); Stripe Tax registration and the tax code need an accountant's check; the legal pages are plain-language drafts for professional review (§18); refunds of monthly invoices are not matched on newer Stripe API versions (no payment intent on the invoice) — recorded only for one-time payments; "within 30 days from backups" in the Privacy Policy depends on the Supabase plan's backup retention (check); account deletion was tested in pgTAP, not clicked through in the browser; the 18+ wording shared with the market mentions trades.
 
 ### M15 — Launch Readiness ⬜
 **Goal:** open the finished v1.0 to the public.

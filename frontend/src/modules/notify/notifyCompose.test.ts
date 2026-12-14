@@ -15,6 +15,7 @@ describe('notify-send email', () => {
     const m = compose(q, 'https://makecalgarytalk.com');
     expect(m.text).toContain('Open MakeCalgaryTalk: https://makecalgarytalk.com/');
     expect(m.text).toContain('Turn these emails off');
+    expect(m.text).toContain('Sent by MakeCalgaryTalk, Calgary, Alberta, Canada · hello@makecalgarytalk.com');
     expect(m.html).toContain('&lt;b&gt;hi&lt;/b&gt; &amp; bye');
     expect(m.html).not.toContain('<b>hi</b>');
     expect(m.to).toBe('ann@example.com');

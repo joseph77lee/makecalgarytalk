@@ -44,6 +44,8 @@ export default defineConfig(({ mode }) => ({
         // Links with ?post= etc. are served by the Pages middleware for previews; the app shell
         // still answers navigations offline.
         navigateFallback: '/index.html',
+        // The legal pages are their own HTML files, never the app shell.
+        navigateFallbackDenylist: [/^\/(terms|privacy|credits)(\.html)?$/],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/models/'),
