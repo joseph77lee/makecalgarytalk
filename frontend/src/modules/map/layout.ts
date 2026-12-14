@@ -42,6 +42,7 @@ import {
   PAN_LIMIT,
   seeded,
   SETTLEMENT_LOTS,
+  onRailwayLot,
   terrainHeight,
   type CommunityPlace,
   type Vec2,
@@ -92,7 +93,7 @@ export interface SmallHall {
 }
 
 /** Road looks by era, drawn through asset keys (roadAssets.ts). */
-export type RoadKey = 'road.fort.trail' | 'road.fort.lane' | 'road.fort.path';
+export type RoadKey = 'road.fort.trail' | 'road.fort.lane' | 'road.fort.path' | 'road.railway.trail' | 'road.railway.lane' | 'road.railway.path';
 export interface DrawnRoad {
   key: RoadKey;
   width: number;
@@ -314,7 +315,7 @@ function settlementCost(x: number, z: number): number {
   if (Math.abs(x) > PAN_LIMIT - 1 || Math.abs(z) > PAN_LIMIT - 1) return Infinity;
   if (Math.max(Math.abs(x), Math.abs(z)) < FORT_CLEAR + 0.5 && Math.hypot(x - PLAZA[0], z - PLAZA[1]) > PLAZA_RADIUS) return Infinity;
   if (SETTLEMENT_LOTS.some(([lx, lz]) => Math.hypot(x - lx, z - lz) < LOT_HALF + 0.8)) return Infinity;
-  if (nearMarket(x, z, 0.6) || Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < 1.6) return Infinity;
+  if (nearMarket(x, z, 0.6) || Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < 1.6 || onRailwayLot(x, z, 0.6)) return Infinity;
   return landCost(x, z);
 }
 
@@ -322,7 +323,7 @@ function settlementLotFree(x: number, z: number): boolean {
   if (Math.abs(x) > PAN_LIMIT - 1 || Math.abs(z) > PAN_LIMIT - 1) return false;
   if (Math.max(Math.abs(x), Math.abs(z)) < FORT_CLEAR + 1.5) return false;
   if (Math.hypot(x - PLAZA[0], z - PLAZA[1]) < PLAZA_RADIUS + 2.2) return false;
-  if (nearMarket(x, z, 2) || Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < 2.5) return false;
+  if (nearMarket(x, z, 2) || Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < 2.5 || onRailwayLot(x, z, 1.2)) return false;
   if (SETTLEMENT_LOTS.some(([lx, lz]) => Math.abs(x - lx) < LOT_HALF + 1.2 && Math.abs(z - lz) < LOT_HALF + 1.2)) return false;
   if (bankDistance(x, z) < 2.2 || tooSteep(x, z)) return false;
   return corridorClearance(x, z) >= HOUSE_CLEAR && LINK_INDEX.clearance(x, z) >= HOUSE_CLEAR;

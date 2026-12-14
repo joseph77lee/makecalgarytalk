@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-13 |
 | Based on | `requirement.md` v2.5 |
-| Current module | M10 Railway Era (next; M2–M9 🟨 waiting for the operator's check) |
+| Current module | M10 Railway Era (🟦 in progress; M2–M9 🟨 waiting for the operator's check) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -63,7 +63,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | 🟨 |
 | 3 | M9 | NPCs & Discovery | BE + FE (R3F) | M8 | 🟨 |
 | — | | **Stage 3 playtest** | | M8–M9 | |
-| 4 | M10 | Railway Era | BE + FE (R3F) | M9 | ⬜ |
+| 4 | M10 | Railway Era | BE + FE (R3F) | M9 | 🟦 |
 | 4 | M11 | Verification & Marketplace | BE + FE | M10 | ⬜ |
 | 4 | M12 | Operations | BE + FE | M11 | ⬜ |
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | ⬜ |
@@ -446,7 +446,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Second review (2026-12-13):** riders and wagon drivers are character models seated on the saddle / wagon front (`seatAt`, `ridePose`, `drivePose`); children play tag (`stepPlay`) instead of circling; held things come from the hand bones (Polyfork maul, axe, lantern, bucket, book; code-built rod, broom, spoon, crate and a proper umbrella); the winter beanie and the hair shown when a chinook takes a hat are parts carried over from other base-family models (`loadPart`); tipping the hat is a hand to the brim and a nod; women for farmer, settler, elder and child (the 1875 Mounted Police stay men). Details and traps in `docs/character-models.md`.
 - **Not tested / gaps:** real phone fps (≈30 skinned people + animals; laptop at phone size 75 fps); riders and wagon drivers on the map only through the bench (trails are away from the plaza view); work and reaction movements are code poses over Idle, plain up close; people's walk slip is 12–23 % (inside the clips); the "Met everyone" badge end to end in the browser (tested in pgTAP); some job props sit a little off their NPC; the Red River cart is a four-wheel freight wagon model.
 
-### M10 — Railway Era ⬜
+### M10 — Railway Era 🟦
 **Goal:** the first era transition as a city-wide event.
 
 **Scope**

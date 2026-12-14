@@ -273,6 +273,58 @@
           "garment-hoodie"
         ]
       }
+    },
+    "house.railway.lv1": {
+      "polyfork": "canvas-wall-tent-de8a04",
+      "width": 2.0
+    },
+    "house.railway.lv2": {
+      "polyfork": "log-cabin-4fac3b",
+      "width": 2.4
+    },
+    "house.railway.lv3": {
+      "polyfork": "porch-front-cottage-620c29",
+      "width": 2.9
+    },
+    "house.railway.lv4": {
+      "polyfork": "western-street-false-front-5af8e0",
+      "width": 2.8
+    },
+    "house.railway.lv5": {
+      "polyfork": "two-storey-family-house-c63c4a",
+      "width": 3.0
+    },
+    "house.railway.lv6": {
+      "polyfork": "farmhouse-0c3d8a",
+      "width": 3.8
+    },
+    "house.railway.lv7": {
+      "polyfork": "stone-farmhouse-billet-2dbbf2",
+      "width": 3.4
+    },
+    "house.railway.lv8": {
+      "polyfork": "hotel-b43f66",
+      "width": 3.8
+    },
+    "building.general_store": {
+      "polyfork": "general-store-a2187a",
+      "width": 3.2
+    },
+    "building.post_office": {
+      "polyfork": "telegraph-and-post-office-71d3ff",
+      "width": 2.8
+    },
+    "train.loco": {
+      "polyfork": "tender-steam-locomotive-8e2a82",
+      "width": 3.4
+    },
+    "train.tender": {
+      "polyfork": "coal-tender-0e3647",
+      "width": 2.1
+    },
+    "train.carriage": {
+      "polyfork": "passenger-carriage-de9d58",
+      "width": 4.6
     }
   }
 }

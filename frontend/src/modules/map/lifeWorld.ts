@@ -76,6 +76,8 @@ export interface MapThings {
   villages: { x: number; z: number }[];
   trees: { x: number; z: number; scale: number }[];
   signposts: Vec2[];
+  /** Other footprints (the Railway Era's station, general store and post office). */
+  extra?: Footprint[];
 }
 
 /** The obstacle grid people and animals walk around (obstacles.ts). */
@@ -97,7 +99,7 @@ export function buildObstacles(things: MapThings): Obstacles {
     { x: -FORT_HALF, z: -FORT_HALF, hx: 1, hz: 1, rotation: 0 },
     { x: FORT_HALF, z: FORT_HALF, hx: 1, hz: 1, rotation: 0 },
   ];
-  for (const f of fixed) o.addFootprint(f);
+  for (const f of [...fixed, ...(things.extra ?? [])]) o.addFootprint(f);
   for (const t of things.trees) o.addDisc({ x: t.x, z: t.z, r: 0.22 * t.scale }, 0.15);
   for (const [x, z] of things.signposts) o.addDisc({ x, z, r: 0.12 }, 0.1);
   return o;

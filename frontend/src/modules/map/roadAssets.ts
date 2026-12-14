@@ -24,11 +24,20 @@ const STYLES: Record<string, RoadStyle> = {
   'road.fort.ford': { colour: { spring: '#b7b49c', summer: '#bdb89c', autumn: '#b3ad94', winter: '#d6dbd9' }, lift: 0.035 },
   'road.fort.path': { colour: { spring: '#b9a37c', summer: '#bfa677', autumn: '#b09872', winter: '#e6e1d8' }, lift: 0.045 },
   'road.fort.plaza': { colour: { spring: '#b8a079', summer: '#bea274', autumn: '#ad926b', winter: '#e4ded4' }, lift: 0.04 },
+  // Railway Era: the same routes graded into gravel streets (paler, greyer, smoother).
+  'road.railway.trail': { colour: { spring: '#b3a68c', summer: '#bcae90', autumn: '#ab9d84', winter: '#dcd6cc' }, lift: 0.06 },
+  'road.railway.lane': { colour: { spring: '#bbad92', summer: '#c2b394', autumn: '#b2a48a', winter: '#e3ded5' }, lift: 0.05 },
+  'road.railway.path': { colour: { spring: '#b9a37c', summer: '#bfa677', autumn: '#b09872', winter: '#e6e1d8' }, lift: 0.045 },
+  'road.railway.ford': { colour: { spring: '#b7b49c', summer: '#bdb89c', autumn: '#b3ad94', winter: '#d6dbd9' }, lift: 0.035 },
+  'road.railway.plaza': { colour: { spring: '#c0b294', summer: '#c6b796', autumn: '#b6a88c', winter: '#e6e1d8' }, lift: 0.04 },
   'land.fort.village': { colour: { spring: '#9bc670', summer: '#8bb75b', autumn: '#d7b25c', winter: '#f4f7f9' }, lift: 0.025 },
   'land.fort.village.edge': { colour: { spring: '#6f8f4a', summer: '#62843f', autumn: '#a88443', winter: '#c9d2d8' }, lift: 0.035 },
 };
 
 export const PLACEHOLDER_ROAD: RoadStyle = { colour: all('#8a8a8a'), lift: 0.05 };
+
+/** A road's key in an era: the Fort Era's routes become the Railway Era's graded streets. */
+export const eraRoadKey = (key: string, era: string): string => (era === 'fort' ? key : key.replace(/^road\.fort\./, `road.${era}.`));
 
 export function roadStyle(key: string): RoadStyle {
   return STYLES[key] ?? PLACEHOLDER_ROAD;

@@ -72,6 +72,8 @@ export interface LifeProps {
   onBubble: (bubble: LifeBubble | null) => void;
   /** ... and the life layer moves its anchor with the speaker every frame. */
   bubbleAtRef: { current: [number, number, number] };
+  /** Railway Era: logs drift down the Bow to the sawmills (requirement §4a river traffic). */
+  logDrive?: boolean;
 }
 
 export interface LifeBubble {
@@ -125,7 +127,7 @@ function Part({ geometry, count, material, refSet, onClick }: { geometry: THREE.
 }
 
 export function Life(props: LifeProps) {
-  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, season, weather, festival, jobs, onMeet, onFindCat, onBubble, bubbleAtRef } = props;
+  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, season, weather, festival, jobs, onMeet, onFindCat, onBubble, bubbleAtRef, logDrive = false } = props;
   const cap = animatedCap(isPhone());
   const specs = useMemo(() => population(npcWorld, jobs), [npcWorld, jobs]);
   const states = useMemo(() => specs.map(initialState), [specs]);
@@ -456,6 +458,7 @@ export function Life(props: LifeProps) {
       ))}
       <TravellerMeshes riders={riders.filter((r) => r.kind === 'rider').length} carts={riders.filter((r) => r.kind === 'cart').length} meshesRef={travellerRefs} onTap={tapRider} />
       <BoatMeshes count={fleet.length} meshesRef={boatRefs} />
+      {logDrive && boatStarts.length > 0 && <LogDrive start={boatStarts[0]} bank={bank} />}
       <LifeActors herd={herd} riders={riders} fleet={fleet} catSpot={catSpot} cap={otherCap} modelledRef={modelled} />
       <Smoke chimneys={chimneys} puffsRef={puffs} weather={weather} />
       <JobProps specs={specs} />
@@ -1208,4 +1211,45 @@ function keepApart(specs: NpcSpec[], states: NpcState[], herd: Animal[], riders:
     o.x = b.x;
     o.z = b.z;
   });
+}
+
+/**
+ * The Railway Era's log drive: logs floating down the Bow in a loose raft, turning with the current
+ * (stepBoat, the same water flow as the canoes); each starts again upstream once it drifts away.
+ */
+function LogDrive({ start, bank }: { start: Vec2; bank: (x: number, z: number) => number }) {
+  const logs = useMemo(() => {
+    const rnd = seeded(41);
+    return Array.from({ length: 16 }, (_, i) => {
+      const at: Vec2 = [start[0] + (rnd() - 0.5) * 6, start[1] + (rnd() - 0.5) * 6];
+      const b = makeBoats([at])[0];
+      // Spread them out along the river: each begins a little way into its drift.
+      return { b: { ...b, id: i, kind: 'raft' as const }, spin: rnd() * 6.28, delay: i * 2.5 };
+    });
+  }, [start]);
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const world = useMemo(() => ({ flow: waterFlow, bank }), [bank]);
+  useFrame((state, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    const mesh = ref.current;
+    if (!mesh) return;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    logs.forEach((l, i) => {
+      if (state.clock.elapsedTime > l.delay) stepBoat(l.b, dt, world, 150);
+      const y = waterLevel(l.b.x, l.b.z) + 0.04 + Math.sin(state.clock.elapsedTime * 1.3 + i) * 0.02;
+      // Lying across the current, turning slowly.
+      e.set(0, l.b.heading + Math.PI / 2 + Math.sin(state.clock.elapsedTime * 0.2 + l.spin) * 0.5, Math.PI / 2);
+      m.compose(new THREE.Vector3(l.b.x, y, l.b.z), q.setFromEuler(e), new THREE.Vector3(1, 1, 1));
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, logs.length]} castShadow>
+      <cylinderGeometry args={[0.1, 0.11, 1.2, 6]} />
+      <meshStandardMaterial color="#6b4a2f" flatShading />
+    </instancedMesh>
+  );
 }

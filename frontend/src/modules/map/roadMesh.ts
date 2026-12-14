@@ -161,14 +161,15 @@ export function roadMeshes(roads: DrawnRoad[], season: MapSeason, snow = season 
   const out = new Map<string, StripMesh>();
   for (const road of roads) {
     const style = roadStyle(road.key);
-    const ford = roadStyle('road.fort.ford');
+    const ford = roadStyle(road.key.replace(/\.[a-z]+$/, '.ford'));
     const mesh = out.get(road.key) ?? emptyMesh();
     out.set(road.key, mesh);
     const h = road.width / 2;
     // Coarse link roads get more smoothing; house paths stay straight.
-    const smooth = road.key === 'road.fort.path' ? road.points : smoothLine(road.points, 0.75, road.width >= 1.3 ? 2.6 : 1);
+    const path = road.key.endsWith('.path');
+    const smooth = path ? road.points : smoothLine(road.points, 0.75, road.width >= 1.3 ? 2.6 : 1);
     // Across a river the road dips under the water (a ford); stepping stones mark it.
-    addRoad(mesh, smooth, h, roadSurface(style.lift), seasonColour(style.colour, season, snow), seasonColour(ford.colour, season, snow), 0.8, road.key === 'road.fort.path' ? 0.05 : 0.12);
+    addRoad(mesh, smooth, h, roadSurface(style.lift), seasonColour(style.colour, season, snow), seasonColour(ford.colour, season, snow), 0.8, path ? 0.05 : 0.12);
   }
   return out;
 }

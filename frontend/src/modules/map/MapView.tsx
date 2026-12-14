@@ -26,11 +26,11 @@ import {
 import { useMapData, type MapHouse, type Signpost, type Yard } from './mapStore';
 import type { MapBuilding } from '../construction';
 import { useFavourites } from '../social';
-import { SegmentIndex } from './cityData';
-import { layoutMap, villageLots, villagePlan, VILLAGE_SQUARE, type PlacedHouse, type SmallHall, type StageInfo, type Village, type VillagePlan } from './layout';
+import { CORRIDOR_HALF, LINES, SegmentIndex } from './cityData';
+import { layoutMap, villageLots, villagePlan, VILLAGE_SQUARE, type PlacedHouse, type RoadKey, type SmallHall, type StageInfo, type Village, type VillagePlan } from './layout';
 import { Crossings, Plaza, RoadNetwork, VillageLand } from './roads';
 import { useWaterMask } from './waterMask';
-import { WATER_LAYER } from './roadAssets';
+import { eraRoadKey, WATER_LAYER } from './roadAssets';
 import type { WetTest } from './roadMesh';
 import { buildTerrainGeometry, buildWaterGeometry } from './terrainMesh';
 import waterMaskUrl from './terrain/water.png';
@@ -38,6 +38,8 @@ import { WaterClock, WeatherEffects } from './weatherFx';
 import { lifeLink } from './lifeLink';
 import { Life, type LifeBubble } from './lifeView';
 import { ALLEY_DISTANCE } from './zoom';
+import { Boardwalks, Railway } from './railway';
+import { railwayFootprints } from './railwayLine';
 import { boatStarts, buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
 import { bankDistance } from './scene';
 import { FORT_JOB_KEYS, type FortJob } from '../discovery';
@@ -54,6 +56,7 @@ import {
   MARKET_LOT,
   NOTICE_BOARD,
   SETTLEMENT_LOTS,
+  onRailwayLot,
   PAN_LIMIT,
   RIVERS,
   terrainHeight,
@@ -83,6 +86,10 @@ export interface MapViewProps {
   onFindCat: () => void;
   /** A sheet or dialog covers the map: stop drawing frames (saves the phone's battery) until it closes. */
   paused?: boolean;
+  /** The city's era (houses, roads, crossings and the railway follow it). */
+  era?: string;
+  /** The next era's teaser shows (its landmarks as silhouettes). */
+  eraTeaser?: boolean;
 }
 
 /** The part of drei's MapControls this file uses. */
@@ -328,10 +335,12 @@ function Houses({
   yards,
   favourites,
   villageCodes,
+  era,
   glow,
   snow,
   onOpen,
 }: {
+  era: string;
   houses: MapHouse[];
   placed: PlacedHouse[];
   yards: Record<string, Yard>;
@@ -350,8 +359,8 @@ function Houses({
         if (!h) return [];
         return [{
           id: h.id,
-          // The settlement's era arrives with the era engine (M10); everything is Fort Era until then.
-          key: houseKey('fort', h.level),
+          // Houses follow the city's era (the Railway Era's Lv3 is a frame cottage, §9).
+          key: houseKey(era, h.level),
           x: p.x,
           y: terrainHeight(p.x, p.z) - 0.05,
           z: p.z,
@@ -359,7 +368,7 @@ function Houses({
           colour: h.level >= 3 && h.colour ? (HOUSE_COLOURS[h.colour] ?? null) : null,
         }];
       }),
-    [placed, byId],
+    [placed, byId, era],
   );
   return (
     <group>
@@ -624,7 +633,12 @@ function CameraRig({ pan }: { pan: number }) {
 }
 
 /** The Fort Era map (requirement.md v2.1 §4, §7.1): the first screen, under the panels. */
-export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false }: MapViewProps) {
+/** The CPR line's corridor (trees there are cleared when the railway arrives). */
+const RAIL_CLEAR = new SegmentIndex(6, 2);
+for (const l of LINES) if (l.kind === 'rail') RAIL_CLEAR.add(l.points, CORRIDOR_HALF.rail);
+
+export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false }: MapViewProps) {
+  const railway = era !== 'fort';
   const houses = useMapData((s) => s.houses);
   const stages = useMapData((s) => s.stages);
   const buildings = useMapData((s) => s.buildings);
@@ -654,6 +668,8 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
     [houses, stageInfo],
   );
   const placed = layout.houses;
+  // The same routes drawn in the city's era (the Railway Era grades the trails into streets).
+  const eraRoads = useMemo(() => layout.roads.map((r) => ({ ...r, key: eraRoadKey(r.key, railway ? 'railway' : 'fort') as RoadKey })), [layout.roads, railway]);
   const villageCodes = useMemo(() => new Set(layout.villages.flatMap((v) => v.codes)), [layout.villages]);
   const extent = useMemo(() => extentFor(layout.villages), [layout.villages]);
   const plans = useMemo(() => layout.villages.map((v) => villagePlan(v.codes)).filter((p): p is VillagePlan => !!p), [layout.villages]);
@@ -667,17 +683,19 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         clear.clearance(t.x, t.z) > 0 &&
         !placed.some((p) => Math.abs(p.x - t.x) < 3 && Math.abs(p.z - t.z) < 3) &&
         !layout.villages.some((v) => Math.hypot(v.x - t.x, v.z - t.z) < VILLAGE_SQUARE + 3) &&
-        !lots.some(([x, z]) => Math.abs(x - t.x) < LOT_HALF + 1 && Math.abs(z - t.z) < LOT_HALF + 1),
+        !lots.some(([x, z]) => Math.abs(x - t.x) < LOT_HALF + 1 && Math.abs(z - t.z) < LOT_HALF + 1) &&
+        // The railway cleared its line and its lots.
+        !(railway && (RAIL_CLEAR.clearance(t.x, t.z) < 1.4 || onRailwayLot(t.x, t.z, 1.5))),
     );
-  }, [placed, layout]);
+  }, [placed, layout, railway]);
   // The life layer (§4a): people, animals, travellers, boats, smoke and the cat.
   const lifeHouses = useMemo<LifeHouse[]>(() => {
     const byId = new Map(houses.map((h) => [h.id, h]));
     return placed.flatMap((p) => {
       const h = byId.get(p.id);
-      return h ? [{ id: p.id, x: p.x, z: p.z, rotation: p.rotation, communityCode: h.communityCode, dormant: h.dormant, top: houseTop(h.level) + 0.15, half: houseWidth(houseKey('fort', h.level)) / 2 }] : [];
+      return h ? [{ id: p.id, x: p.x, z: p.z, rotation: p.rotation, communityCode: h.communityCode, dormant: h.dormant, top: houseTop(h.level) + 0.15, half: houseWidth(houseKey(era, h.level)) / 2 }] : [];
     });
-  }, [houses, placed]);
+  }, [houses, placed, era]);
   const bSpots = useMemo(() => buildingSpots(buildings, layout.villages), [buildings, layout.villages]);
   const placedBuildings = useMemo(() => placeBuildings(bSpots, onOpenFort, onOpenHall), [bSpots, onOpenFort, onOpenHall]);
   const spots = useMemo(() => signpostSpots(signposts), [signposts]);
@@ -691,8 +709,9 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         villages: layout.villages,
         trees,
         signposts: spots.map((s) => [s.x, s.z] as [number, number]),
+        extra: railway ? railwayFootprints() : [],
       }),
-    [lifeHouses, bSpots, layout, trees, spots],
+    [lifeHouses, bSpots, layout, trees, spots, railway],
   );
   const npcWorld = useMemo(() => buildNpcWorld(lifeHouses, layout.villages, PLAZA, obstacles), [lifeHouses, layout.villages, obstacles]);
   const animalWorld = useMemo(() => buildAnimalWorld(PLAZA, obstacles), [obstacles]);
@@ -739,7 +758,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         id: 'market',
         at: [MARKET_LOT[0], 3.4, MARKET_LOT[1]],
         maxDistance: DETAIL_DISTANCE,
-        content: <span className={`${pill} font-normal text-muted`}>Market · opens with the railway</span>,
+        content: <span className={`${pill} font-normal text-muted`}>{railway ? 'Market · opening soon' : 'Market · opens with the railway'}</span>,
       },
       { id: 'bow', at: riverLabelSpot('Bow River'), content: <span className={waterText}>Bow River</span> },
       { id: 'elbow', at: riverLabelSpot('Elbow River'), content: <span className={waterText}>Elbow River</span> },
@@ -824,7 +843,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
       });
     }
     return out;
-  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings, lifeBubble, festival, phase, bubbleAt]);
+  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings, lifeBubble, festival, phase, bubbleAt, railway]);
 
   useEffect(() => {
     document.body.style.background = `linear-gradient(${sky[0]}, ${sky[1]})`;
@@ -866,9 +885,10 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         <Terrain season={season} snow={snow} />
         <Water season={season} wet={waterMask} frozen={frozen} />
         <VillageLand plans={plans} season={season} snow={snow} />
-        <RoadNetwork roads={layout.roads} season={season} snow={snow} />
-        <Crossings roads={layout.roads} wet={waterMask ?? undefined} />
-        <Plaza season={season} snow={snow} />
+        <RoadNetwork roads={eraRoads} season={season} snow={snow} />
+        <Crossings roads={eraRoads} wet={waterMask ?? undefined} bridges={railway} />
+        <Plaza season={season} snow={snow} era={railway ? 'railway' : 'fort'} />
+        {railway && <Boardwalks roads={eraRoads} />}
         <Trees season={season} snow={snow} spots={trees} />
         <Life
           npcWorld={npcWorld}
@@ -887,6 +907,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
           onFindCat={onFindCat}
           onBubble={setLifeBubble}
           bubbleAtRef={bubbleAt}
+          logDrive={railway}
         />
         <group onClick={tapOnly(onOpenFort)}>
           <FortModel snow={snow} glow={l.glow} />
@@ -903,7 +924,8 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         <group position={[MARKET_LOT[0], terrainHeight(MARKET_LOT[0], MARKET_LOT[1]), MARKET_LOT[1]]}>
           <MarketLotModel half={MARKET_HALF} />
         </group>
-        <Houses houses={houses} placed={placed} yards={yards} favourites={favourites} villageCodes={villageCodes} glow={l.glow} snow={snow} onOpen={onOpenHouse} />
+        <Houses houses={houses} placed={placed} yards={yards} favourites={favourites} villageCodes={villageCodes} era={era} glow={l.glow} snow={snow} onOpen={onOpenHouse} />
+        <Railway arrived={railway} teaser={!railway && eraTeaser} snow={snow} glow={l.glow} />
         <Buildings placed={placedBuildings} glow={l.glow} snow={snow} />
         <Halls halls={layout.halls} villages={layout.villages} glow={l.glow} snow={snow} onOpen={onOpenHall} />
         <group>

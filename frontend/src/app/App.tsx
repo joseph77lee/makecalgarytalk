@@ -5,6 +5,7 @@ import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadModelBench, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type FortJob } from '../modules/discovery';
+import { EraChip, EraCountdown, EraProgress, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard } from '../modules/questions';
@@ -147,29 +148,6 @@ function Prologue() {
   );
 }
 
-/** Railway Era threshold (requirement.md v2.1 §5.1); the era engine arrives in M10. */
-const RAILWAY_AT = 50;
-
-/** Era progress under the brand (requirement.md v2.1 §7.1 top card). */
-function EraProgress() {
-  const residents = useMapData((s) => s.residents);
-  const left = Math.max(0, RAILWAY_AT - residents);
-  const pct = Math.min(100, Math.round((residents / RAILWAY_AT) * 100));
-  return (
-    <div className="mt-1.5">
-      <p className="mb-1 text-[13px]">
-        <b>
-          {residents} resident{residents === 1 ? '' : 's'}
-        </b>
-        {left > 0 ? ` · ${left} more until the railway arrives` : ' · the railway is on its way'}
-      </p>
-      <div className="h-1.5 overflow-hidden rounded-full bg-chip" role="progressbar" aria-label="Residents until the railway" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <i className="block h-full rounded-full bg-gradient-to-r from-gold to-accent" style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  );
-}
-
 /** Flies the map to my house when Home opens. */
 function useFlyHome(tab: Tab) {
   const mine = useMapData((s) => s.spots.mine);
@@ -308,6 +286,7 @@ function Sheets({
           favouriteKeys={favouriteKeys}
           header={
             <>
+              <EraCountdown onReplay={(n) => useEras.getState().play(n)} onMuseum={(key) => useEras.getState().openMuseum(key)} />
               <BuildSection client={client} polity="settlement" canVote={viewer === 'ready'} />
               <PollsStrip client={client} canVote={viewer === 'ready'} />
             </>
@@ -384,8 +363,15 @@ function Shell({ client }: { client: SupabaseClient }) {
     const snow = forcedSeason ? (shownSeason === 'winter' ? 1 : 0) : (weather?.snowCover ?? (shownSeason === 'winter' ? 0.8 : 0));
     return { state: weather?.state ?? 'clear', snow };
   }, [weather, shownSeason]);
-  // The map reloads when the user changes, on tab changes, and after writing.
-  useEffect(() => void loadMap(client), [client, loadMap, userId, tab, writing]);
+  // The map reloads when the user changes, on tab changes, and after writing; the era with it.
+  const loadEras = useEras((s) => s.load);
+  useEffect(() => {
+    void loadMap(client);
+    void loadEras(client);
+  }, [client, loadMap, loadEras, userId, tab, writing]);
+  const residents = useMapData((s) => s.residents);
+  const shownEra = useEras((s) => s.shown);
+  const eraTeaser = useEras((s) => !!s.status?.next?.teaser);
   const loadFavourites = useFavourites((s) => s.load);
   useEffect(() => void loadFavourites(userId ? client : null), [client, loadFavourites, userId]);
   const shellViewer = useViewer();
@@ -449,6 +435,8 @@ function Shell({ client }: { client: SupabaseClient }) {
         onMeetNpc={meetNpc}
         onFindCat={findCat}
         paused={open !== null || writing}
+        era={shownEra}
+        eraTeaser={eraTeaser}
         />
       </Suspense>
       <div className="tilt-top" aria-hidden="true" />
@@ -460,12 +448,9 @@ function Shell({ client }: { client: SupabaseClient }) {
             <span className="text-[19px] font-bold tracking-[-0.01em]">
               MakeCalgary<b className="text-accent">Talk</b>
             </span>
-            {/* Era chip: fixed until the era engine (M10). */}
-            <span className="whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[12.5px] font-semibold text-on-accent">
-              Ch. 1 · Fort Era 1875
-            </span>
+            <EraChip />
           </div>
-          <EraProgress />
+          <EraProgress residents={residents} />
           <WeatherTicker weather={weather} />
         </div>
       </header>

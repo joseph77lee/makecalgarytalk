@@ -43,7 +43,7 @@ export function RoadNetwork({ roads, season, snow }: { roads: DrawnRoad[]; seaso
   return (
     <group>
       {meshes.map(([key, mesh]) => (
-        <GroundMesh key={key} mesh={mesh} layer={key === 'road.fort.trail' ? 3 : 2} />
+        <GroundMesh key={key} mesh={mesh} layer={key.endsWith('.trail') ? 3 : 2} />
       ))}
     </group>
   );
@@ -93,11 +93,53 @@ function FerryLanding({ c }: { c: Crossing }) {
 }
 
 /** Stepping stones where drawn roads ford a river, and the ferry landing beside the Bow ford by the fort. */
-export function Crossings({ roads, wet }: { roads: DrawnRoad[]; wet?: WetTest }) {
+export function Crossings({ roads, wet, bridges = false }: { roads: DrawnRoad[]; wet?: WetTest; bridges?: boolean }) {
   const list = useMemo(
-    () => crossings(roads.filter((r) => r.key !== 'road.fort.path').map((r, i) => ({ id: `road-${i}`, points: r.points })), wet),
+    () => crossings(roads.filter((r) => !r.key.endsWith('.path')).map((r, i) => ({ id: `road-${i}`, points: r.points })), wet),
     [roads, wet],
   );
+  if (bridges) return <RoadBridges list={list} />;
+  return <Fords list={list} />;
+}
+
+/** Railway Era: timber road bridges on piers where the fords were (requirement §4.5). */
+function RoadBridges({ list }: { list: Crossing[] }) {
+  return (
+    <group>
+      {list.map((c) => {
+        const dx = c.to[0] - c.from[0];
+        const dz = c.to[1] - c.from[1];
+        const len = Math.hypot(dx, dz) + 1.2;
+        const rot = Math.atan2(dx, dz);
+        const mid: [number, number, number] = [(c.from[0] + c.to[0]) / 2, c.y + 0.5, (c.from[1] + c.to[1]) / 2];
+        const piers = Math.max(1, Math.floor(len / 2.2));
+        return (
+          <group key={c.lineId + c.from.join(',')} position={mid} rotation={[0, rot, 0]}>
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={[1.5, 0.12, len]} />
+              <meshStandardMaterial color="#7a5a3a" flatShading />
+            </mesh>
+            {[-0.72, 0.72].map((x) => (
+              <mesh key={x} position={[x, 0.22, 0]} castShadow>
+                <boxGeometry args={[0.06, 0.06, len]} />
+                <meshStandardMaterial color="#5a4230" flatShading />
+              </mesh>
+            ))}
+            {Array.from({ length: piers }, (_, i) => -len / 2 + ((i + 1) * len) / (piers + 1)).map((z) => (
+              <mesh key={z} position={[0, -0.45, z]} castShadow>
+                <boxGeometry args={[1.3, 0.9, 0.16]} />
+                <meshStandardMaterial color="#5a4230" flatShading />
+              </mesh>
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+/** Fort Era: stepping stones across the fords and the ferry landing. */
+function Fords({ list }: { list: Crossing[] }) {
   const stones = useMemo(() => fordStones(list), [list]);
   const mesh = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
@@ -129,10 +171,10 @@ export function Crossings({ roads, wet }: { roads: DrawnRoad[]; wet?: WetTest })
  * The plaza in front of the fort gate: a disc of trodden earth with a softly irregular edge,
  * lying on the ground (the root of every road, requirement v2.4 §10.2).
  */
-export function Plaza({ season, snow }: { season: MapSeason; snow: number }) {
+export function Plaza({ season, snow, era = 'fort' }: { season: MapSeason; snow: number; era?: string }) {
   const mesh = useMemo(() => {
     const m = emptyMesh();
-    const style = roadStyle('road.fort.plaza');
+    const style = roadStyle(`road.${era}.plaza`);
     const c = new THREE.Color(seasonColour(style.colour, season, snow));
     const rings = 5;
     const around = 40;
@@ -159,7 +201,7 @@ export function Plaza({ season, snow }: { season: MapSeason; snow: number }) {
       prev = row;
     }
     return m;
-  }, [season, snow]);
+  }, [season, snow, era]);
   return <GroundMesh mesh={mesh} layer={2} />;
 }
 

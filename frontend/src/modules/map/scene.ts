@@ -40,6 +40,19 @@ export const NOTICE_BOARD: Vec2 = [3.2, 7.2];
 export const MARKET_LOT: Vec2 = [15, 4.5];
 export const MARKET_HALF = 3.2;
 
+/**
+ * Railway Era landmarks beside the plaza, facing it (requirement v2.5 §5.1: station, general store,
+ * post office). Reserved from the start like the corridors (§4.5), so no house ever stands there and
+ * nothing moves when the railway arrives. The station itself stands in the CPR corridor (railway.tsx).
+ */
+export const RAILWAY_LOTS: { key: string; at: Vec2 }[] = [
+  { key: 'building.general_store', at: [8.3, 14.8] },
+  { key: 'building.post_office', at: [8.6, 10.6] },
+];
+export const RAILWAY_LOT_HALF = 1.8;
+/** Is (x, z) on a reserved Railway Era lot (plus `pad`)? */
+export const onRailwayLot = (x: number, z: number, pad = 0) => RAILWAY_LOTS.some((l) => Math.abs(x - l.at[0]) < RAILWAY_LOT_HALF + pad && Math.abs(z - l.at[1]) < RAILWAY_LOT_HALF + pad);
+
 // --- seeded randomness ---------------------------------------------------------------------
 
 /** mulberry32: small seeded random generator. */
@@ -181,7 +194,7 @@ export const SETTLEMENT_LOTS: Vec2[] = (() => {
       const x = Math.round(Math.sin(a) * radius * 10) / 10;
       const z = Math.round(-Math.cos(a) * radius * 10) / 10;
       const nearMarket = Math.abs(x - MARKET_LOT[0]) < MARKET_HALF + LOT_HALF + 1 && Math.abs(z - MARKET_LOT[1]) < MARKET_HALF + LOT_HALF + 1;
-      const nearBoard = Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < LOT_HALF + 5;
+      const nearBoard = Math.hypot(x - NOTICE_BOARD[0], z - NOTICE_BOARD[1]) < LOT_HALF + 5 || onRailwayLot(x, z, LOT_HALF + 1);
       const nearLot = out.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < LOT_HALF * 2 + 1);
       // Never on a trail, rail or CTrain corridor (requirement.md v2.3 §4.5).
       const onCorridor = corridorClearance(x, z) < LOT_HALF + 0.4;
@@ -273,7 +286,7 @@ export function treeSpots(count = 700, seed = 11): TreeSpot[] {
     if (r < 24) continue;
     const bank = bankDistance(x, z);
     if (bank < 1.4) continue;
-    if (SETTLEMENT_LOTS.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < LOT_HALF + 2)) continue;
+    if (SETTLEMENT_LOTS.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < LOT_HALF + 2) || onRailwayLot(x, z, 2)) continue;
     const conifer = z < -40 && rnd() < 0.8;
     const nearWater = bank < 12;
     if (!conifer && !nearWater && rnd() > (r < 45 ? 0.18 : 0.3)) continue;

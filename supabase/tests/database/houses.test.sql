@@ -2,6 +2,8 @@
 begin;
 select plan(42);
 
+-- The era decides the house style: start from the Fort Era (no era reached yet).
+delete from eras.seen; delete from eras.museum; delete from eras.reached;
 delete from houses.houses;
 delete from talk.posts;
 delete from materials.entries;
