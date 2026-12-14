@@ -4,7 +4,7 @@ import { AccountPanel, useAccount, useAccountSession, useDevUser } from '../modu
 import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadModelBench, useMapData, type MapWeather } from '../modules/map';
-import { JournalCard, jobTitle, useDiscovery, type FortJob } from '../modules/discovery';
+import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
 import { ArrivalOverlay, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
@@ -393,7 +393,9 @@ function Shell({ client }: { client: SupabaseClient }) {
   }, [arrival, userId, tab]);
   const inCutscene = useEras((s) => s.playing !== null || s.museum !== null);
   // The railway's silhouettes: only while the railway is the next era (never in the museum).
-  const eraTeaser = useEras((s) => s.status?.next?.key === 'railway' && s.status.next.teaser && s.museum === null);
+  // Development only: `?era=fort&teaser=1` shows the railway's teaser (stakes and silhouettes) on any data.
+  const devTeaser = import.meta.env.DEV && new URLSearchParams(window.location.search).has('teaser');
+  const eraTeaser = useEras((s) => (s.status?.next?.key === 'railway' && s.status.next.teaser && s.museum === null) || (devTeaser && s.shown === 'fort'));
   const loadFavourites = useFavourites((s) => s.load);
   useEffect(() => void loadFavourites(userId ? client : null), [client, loadFavourites, userId]);
   const shellViewer = useViewer();
@@ -422,7 +424,7 @@ function Shell({ client }: { client: SupabaseClient }) {
   const meet = useDiscovery((s) => s.meet);
   const catFound = useDiscovery((s) => s.findCat);
   const meetNpc = useCallback(
-    (job: FortJob) => {
+    (job: Job) => {
       if (!userId) return;
       meet(client, job)
         .then((j) => {

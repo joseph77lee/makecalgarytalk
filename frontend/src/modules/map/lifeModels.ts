@@ -376,7 +376,26 @@ export function groundSpeed(actor: Actor, x: number, z: number, dt: number): num
  * share most jobs; in 1875 the Mounted Police, the mail rider, the blacksmith and the doctor were
  * men, and the laundress and the cook are women here.
  */
-export function personKey(spec: NpcSpec): string {
+export function personKey(spec: NpcSpec, era = 'fort'): string {
+  const fort = fortKey(spec);
+  if (era === 'fort') return fort;
+  // Railway Era (1883–): the railway's people in uniform, the town in 1880s dress; the Mounted
+  // Police, farmers, children and the elderly keep their look.
+  switch (spec.job) {
+    case 'station_master':
+    case 'porter':
+      return 'person.railway.official';
+    case 'telegraph_operator':
+      return 'person.railway.clerk';
+    case 'shopkeeper':
+      return 'person.railway.shopkeeper';
+  }
+  if (fort === 'person.man' || (fort === 'person.settler' && spec.job !== 'mail_rider')) return 'person.railway.man';
+  if (fort === 'person.settler.f') return 'person.railway.woman';
+  return fort;
+}
+
+function fortKey(spec: NpcSpec): string {
   // A second draw from the seed, so being a woman does not follow other seed-based choices.
   const woman = (spec.seed * 7919) % 1 < 0.5;
   if (spec.age === 'kid') return woman ? 'person.child.f' : 'person.child';
@@ -405,6 +424,8 @@ export function personKey(spec: NpcSpec): string {
   }
 }
 export const PERSON_KEYS = ['person.child', 'person.child.f', 'person.officer', 'person.farmer', 'person.farmer.f', 'person.woman', 'person.elder', 'person.elder.f', 'person.settler', 'person.settler.f', 'person.man'];
+/** Extra character models of the Railway Era. */
+export const RAILWAY_PERSON_KEYS = ['person.railway.man', 'person.railway.official', 'person.railway.clerk', 'person.railway.woman', 'person.railway.shopkeeper'];
 
 // --- characters: parts, look and pose -----------------------------------------------------------------
 

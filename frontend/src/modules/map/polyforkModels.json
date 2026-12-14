@@ -325,6 +325,95 @@
     "train.carriage": {
       "polyfork": "passenger-carriage-de9d58",
       "width": 4.6
+    },
+    "person.railway.man": {
+      "polyfork": "man-walking-base",
+      "height": 1.1,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-jacket": "#3b302a",
+        "garment-jeans": "#2e2a28",
+        "garment-shoes": "#1e1a18",
+        "garment-tee": "#e8e0cc"
+      },
+      "parts": {
+        "top": [
+          "garment-jacket"
+        ]
+      }
+    },
+    "person.railway.official": {
+      "polyfork": "man-walking-base",
+      "height": 1.1,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-jacket": "#1f2a44",
+        "garment-jeans": "#1f2a44",
+        "garment-shoes": "#141414",
+        "garment-tee": "#e8e0cc"
+      },
+      "parts": {
+        "top": [
+          "garment-jacket"
+        ]
+      }
+    },
+    "person.railway.clerk": {
+      "polyfork": "man-walking-base",
+      "height": 1.1,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-tee": "#ece6d6",
+        "garment-jeans": "#2f2a28",
+        "garment-shoes": "#1e1a18"
+      },
+      "hide": [
+        "garment-jacket"
+      ],
+      "parts": {
+        "top": [
+          "garment-tee"
+        ]
+      }
+    },
+    "person.railway.woman": {
+      "polyfork": "village-woman-with-water-jar-base",
+      "height": 1.06,
+      "simplify": 0.3,
+      "recolor": {
+        "garment-dress": "#5a3a4a",
+        "garment-headband": "#3a2a2a"
+      },
+      "hide": [
+        "garment-necklace",
+        "garment-bracelets",
+        "attach-lefthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-dress"
+        ]
+      }
+    },
+    "person.railway.shopkeeper": {
+      "polyfork": "older-woman-with-a-basket-base",
+      "height": 1.06,
+      "simplify": 0.35,
+      "recolor": {
+        "garment-dress": "#2f4a3a",
+        "garment-apron": "#efe8da"
+      },
+      "hide": [
+        "attach-righthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-dress"
+        ],
+        "hat": [
+          "garment-headscarf"
+        ]
+      }
     }
   }
 }

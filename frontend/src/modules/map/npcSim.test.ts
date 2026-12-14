@@ -315,16 +315,35 @@ describe('character models for people', async () => {
     for (const k of PERSON_KEYS) expect(manifest.models[k]).toBeTruthy();
   });
 
+  it('dresses the Railway Era: uniforms for the railway, 1880s dress for the town, the rest unchanged', async () => {
+    const { RAILWAY_PERSON_KEYS } = await import('./lifeModels');
+    const specs = population(world(), [...FORT_JOB_KEYS, 'station_master', 'porter', 'telegraph_operator', 'shopkeeper']);
+    const all = [...PERSON_KEYS, ...RAILWAY_PERSON_KEYS];
+    for (const s of specs) {
+      const k = personKey(s, 'railway');
+      expect(all).toContain(k);
+      expect(manifest.models[k]).toBeTruthy();
+      if (s.job === 'station_master' || s.job === 'porter') expect(k).toBe('person.railway.official');
+      if (s.job === 'telegraph_operator') expect(k).toBe('person.railway.clerk');
+      if (s.job === 'shopkeeper') expect(k).toBe('person.railway.shopkeeper');
+      if (s.job === 'nwmp') expect(k).toBe('person.officer');
+      if (s.age === 'kid') expect(k).toBe(personKey(s));
+    }
+    // The railway's people really appear, and townsfolk change dress.
+    expect(specs.some((s) => s.job === 'station_master')).toBe(true);
+    expect(specs.some((s) => personKey(s) !== personKey(s, 'railway') && !['station_master', 'porter', 'telegraph_operator', 'shopkeeper'].includes(s.job))).toBe(true);
+  });
+
   it('dresses the NWMP as officers and children as children', () => {
     const specs = population(world(), FORT_JOB_KEYS);
     for (const s of specs.filter((x) => x.job === 'nwmp')) expect(personKey(s)).toBe('person.officer');
     for (const s of specs.filter((x) => x.age === 'kid')) expect(['person.child', 'person.child.f']).toContain(personKey(s));
     // Women and men both appear (except where 1875 says otherwise: the Mounted Police are men).
-    const keys = specs.map(personKey);
+    const keys = specs.map((s) => personKey(s));
     expect(keys.some((k) => k.endsWith('.f') || k === 'person.woman')).toBe(true);
     expect(keys.some((k) => !k.endsWith('.f') && k !== 'person.woman')).toBe(true);
     // A mix of people, not one model for everyone.
-    expect(new Set(specs.map(personKey)).size).toBeGreaterThanOrEqual(5);
+    expect(new Set(specs.map((s) => personKey(s))).size).toBeGreaterThanOrEqual(5);
   });
 });
 

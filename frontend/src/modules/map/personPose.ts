@@ -70,6 +70,9 @@ export function workPose(work: Work, t: number): BodyPose {
     case 'teach':
       // Book held at the chest in the left hand, pointing with the right.
       return pose({ armR: -1.8 + Math.sin(t * 1.5) * 0.3, foreR: -0.4, armL: -0.45, foreL: -1.6, armSideL: -0.1 });
+    case 'tap':
+      // At the telegraph key: forearm forward, the hand tapping out the message.
+      return pose({ armR: -0.7, foreR: -1.1 - Math.max(0, Math.sin(t * 14)) * 0.18, armL: -0.4, foreL: -1.0, lean: 0.12 });
     case 'sit':
       return sitPose(t, 0);
     default:

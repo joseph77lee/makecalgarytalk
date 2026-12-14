@@ -164,3 +164,26 @@ export function railwayFootprints(): Footprint[] {
   if (st) out.push({ x: st.x - Math.sin(st.rotation) * 0.25, z: st.z - Math.cos(st.rotation) * 0.25, hx: 1.8, hz: 0.6, rotation: st.rotation });
   return out;
 }
+
+/** Railway Era work spots: on the platform in front of the station, and at the post office and store doors. */
+export function railwaySpots(): { platform: Vec2; platformB: Vec2; office: Vec2; store: Vec2 } | undefined {
+  const st = stationSpot(sampleTrack());
+  if (!st) return undefined;
+  const fx = Math.sin(st.rotation);
+  const fz = Math.cos(st.rotation);
+  // Along the platform (the station's own x axis).
+  const ax = Math.cos(st.rotation);
+  const az = -Math.sin(st.rotation);
+  const door = (at: Vec2): Vec2 => {
+    const dx = 0 - at[0];
+    const dz = 13.5 - at[1];
+    const d = Math.hypot(dx, dz) || 1;
+    return [at[0] + (dx / d) * 2.4, at[1] + (dz / d) * 2.4];
+  };
+  return {
+    platform: [st.x + fx * 0.55 - ax * 1.2, st.z + fz * 0.55 - az * 1.2],
+    platformB: [st.x + fx * 0.55 + ax * 1.6, st.z + fz * 0.55 + az * 1.6],
+    store: door(RAILWAY_LOTS[0].at),
+    office: door(RAILWAY_LOTS[1].at),
+  };
+}

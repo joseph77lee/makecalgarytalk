@@ -4,7 +4,7 @@
  * Pure (no three.js, no React): the map renders the states in npcView.tsx. Client only — nothing
  * here is ever sent to the server, and no NPC represents a real resident.
  */
-import type { FortJob } from '../discovery';
+import type { Job } from '../discovery';
 import { seeded, type MapSeason, type Vec2 } from './scene';
 import type { MapWeatherState } from './weatherLook';
 
@@ -13,7 +13,7 @@ export type Age = 'kid' | 'adult' | 'elder';
 export type Hat = 'none' | 'campaign' | 'brim' | 'bonnet' | 'toque' | 'cap';
 export type Mode = 'walk' | 'work' | 'idle' | 'chat' | 'indoors' | 'react' | 'play';
 /** Work animations (§4a): what the arms and body do at the work spot. */
-export type Work = 'hammer' | 'chop' | 'sweep' | 'carry' | 'fish' | 'feed' | 'hang' | 'stand' | 'sit' | 'teach' | 'stir' | 'run';
+export type Work = 'hammer' | 'chop' | 'sweep' | 'carry' | 'fish' | 'feed' | 'hang' | 'stand' | 'sit' | 'teach' | 'stir' | 'run' | 'tap';
 
 export interface JobLook {
   /** Coat/shirt colour, trousers or skirt colour (summer). */
@@ -27,7 +27,7 @@ export interface JobLook {
 }
 
 /** How each Fort Era job looks and works. Clothing is plain period work dress — no costume clichés (§4a). */
-export const JOB_LOOK: Record<FortJob, JobLook> = {
+export const JOB_LOOK: Record<Job, JobLook> = {
   nwmp: { top: '#b3262a', bottom: '#2a2f3a', hat: 'campaign', work: 'stand', age: 'adult', lantern: true },
   blacksmith: { top: '#5b4a3a', bottom: '#3a3530', hat: 'none', work: 'hammer', age: 'adult' },
   carpenter: { top: '#8a6a3a', bottom: '#4a4038', hat: 'cap', work: 'chop', age: 'adult' },
@@ -41,6 +41,11 @@ export const JOB_LOOK: Record<FortJob, JobLook> = {
   fisher: { top: '#5a6a3a', bottom: '#3a3a36', hat: 'brim', work: 'fish', age: 'adult' },
   kids: { top: '#c9963a', bottom: '#4a5a6a', hat: 'none', work: 'run', age: 'kid' },
   elder: { top: '#6b5a4a', bottom: '#3a3530', hat: 'brim', work: 'sit', age: 'elder' },
+  // Railway Era (1883–): the railway's people in navy, the telegraph operator in shirtsleeves.
+  station_master: { top: '#1f2a44', bottom: '#1f2a44', hat: 'cap', work: 'stand', age: 'adult', lantern: true },
+  porter: { top: '#2f3a52', bottom: '#2a2a2e', hat: 'cap', work: 'carry', age: 'adult' },
+  telegraph_operator: { top: '#e8e0cc', bottom: '#2f2a28', hat: 'none', work: 'tap', age: 'adult' },
+  shopkeeper: { top: '#3f5a46', bottom: '#3c3a36', hat: 'none', work: 'sweep', age: 'adult' },
 };
 
 /** Skin tones and hair colours: people of every background live at the fort. */
@@ -51,7 +56,7 @@ const WINTER_TOP = ['#5a3a2a', '#3a4a5a', '#4a3a4a', '#6a2f2a', '#3a4a3a'];
 
 export interface NpcSpec {
   id: number;
-  job: FortJob;
+  job: Job;
   age: Age;
   home: Vec2;
   work: Vec2;
@@ -98,6 +103,8 @@ export interface NpcWorld {
   market: Vec2;
   /** Land right by the river near the fort (fisher, laundress). */
   bank: Vec2[];
+  /** Railway Era work spots: the station platform (two places), the post office and general store doors. */
+  railway?: { platform: Vec2; platformB: Vec2; office: Vec2; store: Vec2 };
 }
 
 /** The nearest walkable point to `p` (spiral search), or p itself if none is near. */
@@ -114,7 +121,7 @@ export function nearestWalkable(world: NpcWorld, p: Vec2, max = 12): Vec2 {
 }
 
 /** Nominal work spots around the fort (gate faces south; the plaza is in front of it). */
-function workSpot(world: NpcWorld, job: FortJob, k: number): Vec2 {
+function workSpot(world: NpcWorld, job: Job, k: number): Vec2 {
   const [px, pz] = world.plaza;
   const near = (x: number, z: number) => nearestWalkable(world, [x, z]);
   switch (job) {
@@ -144,6 +151,14 @@ function workSpot(world: NpcWorld, job: FortJob, k: number): Vec2 {
       return near(px + Math.cos(k * 2.1) * 2.5, pz + Math.sin(k * 2.1) * 2.5);
     case 'elder':
       return near(px - 3.8, pz - 1.2);
+    case 'station_master':
+      return world.railway ? near(...world.railway.platform) : near(px, pz + 5);
+    case 'porter':
+      return world.railway ? near(...world.railway.platformB) : near(px - 2, pz + 5);
+    case 'telegraph_operator':
+      return world.railway ? near(...world.railway.office) : near(px + 6, pz - 3);
+    case 'shopkeeper':
+      return world.railway ? near(...world.railway.store) : near(px + 6, pz + 1);
   }
 }
 
@@ -160,11 +175,11 @@ export function villagePeople(active: number): number {
  * The fort's people: every Fort Era job at least once (two NWMP officers, three children), more
  * people as the settlement grows, and a few around each village. Always the same for the same map.
  */
-export function population(world: NpcWorld, jobs: readonly FortJob[]): NpcSpec[] {
+export function population(world: NpcWorld, jobs: readonly Job[]): NpcSpec[] {
   const rnd = seeded(1875);
   const out: NpcSpec[] = [];
-  const counts = new Map<FortJob, number>();
-  const add = (job: FortJob, home: Vec2, work: Vec2, community: string | null) => {
+  const counts = new Map<Job, number>();
+  const add = (job: Job, home: Vec2, work: Vec2, community: string | null) => {
     const look = JOB_LOOK[job];
     const age = job === 'kids' ? 'kid' : job === 'elder' || (job === 'doctor' && rnd() < 0.5) ? 'elder' : rnd() < 0.12 ? 'elder' : look.age;
     const scale = age === 'kid' ? 0.62 + rnd() * 0.08 : 0.92 + rnd() * 0.16;
@@ -191,14 +206,14 @@ export function population(world: NpcWorld, jobs: readonly FortJob[]): NpcSpec[]
     counts.set(job, (counts.get(job) ?? 0) + 1);
   };
   const homeFor = (i: number): Vec2 => (world.homes.length ? world.homes[(i * 7) % world.homes.length] : nearestWalkable(world, [world.plaza[0] + 8 * Math.cos(i), world.plaza[1] + 8 * Math.sin(i)]));
-  const base: FortJob[] = [...jobs, 'nwmp', 'kids', 'kids'];
+  const base: Job[] = [...jobs, 'nwmp', 'kids', 'kids'];
   base.forEach((job, i) => add(job, homeFor(i), workSpot(world, job, counts.get(job) ?? 0), null));
-  const extraJobs: FortJob[] = ['farmer', 'kids', 'carpenter', 'laundress', 'trader', 'elder', 'kids', 'cook'];
+  const extraJobs: Job[] = ['farmer', 'kids', 'carpenter', 'laundress', 'trader', 'elder', 'kids', 'cook'];
   for (let i = 0; i < settlementExtra(world.settlementActive); i++) {
     const job = extraJobs[i % extraJobs.length];
     add(job, homeFor(base.length + i), workSpot(world, job, counts.get(job) ?? 0), null);
   }
-  const villageJobs: FortJob[] = ['farmer', 'kids', 'elder', 'carpenter', 'laundress', 'trader'];
+  const villageJobs: Job[] = ['farmer', 'kids', 'elder', 'carpenter', 'laundress', 'trader'];
   for (const v of world.villages) {
     for (let i = 0; i < villagePeople(v.active); i++) {
       const job = villageJobs[i % villageJobs.length];

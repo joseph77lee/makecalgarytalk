@@ -44,6 +44,11 @@ const LANES: Lane[] = [
   { key: 'person.child', label: 'Child (boy)', walk: 0.6, run: 2.4 },
   { key: 'person.child.f', label: 'Child (girl)', walk: 0.6, run: 2.4 },
   { key: 'person.officer', label: 'RCMP officer (red serge)', walk: 0.85, run: 2.4 },
+  { key: 'person.railway.official', label: 'Railway: station master / porter (cap)', walk: 0.85, run: 2.4 },
+  { key: 'person.railway.clerk', label: 'Railway: telegraph clerk', walk: 0.85, run: 2.4 },
+  { key: 'person.railway.man', label: 'Railway: townsman', walk: 0.85, run: 2.4 },
+  { key: 'person.railway.woman', label: 'Railway: townswoman', walk: 0.85, run: 2.4 },
+  { key: 'person.railway.shopkeeper', label: 'Railway: shopkeeper', walk: 0.85, run: 2.4 },
 ];
 const LANE_GAP = 2.4;
 const HALF = 6;
@@ -118,13 +123,13 @@ function Walker({ lane, model, z, mode, match, dress, world, rider, wagon }: { l
       if (world.current)
         placeProps(
           actor,
-          { heading: 0, scale: lane.key.startsWith('person.child') ? 0.7 : 1, tool: (WORKS as string[]).includes(dress.pose) ? workTool(dress.pose as Work) : null, umbrella: dress.pose === 'umbrella', lantern: dress.pose === 'lantern', beanie: toque, hair: dress.chinook && !toque && person.hasHat },
+          { heading: 0, scale: lane.key.startsWith('person.child') ? 0.7 : 1, tool: (WORKS as string[]).includes(dress.pose) ? workTool(dress.pose as Work) : null, umbrella: dress.pose === 'umbrella', lantern: dress.pose === 'lantern', beanie: toque, hair: dress.chinook && !toque && person.hasHat, cap: lane.key === 'person.railway.official' && !toque },
           props,
           world.current,
         );
       return;
     }
-    if (world.current && model.person) placeProps(actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: false, hair: false }, props, world.current);
+    if (world.current && model.person) placeProps(actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: false, hair: false, cap: lane.key === 'person.railway.official' }, props, world.current);
     actor.dress(null, false, 0);
     const v = mode === 'idle' ? 0 : mode === 'run' ? lane.run : lane.walk;
     const s = state.current;

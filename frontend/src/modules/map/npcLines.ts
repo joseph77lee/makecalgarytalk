@@ -5,7 +5,7 @@
  * "Calgary", Alberta Online Encyclopedia trail articles); see docs/npc-lines.md for the sources and
  * the respectful-depiction review. Lines rotate so repeated taps stay fun.
  */
-import type { FortJob } from '../discovery';
+import type { Job } from '../discovery';
 import type { MapSeason } from './scene';
 import type { MapWeatherState } from './weatherLook';
 
@@ -21,7 +21,7 @@ export const FORT_TRIVIA = [
 ];
 
 /** A line or two per job, about their own work. */
-export const JOB_LINES: Record<FortJob, string[]> = {
+export const JOB_LINES: Record<Job, string[]> = {
   nwmp: ['F Troop came west to build this post.', 'All quiet at the gate today.'],
   blacksmith: ['Every horse on the trail needs shoes.', 'Mind the sparks!'],
   carpenter: ['These logs were cut upriver and floated down to the fort.', 'Another cabin by the end of the week.'],
@@ -35,6 +35,11 @@ export const JOB_LINES: Record<FortJob, string[]> = {
   fisher: ['The trout are biting in the Bow today.', 'The Elbow runs clear after the spring melt.'],
   kids: ['Tag, you’re it!', 'Race you to the plaza!'],
   elder: ['I remember when there was nothing here but the rivers.', 'Sit a while, the view is fine.'],
+  // Railway Era (to verify against official sources before launch, docs/npc-lines.md).
+  station_master: ['The first train reached Calgary in August 1883.', 'All aboard — the train leaves on time.'],
+  porter: ['Mind your trunk, it came all the way from Winnipeg.', 'Bags to the platform, please.'],
+  telegraph_operator: ['The wire runs beside the tracks, east and west.', 'Tap, tap — news from down the line.'],
+  shopkeeper: ['Fresh goods come in by train now.', 'Flour, nails and calico, all in stock.'],
 };
 
 /** Weather and season lines. */
@@ -63,7 +68,7 @@ export interface LineContext {
  * The n-th line an NPC of `job` says (n counts that NPC's taps): its own lines and the fort's trivia
  * in turn, a weather/season line every third tap and a Talk hint every fourth.
  */
-export function npcLine(job: FortJob, n: number, ctx: LineContext): string {
+export function npcLine(job: Job, n: number, ctx: LineContext): string {
   if (n % 4 === 3) return TALK_HINTS[Math.floor(n / 4) % TALK_HINTS.length];
   if (n % 3 === 2) return seasonLine(ctx.season, ctx.weather);
   const own = JOB_LINES[job];

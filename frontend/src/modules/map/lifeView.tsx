@@ -8,12 +8,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { FortJob } from '../discovery';
+import type { Job } from '../discovery';
 import { separate, type Body } from './obstacles';
 import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
 import { LifeActors, type Modelled } from './lifeActors';
-import { groundSpeed, loadLifeModel, makeActor, PERSON_KEYS, personKey, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
+import { groundSpeed, loadLifeModel, makeActor, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
 import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
 import { dropProps, hideProps, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
 import { EMOTES, npcLine } from './npcLines';
@@ -65,8 +65,8 @@ export interface LifeProps {
   season: MapSeason;
   weather: MapWeatherState;
   festival: boolean;
-  jobs: readonly FortJob[];
-  onMeet: (job: FortJob) => void;
+  jobs: readonly Job[];
+  onMeet: (job: Job) => void;
   onFindCat: () => void;
   /** The speech bubble is drawn by the map's label layer (HTML over the canvas): this shows/hides it ... */
   onBubble: (bubble: LifeBubble | null) => void;
@@ -74,6 +74,8 @@ export interface LifeProps {
   bubbleAtRef: { current: [number, number, number] };
   /** Railway Era: logs drift down the Bow to the sawmills (requirement §4a river traffic). */
   logDrive?: boolean;
+  /** The city's era: people dress for it (lifeModels personKey). */
+  era?: string;
 }
 
 export interface LifeBubble {
@@ -127,7 +129,7 @@ function Part({ geometry, count, material, refSet, onClick }: { geometry: THREE.
 }
 
 export function Life(props: LifeProps) {
-  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, season, weather, festival, jobs, onMeet, onFindCat, onBubble, bubbleAtRef, logDrive = false } = props;
+  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, season, weather, festival, jobs, onMeet, onFindCat, onBubble, bubbleAtRef, logDrive = false, era = 'fort' } = props;
   const cap = animatedCap(isPhone());
   const specs = useMemo(() => population(npcWorld, jobs), [npcWorld, jobs]);
   const states = useMemo(() => specs.map(initialState), [specs]);
@@ -190,11 +192,11 @@ export function Life(props: LifeProps) {
   const [personModels, setPersonModels] = useState<Record<string, LifeModel | null>>({});
   useEffect(() => {
     let alive = true;
-    for (const k of PERSON_KEYS) void loadLifeModel(k).then((m) => alive && setPersonModels((prev) => ({ ...prev, [k]: m })));
+    for (const k of era === 'fort' ? PERSON_KEYS : [...PERSON_KEYS, ...RAILWAY_PERSON_KEYS]) void loadLifeModel(k).then((m) => alive && setPersonModels((prev) => ({ ...prev, [k]: m })));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [era]);
   /** One animated model per person, made the first time they are shown. */
   const personActors = useRef(new Map<number, Actor>());
   const modelGroup = useRef<THREE.Group>(null);
@@ -210,7 +212,7 @@ export function Life(props: LifeProps) {
       actors.clear();
       props.clear();
     };
-  }, [specs]);
+  }, [specs, era]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
@@ -287,7 +289,7 @@ export function Life(props: LifeProps) {
     shown.current.forEach((id, i) => {
       const other = talkTo.get(id);
       const face = other === undefined ? null : Math.atan2(states[other].x - states[id].x, states[other].z - states[id].z);
-      const model = personModels[personKey(specs[id])];
+      const model = personModels[personKey(specs[id], era)];
       const pose = drawPerson(p, i, specs[id], states[id], c, face, !!model);
       if (!model?.person || !pose || !modelGroup.current) return;
       let actor = personActors.current.get(id);
@@ -601,6 +603,9 @@ function flyingHat(p: Record<string, THREE.InstancedMesh | null>, i: number, k: 
 /** Code-built parts the character model replaces (its props are placed from its bones instead). */
 const MODEL_HIDES = ['leg', 'arm', 'torso', 'head', 'hair', 'hatTop', 'hatBrim', 'tool', 'umbrella', 'stick', 'lantern'];
 
+/** Railway uniforms wear a peaked cap (personProps `cap`). */
+const UNIFORM_CAP = new Set<string>(['station_master', 'porter']);
+
 const hideActor = (a: Actor) => {
   a.root.visible = false;
 };
@@ -626,7 +631,7 @@ function dressModel(actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState
   const gust = s.hatOff !== null && person.hasHat;
   actor.dress(cold ? dress.top : null, gust || (beanie && person.hasHat), 0);
   const tool = s.mode === 'work' ? workTool(JOB_LOOK[spec.job].work) : null;
-  placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie }, props, world);
+  placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie, cap: UNIFORM_CAP.has(spec.job) && !person.hasHat && !beanie }, props, world);
 }
 
 const C = new THREE.Color();

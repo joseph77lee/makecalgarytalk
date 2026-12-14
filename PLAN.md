@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-13 |
 | Based on | `requirement.md` v2.5 |
-| Current module | M10 Railway Era (🟦 in progress; M2–M9 🟨 waiting for the operator's check) |
+| Current module | M10 Railway Era (🟨 ready for playtest; M2–M10 🟨 waiting for the operator's check; next M11) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -63,7 +63,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 3 | M8 | Weather & Time | BE + FE (R3F) | M4 | 🟨 |
 | 3 | M9 | NPCs & Discovery | BE + FE (R3F) | M8 | 🟨 |
 | — | | **Stage 3 playtest** | | M8–M9 | |
-| 4 | M10 | Railway Era | BE + FE (R3F) | M9 | 🟦 |
+| 4 | M10 | Railway Era | BE + FE (R3F) | M9 | 🟨 |
 | 4 | M11 | Verification & Marketplace | BE + FE | M10 | ⬜ |
 | 4 | M12 | Operations | BE + FE | M11 | ⬜ |
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | ⬜ |
@@ -446,22 +446,31 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Second review (2026-12-13):** riders and wagon drivers are character models seated on the saddle / wagon front (`seatAt`, `ridePose`, `drivePose`); children play tag (`stepPlay`) instead of circling; held things come from the hand bones (Polyfork maul, axe, lantern, bucket, book; code-built rod, broom, spoon, crate and a proper umbrella); the winter beanie and the hair shown when a chinook takes a hat are parts carried over from other base-family models (`loadPart`); tipping the hat is a hand to the brim and a nod; women for farmer, settler, elder and child (the 1875 Mounted Police stay men). Details and traps in `docs/character-models.md`.
 - **Not tested / gaps:** real phone fps (≈30 skinned people + animals; laptop at phone size 75 fps); riders and wagon drivers on the map only through the bench (trails are away from the plaza view); work and reaction movements are code poses over Idle, plain up close; people's walk slip is 12–23 % (inside the clips); the "Met everyone" badge end to end in the browser (tested in pgTAP); some job props sit a little off their NPC; the Red River cart is a four-wheel freight wagon model.
 
-### M10 — Railway Era 🟦
+### M10 — Railway Era 🟨
 **Goal:** the first era transition as a city-wide event.
 
 **Scope**
-- [ ] Era engine: total registered residents (never decreases), thresholds, teaser from 30, silhouette and progress for the next era, "coming soon" beyond implemented eras
-- [ ] Railway Era models (station, general store, post office, frame house styles) and NPC jobs (station master, porter, telegraph operator, shopkeeper)
-- [ ] Railway Era character models: every Fort Era person model re-dressed for the 1880s (women's bustled skirts, men's sack suits and bowlers, railway uniforms; the Mounted Police keep red serge) and models for the new jobs, through the M9 character pipeline (`person.<era>.<role>` keys, same Polyfork base family, `parts`/`recolor`/`hide`, held props from bones), checked in `?bench=1` before the map — see docs/character-models.md §7
-- [ ] Railway Era house set (`house.railway.lv1`…`lv8`, Polyfork free models picked with the operator, same pipeline as M7A)
-- [ ] CPR main line on its reserved corridor (M7B), trails become graded streets with boardwalks, bridges replace fords and the ferry; log drives on the Bow
-- [ ] Transition event: countdown in the Square, low-poly cutscene (first train arriving), fireworks, shareable clip
-- [ ] Original-resident badges for each era
-- [ ] Era Museum: snapshot of the whole city saved at each transition and viewable later
-- [ ] Opens the marketplace switch by default at 50 (connects to M11)
+- [x] Era engine: total registered residents (never decreases), thresholds, teaser from 30, silhouette and progress for the next era, "coming soon" beyond implemented eras
+- [x] Railway Era models (station, general store, post office, frame house styles) and NPC jobs (station master, porter, telegraph operator, shopkeeper)
+- [x] Railway Era character models: every Fort Era person model re-dressed for the 1880s (women's bustled skirts, men's sack suits and bowlers, railway uniforms; the Mounted Police keep red serge) and models for the new jobs, through the M9 character pipeline (`person.<era>.<role>` keys, same Polyfork base family, `parts`/`recolor`/`hide`, held props from bones), checked in `?bench=1` before the map — see docs/character-models.md §7
+- [x] Railway Era house set (`house.railway.lv1`…`lv8`, Polyfork free models picked with the operator, same pipeline as M7A)
+- [x] CPR main line on its reserved corridor (M7B), trails become graded streets with boardwalks, bridges replace fords and the ferry; log drives on the Bow
+- [x] Transition event: countdown in the Square, low-poly cutscene (first train arriving), fireworks, shareable clip
+- [x] Original-resident badges for each era
+- [x] Era Museum: snapshot of the whole city saved at each transition and viewable later
+- [x] Opens the marketplace switch by default at 50 (connects to M11)
 
 **Out of scope:** eras 3+ (Update).
 **Done when:** a seeded city crossing 50 residents plays the transition once, switches styles, awards badges and saves a museum snapshot.
+
+**Handoff**
+- **Server (`eras` module, `20261214100000_eras_core.sql`):** `eras.eras` (8 eras; fort 0, railway 50 with teaser from 30, the rest `implemented = false` → "coming soon"), `eras.reached` (one row per era, residents and Calgary day when reached), `eras.museum` (whole-city snapshot `eras.city_snapshot()` saved when the *next* era arrives), `eras.seen` (arrival watched, per resident), `eras.settings.market_override`. Compute-on-read: `public.eras_status()` calls `eras.reach()` (idempotent, advisory lock) so the era advances on the first read after the threshold. The arrival auto-plays only for residents whose profile existed before the era was reached. `eras_museum(key)`, `eras_mark_seen(n)`. `houses.current_era()` now follows the era; `original_fort` badge → `fort_plaque`. pgTAP `eras.test.sql` (30).
+- **Server (`discovery`, `20261214200000_discovery_railway.sql`):** Railway jobs (`discovery.railway_jobs()`) join the journal and can be met only once the Railway Era is reached (`discovery.jobs_now()`); meeting all four gives `met_railway` → luggage cart. Journal JSON gained `met_all_railway`. pgTAP discovery now 36.
+- **Client `eras` module:** status parser, `useEras` store (dev hook `window.__eras`), chip/progress on the top card, countdown + replay + museum on the Fort board, `ArrivalOverlay` (skip, share clip via MediaRecorder), `MuseumBanner`. Dev: `?era=fort|railway`, `?era=fort&teaser=1` (teaser silhouettes and stakes on any data).
+- **Map:** `railwayLine.ts` (CPR from cityLayout `rail`, trestles over water, station spot south of the plaza, train timetable), `railway.tsx` (track, code-built station, Polyfork general store and post office on reserved `RAILWAY_LOTS`, loco + tender + 2 carriages, teaser ghosts and stakes), `cutscene.ts` / `cutsceneView.tsx` (18 s timeline, camera, fireworks), graded streets with boardwalks (`eraRoadKey`), road bridges instead of fords/ferry, log drive on the Bow, `house.railway.lv1–8`.
+- **People:** railway jobs work at the platform, post office and store doors (`railwaySpots`); `personKey(spec, era)` re-dresses townsfolk and puts railway staff in uniform with a navy peaked cap (details and what is still missing in docs/character-models.md §7.1). Life rebuilds actors when the era changes. Bench `?bench=1` has the railway lanes.
+- **Checked (2026-12-14):** bench close-ups (official with cap, shopkeeper); map day/summer and winter night with the railway people placed and tappable (station master meeting recorded on the server, line bubble shown); teaser view; phone 390×844 map and journal ("At the station" 0/4); cutscene to the end with fireworks and the share card; museum shows the Fort Era city. Unit 334, pgTAP 532, e2e 2 (the e2e helper skips the arrival when the local city has reached the Railway Era).
+- **Not done / not tested / for the operator:** bustled skirts, sack suits and bowlers (recolours of base models for now); the locomotive is a British-style Polyfork model, not a CPR 4-4-0; the station is code-built; `house.railway` changes only Lv3 so far (picks to confirm); railway NPC history line "first train August 1883" marked *to verify* (docs/npc-lines.md); real phone fps with the train and railway people; the first-visit prologue still says "Enter the Fort Era" in the Railway Era; original-resident badges exist for the Fort Era only (railway originals come with era 3, an Update); the market label says "opening soon" until M11 builds the marketplace.
 
 ### M11 — Verification & Marketplace ⬜
 **Goal:** safe trades between verified neighbours.

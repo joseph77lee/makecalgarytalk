@@ -168,3 +168,25 @@ How to do it with this pipeline:
 4. Held props by era (lanterns become lamps, tools change) through `personProps.ts`.
 5. Check every role and pose in `?bench=1` (add the era's lanes), then the map, then record the
    choices here.
+
+### 7.1 Railway Era cast as built (M10, 2026-12-14)
+
+| Key | Base model | How | Who wears it |
+|---|---|---|---|
+| `person.railway.official` | man-walking-base | jacket, trousers navy `#1f2a44`, black shoes, cream shirt; **navy peaked cap** carried over from `person.elder`'s `garment-cap` (worn item `cap`, Head bone, `#1c2438`) | station master, porter |
+| `person.railway.clerk` | man-walking-base | jacket hidden (shirtsleeves), cream shirt, dark trousers | telegraph operator |
+| `person.railway.shopkeeper` | older-woman-with-a-basket-base | basket hidden, green dress `#2f4a3a`, white apron | shopkeeper |
+| `person.railway.man` | man-walking-base | brown jacket, dark trousers, cream shirt | townsmen (Fort `person.man` and settlers except the mail rider) |
+| `person.railway.woman` | village-woman-with-water-jar-base | plum dress `#5a3a4a` | townswomen (Fort `person.settler.f`) |
+
+- `personKey(spec, era)` picks these; the Mounted Police (red serge), farmers, children, elders,
+  the mail rider and everyone else keep their Fort Era model (§7 rule 2: fall back to the earlier era).
+- The cap shows only on railway uniforms (`UNIFORM_CAP` in lifeView) and only on a model without
+  its own hat; a winter beanie replaces it. Checked up close in the bench (fits the head, no gap).
+- Life rebuilds every actor and its props when the era changes (effects keyed on `era`), so a
+  museum visit or `?era=` switch never leaves Fort Era clothes on railway people.
+- **Not done yet (operator to decide):** bustled skirts, sack suits and bowler hats. The base family
+  has no bustle or bowler garment, and a skinned skirt from another model needs joint remapping
+  (not built). The Railway cast is recolours of base models for now. Square-faced railway models in
+  the catalogue (Station Master, Porter, Guard…) were **not** used: they are a different art family
+  (2026-12-13 rule).

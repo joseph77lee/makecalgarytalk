@@ -4,6 +4,8 @@ export interface Journal {
   jobs: string[];
   met: string[];
   metAll: boolean;
+  /** Met every Railway Era job (only listed in `jobs` once that era is reached). */
+  metAllRailway: boolean;
   foundCat: boolean;
   /** Set by meet/findCat when that call earned the badge. */
   newBadge?: boolean;
@@ -20,6 +22,7 @@ export function parseJournal(raw: unknown): Journal {
     jobs: strings(o.jobs, 'jobs'),
     met: strings(o.met, 'met'),
     metAll: o.met_all === true,
+    metAllRailway: o.met_all_railway === true,
     foundCat: o.found_cat === true,
     ...(typeof o.new_badge === 'boolean' ? { newBadge: o.new_badge } : {}),
   };

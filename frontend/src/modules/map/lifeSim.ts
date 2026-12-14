@@ -2,7 +2,7 @@
  * Animals, travellers and boats (requirement.md v2.5 §4a): pure movement rules, rendered by
  * lifeView.tsx. Client only. Everything here counts toward the animated caps (§4.4).
  */
-import type { FortJob } from '../discovery';
+import type { Job } from '../discovery';
 import { seeded, type Vec2 } from './scene';
 
 // --- animals --------------------------------------------------------------------------------------
@@ -137,7 +137,7 @@ export interface Traveller {
   id: number;
   kind: 'rider' | 'cart';
   /** Riders are an NWMP officer or the mail rider (they can be met); carts carry freight. */
-  job: FortJob | null;
+  job: Job | null;
   path: Vec2[];
   /** Cumulative lengths along the path. */
   lengths: number[];
@@ -158,7 +158,7 @@ function cumulative(path: Vec2[]): number[] {
 /** Riders and carts on the trails (the longest trail pieces near the fort). */
 export function travellers(trails: Vec2[][]): Traveller[] {
   const long = trails.filter((t) => t.length > 1).map((t) => ({ t, l: cumulative(t) })).sort((a, b) => b.l[b.l.length - 1] - a.l[a.l.length - 1]);
-  const kinds: { kind: Traveller['kind']; job: FortJob | null; speed: number }[] = [
+  const kinds: { kind: Traveller['kind']; job: Job | null; speed: number }[] = [
     { kind: 'rider', job: 'mail_rider', speed: 1.9 },
     { kind: 'rider', job: 'nwmp', speed: 1.6 },
     { kind: 'cart', job: null, speed: 0.35 },

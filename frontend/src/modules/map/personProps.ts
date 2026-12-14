@@ -170,6 +170,8 @@ export interface PropLook {
   beanie: boolean;
   /** Bare head while a chinook has the hat: show hair. */
   hair: boolean;
+  /** A railway uniform's peaked cap (station master, porter), on a model without its own hat. */
+  cap: boolean;
 }
 
 const _hand = new THREE.Vector3();
@@ -201,10 +203,19 @@ function heldGeometry(name: string): THREE.BufferGeometry | null {
 }
 
 const wornReady = new Map<string, THREE.BufferGeometry | null>();
-function wornGeometry(name: 'beanie' | 'hair'): THREE.BufferGeometry | null {
+type Worn = 'beanie' | 'hair' | 'cap';
+const WORN_FROM: Record<Worn, [string, string]> = {
+  beanie: ['donor.beanie', 'garment-beanie'],
+  hair: ['person.man', 'garment-hair'],
+  // The elder's flat cap, same base family, so it sits on every base head.
+  cap: ['person.elder', 'garment-cap'],
+};
+const WORN_COLOUR: Record<Exclude<Worn, 'hair'>, string> = { beanie: '#b8432f', cap: '#1c2438' };
+function wornGeometry(name: Worn): THREE.BufferGeometry | null {
   if (wornReady.has(name)) return wornReady.get(name) ?? null;
   wornReady.set(name, null);
-  void (name === 'beanie' ? loadPart('donor.beanie', 'garment-beanie', 'Head') : loadPart('person.man', 'garment-hair', 'Head')).then((g) => wornReady.set(name, g));
+  const [key, part] = WORN_FROM[name];
+  void loadPart(key, part, 'Head').then((g) => wornReady.set(name, g));
   return null;
 }
 
@@ -254,8 +265,8 @@ export function placeProps(actor: Actor, look: PropLook, props: PersonProps, wor
   for (const [name, mesh] of props.held) if (!want.has(name)) mesh.visible = false;
   // Worn on the head, in the Head bone's space (placed as its own model wore it).
   const head = actor.bones.get('Head');
-  for (const name of ['beanie', 'hair'] as const) {
-    const on = name === 'beanie' ? look.beanie : look.hair;
+  for (const name of ['beanie', 'hair', 'cap'] as const) {
+    const on = look[name];
     let mesh = props.worn.get(name);
     if (!on) {
       if (mesh) mesh.visible = false;
@@ -264,7 +275,7 @@ export function placeProps(actor: Actor, look: PropLook, props: PersonProps, wor
     const g = wornGeometry(name);
     if (!g || !head) continue;
     if (!mesh) {
-      const mat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.95, color: name === 'beanie' ? '#b8432f' : (actor.model.person?.hair ?? '#4a3424') });
+      const mat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.95, color: name === 'hair' ? (actor.model.person?.hair ?? '#4a3424') : WORN_COLOUR[name] });
       mesh = new THREE.Mesh(g, mat);
       mesh.castShadow = true;
       props.worn.set(name, mesh);

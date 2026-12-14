@@ -40,10 +40,10 @@ import { Life, type LifeBubble } from './lifeView';
 import { ALLEY_DISTANCE } from './zoom';
 import { Boardwalks, Railway, type SceneRef } from './railway';
 import { CutsceneDirector } from './cutsceneView';
-import { railwayFootprints } from './railwayLine';
+import { railwayFootprints, railwaySpots } from './railwayLine';
 import { boatStarts, buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
 import { bankDistance } from './scene';
-import { FORT_JOB_KEYS, type FortJob } from '../discovery';
+import { jobsOfEra, type Job } from '../discovery';
 import { PLAZA } from './cityData';
 import { addWaterWaves, ICE, OVERCAST, riverFrozen, WATER_UNIFORMS, WEATHER_LOOK, type MapWeather } from './weatherLook';
 import {
@@ -83,7 +83,7 @@ export interface MapViewProps {
   /** The December festival (lights, snowmen, carollers). */
   festival: boolean;
   /** A resident tapped an NPC of this job (the journal records it). */
-  onMeetNpc: (job: FortJob) => void;
+  onMeetNpc: (job: Job) => void;
   onFindCat: () => void;
   /** A sheet or dialog covers the map: stop drawing frames (saves the phone's battery) until it closes. */
   paused?: boolean;
@@ -723,7 +723,9 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
       }),
     [lifeHouses, bSpots, layout, trees, spots, railway],
   );
-  const npcWorld = useMemo(() => buildNpcWorld(lifeHouses, layout.villages, PLAZA, obstacles), [lifeHouses, layout.villages, obstacles]);
+  const npcWorld = useMemo(() => buildNpcWorld(lifeHouses, layout.villages, PLAZA, obstacles, railway ? railwaySpots() : undefined), [lifeHouses, layout.villages, obstacles, railway]);
+  // The jobs of the city's era (the Railway Era keeps the fort's people and adds its own).
+  const eraJobs = useMemo(() => jobsOfEra(railway ? 'railway' : 'fort'), [railway]);
   const animalWorld = useMemo(() => buildAnimalWorld(PLAZA, obstacles), [obstacles]);
   const trails = useMemo(() => nearbyTrails(layout.roads), [layout.roads]);
   const starts = useMemo(() => boatStarts(), []);
@@ -912,12 +914,13 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
           season={season}
           weather={weather.state}
           festival={festival}
-          jobs={FORT_JOB_KEYS}
+          jobs={eraJobs}
           onMeet={onMeetNpc}
           onFindCat={onFindCat}
           onBubble={setLifeBubble}
           bubbleAtRef={bubbleAt}
           logDrive={railway}
+          era={railway ? 'railway' : 'fort'}
         />
         <group onClick={tapOnly(onOpenFort)}>
           <FortModel snow={snow} glow={l.glow} />

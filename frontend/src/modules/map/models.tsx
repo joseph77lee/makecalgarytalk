@@ -410,6 +410,38 @@ export function YardItemModel({ item, glow }: { item: string; glow: number }) {
           </mesh>
         </group>
       );
+    case 'luggage_cart':
+      // Met everyone at the station: a two-wheeled platform cart with a trunk and a bag.
+      return (
+        <group>
+          <mesh position={[0, 0.2, 0]} castShadow>
+            <boxGeometry args={[0.5, 0.04, 0.32]} />
+            <Mat color={PALETTE.log} />
+          </mesh>
+          {[-0.17, 0.17].map((z) => (
+            <mesh key={z} position={[-0.14, 0.12, z]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.11, 0.11, 0.03, 10]} />
+              <Mat color="#2b2622" />
+            </mesh>
+          ))}
+          <mesh position={[0.3, 0.42, 0]} rotation={[0, 0, -0.35]} castShadow>
+            <boxGeometry args={[0.03, 0.5, 0.3]} />
+            <Mat color={PALETTE.log} />
+          </mesh>
+          <mesh position={[-0.02, 0.33, 0]} castShadow>
+            <boxGeometry args={[0.36, 0.22, 0.26]} />
+            <Mat color="#6b3f28" />
+          </mesh>
+          <mesh position={[-0.02, 0.33, 0.132]}>
+            <boxGeometry args={[0.37, 0.03, 0.01]} />
+            <Mat color="#c9a23f" />
+          </mesh>
+          <mesh position={[0.02, 0.5, 0]} castShadow>
+            <boxGeometry args={[0.2, 0.12, 0.14]} />
+            <Mat color="#3f5a46" />
+          </mesh>
+        </group>
+      );
     default:
       return (
         <mesh position={[0, 0.2, 0]}>

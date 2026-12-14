@@ -20,6 +20,22 @@ not historical claims, and avoid specific numbers or names.
 | These logs were cut upriver and floated down to the fort. | Parks Canada, "Fort Calgary" (logs floated down the river) |
 | Letters come up the trail from Fort Macleod. | Mail reached Calgary by way of Fort Macleod before the railway (Alberta Online Encyclopedia trail articles) |
 
+### Railway Era (M10) — to verify before launch
+
+These lines ship with the Railway Era's people (station master, porter, telegraph operator,
+shopkeeper). Only the first is a historical claim; it still needs a source checked by the operator.
+
+| Line | Status |
+|---|---|
+| The first train reached Calgary in August 1883. | **To verify** (commonly given as August 1883 for the CPR main line; confirm against The Canadian Encyclopedia "Calgary" or Glenbow) |
+| All aboard — the train leaves on time. | Everyday flavour |
+| Mind your trunk, it came all the way from Winnipeg. | Everyday flavour (Winnipeg was the line's eastern hub; no date or number) |
+| Bags to the platform, please. | Everyday flavour |
+| The wire runs beside the tracks, east and west. | Everyday flavour (the CPR telegraph followed the line) |
+| Tap, tap — news from down the line. | Everyday flavour |
+| Fresh goods come in by train now. | Everyday flavour |
+| Flour, nails and calico, all in stock. | Everyday flavour |
+
 ## Respectful depiction (§4a)
 
 - People of every background and skin tone live at the fort; skin and hair are chosen at random,

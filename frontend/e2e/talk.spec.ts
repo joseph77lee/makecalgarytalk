@@ -14,6 +14,21 @@ async function enter(page: Page, url: string) {
   await expect(prologue).toBeVisible();
   await prologue.getByRole('button', { name: 'Enter the Fort Era' }).click();
   await expect(prologue).toHaveCount(0);
+  await passArrival(page);
+}
+
+/**
+ * When the local city has already reached the Railway Era, a resident who was here before it came
+ * sees its arrival cutscene once (requirement v2.5 §5.3): skip it and close the card. In CI (no
+ * seed, few residents) it never shows.
+ */
+async function passArrival(page: Page) {
+  const skip = page.getByRole('button', { name: 'Skip' });
+  const shown = await skip.waitFor({ timeout: 6000 }).then(() => true, () => false);
+  if (!shown) return;
+  await skip.click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(skip).toHaveCount(0);
 }
 
 async function ready(page: Page, devuser: '1' | '2', name: string, community: string) {
@@ -38,6 +53,8 @@ async function ready(page: Page, devuser: '1' | '2', name: string, community: st
 /** Opens the Fort Calgary board through the places list (the accessible way in). */
 async function openFort(page: Page) {
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Map' }).click();
+  // The arrival plays on the map tab; it may only start now if the era status loaded late.
+  await passArrival(page);
   await page.getByRole('button', { name: 'Places list' }).click();
   await page.getByRole('dialog', { name: 'Places' }).getByRole('button', { name: /Fort Calgary/ }).click();
 }

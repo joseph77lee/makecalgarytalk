@@ -20,4 +20,22 @@ export const FORT_JOBS = [
 
 export type FortJob = (typeof FORT_JOBS)[number]['key'];
 export const FORT_JOB_KEYS: FortJob[] = FORT_JOBS.map((j) => j.key);
-export const jobTitle = (key: string): string => FORT_JOBS.find((j) => j.key === key)?.title ?? key;
+
+/**
+ * Jobs the Railway Era adds (requirement.md v2.5 §4a): the same keys as the server's
+ * discovery.railway_jobs(). The Fort Era's people stay; these join them when the railway arrives.
+ */
+export const RAILWAY_JOBS = [
+  { key: 'station_master', title: 'Station master', blurb: 'Runs the station and sees the trains in and out.' },
+  { key: 'porter', title: 'Porter', blurb: 'Carries trunks and bags along the platform.' },
+  { key: 'telegraph_operator', title: 'Telegraph operator', blurb: 'Taps out the news along the wire.' },
+  { key: 'shopkeeper', title: 'Shopkeeper', blurb: 'Keeps the general store stocked from the trains.' },
+] as const;
+export type RailwayJob = (typeof RAILWAY_JOBS)[number]['key'];
+export const RAILWAY_JOB_KEYS: RailwayJob[] = RAILWAY_JOBS.map((j) => j.key);
+
+/** Any job an NPC can have, in any era built so far. */
+export type Job = FortJob | RailwayJob;
+/** The jobs of an era (an era keeps the jobs of the eras before it). */
+export const jobsOfEra = (era: string): Job[] => (era === 'fort' ? [...FORT_JOB_KEYS] : [...FORT_JOB_KEYS, ...RAILWAY_JOB_KEYS]);
+export const jobTitle = (key: string): string => [...FORT_JOBS, ...RAILWAY_JOBS].find((j) => j.key === key)?.title ?? key;

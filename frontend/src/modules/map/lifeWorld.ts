@@ -105,7 +105,7 @@ export function buildObstacles(things: MapThings): Obstacles {
   return o;
 }
 
-export function buildNpcWorld(houses: LifeHouse[], villages: { codes: string[]; x: number; z: number }[], plaza: Vec2, obstacles?: Obstacles): NpcWorld {
+export function buildNpcWorld(houses: LifeHouse[], villages: { codes: string[]; x: number; z: number }[], plaza: Vec2, obstacles?: Obstacles, railway?: NpcWorld['railway']): NpcWorld {
   const villageCodes = new Set(villages.flatMap((v) => v.codes));
   const settlement = houses.filter((h) => !villageCodes.has(h.communityCode));
   const open = obstacles ? (x: number, z: number) => obstacles.open(x, z) : walkable;
@@ -133,6 +133,7 @@ export function buildNpcWorld(houses: LifeHouse[], villages: { codes: string[]; 
     gate: [0, FORT_HALF + 1.2],
     market: nearestWalkable({ walkable: open } as NpcWorld, [MARKET_LOT[0] - MARKET_HALF - 0.8, MARKET_LOT[1] + 3]),
     bank,
+    railway,
   };
 }
 
