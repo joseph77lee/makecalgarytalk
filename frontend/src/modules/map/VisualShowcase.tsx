@@ -524,20 +524,57 @@ function loadShowcasePersonRaw(key: string): Promise<RawPersonAsset | null> {
 }
 
 /**
- * Prepares an authentic Polyfork `characters-v3` model with its original unsimplified `body`
- * (eyes, eyebrows, lips, smooth face normals preserved identically to polyfork.dev/assets?cat=characters-v3)
- * and native Polyfork hair/hats/beanies (no custom head override, no hair-clipping donor beanie).
- *
- * Some Polyfork winter assets (e.g. `caroler-base`) paint the entire eye socket solid black with
- * no sclera. When `fixBlackEyes` is set, those pure-black eye vertices are tinted to soft sclera
- * white and a matching dark-brown iris disc is mounted on the `Head` bone at each eye centre.
+ * Extracts `garment-beanie` from `donor.beanie` (`warehouse-apprentice-base`) into the `Head`
+ * bone's local space using skinned vertex positions, returning both the geometry and its bounds.
  */
-function buildV3Person(
+function extractHeadPart(raw: RawPersonAsset, partName: string): { geo: THREE.BufferGeometry; box: THREE.Box3 } | null {
+  const clone = cloneSkinned(raw.scene) as THREE.Group;
+  clone.updateMatrixWorld(true);
+  let headBone: THREE.Object3D | null = null;
+  let partMesh: THREE.SkinnedMesh | null = null;
+  clone.traverse((o) => {
+    if (/^head$/i.test(o.name)) headBone = o;
+    if ((o as THREE.Mesh).isMesh && o.name === partName) partMesh = o as THREE.SkinnedMesh;
+  });
+  if (!headBone || !partMesh) return null;
+  const hb = headBone as THREE.Object3D;
+  const pm = partMesh as THREE.SkinnedMesh;
+  if (pm.isSkinnedMesh) pm.skeleton.update();
+
+  const src = pm.geometry;
+  const pos = src.getAttribute('position') as THREE.BufferAttribute;
+  const outPos = new Float32Array(pos.count * 3);
+  const tmp = new THREE.Vector3();
+  const box = new THREE.Box3();
+  for (let i = 0; i < pos.count; i++) {
+    tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+    if (pm.isSkinnedMesh) pm.applyBoneTransform(i, tmp);
+    tmp.applyMatrix4(pm.matrixWorld);
+    hb.worldToLocal(tmp);
+    outPos[i * 3] = tmp.x;
+    outPos[i * 3 + 1] = tmp.y;
+    outPos[i * 3 + 2] = tmp.z;
+    box.expandByPoint(tmp);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+  if (src.index) geo.setIndex(src.index.clone());
+  geo.computeVertexNormals();
+  return { geo, box };
+}
+
+/**
+ * Prepares an authentic 1875 Fort Era Polyfork `characters-v3` model with its original unsimplified
+ * `body` (eyes, eyebrows, mouth preserved) and low-poly faceted shading matching the rest of the map.
+ * When `toque` is given, hides `garment-hair` (and any native hat/headscarf/headband) and fits the
+ * authentic Polyfork knit beanie cleanly over the character's measured head crown with zero clipping.
+ */
+function buildFortPerson(
   raw: RawPersonAsset,
   height: number,
   recolor: Record<string, string>,
   hide: string[] = [],
-  fixBlackEyes = false,
+  toque: { part: { geo: THREE.BufferGeometry; box: THREE.Box3 }; colour: string } | null = null,
 ): ShowcasePerson {
   const inner = cloneSkinned(raw.scene) as THREE.Group;
   inner.updateMatrixWorld(true);
@@ -553,7 +590,7 @@ function buildV3Person(
   scaled.add(inner);
   root.add(scaled);
 
-  let bodyMesh: THREE.Mesh | null = null;
+  let bodyMesh: THREE.SkinnedMesh | null = null;
   let headBone: THREE.Object3D | null = null;
 
   inner.traverse((o) => {
@@ -564,7 +601,7 @@ function buildV3Person(
       m.visible = false;
       return;
     }
-    if (m.name === 'body') bodyMesh = m;
+    if (m.name === 'body') bodyMesh = m as THREE.SkinnedMesh;
     m.castShadow = true;
     m.frustumCulled = false;
 
@@ -572,9 +609,9 @@ function buildV3Person(
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const next = mats.map((mat) => {
       const c = (mat as THREE.MeshStandardMaterial).clone();
-      // Match Polyfork characters-v3 official smooth shading (never force flatShading on characters-v3!).
-      c.flatShading = false;
-      c.roughness = m.name === 'body' ? 0.78 : 0.88;
+      // Keep low-poly faceted look matching the rest of Fort Calgary; crispness comes from unsimplified body geometry.
+      c.flatShading = true;
+      c.roughness = m.name === 'body' ? 0.85 : 0.92;
       if (tint) {
         c.vertexColors = false;
         c.color.set(tint);
@@ -585,61 +622,50 @@ function buildV3Person(
     m.material = Array.isArray(m.material) ? next : next[0];
   });
 
-  if (fixBlackEyes && bodyMesh && headBone) {
+  // Fit the authentic Polyfork knit beanie snugly to this character's head crown (no hair poking through)
+  if (toque && bodyMesh && headBone) {
     const bm = bodyMesh as THREE.SkinnedMesh;
     const hb = headBone as THREE.Object3D;
-    const geo = bm.geometry.clone();
-    bm.geometry = geo;
-    const pos = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
-    const col = geo.getAttribute('color') as THREE.BufferAttribute | undefined;
-    if (pos && col) {
-      const newCol = col.clone();
-      geo.setAttribute('color', newCol);
-      root.updateMatrixWorld(true);
-      if (bm.isSkinnedMesh) bm.skeleton.update();
+    root.updateMatrixWorld(true);
+    if (bm.isSkinnedMesh) bm.skeleton.update();
 
-      const leftPts: THREE.Vector3[] = [];
-      const rightPts: THREE.Vector3[] = [];
+    const pos = bm.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+    const headBox = new THREE.Box3();
+    if (pos) {
       const tmp = new THREE.Vector3();
       for (let i = 0; i < pos.count; i++) {
-        const r = newCol.getX(i);
-        const g = newCol.getY(i);
-        const b = newCol.getZ(i);
-        // Pure-black eye socket vertices (r < 0.08, g < 0.05, b < 0.05 in linear vertex color)
-        if (r < 0.08 && g < 0.05 && b < 0.05) {
-          // Soft natural sclera (matches other characters-v3 models, not stark neon white)
-          newCol.setXYZ(i, 0.72, 0.70, 0.67);
-          tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i));
-          if (bm.isSkinnedMesh) bm.applyBoneTransform(i, tmp);
-          tmp.applyMatrix4(bm.matrixWorld);
-          const inHead = hb.worldToLocal(tmp.clone());
-          if (inHead.x < 0) leftPts.push(inHead);
-          else rightPts.push(inHead);
-        }
-      }
-      newCol.needsUpdate = true;
-
-      const irisMat = new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.35 });
-      for (const pts of [leftPts, rightPts]) {
-        if (!pts.length) continue;
-        const avg = new THREE.Vector3();
-        let minY = Infinity;
-        let maxY = -Infinity;
-        let maxZ = -Infinity;
-        for (const p of pts) {
-          avg.add(p);
-          if (p.y < minY) minY = p.y;
-          if (p.y > maxY) maxY = p.y;
-          if (p.z > maxZ) maxZ = p.z;
-        }
-        avg.divideScalar(pts.length);
-        const irisRadius = Math.max((maxY - minY) * 0.42, 0.005);
-        const iris = new THREE.Mesh(new THREE.CircleGeometry(irisRadius, 12), irisMat);
-        // Place iris dead-centre on the sclera, nudged slightly forward along +Z to prevent z-fighting
-        iris.position.set(avg.x, avg.y, maxZ + irisRadius * 0.15);
-        hb.add(iris);
+        tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+        if (bm.isSkinnedMesh) bm.applyBoneTransform(i, tmp);
+        tmp.applyMatrix4(bm.matrixWorld);
+        hb.worldToLocal(tmp);
+        // Only vertices above the Head bone origin (skull & face, excluding neck/shoulders)
+        if (tmp.y >= 0.0) headBox.expandByPoint(tmp);
       }
     }
+
+    const beanieMat = new THREE.MeshStandardMaterial({ color: toque.colour, flatShading: true, roughness: 0.95 });
+    const mesh = new THREE.Mesh(toque.part.geo, beanieMat);
+    mesh.castShadow = true;
+
+    if (!headBox.isEmpty()) {
+      const bSize = toque.part.box.getSize(new THREE.Vector3());
+      const bCentre = toque.part.box.getCenter(new THREE.Vector3());
+      const hSize = headBox.getSize(new THREE.Vector3());
+      const hCentre = headBox.getCenter(new THREE.Vector3());
+      // Snug proportional fit: cover the crown cleanly while keeping the brim above every character's eyebrows
+      const sx = (hSize.x * 1.08) / Math.max(bSize.x, 1e-4);
+      const sz = (hSize.z * 1.04) / Math.max(bSize.z, 1e-4);
+      const sy = ((sx + sz) * 0.5) * 0.94;
+      mesh.scale.set(sx, sy, sz);
+      // Sit the crown high enough so the brim rests cleanly on the forehead above the eyes
+      const topTarget = headBox.max.y + hSize.y * 0.15;
+      mesh.position.set(
+        hCentre.x - bCentre.x * sx,
+        topTarget - toque.part.box.max.y * sy,
+        hCentre.z - bCentre.z * sz - hSize.z * 0.02,
+      );
+    }
+    hb.add(mesh);
   }
 
   const mixer = raw.clips.length ? new THREE.AnimationMixer(inner) : null;
@@ -659,8 +685,8 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
     let alive = true;
     const keys = ['person.man', 'person.woman', 'person.farmer', 'person.settler', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
-    const v3Keys = ['person.v2.man', 'person.v2.settler', 'person.v3.caroler', 'person.v3.woman_coat', 'person.v3.elder_f', 'person.v3.keeper', 'person.v3.winter_dad', 'person.v3.kid_winter', 'person.v3.station'];
-    for (const k of v3Keys) {
+    const v2Keys = ['person.v2.man', 'person.v2.farmer_f', 'person.v2.settler', 'person.v2.farmer', 'person.v2.elder_f', 'person.v2.child', 'donor.beanie'];
+    for (const k of v2Keys) {
       void loadShowcasePersonRaw(k).then((g) => alive && setV3Raw((p) => ({ ...p, [k]: g })));
     }
     return () => {
@@ -683,27 +709,88 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
     // BEFORE row: old simplify=0.3 characters with clipping donor beanie
     const beforeNpc = [man, woman, settler, farmer].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
 
-    // AFTER row: authentic Polyfork characters-v3 models (unsimplified faces + smooth shading + native long-sleeve coats & hats/beanies)
-    const v3Specs: { key: string; height: number; recolor: Record<string, string>; hide?: string[]; fixBlackEyes?: boolean }[] = winterHat
-      ? [
-          // Winter cast: all long-sleeve winter coats/jackets + authentic Polyfork hats/beanies + sclera+iris eyes
-          { key: 'person.v3.keeper', height: 1.1, recolor: { 'garment-coat': '#32445a', 'garment-hat': '#8b2c24' } },
-          { key: 'person.v3.caroler', height: 1.06, recolor: {}, hide: ['attach-lefthand-mesh'], fixBlackEyes: true },
-          { key: 'person.v3.winter_dad', height: 1.1, recolor: {}, hide: ['attach-righthand-mesh'] },
-          { key: 'person.v3.kid_winter', height: 0.78, recolor: {} },
-          { key: 'person.v3.elder_f', height: 1.02, recolor: { 'garment-cardigan': '#5a4a5a' }, hide: ['attach-lefthand-mesh', 'attach-righthand-mesh'] },
-          { key: 'person.v3.station', height: 1.1, recolor: {}, hide: ['attach-righthand-mesh'] },
-        ]
-      : [
-          // Everyday cast: man, woman in coat, settler (cowboy hat), elder woman, station master
-          { key: 'person.v2.man', height: 1.1, recolor: { 'garment-jacket': '#384a63' } },
-          { key: 'person.v3.woman_coat', height: 1.06, recolor: { 'garment-coat': '#5a4636' }, hide: ['attach-lefthand-mesh'] },
-          { key: 'person.v2.settler', height: 1.12, recolor: {} },
-          { key: 'person.v3.elder_f', height: 1.02, recolor: { 'garment-cardigan': '#5a4a5a' }, hide: ['attach-lefthand-mesh', 'attach-righthand-mesh'] },
-          { key: 'person.v3.station', height: 1.1, recolor: {}, hide: ['attach-righthand-mesh'] },
-        ];
-    const afterNpc = v3Specs
-      .map((s) => (v3Raw[s.key] ? buildV3Person(v3Raw[s.key]!, s.height, s.recolor, s.hide, s.fixBlackEyes) : null))
+    // AFTER row: exact same 1875 Fort Era cast (from polyforkModels.json) across Winter ON / OFF!
+    // Fixes all 3 root bugs: unsimplified `body` faces, hidden `garment-hair` under winter toque, and fitted toque + winter wool tones for everyone.
+    const beaniePart = v3Raw['donor.beanie'] ? extractHeadPart(v3Raw['donor.beanie']!, 'garment-beanie') : null;
+    const fortCast: {
+      key: string;
+      height: number;
+      summerRecolor: Record<string, string>;
+      winterRecolor: Record<string, string>;
+      alwaysHide: string[];
+      winterHide: string[];
+      toqueColour: string;
+    }[] = [
+      {
+        // Fort Era man (man-walking-base)
+        key: 'person.v2.man',
+        height: 1.1,
+        summerRecolor: { 'garment-jacket': '#3f5a46' },
+        winterRecolor: { 'garment-jacket': '#384a63', 'garment-tee': '#3d3a36' },
+        alwaysHide: [],
+        winterHide: ['garment-hair'],
+        toqueColour: '#8b2c24',
+      },
+      {
+        // Fort Era frontier woman in long dress (village-woman-with-water-jar-base — exact polyforkModels.json person.farmer.f)
+        key: 'person.v2.farmer_f',
+        height: 1.06,
+        summerRecolor: { 'garment-dress': '#55658a', 'garment-headband': '#c9b98a' },
+        winterRecolor: { 'garment-dress': '#4a323a' },
+        alwaysHide: ['garment-necklace', 'garment-bracelets', 'attach-lefthand-mesh'],
+        winterHide: ['garment-hair', 'garment-headband'],
+        toqueColour: '#4e5b3f',
+      },
+      {
+        // Fort Era settler (cowboy-extra-base)
+        key: 'person.v2.settler',
+        height: 1.12,
+        summerRecolor: {},
+        winterRecolor: { 'garment-shirt': '#5a3a2a' },
+        alwaysHide: [],
+        winterHide: ['garment-hair', 'garment-hat'],
+        toqueColour: '#2e455d',
+      },
+      {
+        // Fort Era farmer (farm-worker-with-spade-base)
+        key: 'person.v2.farmer',
+        height: 1.1,
+        summerRecolor: {},
+        winterRecolor: { 'garment-shirt': '#4d5a43', 'garment-gilet': '#353e2f' },
+        alwaysHide: [],
+        winterHide: ['garment-hair'],
+        toqueColour: '#6b5336',
+      },
+      {
+        // Fort Era elder woman (elderly-woman-with-an-umbrella-base — exact polyforkModels.json person.elder.f)
+        key: 'person.v2.elder_f',
+        height: 1.0,
+        summerRecolor: { 'garment-cardigan': '#5a4a5a', 'garment-top': '#d8d0c0', 'garment-hat': '#4a3a2a', 'garment-trousers': '#3d3a36' },
+        winterRecolor: { 'garment-cardigan': '#3a3040', 'garment-top': '#5e4b44', 'garment-trousers': '#2e2b29' },
+        alwaysHide: ['attach-lefthand-mesh', 'attach-righthand-mesh'],
+        winterHide: ['garment-hair', 'garment-hat'],
+        toqueColour: '#6b3b3b',
+      },
+      {
+        // Fort Era child (child-base — exact polyforkModels.json person.child; stays visible in BOTH Winter ON and OFF!)
+        key: 'person.v2.child',
+        height: 0.75,
+        summerRecolor: { 'garment-hoodie': '#8a6a3a', 'garment-leggings': '#3d3a36', 'garment-shoes': '#4a3020', 'garment-backpack': '#5a3a22' },
+        winterRecolor: { 'garment-hoodie': '#6a2f2a', 'garment-leggings': '#2d2b2a', 'garment-shoes': '#3a2418', 'garment-backpack': '#4a301c' },
+        alwaysHide: [],
+        winterHide: ['garment-hair', 'garment-hair-ties'],
+        toqueColour: '#384a63',
+      },
+    ];
+    const afterNpc = fortCast
+      .map((s) => {
+        const raw = v3Raw[s.key];
+        if (!raw) return null;
+        const recolor = winterHat ? s.winterRecolor : s.summerRecolor;
+        const hide = winterHat ? [...s.alwaysHide, ...s.winterHide] : s.alwaysHide;
+        const toque = winterHat && beaniePart ? { part: beaniePart, colour: s.toqueColour } : null;
+        return buildFortPerson(raw, s.height, recolor, hide, toque);
+      })
       .filter((x): x is ShowcasePerson => !!x);
 
     const birdBefore = bird ? makeActor(bird) : null;

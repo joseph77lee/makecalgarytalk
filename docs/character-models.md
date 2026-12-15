@@ -138,6 +138,14 @@ base-family people; no Mountie, no bison, no Red River cart in the catalogue.
 
 - The farmer and settler women share one model (different dress colours); no other base-family woman wears a long skirt.
 - The girl model has 24 bones, so its parts are not merged (more draw calls, no winter coat colour).
+- `simplify: 0.3` in `polyforkModels.json` crushed the `body` mesh too, erasing facial features (eyes/mouth) up close — use `preserveBody: true` in `fetch-models.mjs` so only garments are simplified while face geometry stays intact.
+- `donor.beanie` (`warehouse-apprentice-base`) clipped through `garment-hair` on models whose hair stayed visible (looking like a headband/bandana) — hide `garment-hair` (and any native `hat`) whenever a winter toque is worn, and scale/place the toque to cover the crown cleanly.
+
+## 6a. Era & winter consistency rules (learned 2026-12-14)
+
+- **Never substitute out-of-era models to work around a prop or face bug.** Fix the pipeline bug (`preserveBody: true`, hide `garment-hair` under toques) on the existing Fort Era (1875) / Railway Era (1883) cast instead of bringing in modern parkas, puffy coats, or modern uniforms.
+- **Same cast across weather/season toggles.** Toggling winter/cold must keep the exact same people (including children and elders) and change only their winter coat tones and winter headwear — never swap in a different cast or make a character vanish.
+- **Keep everyone bundled in winter.** Every non-uniform resident (including elders and children) shifts to heavier/darker winter coat tones and a fitted toque when cold; the NWMP officer keeps the campaign hat (`dressFor`).
 
 - Work and reaction movements are code poses over the Idle clip, not hand-made animations: good at
   map zoom, plain up close.
