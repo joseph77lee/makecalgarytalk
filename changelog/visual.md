@@ -4,6 +4,23 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — 1883 woman: covered calves, natural neck
+**Changed:**
+- **Calves:**
+  - Before: stockings worn under a skirt were cut 4 cm above the skirt's *lowest* point. The 1883 dress's hem rises from 0.27 to 0.44 round the legs, so where it is higher (and when the skirt swings while walking), the calves showed through.
+  - Now: `hemHeight` takes the highest of the hem's lowest points in 12 directions.
+- **Neck:**
+  - Before: the `elderly-audience-member` dress carries its donor's neck and chest skin. Painted in the woman's skin tone, it wrapped her own neck a second time, which looked thick and long.
+  - Now: the layer option `dropSkin` (`dropSkinTriangles`) drops that skin above the base of her neck, so her own slim neck shows in the neckline. Below it, the skin stays over the shoulders, where the base woman has none; dropping it there too left see-through gaps.
+  - Painting the patch in the dress colour instead was tried first. It made a turtleneck with a bare keyhole under it.
+- Only the 1883 recipe uses `dropSkin`. The 1875 women use neither `dropSkin` nor stocking trimming (a test guards this).
+- `hemHeight` also changes the present-day dresses' stocking trim (spring and summer).
+
+**Why:**
+- Operator review (2026-12-15) of the 1883 citizens: the woman's calves were see-through and her neck looked unnatural; the 1875 models must not change.
+
+**Known gaps:** the present-day summer dress is the same dress and still has the doubled neck (not reviewed yet); not checked on a phone.
+
 ### 2026-12-15 — Base woman: upright walk, clean back of the dress collar
 **Changed:**
 - **Posture:** the woman's Walk is straightened by 9° (`CALM_WALK.woman.upright`). Spine1 and Spine2 each lean 4.5° less, and the neck tips forward by the same 9° so the head stays where it was. The clip leaned the chest about 18° forward, which in her dress read as a stoop. The man's walk is unchanged.

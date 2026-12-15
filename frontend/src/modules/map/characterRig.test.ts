@@ -9,6 +9,8 @@ import {
   applyFacialExpression,
   calmWalkClip,
   classifyFaceColours,
+  dropSkinTriangles,
+  hemHeight,
   defaultHairstyleFor,
   hairVisible,
   hasHeadwear,
@@ -126,6 +128,21 @@ describe('resolveOutfit', () => {
         expect(r.layers.some((l) => l.donor === 'lighthouse-keeper' && l.part === 'garment-boots')).toBe(true);
         expect(r.layers.some((l) => l.headwear && l.part === 'garment-hat')).toBe(true);
       }
+  });
+
+  it('leaves the approved 1875 women alone: no legwear trimming and no dropped neckline', () => {
+    for (const season of SEASONS)
+      for (const l of resolveOutfit('woman', 'fort', season, 'citizen').layers) {
+        expect(l.underSkirt, season).toBeUndefined();
+        expect(l.dropSkin, season).toBeUndefined();
+      }
+  });
+
+  it("drops the 1883 dress's donor neck (it doubled the woman's neck)", () => {
+    for (const season of SEASONS) {
+      const dress = resolveOutfit('woman', 'railway', season, 'citizen').layers.find((l) => l.part === 'garment-dress');
+      expect(dress?.dropSkin, season).toBe(true);
+    }
   });
 
   it('takes in the torso of every dress cut for a stout elderly donor', () => {
@@ -264,5 +281,32 @@ describe('calmWalkClip upright', () => {
     expect(pitch('Spine1.quaternion')).toBeCloseTo(-5, 4);
     expect(pitch('Spine2.quaternion')).toBeCloseTo(-5, 4);
     expect(pitch('Neck.quaternion')).toBeCloseTo(10, 4);
+  });
+});
+
+describe('hemHeight', () => {
+  it('is the highest point the hem reaches all the way round, not its lowest point', () => {
+    // A skirt ring: hem at 0.3 all round except 0.45 at the back; a waist ring at 1.0.
+    const pts: number[] = [];
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const back = Math.cos(a) < -0.9;
+      pts.push(Math.sin(a) * 0.3, back ? 0.45 : 0.3, Math.cos(a) * 0.3);
+      pts.push(Math.sin(a) * 0.15, 1, Math.cos(a) * 0.15);
+    }
+    expect(hemHeight(new Float32Array(pts))).toBeCloseTo(0.45, 6);
+  });
+});
+
+describe('dropSkinTriangles', () => {
+  it("drops the donor's skin above the given height and keeps it lower down, and keeps the cloth", () => {
+    const skin: [number, number, number] = [0.82, 0.6, 0.49];
+    const cloth = [0.1, 0.1, 0.2];
+    // Triangle 0: skin high (neck). Triangle 1: skin low (shoulder). Triangle 2: cloth high.
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 2, 0, 1, 2, 0, 0, 2.1, 0, 0, 1, 0, 1, 1, 0, 0, 1.1, 0, 0, 2, 0, 1, 2, 0, 0, 2.1, 0]), 3));
+    g.setIndex([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const colors = new Float32Array([...skin, ...skin, ...skin, ...skin, ...skin, ...skin, ...cloth, ...cloth, ...cloth]);
+    expect(dropSkinTriangles(g, colors, skin, 1.5)).toEqual([3, 4, 5, 6, 7, 8]);
   });
 });

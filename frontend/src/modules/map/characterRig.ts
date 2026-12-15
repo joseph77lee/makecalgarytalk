@@ -171,6 +171,11 @@ export interface GarmentLayer {
    * and would otherwise poke through the skirt's wide, sparse panels.
    */
   underSkirt?: string;
+  /**
+   * Drop the donor's own skin that comes with this garment (a neck and chest patch in a low
+   * neckline): it wrapped the character's neck a second time, making it look thick and long.
+   */
+  dropSkin?: boolean;
   /** Take in the torso (a dress cut for a stouter donor); see `slimTorso`. */
   slim?: SlimOptions;
 }
@@ -446,7 +451,8 @@ export function resolveOutfit(
       layers: [
         { ...L('older-woman-with-a-basket', 'garment-stockings', '#2e2a2c'), underSkirt: 'garment-dress' },
         L('elderly-audience-member', 'garment-shoes', '#2c201b'),
-        { ...L('elderly-audience-member', 'garment-dress', dress), slim: DRESS_SLIM },
+        // The donor's neck patch wrapped the woman's own neck a second time (a thick, long neck).
+        { ...L('elderly-audience-member', 'garment-dress', dress), slim: DRESS_SLIM, dropSkin: true },
         ...(winter
           ? [
               L('caroler', 'garment-coat', '#612d38'),
@@ -996,6 +1002,63 @@ function dominantColor(colors: Float32Array): [number, number, number] {
 }
 
 /**
+ * The height a skirt's hem reaches all the way round: the highest of its lowest points in each of
+ * 12 directions round its centre (an uneven hem rises at the back or sides). Legwear trimmed above
+ * this still shows nowhere under the skirt; trimming at the lowest point left the calves bare
+ * wherever the hem is higher.
+ */
+export function hemHeight(pos: Float32Array): number {
+  const n = pos.length / 3;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let cx = 0;
+  let cz = 0;
+  for (let i = 0; i < n; i++) {
+    minY = Math.min(minY, pos[i * 3 + 1]);
+    maxY = Math.max(maxY, pos[i * 3 + 1]);
+    cx += pos[i * 3];
+    cz += pos[i * 3 + 2];
+  }
+  cx /= n;
+  cz /= n;
+  const sectors = new Array<number>(12).fill(Infinity);
+  const lower = minY + (maxY - minY) * 0.4;
+  for (let i = 0; i < n; i++) {
+    const y = pos[i * 3 + 1];
+    if (y > lower) continue;
+    const a = Math.atan2(pos[i * 3] - cx, pos[i * 3 + 2] - cz);
+    const s = Math.floor(((a + Math.PI) / (2 * Math.PI)) * 12) % 12;
+    sectors[s] = Math.min(sectors[s], y);
+  }
+  const found = sectors.filter((v) => v < Infinity);
+  return found.length ? Math.max(...found) : minY;
+}
+
+/**
+ * The index of a garment without the triangles of its donor's skin patch that reach above `aboveY`
+ * (the donor's neck; lower skin, over the shoulders, is kept to cover the character's missing skin).
+ */
+export function dropSkinTriangles(
+  geom: THREE.BufferGeometry,
+  colors: Float32Array,
+  donorSkin: [number, number, number],
+  aboveY = -Infinity,
+): number[] {
+  const pos = geom.attributes.position;
+  const isSkin = (v: number) =>
+    Math.abs(colors[v * 3] - donorSkin[0]) + Math.abs(colors[v * 3 + 1] - donorSkin[1]) + Math.abs(colors[v * 3 + 2] - donorSkin[2]) <= 0.12;
+  const index = geom.index ? Array.from(geom.index.array) : Array.from({ length: geom.attributes.position.count }, (_, k) => k);
+  const out: number[] = [];
+  for (let t = 0; t + 2 < index.length; t += 3) {
+    const tri = [index[t], index[t + 1], index[t + 2]];
+    const skin = tri.some(isSkin);
+    const high = tri.some((v) => pos.getY(v) > aboveY);
+    if (!(skin && high)) out.push(...tri);
+  }
+  return out;
+}
+
+/**
  * Some garments carry a patch of their donor's skin (a neckline, a knee). Those vertices take the
  * character's own skin tone, keeping their shading relative to the donor's skin.
  */
@@ -1238,7 +1301,7 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     donorPath: string,
     part: string,
     hex: string | undefined,
-    opts: { collide: boolean; tuck?: RestCloud[]; maxLift?: number; slim?: SlimOptions },
+    opts: { collide: boolean; tuck?: RestCloud[]; maxLift?: number; slim?: SlimOptions; dropSkin?: boolean },
   ) => {
     const donor = models.get(donorPath);
     const src = donor?.scene.getObjectByName(part) as THREE.SkinnedMesh | undefined;
@@ -1272,6 +1335,12 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     const tinted = hex === SKIN ? retint(cols, skinHex) : hex ? retint(cols, hex, opts.maxLift ?? GARMENT_LIFT) : cols;
     geom.setAttribute('color', new THREE.BufferAttribute(hex === SKIN ? tinted : reskin(cols, tinted, donor.skinRef, skinHex), 3));
     if (src.geometry.index) geom.setIndex(src.geometry.index.clone());
+    // The donor's own neck in this garment is dropped (above the base of the character's neck):
+    // the character's own neck shows instead. Lower down it stays, as skin, over the shoulders.
+    if (opts.dropSkin) {
+      const neckY = new THREE.Vector3().setFromMatrixPosition(base.rig.world.get('Neck') ?? new THREE.Matrix4()).y;
+      geom.setIndex(dropSkinTriangles(geom, cols, donor.skinRef, neckY));
+    }
     geom.computeVertexNormals();
     const mat = clothMaterial();
     const mesh = new THREE.SkinnedMesh(geom, mat);
@@ -1303,16 +1372,14 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
   // which goes over collars but under any hat.
   const fittedByPart = new Map<string, { mesh: THREE.SkinnedMesh; cloud: RestCloud }>();
   for (const layer of outfit.layers.filter((l) => !l.headwear)) {
-    const fitted = addFitted(wardrobeUrl(layer.donor), layer.part, layer.color, { collide: true, slim: layer.slim });
+    const fitted = addFitted(wardrobeUrl(layer.donor), layer.part, layer.color, { collide: true, slim: layer.slim, dropSkin: layer.dropSkin });
     if (fitted) fittedByPart.set(layer.part, fitted);
   }
   for (const layer of outfit.layers) {
     const inner = layer.underSkirt && fittedByPart.get(layer.part);
     const skirt = layer.underSkirt && fittedByPart.get(layer.underSkirt);
     if (!inner || !skirt) continue;
-    let hem = Infinity;
-    for (let i = 1; i < skirt.cloud.pos.length; i += 3) hem = Math.min(hem, skirt.cloud.pos[i]);
-    inner.mesh.geometry.setIndex(trimAbove(inner.mesh.geometry, hem + SKIRT_OVERLAP));
+    inner.mesh.geometry.setIndex(trimAbove(inner.mesh.geometry, hemHeight(skirt.cloud.pos) + SKIRT_OVERLAP));
   }
   const hats: RestCloud[] = [];
   for (const layer of outfit.layers.filter((l) => l.headwear)) {
