@@ -13,13 +13,19 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DayPhase } from '../common';
 import { BuildingModel } from './buildings';
-// The 1875 Fort Era cast: Polyfork faceted "Frontier Town" family models (operator choice 2026-12-15),
-// one 31-bone rig with Idle/Walk/Run, replacing the code-built cast of fortCharacters.ts.
-const FORT_CAST = ['adult_m', 'adult_f', 'elder_m', 'elder_f', 'rcmp_m', 'rcmp_f', 'boy', 'girl'] as const;
-/** Winter coat colour per role (the role's `top` part); null keeps the outfit (the red serge stays). */
-const FORT_WINTER: Record<(typeof FORT_CAST)[number], string | null> = {
-  adult_m: '#4a3a2e', adult_f: '#3e4a5e', elder_m: '#4d4436', elder_f: '#5a3d48', rcmp_m: null, rcmp_f: null, boy: '#5b4632', girl: '#6a3a3a',
-};
+// Existing main-app Fort Era NPC models from polyforkModels.json (loaded as-is in Tab 5).
+const EXISTING_NPCS = [
+  'person.man',
+  'person.farmer',
+  'person.settler',
+  'person.officer',
+  'person.woman',
+  'person.farmer.f',
+  'person.elder',
+  'person.elder.f',
+  'person.child',
+  'person.child.f',
+] as const;
 import { houseKey, houseMaterial } from './houseAssets';
 import { HouseInstances, type HouseInstance } from './houseInstances';
 import { loadLifeModel, makeActor, posePerson, seatAt, type LifeModel } from './lifeModels';
@@ -534,7 +540,7 @@ function LifeTab({
 
   useEffect(() => {
     let alive = true;
-    const keys = ['person.man', 'person.woman', 'person.farmer', 'person.settler', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort', ...FORT_CAST.map((r) => `person.fort.${r}`)];
+    const keys = [...EXISTING_NPCS, 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
     return () => {
       alive = false;
@@ -544,28 +550,22 @@ function LifeTab({
   // Build actors once models arrive
   const actors = useMemo(() => {
     const man = models['person.man'];
-    const woman = models['person.woman'];
-    const farmer = models['person.farmer'];
-    const settler = models['person.settler'];
     const bird = models['animal.bird'];
     const loco = models['train.loco'];
     const tender = models['train.tender'];
     const horse = models['animal.drafthorse'];
     const wagon = models['cart.fort'];
 
-    // BEFORE row: old simplify=0.3 Polyfork characters with clipping donor beanie
-    const beforeNpc = [man, woman, settler, farmer].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
-
-    // AFTER row: all 8 bespoke Polyfork-style 1875 Fort Era characters (identical 8 people across Summer & Winter!)
-    const afterNpc = FORT_CAST.flatMap((role) => {
-      const m = models[`person.fort.${role}`];
+    // Existing main-app Fort Era NPCs (displayed as-is from polyforkModels.json)
+    const existingNpc = EXISTING_NPCS.flatMap((key) => {
+      const m = models[key];
       if (!m) return [];
       let tris = 0;
       m.scene.traverse((o) => {
         const g = (o as THREE.Mesh).geometry;
         if ((o as THREE.Mesh).isMesh && g) tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
       });
-      return [{ role, actor: makeActor(m), triangles: Math.round(tris) }];
+      return [{ key, actor: makeActor(m), props: newPersonProps(), triangles: Math.round(tris) }];
     });
 
     const birdBefore = bird ? makeActor(bird) : null;
@@ -598,36 +598,31 @@ function LifeTab({
     const wagonAfter = wagon ? makeActor(wagon) : null;
     const driverAfter = man ? makeActor(man) : null;
 
-    return { beforeNpc, afterNpc, birdBefore, birdAfter, locoBefore, locoAfter, tenderAfter, horseBefore, wagonBefore, driverBefore, horseAfter, wagonAfter, driverAfter };
+    return { existingNpc, birdBefore, birdAfter, locoBefore, locoAfter, tenderAfter, horseBefore, wagonBefore, driverBefore, horseAfter, wagonAfter, driverAfter };
   }, [models]);
 
   useEffect(() => {
-    const n = actors.afterNpc.length;
-    actors.afterNpc.forEach((p, i) => {
-      p.actor.root.position.set(-5.65 + (i - (n - 1) / 2) * 0.88, 0, 2.2);
-      onStats(`fort.${p.role}`, p.triangles);
+    const n = actors.existingNpc.length;
+    actors.existingNpc.forEach((p, i) => {
+      p.actor.root.position.set(-6.0 + (i - (n - 1) / 2) * 0.92, 0, 2.2);
+      onStats(p.key, p.triangles);
     });
-  }, [actors.afterNpc, onStats]);
+  }, [actors.existingNpc, onStats]);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const t = clock.elapsedTime;
     const w = worldRef.current;
 
-    // Before winter NPCs: crushed face (simplify=0.3) + identical brown coat & clipping donor beanie
-    actors.beforeNpc.forEach((n, i) => {
-      n.actor.root.position.set(-7.5 + i * 1.45, 0, -2.5);
+    // Existing main-app Fort Era NPCs (exact main-app winter dress & toque behaviour)
+    actors.existingNpc.forEach((n, i) => {
+      const isOfficer = n.key === 'person.officer';
       n.actor.play('Idle');
       n.actor.update(dt);
       posePerson(n.actor, idlePose(t, i));
-      n.actor.dress('#5a3a2a', winterHat && !!n.actor.model.person?.hasHat, 0);
-      if (w) placeProps(n.actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: winterHat, hair: false, cap: false }, n.props, w);
-    });
-    actors.afterNpc.forEach((p, i) => {
-      p.actor.play('Idle');
-      p.actor.update(dt);
-      posePerson(p.actor, idlePose(t, i));
-      p.actor.dress(winterHat ? FORT_WINTER[p.role] : null, false, 0);
+      const useBeanie = winterHat && !isOfficer;
+      n.actor.dress(winterHat && !isOfficer ? '#5a3a2a' : null, useBeanie && !!n.actor.model.person?.hasHat, 0);
+      if (w) placeProps(n.actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: useBeanie, hair: false, cap: false }, n.props, w);
     });
 
     // Crows
@@ -683,11 +678,8 @@ function LifeTab({
   return (
     <group>
       <group ref={worldRef} />
-      {actors.beforeNpc.map((n, i) => (
-        <primitive key={`bn-${i}`} object={n.actor.root} />
-      ))}
-      {actors.afterNpc.map((p) => (
-        <primitive key={p.role} object={p.actor.root} />
+      {actors.existingNpc.map((p) => (
+        <primitive key={p.key} object={p.actor.root} />
       ))}
       {actors.birdBefore && <primitive object={actors.birdBefore.root} />}
       {actors.birdAfter && <primitive object={actors.birdAfter.root} />}
@@ -761,10 +753,10 @@ function SceneRig({
     const spec = TABS.find((t) => t.id === tab);
     if (!spec) return;
     if (tab === 'life' && faceCloseUp) {
-      camera.position.set(-5.65, 1.48, 8.8);
+      camera.position.set(-6.0, 1.52, 9.8);
       const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
       if (c?.target) {
-        c.target.set(-5.65, 0.72, 2.2);
+        c.target.set(-6.0, 0.72, 2.2);
         c.update?.();
       }
       return;

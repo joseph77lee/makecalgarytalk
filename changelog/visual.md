@@ -4,6 +4,14 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Reset Tab 5 Characters to Existing Main-App NPC Models
+**Changed:**
+- Deleted `frontend/src/modules/map/fortCharacters.ts`, removed `person.fort.*` entries from `polyforkModels.json`, and removed `person.v2.*` / `donor.beanie` entries from `showcaseModels.json`.
+- Updated `VisualShowcase.tsx` Tab 5 to load and display all 10 existing main-app Fort Era NPC models (`person.man`, `person.farmer`, `person.settler`, `person.officer`, `person.woman`, `person.farmer.f`, `person.elder`, `person.elder.f`, `person.child`, `person.child.f`) directly from `polyforkModels.json` as-is.
+
+**Why:**
+- Operator decision (2026-12-15): neither the custom procedural cast nor the Frontier Town replacement cast was satisfactory yet; cleared all experimental character models from Tab 5 and restored the existing main-app NPC lineup as a clean baseline.
+
 ### 2026-12-15 — Fort Era cast as Polyfork "Frontier Town" models (replaces the code-built cast in the showcase)
 **Changed:**
 - The Life tab's front row now shows eight real Polyfork models from the faceted **Frontier Town** family (one family, one 31-bone rig with Idle/Walk/Run, same bone names as the base family so `posePerson`, clips and props work unchanged), manifest keys `person.fort.<role>`:

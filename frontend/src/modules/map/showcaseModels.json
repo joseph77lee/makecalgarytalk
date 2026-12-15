@@ -160,59 +160,6 @@
       "polyfork": "haunted-victorian-house-886931",
       "width": 4.7,
       "simplify": 0.7
-    },
-    "person.v2.man": {
-      "polyfork": "man-walking-base",
-      "height": 1.1,
-      "simplify": 0.45,
-      "preserveBody": true
-    },
-    "person.v2.woman": {
-      "polyfork": "older-woman-with-a-basket-base",
-      "height": 1.06,
-      "simplify": 0.45,
-      "preserveBody": true
-    },
-    "person.v2.settler": {
-      "polyfork": "cowboy-extra-base",
-      "height": 1.12,
-      "simplify": 0.45,
-      "preserveBody": true
-    },
-    "person.v2.farmer": {
-      "polyfork": "farm-worker-with-spade-base",
-      "height": 1.1,
-      "simplify": 0.45,
-      "preserveBody": true
-    },
-    "person.v2.farmer_f": {
-      "polyfork": "village-woman-with-water-jar-base",
-      "height": 1.06,
-      "simplify": 0.45,
-      "preserveBody": true
-    },
-    "person.v2.elder": {
-      "polyfork": "older-person-with-stick-base",
-      "height": 1.05,
-      "simplify": 0.45,
-      "preserveBody": true
-    },
-    "person.v2.elder_f": {
-      "polyfork": "elderly-woman-with-an-umbrella-base",
-      "height": 1.0,
-      "simplify": 0.45,
-      "preserveBody": true
-    },
-    "person.v2.child": {
-      "polyfork": "child-base",
-      "height": 0.75,
-      "simplify": 0.45,
-      "preserveBody": true
-    },
-    "donor.beanie": {
-      "polyfork": "warehouse-apprentice-base",
-      "simplify": 0.45,
-      "preserveBody": true
     }
   }
 }
