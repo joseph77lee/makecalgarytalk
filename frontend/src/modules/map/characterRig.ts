@@ -1028,6 +1028,68 @@ function colorsOf(mesh: THREE.Mesh): Float32Array {
   return out;
 }
 
+export interface CalmWalkOptions {
+  /** Share of the hips' side-to-side sway that is kept. */
+  sway: number;
+  /** Share of the hips' and chest's tilt and twist that is kept. */
+  turn: number;
+}
+
+/** The base rigs' Walk swings the hips and tilts the chest so much that walking reads as dancing. */
+const CALM_WALK: CalmWalkOptions = { sway: 0.4, turn: 0.5 };
+const CALM_BONES = ['Hips', 'Spine1', 'Spine2'];
+
+/**
+ * A copy of a walk clip with less hip sway and less tilt and twist in the hips and chest (arms and
+ * legs untouched). The hips' sideways position (x, the body faces +Z) is pulled towards its average
+ * by `sway`; each rotation key of the hips and chest is turned back towards the track's average
+ * rotation so only `turn` of its swing is left.
+ */
+export function calmWalkClip(clip: THREE.AnimationClip, opts: CalmWalkOptions): THREE.AnimationClip {
+  const out = clip.clone();
+  for (const track of out.tracks) {
+    const [bone, prop] = track.name.split('.');
+    if (!CALM_BONES.includes(bone)) continue;
+    const v = track.values;
+    if (prop === 'position' && bone === 'Hips') {
+      let mean = 0;
+      for (let i = 0; i < v.length; i += 3) mean += v[i];
+      mean /= v.length / 3;
+      for (let i = 0; i < v.length; i += 3) v[i] = mean + (v[i] - mean) * opts.sway;
+    } else if (prop === 'quaternion') {
+      const first = new THREE.Quaternion(v[0], v[1], v[2], v[3]);
+      const sum = new THREE.Vector4();
+      for (let i = 0; i < v.length; i += 4) {
+        const sign = first.x * v[i] + first.y * v[i + 1] + first.z * v[i + 2] + first.w * v[i + 3] < 0 ? -1 : 1;
+        sum.add(new THREE.Vector4(v[i], v[i + 1], v[i + 2], v[i + 3]).multiplyScalar(sign));
+      }
+      sum.normalize();
+      const mean = new THREE.Quaternion(sum.x, sum.y, sum.z, sum.w);
+      const q = new THREE.Quaternion();
+      for (let i = 0; i < v.length; i += 4) {
+        q.set(v[i], v[i + 1], v[i + 2], v[i + 3]);
+        q.copy(mean.clone().slerp(q, opts.turn));
+        v[i] = q.x;
+        v[i + 1] = q.y;
+        v[i + 2] = q.z;
+        v[i + 3] = q.w;
+      }
+    }
+  }
+  return out;
+}
+
+const calmClips = new WeakMap<THREE.AnimationClip[], THREE.AnimationClip[]>();
+/** The base model's clips with a calmer Walk (made once per loaded model). */
+function calmClipsOf(model: LoadedModel): THREE.AnimationClip[] {
+  let clips = calmClips.get(model.clips);
+  if (!clips) {
+    clips = model.clips.map((c) => (/walk/i.test(c.name) ? calmWalkClip(c, CALM_WALK) : c));
+    calmClips.set(model.clips, clips);
+  }
+  return clips;
+}
+
 function clothMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.85, metalness: 0 });
 }
@@ -1260,7 +1322,7 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     body,
     jawBeard,
     faceMeta,
-    clips: base.clips,
+    clips: calmClipsOf(base),
     outfitLabel: outfit.label,
     dispose: () => {
       for (const c of created) {

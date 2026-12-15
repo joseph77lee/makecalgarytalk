@@ -4,6 +4,23 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Modular characters: calmer walk (no more dancing)
+**Changed:**
+- `calmWalkClip` (`characterRig.ts`) makes a calmer copy of the base rigs' Walk, used by every modular character:
+  - the hips' side-to-side sway is cut to 40%;
+  - the tilt and twist of the hips, Spine1 and Spine2 are cut to half;
+  - arms, legs and the up-down bob are unchanged.
+- The map's NPC models (`lifeModels.ts`) are not touched.
+
+**Why:**
+- Operator review (2026-12-15): 1875 citizens passed in all four seasons, but the walk felt a little like dancing.
+- Measured on the Walk clip:
+  - the hips swayed sideways 0.07 against a vertical bob of 0.036;
+  - the hips rolled 5°; the chest rolled 6° and twisted 7°.
+- Played in place in the showcase, this read as dancing.
+
+**Known gaps:** the showcase still walks in place (no forward travel), which adds to the effect; the map's NPCs keep the original clip.
+
 ### 2026-12-15 — Base woman: dress torsos no longer look like heart-shaped balloons
 **Changed:**
 - The long dresses the base woman wears come from stout elderly donors:

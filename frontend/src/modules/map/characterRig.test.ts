@@ -7,6 +7,7 @@ import {
   HAIR_COLORS,
   HAIRSTYLES,
   applyFacialExpression,
+  calmWalkClip,
   classifyFaceColours,
   defaultHairstyleFor,
   hairVisible,
@@ -222,5 +223,27 @@ describe('trimAbove', () => {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2, 0, 1, 2, 0, 0, 3, 0]), 3));
     g.setIndex([0, 1, 2, 3, 4, 5, 2, 3, 4]);
     expect(trimAbove(g, 1.5)).toEqual([0, 1, 2]);
+  });
+});
+
+describe('calmWalkClip', () => {
+  it('keeps less hip sway and less hip and chest swing, and leaves arms, legs and the original clip alone', () => {
+    const times = [0, 0.5, 1];
+    const tilt = (deg: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(deg));
+    const quats = (degs: number[]) => degs.flatMap((d) => tilt(d).toArray());
+    const clip = new THREE.AnimationClip('Walk', 1, [
+      new THREE.VectorKeyframeTrack('Hips.position', times, [-0.05, 1, 0, 0.05, 0.98, 0, -0.05, 1, 0]),
+      // Symmetric swings, so each track's average is upright.
+      new THREE.QuaternionKeyframeTrack('Spine2.quaternion', [0, 0.25, 0.5, 0.75], quats([-6, 6, -6, 6])),
+      new THREE.QuaternionKeyframeTrack('LeftArm.quaternion', [0, 0.25, 0.5, 0.75], quats([-30, 30, -30, 30])),
+    ]);
+    const calm = calmWalkClip(clip, { sway: 0.4, turn: 0.5 });
+    const hips = calm.tracks[0].values;
+    expect(hips[3] - hips[0]).toBeCloseTo(0.1 * 0.4, 5);
+    expect(hips[4]).toBeCloseTo(0.98, 5); // the bob stays
+    const angle = (v: ArrayLike<number>, i: number) => new THREE.Euler().setFromQuaternion(new THREE.Quaternion(v[i], v[i + 1], v[i + 2], v[i + 3])).z;
+    expect(THREE.MathUtils.radToDeg(angle(calm.tracks[1].values, 4))).toBeCloseTo(3, 1);
+    expect(THREE.MathUtils.radToDeg(angle(calm.tracks[2].values, 4))).toBeCloseTo(30, 1);
+    expect(clip.tracks[0].values[3]).toBeCloseTo(0.05, 5);
   });
 });
