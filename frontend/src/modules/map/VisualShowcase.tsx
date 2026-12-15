@@ -11,9 +11,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { DayPhase } from '../common';
 import { BuildingModel } from './buildings';
+import { animateFortIdle, buildFortCharacter, FORT_ROLES } from './fortCharacters';
 import { houseKey, houseMaterial } from './houseAssets';
 import { HouseInstances, type HouseInstance } from './houseInstances';
 import { loadLifeModel, makeActor, posePerson, seatAt, type LifeModel } from './lifeModels';
@@ -513,196 +513,23 @@ function HousesTab({
   );
 }
 
-interface ShowcasePerson {
-  root: THREE.Group;
-  mixer: THREE.AnimationMixer | null;
-}
-
-interface RawPersonAsset {
-  scene: THREE.Group;
-  clips: THREE.AnimationClip[];
-}
-
-const showcasePersonCache = new Map<string, Promise<RawPersonAsset | null>>();
-
-function loadShowcasePersonRaw(key: string): Promise<RawPersonAsset | null> {
-  let p = showcasePersonCache.get(key);
-  if (!p) {
-    p = gltfLoader
-      .loadAsync(`${import.meta.env.BASE_URL}models/showcase/${key}.glb`)
-      .then((gltf) => ({ scene: gltf.scene, clips: gltf.animations }))
-      .catch(() => null);
-    showcasePersonCache.set(key, p);
-  }
-  return p;
-}
-
-/**
- * Extracts `garment-beanie` from `donor.beanie` (`warehouse-apprentice-base`) into the `Head`
- * bone's local space using skinned vertex positions, returning both the geometry and its bounds.
- */
-function extractHeadPart(raw: RawPersonAsset, partName: string): { geo: THREE.BufferGeometry; box: THREE.Box3 } | null {
-  const clone = cloneSkinned(raw.scene) as THREE.Group;
-  clone.updateMatrixWorld(true);
-  let headBone: THREE.Object3D | null = null;
-  let partMesh: THREE.SkinnedMesh | null = null;
-  clone.traverse((o) => {
-    if (/^head$/i.test(o.name)) headBone = o;
-    if ((o as THREE.Mesh).isMesh && o.name === partName) partMesh = o as THREE.SkinnedMesh;
-  });
-  if (!headBone || !partMesh) return null;
-  const hb = headBone as THREE.Object3D;
-  const pm = partMesh as THREE.SkinnedMesh;
-  if (pm.isSkinnedMesh) pm.skeleton.update();
-
-  const src = pm.geometry;
-  const pos = src.getAttribute('position') as THREE.BufferAttribute;
-  const outPos = new Float32Array(pos.count * 3);
-  const tmp = new THREE.Vector3();
-  const box = new THREE.Box3();
-  for (let i = 0; i < pos.count; i++) {
-    tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i));
-    if (pm.isSkinnedMesh) pm.applyBoneTransform(i, tmp);
-    tmp.applyMatrix4(pm.matrixWorld);
-    hb.worldToLocal(tmp);
-    outPos[i * 3] = tmp.x;
-    outPos[i * 3 + 1] = tmp.y;
-    outPos[i * 3 + 2] = tmp.z;
-    box.expandByPoint(tmp);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
-  if (src.index) geo.setIndex(src.index.clone());
-  geo.computeVertexNormals();
-  return { geo, box };
-}
-
-/**
- * Prepares an authentic 1875 Fort Era Polyfork `characters-v3` model with its original unsimplified
- * `body` (eyes, eyebrows, mouth preserved) and low-poly faceted shading matching the rest of the map.
- * When `toque` is given, hides `garment-hair` (and any native hat/headscarf/headband) and fits the
- * authentic Polyfork knit beanie cleanly over the character's measured head crown with zero clipping.
- */
-function buildFortPerson(
-  raw: RawPersonAsset,
-  height: number,
-  recolor: Record<string, string>,
-  hide: string[] = [],
-  toque: { part: { geo: THREE.BufferGeometry; box: THREE.Box3 }; colour: string } | null = null,
-): ShowcasePerson {
-  const inner = cloneSkinned(raw.scene) as THREE.Group;
-  inner.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(inner);
-  const size = box.getSize(new THREE.Vector3());
-  const s = height / Math.max(size.y, 1e-4);
-  const centre = box.getCenter(new THREE.Vector3());
-  inner.position.set(-centre.x, -box.min.y, -centre.z);
-
-  const root = new THREE.Group();
-  const scaled = new THREE.Group();
-  scaled.scale.setScalar(s);
-  scaled.add(inner);
-  root.add(scaled);
-
-  let bodyMesh: THREE.SkinnedMesh | null = null;
-  let headBone: THREE.Object3D | null = null;
-
-  inner.traverse((o) => {
-    if (/^head$/i.test(o.name)) headBone = o;
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    if (hide.includes(m.name)) {
-      m.visible = false;
-      return;
-    }
-    if (m.name === 'body') bodyMesh = m as THREE.SkinnedMesh;
-    m.castShadow = true;
-    m.frustumCulled = false;
-
-    const tint = recolor[m.name];
-    const mats = Array.isArray(m.material) ? m.material : [m.material];
-    const next = mats.map((mat) => {
-      const c = (mat as THREE.MeshStandardMaterial).clone();
-      // Keep low-poly faceted look matching the rest of Fort Calgary; crispness comes from unsimplified body geometry.
-      c.flatShading = true;
-      c.roughness = m.name === 'body' ? 0.85 : 0.92;
-      if (tint) {
-        c.vertexColors = false;
-        c.color.set(tint);
-        c.needsUpdate = true;
-      }
-      return c;
-    });
-    m.material = Array.isArray(m.material) ? next : next[0];
-  });
-
-  // Fit the authentic Polyfork knit beanie snugly to this character's head crown (no hair poking through)
-  if (toque && bodyMesh && headBone) {
-    const bm = bodyMesh as THREE.SkinnedMesh;
-    const hb = headBone as THREE.Object3D;
-    root.updateMatrixWorld(true);
-    if (bm.isSkinnedMesh) bm.skeleton.update();
-
-    const pos = bm.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
-    const headBox = new THREE.Box3();
-    if (pos) {
-      const tmp = new THREE.Vector3();
-      for (let i = 0; i < pos.count; i++) {
-        tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i));
-        if (bm.isSkinnedMesh) bm.applyBoneTransform(i, tmp);
-        tmp.applyMatrix4(bm.matrixWorld);
-        hb.worldToLocal(tmp);
-        // Only vertices above the Head bone origin (skull & face, excluding neck/shoulders)
-        if (tmp.y >= 0.0) headBox.expandByPoint(tmp);
-      }
-    }
-
-    const beanieMat = new THREE.MeshStandardMaterial({ color: toque.colour, flatShading: true, roughness: 0.95 });
-    const mesh = new THREE.Mesh(toque.part.geo, beanieMat);
-    mesh.castShadow = true;
-
-    if (!headBox.isEmpty()) {
-      const bSize = toque.part.box.getSize(new THREE.Vector3());
-      const bCentre = toque.part.box.getCenter(new THREE.Vector3());
-      const hSize = headBox.getSize(new THREE.Vector3());
-      const hCentre = headBox.getCenter(new THREE.Vector3());
-      // Snug proportional fit: cover the crown cleanly while keeping the brim above every character's eyebrows
-      const sx = (hSize.x * 1.08) / Math.max(bSize.x, 1e-4);
-      const sz = (hSize.z * 1.04) / Math.max(bSize.z, 1e-4);
-      const sy = ((sx + sz) * 0.5) * 0.94;
-      mesh.scale.set(sx, sy, sz);
-      // Sit the crown high enough so the brim rests cleanly on the forehead above the eyes
-      const topTarget = headBox.max.y + hSize.y * 0.15;
-      mesh.position.set(
-        hCentre.x - bCentre.x * sx,
-        topTarget - toque.part.box.max.y * sy,
-        hCentre.z - bCentre.z * sz - hSize.z * 0.02,
-      );
-    }
-    hb.add(mesh);
-  }
-
-  const mixer = raw.clips.length ? new THREE.AnimationMixer(inner) : null;
-  const idle = raw.clips.find((c) => /idle/i.test(c.name)) ?? raw.clips[0];
-  if (mixer && idle) mixer.clipAction(idle).play();
-
-  return { root, mixer };
-}
-
 /** Animated NPC & Vehicle comparison row for Tab 5. */
-function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
+function LifeTab({
+  snow,
+  winterHat,
+  onStats,
+}: {
+  snow: number;
+  winterHat: boolean;
+  onStats: (k: string, tris: number) => void;
+}) {
   const [models, setModels] = useState<Record<string, LifeModel | null>>({});
-  const [v3Raw, setV3Raw] = useState<Record<string, RawPersonAsset | null>>({});
   const worldRef = useRef<THREE.Group>(null);
 
   useEffect(() => {
     let alive = true;
     const keys = ['person.man', 'person.woman', 'person.farmer', 'person.settler', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
-    const v2Keys = ['person.v2.man', 'person.v2.farmer_f', 'person.v2.settler', 'person.v2.farmer', 'person.v2.elder_f', 'person.v2.child', 'donor.beanie'];
-    for (const k of v2Keys) {
-      void loadShowcasePersonRaw(k).then((g) => alive && setV3Raw((p) => ({ ...p, [k]: g })));
-    }
     return () => {
       alive = false;
     };
@@ -720,92 +547,11 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
     const horse = models['animal.drafthorse'];
     const wagon = models['cart.fort'];
 
-    // BEFORE row: old simplify=0.3 characters with clipping donor beanie
+    // BEFORE row: old simplify=0.3 Polyfork characters with clipping donor beanie
     const beforeNpc = [man, woman, settler, farmer].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
 
-    // AFTER row: exact same 1875 Fort Era cast (from polyforkModels.json) across Winter ON / OFF!
-    // Fixes all 3 root bugs: unsimplified `body` faces, hidden `garment-hair` under winter toque, and fitted toque + winter wool tones for everyone.
-    const beaniePart = v3Raw['donor.beanie'] ? extractHeadPart(v3Raw['donor.beanie']!, 'garment-beanie') : null;
-    const fortCast: {
-      key: string;
-      height: number;
-      summerRecolor: Record<string, string>;
-      winterRecolor: Record<string, string>;
-      alwaysHide: string[];
-      winterHide: string[];
-      toqueColour: string;
-    }[] = [
-      {
-        // Fort Era man (man-walking-base)
-        key: 'person.v2.man',
-        height: 1.1,
-        summerRecolor: { 'garment-jacket': '#3f5a46' },
-        winterRecolor: { 'garment-jacket': '#384a63', 'garment-tee': '#3d3a36' },
-        alwaysHide: [],
-        winterHide: ['garment-hair'],
-        toqueColour: '#8b2c24',
-      },
-      {
-        // Fort Era frontier woman in long dress (village-woman-with-water-jar-base — exact polyforkModels.json person.farmer.f)
-        key: 'person.v2.farmer_f',
-        height: 1.06,
-        summerRecolor: { 'garment-dress': '#55658a', 'garment-headband': '#c9b98a' },
-        winterRecolor: { 'garment-dress': '#4a323a' },
-        alwaysHide: ['garment-necklace', 'garment-bracelets', 'attach-lefthand-mesh'],
-        winterHide: ['garment-hair', 'garment-headband'],
-        toqueColour: '#4e5b3f',
-      },
-      {
-        // Fort Era settler (cowboy-extra-base)
-        key: 'person.v2.settler',
-        height: 1.12,
-        summerRecolor: {},
-        winterRecolor: { 'garment-shirt': '#5a3a2a' },
-        alwaysHide: [],
-        winterHide: ['garment-hair', 'garment-hat'],
-        toqueColour: '#2e455d',
-      },
-      {
-        // Fort Era farmer (farm-worker-with-spade-base)
-        key: 'person.v2.farmer',
-        height: 1.1,
-        summerRecolor: {},
-        winterRecolor: { 'garment-shirt': '#4d5a43', 'garment-gilet': '#353e2f' },
-        alwaysHide: [],
-        winterHide: ['garment-hair'],
-        toqueColour: '#6b5336',
-      },
-      {
-        // Fort Era elder woman (elderly-woman-with-an-umbrella-base — exact polyforkModels.json person.elder.f)
-        key: 'person.v2.elder_f',
-        height: 1.0,
-        summerRecolor: { 'garment-cardigan': '#5a4a5a', 'garment-top': '#d8d0c0', 'garment-hat': '#4a3a2a', 'garment-trousers': '#3d3a36' },
-        winterRecolor: { 'garment-cardigan': '#3a3040', 'garment-top': '#5e4b44', 'garment-trousers': '#2e2b29' },
-        alwaysHide: ['attach-lefthand-mesh', 'attach-righthand-mesh'],
-        winterHide: ['garment-hair', 'garment-hat'],
-        toqueColour: '#6b3b3b',
-      },
-      {
-        // Fort Era child (child-base — exact polyforkModels.json person.child; stays visible in BOTH Winter ON and OFF!)
-        key: 'person.v2.child',
-        height: 0.75,
-        summerRecolor: { 'garment-hoodie': '#8a6a3a', 'garment-leggings': '#3d3a36', 'garment-shoes': '#4a3020', 'garment-backpack': '#5a3a22' },
-        winterRecolor: { 'garment-hoodie': '#6a2f2a', 'garment-leggings': '#2d2b2a', 'garment-shoes': '#3a2418', 'garment-backpack': '#4a301c' },
-        alwaysHide: [],
-        winterHide: ['garment-hair', 'garment-hair-ties'],
-        toqueColour: '#384a63',
-      },
-    ];
-    const afterNpc = fortCast
-      .map((s) => {
-        const raw = v3Raw[s.key];
-        if (!raw) return null;
-        const recolor = winterHat ? s.winterRecolor : s.summerRecolor;
-        const hide = winterHat ? [...s.alwaysHide, ...s.winterHide] : s.alwaysHide;
-        const toque = winterHat && beaniePart ? { part: beaniePart, colour: s.toqueColour } : null;
-        return buildFortPerson(raw, s.height, recolor, hide, toque);
-      })
-      .filter((x): x is ShowcasePerson => !!x);
+    // AFTER row: all 8 bespoke Polyfork-style 1875 Fort Era characters (identical 8 people across Summer & Winter!)
+    const afterNpc = FORT_ROLES.map((r) => ({ role: r.id, rig: buildFortCharacter(r.id, winterHat) }));
 
     const birdBefore = bird ? makeActor(bird) : null;
     const birdAfter = bird ? makeActor(bird) : null;
@@ -838,14 +584,15 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
     const driverAfter = man ? makeActor(man) : null;
 
     return { beforeNpc, afterNpc, birdBefore, birdAfter, locoBefore, locoAfter, tenderAfter, horseBefore, wagonBefore, driverBefore, horseAfter, wagonAfter, driverAfter };
-  }, [models, v3Raw, winterHat]);
+  }, [models, winterHat]);
 
   useEffect(() => {
     const n = actors.afterNpc.length;
     actors.afterNpc.forEach((p, i) => {
-      p.root.position.set(-5.35 + (i - (n - 1) / 2) * 0.96, 0, 2.2);
+      p.rig.root.position.set(-5.65 + (i - (n - 1) / 2) * 0.88, 0, 2.2);
+      onStats(`fort.${p.role}`, p.rig.triangles);
     });
-  }, [actors.afterNpc]);
+  }, [actors.afterNpc, onStats]);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
@@ -861,7 +608,7 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
       n.actor.dress('#5a3a2a', winterHat && !!n.actor.model.person?.hasHat, 0);
       if (w) placeProps(n.actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: winterHat, hair: false, cap: false }, n.props, w);
     });
-    actors.afterNpc.forEach((p) => p.mixer?.update(dt));
+    actors.afterNpc.forEach((p, i) => animateFortIdle(p.rig, t, i));
 
     // Crows
     if (actors.birdBefore) {
@@ -919,8 +666,8 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
       {actors.beforeNpc.map((n, i) => (
         <primitive key={`bn-${i}`} object={n.actor.root} />
       ))}
-      {actors.afterNpc.map((n, i) => (
-        <primitive key={`an-${i}`} object={n.root} />
+      {actors.afterNpc.map((p) => (
+        <primitive key={`${p.role}-${winterHat}`} object={p.rig.root} />
       ))}
       {actors.birdBefore && <primitive object={actors.birdBefore.root} />}
       {actors.birdAfter && <primitive object={actors.birdAfter.root} />}
@@ -994,10 +741,10 @@ function SceneRig({
     const spec = TABS.find((t) => t.id === tab);
     if (!spec) return;
     if (tab === 'life' && faceCloseUp) {
-      camera.position.set(-5.35, 1.38, 7.3);
+      camera.position.set(-5.65, 1.48, 8.8);
       const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
       if (c?.target) {
-        c.target.set(-5.35, 0.78, 2.2);
+        c.target.set(-5.65, 0.72, 2.2);
         c.update?.();
       }
       return;
@@ -1086,7 +833,7 @@ export function VisualShowcase() {
         {tab === 'landmarks' && <LandmarksTab snow={snow} glow={light.glow} onStats={recordStats} />}
         {tab === 'buildings' && <BuildingsTab snow={snow} glow={light.glow} onStats={recordStats} />}
         {tab === 'houses' && <HousesTab snow={snow} glow={light.glow} paint={paint} era={houseEra} onStats={recordStats} />}
-        {tab === 'life' && <LifeTab snow={snow} winterHat={winterHat} />}
+        {tab === 'life' && <LifeTab snow={snow} winterHat={winterHat} onStats={recordStats} />}
 
         <SceneRig tab={tab} faceCloseUp={faceCloseUp} glow={light.glow} snow={snow} />
         <PerfMonitor onSample={setPerf} />
