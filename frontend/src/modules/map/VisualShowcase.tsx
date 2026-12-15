@@ -25,6 +25,7 @@ import { StationModel } from './railway';
 import { groundColours, LEAVES, type MapSeason } from './scene';
 import showcaseManifest from './showcaseModels.json';
 import { BridgeModelV2, FarTreeStandIn, FortModelV2, StationModelV2 } from './upgradedLandmarks';
+import { buildStylizedHead, stripHeadTriangles, type BuiltHead, type HeadSpec } from './stylizedHead';
 
 type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life';
 
@@ -505,44 +506,7 @@ const BEANIE_TONES = ['#8b2c24', '#2e455d', '#4e5b3f', '#6b5336', '#46414d'];
 interface ShowcasePerson {
   root: THREE.Group;
   mixer: THREE.AnimationMixer | null;
-  headParts: THREE.Object3D[];
-  toque: THREE.Group;
-}
-
-/** Builds a cozy low-poly Canadian knit toque (folded cuff + rounded dome + pom-pom) in Head-bone local space. */
-function buildKnitToque(headR: number, browY: number, crownH: number, colorHex: string): THREE.Group {
-  const g = new THREE.Group();
-  const mainCol = new THREE.Color(colorHex);
-  const cuffCol = mainCol.clone().multiplyScalar(0.82);
-  const pomCol = mainCol.clone().lerp(new THREE.Color('#f4efe4'), 0.45);
-
-  const cuffMat = new THREE.MeshStandardMaterial({ color: cuffCol, flatShading: true, roughness: 0.95 });
-  const domeMat = new THREE.MeshStandardMaterial({ color: mainCol, flatShading: true, roughness: 0.95 });
-  const pomMat = new THREE.MeshStandardMaterial({ color: pomCol, flatShading: true, roughness: 0.98 });
-
-  // Folded ribbed cuff sitting cleanly at the hairline above the eyebrows (tilted slightly back)
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.06, 0.36, 12), cuffMat);
-  cuff.scale.set(headR, crownH, headR * 1.08);
-  cuff.position.set(0, browY + crownH * 0.14, -headR * 0.08);
-  cuff.rotation.x = -0.22;
-  cuff.castShadow = true;
-  g.add(cuff);
-
-  // Full rounded knit dome completely covering the top of the skull
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), domeMat);
-  dome.scale.set(headR * 1.01, crownH * 1.16, headR * 1.08);
-  dome.position.set(0, browY + crownH * 0.22, -headR * 0.1);
-  dome.rotation.x = -0.22;
-  dome.castShadow = true;
-  g.add(dome);
-
-  // Cozy knit pom-pom on top
-  const pom = new THREE.Mesh(new THREE.IcosahedronGeometry(headR * 0.34, 0), pomMat);
-  pom.position.set(0, browY + crownH * 1.4, -headR * 0.32);
-  pom.castShadow = true;
-  g.add(pom);
-
-  return g;
+  head: BuiltHead;
 }
 
 interface RawPersonAsset {
@@ -564,13 +528,17 @@ function loadShowcasePersonRaw(key: string): Promise<RawPersonAsset | null> {
   return p;
 }
 
-/** Prepares a face-preserved V2 showcase character: SkeletonUtils clone, smooth skin on `body`, fitted knit toque. */
+/**
+ * Prepares a V2 showcase character: keeps the animated Polyfork `-base` body/clothes/skeleton,
+ * strips the uncanny sculpted Polyfork head vertices, and mounts a clean stylized head + slim
+ * fitted winter beanie on the Head bone.
+ */
 function buildShowcasePerson(
   raw: RawPersonAsset,
   height: number,
   coatParts: string[],
   coatColor: string,
-  toqueColor: string,
+  headOpts: Omit<HeadSpec, 'radius'>,
 ): ShowcasePerson {
   const inner = cloneSkinned(raw.scene) as THREE.Group;
   inner.updateMatrixWorld(true);
@@ -587,25 +555,32 @@ function buildShowcasePerson(
   root.add(scaled);
 
   let headBone: THREE.Object3D | null = null;
-  const headParts: THREE.Object3D[] = [];
 
   inner.traverse((o) => {
-    if (/Head$/i.test(o.name) && (o as THREE.Bone).isBone) headBone = o;
+    if (/^Head$/i.test(o.name) && (o as THREE.Bone).isBone) headBone = o;
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    if (/garment-(hair|hat|headscarf|cap|headband)/i.test(m.name)) headParts.push(m);
-    if (/attach-(lefthand|righthand)-mesh/i.test(m.name)) m.visible = false;
+    // Hide Polyfork head accessories (we replace head + hair + hat cleanly via buildStylizedHead)
+    if (/garment-(hair|hat|headscarf|cap|headband|beard)/i.test(m.name)) {
+      m.visible = false;
+      return;
+    }
+    if (/attach-(lefthand|righthand)-mesh/i.test(m.name)) {
+      m.visible = false;
+      return;
+    }
+    if (m.name === 'body' && (m as THREE.SkinnedMesh).isSkinnedMesh) {
+      stripHeadTriangles(m as THREE.SkinnedMesh);
+    }
     m.castShadow = true;
     m.frustumCulled = false;
 
-    const isBody = m.name === 'body';
     const isCoat = coatParts.includes(m.name);
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const next = mats.map((mat) => {
       const c = (mat as THREE.MeshStandardMaterial).clone();
-      // Smooth normals on `body` (preserves friendly human face & crisp eyes); flat-shaded on clothes.
-      c.flatShading = !isBody;
-      c.roughness = isBody ? 0.78 : 0.92;
+      c.flatShading = true;
+      c.roughness = 0.92;
       if (isCoat) {
         c.vertexColors = false;
         c.color.set(coatColor);
@@ -616,26 +591,21 @@ function buildShowcasePerson(
     m.material = Array.isArray(m.material) ? next : next[0];
   });
 
-  // Measure the true skull height (excluding hats/hair!) in Head-bone local space.
-  for (const h of headParts) h.visible = false;
+  // Compute exact Head-bone local scale so stylized head matches natural human shoulder-to-head ratio (~1:7.2 of height).
   root.updateMatrixWorld(true);
-  const headWorld = new THREE.Vector3();
-  if (headBone) (headBone as THREE.Object3D).getWorldPosition(headWorld);
-  const totalBox = new THREE.Box3().setFromObject(root);
-  const headTopScene = Math.max(0.14, totalBox.max.y - headWorld.y);
-  const headWorldScale = new THREE.Vector3();
+  const headWorldScale = new THREE.Vector3(1, 1, 1);
   if (headBone) (headBone as THREE.Object3D).getWorldScale(headWorldScale);
-  const toLocal = 1 / Math.max(headWorldScale.y, 1e-4);
-  const localTop = headTopScene * toLocal;
-  // Sit the folded cuff snugly at the hairline just above the eyebrows (~52% up from Head bone to skull top).
-  const toque = buildKnitToque(localTop * 0.45, localTop * 0.52, localTop * 0.44, toqueColor);
-  if (headBone) (headBone as THREE.Object3D).add(toque);
+  const sceneHeadRadius = height * 0.072; // ~0.079 scene units for 1.1m character = natural human head proportion!
+  const localRadius = sceneHeadRadius / Math.max(headWorldScale.y, 1e-4);
+
+  const head = buildStylizedHead({ ...headOpts, radius: localRadius });
+  if (headBone) (headBone as THREE.Object3D).add(head.group);
 
   const mixer = raw.clips.length ? new THREE.AnimationMixer(inner) : null;
   const idle = raw.clips.find((c) => /idle/i.test(c.name)) ?? raw.clips[0];
   if (mixer && idle) mixer.clipAction(idle).play();
 
-  return { root, mixer, headParts, toque };
+  return { root, mixer, head };
 }
 
 /** Animated NPC & Vehicle comparison row for Tab 5. */
@@ -671,15 +641,39 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
     // BEFORE row: old simplify=0.3 characters with clipping donor beanie
     const beforeNpc = [man, woman, settler, farmer].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
 
-    // AFTER row: face-preserved V2 characters (smooth skin, full eyes, proper fitted knit toque)
-    const v2Specs: { key: string; height: number; coat: string[]; coatCol: string; toqueCol: string }[] = [
-      { key: 'person.v2.man', height: 1.1, coat: ['garment-jacket'], coatCol: WINTER_COATS[0], toqueCol: BEANIE_TONES[0] },
-      { key: 'person.v2.woman', height: 1.06, coat: ['garment-dress'], coatCol: WINTER_COATS[1], toqueCol: BEANIE_TONES[1] },
-      { key: 'person.v2.settler', height: 1.12, coat: ['garment-shirt'], coatCol: WINTER_COATS[2], toqueCol: BEANIE_TONES[2] },
-      { key: 'person.v2.farmer', height: 1.1, coat: ['garment-shirt', 'garment-gilet'], coatCol: WINTER_COATS[3], toqueCol: BEANIE_TONES[3] },
+    // AFTER row: stylized cozy low-poly head + slim fitted winter beanie over animated Polyfork bodies
+    const v2Specs: { key: string; height: number; coat: string[]; coatCol: string; head: Omit<HeadSpec, 'radius'> }[] = [
+      {
+        key: 'person.v2.man',
+        height: 1.1,
+        coat: ['garment-jacket'],
+        coatCol: WINTER_COATS[0],
+        head: { skin: '#ebc5a8', hair: '#4a3525', style: 'short', beanieColor: BEANIE_TONES[0] },
+      },
+      {
+        key: 'person.v2.woman',
+        height: 1.06,
+        coat: ['garment-dress'],
+        coatCol: WINTER_COATS[1],
+        head: { skin: '#f0ccb0', hair: '#5a3d2b', style: 'bun', beanieColor: BEANIE_TONES[1] },
+      },
+      {
+        key: 'person.v2.settler',
+        height: 1.12,
+        coat: ['garment-shirt'],
+        coatCol: WINTER_COATS[2],
+        head: { skin: '#e4b896', hair: '#6b492b', style: 'short', beanieColor: BEANIE_TONES[2], frontierHat: '#8b6a46' },
+      },
+      {
+        key: 'person.v2.farmer',
+        height: 1.1,
+        coat: ['garment-shirt', 'garment-gilet'],
+        coatCol: WINTER_COATS[3],
+        head: { skin: '#dfae8c', hair: '#5c4636', style: 'bearded', beanieColor: BEANIE_TONES[3] },
+      },
     ];
     const afterNpc = v2Specs
-      .map((s) => (v2Raw[s.key] ? buildShowcasePerson(v2Raw[s.key]!, s.height, s.coat, s.coatCol, s.toqueCol) : null))
+      .map((s) => (v2Raw[s.key] ? buildShowcasePerson(v2Raw[s.key]!, s.height, s.coat, s.coatCol, s.head) : null))
       .filter((x): x is ShowcasePerson => !!x);
 
     const birdBefore = bird ? makeActor(bird) : null;
@@ -718,9 +712,9 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
   useEffect(() => {
     actors.afterNpc.forEach((p, i) => {
       p.root.position.set(-7.5 + i * 1.45, 0, 2.2);
-      p.toque.visible = winterHat;
-      // Hide hair/original hat when wearing the winter toque so zero hair clips through the crown.
-      for (const h of p.headParts) h.visible = !winterHat;
+      p.head.beanie.visible = winterHat;
+      p.head.crownHair.visible = !winterHat;
+      if (p.head.hat) p.head.hat.visible = !winterHat;
     });
   }, [actors.afterNpc, winterHat]);
 
