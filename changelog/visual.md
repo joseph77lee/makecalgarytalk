@@ -4,6 +4,14 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Curated 16-Model Polyfork `characters-v3` Cast Lineup (Showcase Tab 6)
+**Changed:**
+- Added `cast.elderly_woman_umbrella`, `cast.child`, `cast.winter_adult` (`parent-carrying-a-cut-tree-base`), and `cast.winter_kid` (`kid-in-a-puffy-coat-base`) with `preserveBody: true` and `simplify: 0.5` to `frontend/src/modules/map/showcaseModels.json` (dropped `black-smith-base` after visual inspection revealed fantasy giant proportions; replaced slot #4 with realistic `wardrobe.lighthouse-keeper`).
+- Added Tab `6. Polyfork Cast (16)` to `frontend/src/modules/map/VisualShowcase.tsx` lining up all 16 authentic Polyfork `-base` models side-by-side (`flatShading: false`, handheld props hidden, `Idle`/`Walk`/`Run` playback, Front/Back row focus cameras, bottom-left numbered legend).
+
+**Why:**
+- Operator decision (2026-12-15): evaluate using curated, unmodified Polyfork `characters-v3` models directly across the virtual town to dramatically cut art-production time while keeping runtime lightweight (1 draw call per character via `mergeSkinned`, zero runtime retargeting overhead).
+
 ### 2026-12-15 — Tab 6 (2D→3D Adult Man) removed
 **Changed:**
 - Removed showcase tab `6. 2D→3D Adult Man` with both models on it:

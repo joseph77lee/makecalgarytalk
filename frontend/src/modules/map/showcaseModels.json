@@ -231,6 +231,30 @@
     },
     "wardrobe.studio-guard": {
       "polyfork": "studio-guard-base"
+    },
+    "cast.elderly_woman_umbrella": {
+      "polyfork": "elderly-woman-with-an-umbrella-base",
+      "height": 1.0,
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "cast.child": {
+      "polyfork": "child-base",
+      "height": 0.76,
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "cast.winter_adult": {
+      "polyfork": "parent-carrying-a-cut-tree-base",
+      "height": 1.1,
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "cast.winter_kid": {
+      "polyfork": "kid-in-a-puffy-coat-base",
+      "height": 0.76,
+      "simplify": 0.5,
+      "preserveBody": true
     }
   }
 }

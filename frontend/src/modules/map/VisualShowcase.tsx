@@ -43,7 +43,8 @@ import { groundColours, LEAVES, type MapSeason } from './scene';
 import showcaseManifest from './showcaseModels.json';
 import { BridgeModelV2, FarTreeStandIn, FortModelV2, StationModelV2 } from './upgradedLandmarks';
 
-type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life';
+type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life' | 'cast16';
+type CastFocusView = 'all' | 'row1' | 'row2';
 
 interface ShowcaseSpec {
   polyfork: string;
@@ -67,6 +68,7 @@ const TABS: { id: TabId; label: string; cam: [number, number, number]; target: [
   { id: 'buildings', label: '3. Buildings', cam: [0, 14, 28], target: [0, 1.2, 0] },
   { id: 'houses', label: '4. Houses & Eras', cam: [0, 17, 32], target: [0, 1.0, 0.8] },
   { id: 'life', label: '5. Life & Vehicles', cam: [-5.18, 0.96, 5.15], target: [-5.18, 0.56, 2.2] },
+  { id: 'cast16', label: '6. Polyfork Cast (16)', cam: [0, 2.55, 9.3], target: [0, 0.55, 0.35] },
 ];
 
 interface PreparedShowcase {
@@ -870,15 +872,198 @@ function PerfMonitor({ onSample }: { onSample: (p: PerfSnapshot) => void }) {
   return null;
 }
 
+interface CastEntry {
+  key: string;
+  label: string;
+  height: number;
+  row: 0 | 1;
+  col: number;
+  hide: string[];
+}
+
+const CAST_LINEUP: CastEntry[] = [
+  // Front row (z = 1.55): Adult Men, Jobs & Winter Adult (1–8)
+  { key: 'base.man', label: '1. Farm Worker', height: 1.1, row: 0, col: 0, hide: ['attach-righthand-mesh'] },
+  { key: 'wardrobe.man-walking', label: '2. Man Walking', height: 1.1, row: 0, col: 1, hide: [] },
+  { key: 'wardrobe.cowboy-extra', label: '3. Cowboy / Rancher', height: 1.12, row: 0, col: 2, hide: [] },
+  { key: 'wardrobe.lighthouse-keeper', label: '4. Rugged Worker', height: 1.1, row: 0, col: 3, hide: ['attach-righthand-mesh', 'attach-lefthand-mesh'] },
+  { key: 'wardrobe.audience-gentleman', label: '5. Gentleman', height: 1.1, row: 0, col: 4, hide: [] },
+  { key: 'wardrobe.station-attendant', label: '6. Station Attendant', height: 1.1, row: 0, col: 5, hide: ['attach-righthand-mesh'] },
+  { key: 'wardrobe.older-person-with-stick', label: '7. Elder Man', height: 1.05, row: 0, col: 6, hide: [] },
+  { key: 'cast.winter_adult', label: '8. Winter Adult', height: 1.1, row: 0, col: 7, hide: ['attach-righthand-mesh'] },
+  // Back row (z = -0.65): Women, Elders & Kids (9–16)
+  { key: 'base.woman', label: '9. Woman (Base)', height: 1.06, row: 1, col: 0, hide: ['attach-lefthand-mesh'] },
+  { key: 'wardrobe.teen-audience-member', label: '10. Young Woman', height: 1.04, row: 1, col: 1, hide: [] },
+  { key: 'wardrobe.elderly-audience-member', label: '11. Town Woman', height: 1.04, row: 1, col: 2, hide: ['attach-righthand-mesh'] },
+  { key: 'wardrobe.older-woman-with-a-basket', label: '12. Elder Woman (Apron)', height: 1.04, row: 1, col: 3, hide: [] },
+  { key: 'cast.elderly_woman_umbrella', label: '13. Elder Woman (Hat)', height: 1.0, row: 1, col: 4, hide: ['attach-lefthand-mesh', 'attach-righthand-mesh'] },
+  { key: 'cast.child', label: '14. Child 1', height: 0.76, row: 1, col: 5, hide: [] },
+  { key: 'wardrobe.kite-kid', label: '15. Child 2', height: 0.76, row: 1, col: 6, hide: ['attach-righthand-mesh'] },
+  { key: 'cast.winter_kid', label: '16. Winter Child', height: 0.76, row: 1, col: 7, hide: [] },
+];
+
+interface LoadedCastActor {
+  entry: CastEntry;
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer | null;
+  clips: THREE.AnimationClip[];
+  triangles: number;
+}
+
+/** Tab 6: Side-by-side lineup of 16 curated authentic Polyfork characters-v3 `-base` models (`flatShading: false`). */
+function Cast16Tab({
+  clipName,
+  onStats,
+}: {
+  clipName: 'Idle' | 'Walk' | 'Run';
+  onStats: (k: string, tris: number) => void;
+}) {
+  const [actors, setActors] = useState<LoadedCastActor[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    void Promise.all(
+      CAST_LINEUP.map(async (entry) => {
+        const gltf = await gltfLoader
+          .loadAsync(`${import.meta.env.BASE_URL}models/showcase/${entry.key}.glb`)
+          .catch(() => null);
+        if (!gltf || !alive) return null;
+        const inner = gltf.scene;
+        inner.updateMatrixWorld(true);
+        inner.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          if (entry.hide.includes(m.name)) {
+            m.visible = false;
+            return;
+          }
+          m.castShadow = true;
+          m.receiveShadow = false;
+          m.frustumCulled = false;
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          const next = mats.map((mat) => {
+            const c = (mat as THREE.MeshStandardMaterial).clone();
+            c.flatShading = false;
+            c.roughness = m.name === 'body' ? 0.78 : 0.86;
+            return c;
+          });
+          m.material = Array.isArray(m.material) ? next : next[0];
+        });
+
+        // Compute accurate rest-pose standing bounds across visible dequantized skinned vertices
+        const box = new THREE.Box3();
+        inner.traverse((o) => {
+          const m = o as THREE.SkinnedMesh;
+          if (!m.isMesh || !m.visible) return;
+          if (m.isSkinnedMesh) {
+            const pos = m.geometry.attributes.position;
+            const si = m.geometry.attributes.skinIndex;
+            const sw = m.geometry.attributes.skinWeight;
+            const bones = m.skeleton.bones;
+            const invs = m.skeleton.boneInverses;
+            const mats = bones.map((b, i) => (invs[i] ? b.matrixWorld.clone().multiply(invs[i]) : b.matrixWorld.clone()));
+            const v = new THREE.Vector3();
+            const rest = new THREE.Vector3();
+            const tmp = new THREE.Vector3();
+            for (let i = 0; i < pos.count; i += 2) {
+              rest.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(m.bindMatrix);
+              v.set(0, 0, 0);
+              let tw = 0;
+              for (let k = 0; k < 4; k++) {
+                const w = sw.getComponent(i, k);
+                const bi = Math.round(si.getComponent(i, k));
+                if (w > 0 && mats[bi]) {
+                  v.addScaledVector(tmp.copy(rest).applyMatrix4(mats[bi]), w);
+                  tw += w;
+                }
+              }
+              if (tw > 0) v.multiplyScalar(1 / tw);
+              else v.copy(rest).applyMatrix4(m.matrixWorld);
+              box.expandByPoint(v);
+            }
+          } else {
+            box.expandByObject(m);
+          }
+        });
+
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const scale = entry.height / Math.max(size.y, 1e-4);
+
+        const root = new THREE.Group();
+        const scaled = new THREE.Group();
+        scaled.scale.setScalar(scale);
+        inner.position.set(-center.x, -box.min.y, -center.z);
+        scaled.add(inner);
+        root.add(scaled);
+
+        const x = (entry.col - 3.5) * 1.08;
+        const z = entry.row === 0 ? 1.55 : -0.65;
+        root.position.set(x, 0, z);
+
+        let tris = 0;
+        inner.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh || !m.visible) return;
+          tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3;
+        });
+
+        const mixer = gltf.animations.length ? new THREE.AnimationMixer(inner) : null;
+        return {
+          entry,
+          root,
+          mixer,
+          clips: gltf.animations,
+          triangles: Math.round(tris),
+        } as LoadedCastActor;
+      }),
+    ).then((res) => {
+      if (!alive) return;
+      const valid = res.filter((x): x is LoadedCastActor => x !== null);
+      for (const a of valid) onStats(a.entry.key, a.triangles);
+      setActors(valid);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [onStats]);
+
+  useEffect(() => {
+    const re = new RegExp(clipName, 'i');
+    for (const a of actors) {
+      if (!a.mixer) continue;
+      const clip = a.clips.find((c) => re.test(c.name)) ?? a.clips[0];
+      if (!clip) continue;
+      a.mixer.stopAllAction();
+      a.mixer.clipAction(clip).reset().play();
+    }
+  }, [actors, clipName]);
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    for (const a of actors) a.mixer?.update(dt);
+  });
+
+  return (
+    <group>
+      {actors.map((a) => (
+        <primitive key={a.entry.key} object={a.root} />
+      ))}
+    </group>
+  );
+}
+
 /** Syncs shared houseMaterial uniforms + resets camera cleanly when switching tabs. */
 function SceneRig({
   tab,
   faceCloseUp,
+  castView,
   glow,
   snow,
 }: {
   tab: TabId;
   faceCloseUp: boolean;
+  castView: CastFocusView;
   glow: number;
   snow: number;
 }) {
@@ -886,9 +1071,23 @@ function SceneRig({
   useEffect(() => {
     const spec = TABS.find((t) => t.id === tab);
     if (!spec) return;
+    const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
+    if (tab === 'cast16') {
+      const views: Record<CastFocusView, { cam: [number, number, number]; target: [number, number, number] }> = {
+        all: { cam: [0, 2.55, 9.3], target: [0, 0.55, 0.35] },
+        row1: { cam: [0, 1.15, 7.4], target: [0, 0.58, 1.55] },
+        row2: { cam: [0, 2.15, 5.1], target: [0, 0.58, -0.65] },
+      };
+      const v = views[castView];
+      camera.position.set(...v.cam);
+      if (c?.target) {
+        c.target.set(...v.target);
+        c.update?.();
+      }
+      return;
+    }
     if (tab === 'life' && faceCloseUp) {
       camera.position.set(-5.11, 0.98, 3.62);
-      const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
       if (c?.target) {
         c.target.set(-5.11, 0.92, 2.2);
         c.update?.();
@@ -896,12 +1095,11 @@ function SceneRig({
       return;
     }
     camera.position.set(...spec.cam);
-    const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
     if (c?.target) {
       c.target.set(...spec.target);
       c.update?.();
     }
-  }, [tab, faceCloseUp, camera, controls]);
+  }, [tab, faceCloseUp, castView, camera, controls]);
   useFrame(() => {
     SHARED_BUILDING_MAT.uniforms.uGlow.value = glow;
     SHARED_BUILDING_MAT.uniforms.uSnow.value = snow;
@@ -919,6 +1117,8 @@ export function VisualShowcase() {
   const [farLod, setFarLod] = useState(false);
   const [winterHat, setWinterHat] = useState(false);
   const [faceCloseUp, setFaceCloseUp] = useState(false);
+  const [castClip, setCastClip] = useState<'Idle' | 'Walk' | 'Run'>('Idle');
+  const [castView, setCastView] = useState<CastFocusView>('all');
   const [charState, setCharState] = useState<CharacterControlState>({
     ethnicity: 'east_asian',
     manHair: 'side_part',
@@ -993,8 +1193,9 @@ export function VisualShowcase() {
         {tab === 'life' && (
           <LifeTab season={season} snow={snow} walkMode={winterHat} charState={charState} onStats={recordStats} />
         )}
+        {tab === 'cast16' && <Cast16Tab clipName={castClip} onStats={recordStats} />}
 
-        <SceneRig tab={tab} faceCloseUp={faceCloseUp} glow={light.glow} snow={snow} />
+        <SceneRig tab={tab} faceCloseUp={faceCloseUp} castView={castView} glow={light.glow} snow={snow} />
         <PerfMonitor onSample={setPerf} />
         <MapControls makeDefault enableRotate />
       </Canvas>
@@ -1120,8 +1321,51 @@ export function VisualShowcase() {
               </button>
             </>
           )}
+          {tab === 'cast16' && (
+            <div className="flex w-full flex-col gap-1.5 pt-1">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="w-12 font-semibold text-muted">Pose</span>
+                {(['Idle', 'Walk', 'Run'] as const).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setCastClip(c)}
+                    className={`rounded-md px-2 py-0.5 font-semibold ${castClip === c ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="w-12 font-semibold text-muted">Focus</span>
+                {(['all', 'row1', 'row2'] as CastFocusView[]).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setCastView(v)}
+                    className={`rounded-md px-2 py-0.5 font-semibold ${castView === v ? 'bg-ink text-white' : 'bg-chip'}`}
+                  >
+                    {v === 'all' ? 'All 16' : v === 'row1' ? 'Front Row (1–8)' : 'Back Row (9–16)'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Bottom-left lineup legend (Tab 6 only) */}
+      {tab === 'cast16' && (
+        <div className="panel fixed bottom-3 left-3 z-10 max-w-[540px] space-y-1 p-2.5 text-[10.5px]">
+          <div className="font-bold text-ink">Polyfork characters-v3 Curated Cast (Left → Right)</div>
+          <div className="text-muted">
+            <b>Front (1–8):</b> {CAST_LINEUP.filter((e) => e.row === 0).map((e) => e.label).join(' · ')}
+          </div>
+          <div className="text-muted">
+            <b>Back (9–16):</b> {CAST_LINEUP.filter((e) => e.row === 1).map((e) => e.label).join(' · ')}
+          </div>
+        </div>
+      )}
 
       {/* Bottom-left Character Customizer drawer (Tab 5 only) */}
       {tab === 'life' && (
