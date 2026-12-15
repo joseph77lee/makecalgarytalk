@@ -4,6 +4,18 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Modular Character Customization Engine (`characterRig.ts`) on Polyfork `-base` Skeletons
+**Changed:**
+- Added `frontend/src/modules/map/characterRig.ts` and colocated unit tests `frontend/src/modules/map/characterRig.test.ts` (7 tests) built directly on the authentic 22-bone `base.man` (`farm-worker-with-spade-base`) and `base.woman` (`woman-with-shopping-bag-base`) skeletons:
+  1. **Ethnicity / Skin Tone (6 respectful presets):** East Asian, European, Indigenous, South Asian, Hispanic/Latin, African/Black — harmonizes `body` skin, ear/lid shadow, lip tones, and clean-shaven jaw in-place via Float32 vertex colors (0 rebuilds).
+  2. **Hairstyles (5 per gender) + 6 Hair Colors + Male Beard toggle:** Head-cranium fitted Polyfork `-base` hairstyles syncing eyebrows & scalp shadow; `garment-hair` automatically hidden whenever any hat/toque/cap is worn.
+  3. **Facial Expressions (6 GPU Morph Targets + Auto Blink):** `neutral`, `happy`, `laugh`, `surprised`, `sad`, `angry`, plus `blink`, built directly in `body`'s bind space from detected eye/brow/mouth vertex regions (0 extra draw calls).
+  4. **Era × Season × Role Outfits:** Indexed 22-bone skinned garment retargeting with welded-normal smooth inflation covering Fort Era (1875) & Railway Era (1883) across Spring/Summer/Fall/Winter and Citizen / NWMP (RCMP) / CPR Official roles.
+- Wired an interactive Modular Character Customizer drawer into `VisualShowcase.tsx` Tab 5 (`?showcase=1`).
+
+**Why:**
+- Operator request (2026-12-15): keep the approved `farm-worker-with-spade-base` and `woman-with-shopping-bag-base` skeletons as the foundation while enabling hairstyle, facial expression, ethnicity, and era/season-appropriate clothing customization.
+
 ### 2026-12-15 — Authentic Polyfork Base Pair (`farm-worker-with-spade-base` & `woman-with-shopping-bag-base`)
 **Changed:**
 - Deleted procedural `frontend/src/modules/map/baseCharacters.ts` and replaced Tab 5 with the exact 2 authentic Polyfork `-base` models chosen by the operator in `frontend/src/modules/map/showcaseModels.json`:

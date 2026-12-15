@@ -11,7 +11,24 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import {
+  ETHNICITY_PRESETS,
+  EXPRESSIONS,
+  HAIR_COLORS,
+  HAIRSTYLES,
+  applyBodyPalette,
+  applyFacialExpression,
+  buildModularCharacter,
+  type CharacterEra,
+  type CharacterRole,
+  type CharacterSeason,
+  type EthnicityId,
+  type FacialExpression,
+  type HairColorId,
+  type ManHairId,
+  type ModularCharacter,
+  type WomanHairId,
+} from './characterRig';
 import type { DayPhase } from '../common';
 import { BuildingModel } from './buildings';
 import { houseKey, houseMaterial } from './houseAssets';
@@ -48,7 +65,7 @@ const TABS: { id: TabId; label: string; cam: [number, number, number]; target: [
   { id: 'landmarks', label: '2. Landmarks', cam: [0, 18, 30], target: [0, 1.5, 0] },
   { id: 'buildings', label: '3. Buildings', cam: [0, 14, 28], target: [0, 1.2, 0] },
   { id: 'houses', label: '4. Houses & Eras', cam: [0, 17, 32], target: [0, 1.0, 0.8] },
-  { id: 'life', label: '5. Life & Vehicles', cam: [-5.2, 1.35, 5.2], target: [-5.2, 0.62, 2.2] },
+  { id: 'life', label: '5. Life & Vehicles', cam: [-5.18, 0.96, 5.15], target: [-5.18, 0.56, 2.2] },
 ];
 
 interface PreparedShowcase {
@@ -512,130 +529,178 @@ function HousesTab({
   );
 }
 
-interface RawBaseAsset {
-  scene: THREE.Group;
-  clips: THREE.AnimationClip[];
+interface CharacterControlState {
+  ethnicity: EthnicityId;
+  manHair: ManHairId;
+  womanHair: WomanHairId;
+  hairColor: HairColorId;
+  beard: boolean;
+  expression: FacialExpression;
+  autoBlink: boolean;
+  era: CharacterEra;
+  role: CharacterRole;
 }
 
-const baseAssetCache = new Map<string, Promise<RawBaseAsset | null>>();
-function loadBaseAsset(key: string): Promise<RawBaseAsset | null> {
-  let p = baseAssetCache.get(key);
-  if (!p) {
-    p = gltfLoader
-      .loadAsync(`${import.meta.env.BASE_URL}models/showcase/${key}.glb`)
-      .then((g) => ({ scene: g.scene, clips: g.animations }))
-      .catch(() => null);
-    baseAssetCache.set(key, p);
-  }
-  return p;
-}
-
-interface BaseRig {
-  root: THREE.Group;
+interface ActiveModularActor {
+  char: ModularCharacter;
   mixer: THREE.AnimationMixer | null;
-  clips: THREE.AnimationClip[];
   activeClip: string | null;
-  triangles: number;
 }
 
-/**
- * Prepares an authentic Polyfork `-base` reference model (`farm-worker-with-spade-base` /
- * `woman-with-shopping-bag-base`) with its original unsimplified `body` and official smooth
- * shading (`flatShading: false`) matching polyfork.dev/asset/... previews, hiding hand props.
- */
-function preparePolyforkBase(raw: RawBaseAsset, height: number, hide: string[]): BaseRig {
-  const inner = cloneSkinned(raw.scene) as THREE.Group;
-  inner.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(inner);
-  const size = box.getSize(new THREE.Vector3());
-  const s = height / Math.max(size.y, 1e-4);
-  const centre = box.getCenter(new THREE.Vector3());
-  inner.position.set(-centre.x, -box.min.y, -centre.z);
+function mapSeasonToCharacterSeason(s: MapSeason): CharacterSeason {
+  return s === 'autumn' ? 'fall' : s;
+}
 
-  const root = new THREE.Group();
-  const scaled = new THREE.Group();
-  scaled.scale.setScalar(s);
-  scaled.add(inner);
-  root.add(scaled);
-
+function countSceneTriangles(root: THREE.Object3D): number {
   let tris = 0;
-  inner.traverse((o) => {
+  root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    if (hide.includes(m.name)) {
-      m.visible = false;
-      return;
-    }
+    if (!m.isMesh || !m.visible) return;
     const g = m.geometry;
     tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
-    m.castShadow = true;
-    m.frustumCulled = false;
-    const mats = Array.isArray(m.material) ? m.material : [m.material];
-    const next = mats.map((mat) => {
-      const c = (mat as THREE.MeshStandardMaterial).clone();
-      // Match Polyfork's official asset page rendering (smooth shading on characters-v3 `-base`).
-      c.flatShading = false;
-      c.roughness = m.name === 'body' ? 0.78 : 0.86;
-      return c;
-    });
-    m.material = Array.isArray(m.material) ? next : next[0];
   });
-
-  const mixer = raw.clips.length ? new THREE.AnimationMixer(inner) : null;
-  return { root, mixer, clips: raw.clips, activeClip: null, triangles: Math.round(tris) };
+  return Math.round(tris);
 }
 
-/** Animated Base Characters (Polyfork Man & Woman) & Vehicles for Tab 5. */
+/** Animated Modular Base Characters (Polyfork Man & Woman) & Vehicles for Tab 5. */
 function LifeTab({
+  season,
   snow,
   walkMode,
+  charState,
   onStats,
 }: {
+  season: MapSeason;
   snow: number;
   walkMode: boolean;
+  charState: CharacterControlState;
   onStats: (k: string, tris: number) => void;
 }) {
   const [models, setModels] = useState<Record<string, LifeModel | null>>({});
-  const [rawBase, setRawBase] = useState<Record<string, RawBaseAsset | null>>({});
+  const [manActor, setManActor] = useState<ActiveModularActor | null>(null);
+  const [womanActor, setWomanActor] = useState<ActiveModularActor | null>(null);
+
+  const charSeason = mapSeasonToCharacterSeason(season);
+
+  // Keep live expression / blink state in refs so useFrame never triggers React renders
+  const exprRef = useRef({ expression: charState.expression, autoBlink: charState.autoBlink });
+  useEffect(() => {
+    exprRef.current = { expression: charState.expression, autoBlink: charState.autoBlink };
+  }, [charState.expression, charState.autoBlink]);
 
   useEffect(() => {
     let alive = true;
     const keys = ['person.man', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
-    for (const k of ['base.man', 'base.woman']) {
-      void loadBaseAsset(k).then((r) => alive && setRawBase((p) => ({ ...p, [k]: r })));
-    }
     return () => {
       alive = false;
     };
   }, []);
 
-  // Build our 2 authentic Polyfork Base Characters (farm-worker-with-spade-base & woman-with-shopping-bag-base)
-  const basePair = useMemo(() => {
-    const man = rawBase['base.man'] ? preparePolyforkBase(rawBase['base.man']!, 1.1, ['attach-righthand-mesh']) : null;
-    const woman = rawBase['base.woman'] ? preparePolyforkBase(rawBase['base.woman']!, 1.06, ['attach-lefthand-mesh']) : null;
-    if (man) man.root.position.set(-5.72, 0, 2.2);
-    if (woman) woman.root.position.set(-4.68, 0, 2.2);
-    return { man, woman };
-  }, [rawBase]);
-
+  // Build / rebuild Man when structural config (hair, hairColor, beard, era, season, role) changes
   useEffect(() => {
-    if (basePair.man) onStats('base.man', basePair.man.triangles);
-    if (basePair.woman) onStats('base.woman', basePair.woman.triangles);
-  }, [basePair, onStats]);
+    let alive = true;
+    let built: ModularCharacter | null = null;
+    void buildModularCharacter({
+      gender: 'man',
+      ethnicity: charState.ethnicity,
+      hairstyle: charState.manHair,
+      hairColor: charState.hairColor,
+      beard: charState.beard,
+      expression: charState.expression,
+      era: charState.era,
+      season: charSeason,
+      role: charState.role,
+    }).then((c) => {
+      if (!alive) {
+        c.dispose();
+        return;
+      }
+      built = c;
+      c.root.position.set(-5.5, 0, 2.2);
+      const mixer = c.clips.length ? new THREE.AnimationMixer(c.root) : null;
+      onStats('base.man', countSceneTriangles(c.root));
+      setManActor({ char: c, mixer, activeClip: null });
+    });
+    return () => {
+      alive = false;
+      built?.dispose();
+    };
+    // Ethnicity & expression update in-place below without geometry rebuilds
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [charState.manHair, charState.hairColor, charState.beard, charState.era, charSeason, charState.role, onStats]);
+
+  // Build / rebuild Woman when structural config changes
+  useEffect(() => {
+    let alive = true;
+    let built: ModularCharacter | null = null;
+    void buildModularCharacter({
+      gender: 'woman',
+      ethnicity: charState.ethnicity,
+      hairstyle: charState.womanHair,
+      hairColor: charState.hairColor,
+      beard: false,
+      expression: charState.expression,
+      era: charState.era,
+      season: charSeason,
+      role: charState.role,
+    }).then((c) => {
+      if (!alive) {
+        c.dispose();
+        return;
+      }
+      built = c;
+      c.root.position.set(-4.72, 0, 2.2);
+      const mixer = c.clips.length ? new THREE.AnimationMixer(c.root) : null;
+      onStats('base.woman', countSceneTriangles(c.root));
+      setWomanActor({ char: c, mixer, activeClip: null });
+    });
+    return () => {
+      alive = false;
+      built?.dispose();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [charState.womanHair, charState.hairColor, charState.era, charSeason, charState.role, onStats]);
+
+  // Instant in-place Ethnicity skin/lip recoloring (0 rebuilds; also keeps clean-shaven jaw in sync)
+  useEffect(() => {
+    if (manActor) {
+      applyBodyPalette(manActor.char.body, manActor.char.faceMeta, charState.ethnicity, charState.hairColor);
+      if (manActor.char.jawBeard && !charState.beard) {
+        const colAttr = manActor.char.jawBeard.geometry.attributes.color as THREE.BufferAttribute | undefined;
+        if (colAttr) {
+          const skin = new THREE.Color(ETHNICITY_PRESETS[charState.ethnicity].skin);
+          const out = new Float32Array(colAttr.count * 3);
+          for (let i = 0; i < colAttr.count; i++) {
+            out[i * 3] = skin.r;
+            out[i * 3 + 1] = skin.g;
+            out[i * 3 + 2] = skin.b;
+          }
+          manActor.char.jawBeard.geometry.setAttribute('color', new THREE.BufferAttribute(out, 3));
+        }
+      }
+    }
+    if (womanActor) applyBodyPalette(womanActor.char.body, womanActor.char.faceMeta, charState.ethnicity, charState.hairColor);
+  }, [manActor, womanActor, charState.ethnicity, charState.hairColor, charState.beard]);
+
+  // Instant in-place GPU Morph Target expression switching
+  useEffect(() => {
+    if (manActor) applyFacialExpression(manActor.char.body, charState.expression, 0);
+    if (womanActor) applyFacialExpression(womanActor.char.body, charState.expression, 0);
+  }, [manActor, womanActor, charState.expression]);
 
   // Switch between authentic Polyfork Idle & Walk animation clips cleanly
   useEffect(() => {
     const want = walkMode ? /walk/i : /idle/i;
-    for (const rig of [basePair.man, basePair.woman]) {
+    for (const rig of [manActor, womanActor]) {
       if (!rig?.mixer) continue;
-      const clip = rig.clips.find((c) => want.test(c.name)) ?? rig.clips[0];
+      const clip = rig.char.clips.find((c) => want.test(c.name)) ?? rig.char.clips[0];
       if (!clip || rig.activeClip === clip.name) continue;
       rig.mixer.stopAllAction();
       rig.mixer.clipAction(clip).reset().play();
       rig.activeClip = clip.name;
     }
-  }, [basePair, walkMode]);
+  }, [manActor, womanActor, walkMode]);
 
   // Build vehicle / animal actors (kept cleanly to the right of the character stage)
   const actors = useMemo(() => {
@@ -681,8 +746,19 @@ function LifeTab({
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const t = clock.elapsedTime;
-    basePair.man?.mixer?.update(dt);
-    basePair.woman?.mixer?.update(dt);
+    manActor?.mixer?.update(dt);
+    womanActor?.mixer?.update(dt);
+
+    // Subtle natural periodic blink via GPU morph target
+    const { expression, autoBlink } = exprRef.current;
+    if (autoBlink) {
+      const cycleMan = t % 3.8;
+      const blinkMan = cycleMan < 0.14 ? Math.sin((cycleMan / 0.14) * Math.PI) : 0;
+      const cycleWoman = (t + 1.7) % 4.1;
+      const blinkWoman = cycleWoman < 0.14 ? Math.sin((cycleWoman / 0.14) * Math.PI) : 0;
+      if (manActor) applyFacialExpression(manActor.char.body, expression, blinkMan);
+      if (womanActor) applyFacialExpression(womanActor.char.body, expression, blinkWoman);
+    }
 
     // Crows
     if (actors.birdBefore) {
@@ -736,8 +812,8 @@ function LifeTab({
 
   return (
     <group>
-      {basePair.man && <primitive object={basePair.man.root} />}
-      {basePair.woman && <primitive object={basePair.woman.root} />}
+      {manActor && <primitive object={manActor.char.root} />}
+      {womanActor && <primitive object={womanActor.char.root} />}
       {actors.birdBefore && <primitive object={actors.birdBefore.root} />}
       {actors.birdAfter && <primitive object={actors.birdAfter.root} />}
       {actors.locoBefore && <primitive object={actors.locoBefore.root} />}
@@ -810,10 +886,10 @@ function SceneRig({
     const spec = TABS.find((t) => t.id === tab);
     if (!spec) return;
     if (tab === 'life' && faceCloseUp) {
-      camera.position.set(-5.2, 0.96, 4.35);
+      camera.position.set(-5.11, 0.98, 3.62);
       const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
       if (c?.target) {
-        c.target.set(-5.2, 0.78, 2.2);
+        c.target.set(-5.11, 0.92, 2.2);
         c.update?.();
       }
       return;
@@ -842,6 +918,17 @@ export function VisualShowcase() {
   const [farLod, setFarLod] = useState(false);
   const [winterHat, setWinterHat] = useState(false);
   const [faceCloseUp, setFaceCloseUp] = useState(false);
+  const [charState, setCharState] = useState<CharacterControlState>({
+    ethnicity: 'east_asian',
+    manHair: 'side_part',
+    womanHair: 'modern_bob',
+    hairColor: 'dark_brown',
+    beard: true,
+    expression: 'neutral',
+    autoBlink: true,
+    era: 'fort',
+    role: 'citizen',
+  });
   const [perf, setPerf] = useState<PerfSnapshot>({ fps: 0, calls: 0, triangles: 0, geometries: 0 });
   const [modelTris, setModelTris] = useState<Record<string, number>>({});
 
@@ -902,7 +989,9 @@ export function VisualShowcase() {
         {tab === 'landmarks' && <LandmarksTab snow={snow} glow={light.glow} onStats={recordStats} />}
         {tab === 'buildings' && <BuildingsTab snow={snow} glow={light.glow} onStats={recordStats} />}
         {tab === 'houses' && <HousesTab snow={snow} glow={light.glow} paint={paint} era={houseEra} onStats={recordStats} />}
-        {tab === 'life' && <LifeTab snow={snow} walkMode={winterHat} onStats={recordStats} />}
+        {tab === 'life' && (
+          <LifeTab season={season} snow={snow} walkMode={winterHat} charState={charState} onStats={recordStats} />
+        )}
 
         <SceneRig tab={tab} faceCloseUp={faceCloseUp} glow={light.glow} snow={snow} />
         <PerfMonitor onSample={setPerf} />
@@ -1021,10 +1110,160 @@ export function VisualShowcase() {
               >
                 Face Close-up: {faceCloseUp ? 'ON' : 'OFF'}
               </button>
+              <button
+                type="button"
+                onClick={() => setCharState((c) => ({ ...c, autoBlink: !c.autoBlink }))}
+                className={`rounded-md px-2 py-0.5 font-semibold ${charState.autoBlink ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+              >
+                Blink: {charState.autoBlink ? 'ON' : 'OFF'}
+              </button>
             </>
           )}
         </div>
       </div>
+
+      {/* Bottom-left Character Customizer drawer (Tab 5 only) */}
+      {tab === 'life' && (
+        <div className="panel fixed bottom-3 left-3 z-10 flex max-h-[58vh] w-[420px] flex-col gap-2 overflow-y-auto p-3 text-[11px]">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-ink">Modular Character Customizer</span>
+            <span className="text-[10px] text-muted">
+              {charState.era === 'fort' ? 'Fort 1875' : 'Railway 1883'} · {season}
+            </span>
+          </div>
+
+          {/* Era & Role */}
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="w-16 font-semibold text-muted">Era</span>
+            {(['fort', 'railway'] as CharacterEra[]).map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => setCharState((c) => ({ ...c, era: e }))}
+                className={`rounded-md px-2 py-0.5 font-semibold ${charState.era === e ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+              >
+                {e === 'fort' ? 'Fort (1875)' : 'Railway (1883)'}
+              </button>
+            ))}
+            <span className="mx-0.5 text-muted">|</span>
+            {(['citizen', 'rcmp', 'railway_official'] as CharacterRole[]).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setCharState((c) => ({ ...c, role: r }))}
+                className={`rounded-md px-2 py-0.5 font-semibold ${charState.role === r ? 'bg-ink text-white' : 'bg-chip'}`}
+              >
+                {r === 'citizen' ? 'Citizen' : r === 'rcmp' ? 'NWMP / RCMP' : 'CPR Official'}
+              </button>
+            ))}
+          </div>
+
+          {/* Ethnicity / Skin Tone */}
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="w-16 font-semibold text-muted">Ethnicity</span>
+            {(Object.keys(ETHNICITY_PRESETS) as EthnicityId[]).map((id) => {
+              const p = ETHNICITY_PRESETS[id];
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setCharState((c) => ({ ...c, ethnicity: id, hairColor: p.defaultHairColor }))}
+                  className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${
+                    charState.ethnicity === id ? 'bg-ink font-semibold text-white' : 'bg-chip'
+                  }`}
+                >
+                  <span
+                    className="inline-block h-2.5 w-2.5 rounded-full border border-black/20"
+                    style={{ backgroundColor: p.skin }}
+                  />
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Expression (GPU Morph Targets) */}
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="w-16 font-semibold text-muted">Expression</span>
+            {EXPRESSIONS.map((ex) => (
+              <button
+                key={ex.id}
+                type="button"
+                onClick={() => setCharState((c) => ({ ...c, expression: ex.id }))}
+                className={`rounded-md px-2 py-0.5 ${
+                  charState.expression === ex.id ? 'bg-accent font-semibold text-on-accent' : 'bg-chip'
+                }`}
+              >
+                {ex.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Hair Color + Beard */}
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="w-16 font-semibold text-muted">Hair Color</span>
+            {(Object.keys(HAIR_COLORS) as HairColorId[]).map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setCharState((c) => ({ ...c, hairColor: id }))}
+                className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 ${
+                  charState.hairColor === id ? 'bg-ink font-semibold text-white' : 'bg-chip'
+                }`}
+              >
+                <span
+                  className="inline-block h-2.5 w-2.5 rounded-full border border-black/20"
+                  style={{ backgroundColor: HAIR_COLORS[id].hex }}
+                />
+                {HAIR_COLORS[id].label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setCharState((c) => ({ ...c, beard: !c.beard }))}
+              className={`ml-1 rounded-md px-2 py-0.5 font-semibold ${
+                charState.beard ? 'bg-accent text-on-accent' : 'bg-chip'
+              }`}
+            >
+              Beard: {charState.beard ? 'ON' : 'OFF'}
+            </button>
+          </div>
+
+          {/* Man Hairstyle */}
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="w-16 font-semibold text-muted">Man Hair</span>
+            {HAIRSTYLES.man.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => setCharState((c) => ({ ...c, manHair: h.id as ManHairId }))}
+                className={`rounded-md px-2 py-0.5 ${
+                  charState.manHair === h.id ? 'bg-ink font-semibold text-white' : 'bg-chip'
+                }`}
+              >
+                {h.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Woman Hairstyle */}
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="w-16 font-semibold text-muted">Woman Hair</span>
+            {HAIRSTYLES.woman.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => setCharState((c) => ({ ...c, womanHair: h.id as WomanHairId }))}
+                className={`rounded-md px-2 py-0.5 ${
+                  charState.womanHair === h.id ? 'bg-ink font-semibold text-white' : 'bg-chip'
+                }`}
+              >
+                {h.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Top-right live performance & optimization budget HUD */}
       <div className="panel fixed right-3 top-3 z-10 w-[260px] space-y-1.5 p-3 text-[11.5px]">
