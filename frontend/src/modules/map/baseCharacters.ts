@@ -1,12 +1,13 @@
 /**
- * Cozy stylized low-poly base characters (Base Man & Base Woman) for MakeCalgaryTalk.
+ * Realistic-proportion low-poly base characters (Base Man & Base Woman) for MakeCalgaryTalk.
  *
- * Designed as the foundational character templates for Calgary's miniature low-poly diorama:
- * - Warm ~4.7-head cozy town-builder proportions (expressive & legible at both close-up and map zoom)
- * - 12-sided sculpted faceted anatomy: soft-tapered jaw & cheekbones, sculpted nose, warm sclera +
- *   espresso iris + white catchlight eyes, layered hair chunks, sloped shoulders, and sculpted boots
- * - Full 2-segment articulated rig (spine/head, shoulder+elbow+hand, hip+knee+boot) with Idle & Walk
- * - Zero external downloads, single shared flat-shaded material, ~1,500 tris per character
+ * Proportions & styling:
+ * - True adult human anatomy (~7.0-head proportion, 50% leg-to-height ratio, natural shoulder/waist/hip
+ *   taper, arms reaching mid-thigh — zero chibi/anime oversize heads or cartoon blush/sparkles)
+ * - Clean faceted low-poly realism (Firewatch / low-poly diorama style): realistic narrow human
+ *   almond eyes (~1/5 face width), sculpted nose bridge, natural jawline, sleek head-hugging hair
+ * - Full 2-segment articulated rig (hips, torso, head, shoulder+elbow+hand, hip+knee+boot) with Idle & Walk
+ * - Zero external downloads, single shared flat-shaded material, lightweight for mobile
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -33,7 +34,7 @@ export interface BaseCharacterRig {
 const SHARED_CHAR_MAT = new THREE.MeshStandardMaterial({
   vertexColors: true,
   flatShading: true,
-  roughness: 0.84,
+  roughness: 0.86,
   metalness: 0.03,
 });
 
@@ -61,7 +62,6 @@ interface Ring {
   z?: number;
   frontZ?: number;
   backZ?: number;
-  /** Gentle subtle pleat/rib modulation for skirts & collars. */
   pleat?: number;
 }
 
@@ -116,7 +116,6 @@ function loft(rings: Ring[], sides: number, hex: string, capBot = true, capTop =
   return paint(g, hex);
 }
 
-/** Builds a sculpted low-poly disc/oval (used for eyes, catchlights, buttons, blush). */
 function disc(
   rx: number,
   ry: number,
@@ -138,7 +137,6 @@ function disc(
   return paint(g, hex);
 }
 
-/** Builds a tapered faceted lock/wedge (for layered hair strands, lapels, eyebrows, collars). */
 function wedge(
   w: number,
   h: number,
@@ -159,8 +157,7 @@ function wedge(
   return paint(g, hex);
 }
 
-/** Builds a sculpted teardrop/icosahedron hair chunk (organic low-poly volume, never a brick). */
-function hairChunk(
+function sculptBlob(
   rx: number,
   ry: number,
   rz: number,
@@ -193,188 +190,183 @@ function finalizePart(parts: THREE.BufferGeometry[]): { mesh: THREE.Mesh; tris: 
 }
 
 /**
- * Sculpts a warm, expressive stylized low-poly head (12-sided loft) with sculpted nose,
- * curved warm sclera + espresso iris + white catchlight eyes, arched lashes, eyebrows,
- * gentle smile, subtle cheek blush, and faceted ears.
+ * Realistic-proportion low-poly adult head (10-sided anatomical cranium & jaw):
+ * - Slender almond human eyes (~1/5 face width, realistic proportion — no anime oversize eyes/blush)
+ * - Sculpted nose bridge, subtle brow ridge, realistic lips, and sleek head-hugging hair
  */
-function buildHead(gender: BaseGender, H: number, W: number, D: number): THREE.BufferGeometry[] {
+function buildRealisticHead(gender: BaseGender, H: number, W: number, D: number): THREE.BufferGeometry[] {
   const isWoman = gender === 'woman';
-  const skin = isWoman ? '#f0c8ab' : '#e5b694';
-  const skinShadow = isWoman ? '#e2b292' : '#d4a17d';
-  const blush = isWoman ? '#e59a8c' : '#d99a84';
-  const lip = isWoman ? '#c86f68' : '#b47463';
-  const hair = isWoman ? '#563624' : '#3f291c';
-  const hairHi = isWoman ? '#6a442e' : '#523726';
-  const brow = isWoman ? '#472c1d' : '#332016';
+  const skin = isWoman ? '#ecc4a8' : '#e0b190';
+  const skinShadow = isWoman ? '#dcaf91' : '#cf9d7a';
+  const lip = isWoman ? '#bd746c' : '#b07b69';
+  const hair = isWoman ? '#4f3222' : '#3a261a';
+  const hairHi = isWoman ? '#613f2b' : '#4a3222';
+  const brow = isWoman ? '#41281b' : '#2e1d14';
 
   const parts: THREE.BufferGeometry[] = [];
 
-  // Smooth tapered neck column
+  // Realistic human neck (slender, natural length connecting cleanly into collar/trapezius)
   parts.push(
     loft(
       [
-        { y: -H * 0.22, rx: W * 0.36, rz: D * 0.36, z: -D * 0.04 },
-        { y: H * 0.06, rx: W * 0.33, rz: D * 0.34, z: -D * 0.03 },
+        { y: -H * 0.28, rx: W * (isWoman ? 0.42 : 0.48), rz: D * (isWoman ? 0.38 : 0.44), z: -D * 0.08 },
+        { y: H * 0.06, rx: W * (isWoman ? 0.37 : 0.43), rz: D * (isWoman ? 0.35 : 0.41), z: -D * 0.06 },
       ],
-      10,
+      8,
       skinShadow,
     ),
   );
 
-  // Sculpted 12-sided cozy stylized head (soft tapered chin -> warm cheeks -> brow -> rounded cranium)
+  // Anatomical 10-sided human cranium & face (realistic chin, jawline, cheekbones, subtle eye-socket recess, brow, cranium)
   parts.push(
     loft(
       [
-        { y: 0.0, rx: W * (isWoman ? 0.34 : 0.44), rz: D * 0.36, z: D * 0.08, frontZ: D * 0.14 },
-        { y: H * 0.12, rx: W * (isWoman ? 0.68 : 0.78), rz: D * 0.68, z: D * 0.04, frontZ: D * 0.14 },
-        { y: H * 0.28, rx: W * (isWoman ? 0.92 : 0.96), rz: D * 0.88, z: D * 0.01, frontZ: D * 0.10 },
-        { y: H * 0.48, rx: W * 0.95, rz: D * 0.92, frontZ: D * 0.05 }, // gentle eye plane
-        { y: H * 0.66, rx: W * 0.95, rz: D * 0.94, frontZ: D * 0.08 }, // subtle brow
-        { y: H * 0.83, rx: W * 0.88, rz: D * 0.90, z: -D * 0.02, backZ: D * 0.06 },
-        { y: H * 0.95, rx: W * 0.60, rz: D * 0.64, z: -D * 0.04 },
-        { y: H * 1.0, rx: W * 0.24, rz: D * 0.26, z: -D * 0.04 },
+        { y: 0.0, rx: W * (isWoman ? 0.32 : 0.44), rz: D * 0.36, z: D * 0.10, frontZ: D * 0.14 },
+        { y: H * 0.14, rx: W * (isWoman ? 0.68 : 0.80), rz: D * 0.68, z: D * 0.05, frontZ: D * 0.14 },
+        { y: H * 0.32, rx: W * 0.92, rz: D * 0.86, z: D * 0.01, frontZ: D * 0.10 },
+        { y: H * 0.50, rx: W * 0.94, rz: D * 0.88, frontZ: D * 0.04 }, // eye-socket plane
+        { y: H * 0.64, rx: W * 0.96, rz: D * 0.92, frontZ: D * 0.10 }, // realistic brow ridge
+        { y: H * 0.82, rx: W * 0.92, rz: D * 0.94, z: -D * 0.04, backZ: D * 0.10 }, // full rear cranium
+        { y: H * 0.95, rx: W * 0.62, rz: D * 0.68, z: -D * 0.06 },
+        { y: H * 1.0, rx: W * 0.24, rz: D * 0.28, z: -D * 0.06 },
       ],
-      12,
+      10,
       skin,
     ),
   );
 
-  // Sculpted ears tucked gently at temples
+  // Subtle anatomical ears
   for (const side of [-1, 1]) {
-    parts.push(hairChunk(W * 0.14, H * 0.13, D * 0.14, side * W * 0.93, H * 0.42, -D * 0.03, skinShadow, 0, side * 0.15, side * -0.1));
+    parts.push(wedge(W * 0.12, H * 0.20, D * 0.16, side * W * 0.95, H * 0.45, -D * 0.04, skinShadow, 0, side * 0.18, side * -0.06));
   }
 
-  // Sculpted cozy low-poly nose (gentle 3D bridge & rounded button tip)
+  // Sculpted realistic human nose bridge (pronounced low-poly bridge, NOT a cartoon button)
   parts.push(
     loft(
       [
-        { y: H * 0.31, rx: W * 0.11, rz: D * 0.13, z: D * 0.93 },
-        { y: H * 0.36, rx: W * 0.12, rz: D * 0.17, z: D * 0.97 },
-        { y: H * 0.47, rx: W * 0.07, rz: D * 0.09, z: D * 0.93 },
+        { y: H * 0.34, rx: W * 0.12, rz: D * 0.16, z: D * 0.90 },
+        { y: H * 0.39, rx: W * 0.10, rz: D * 0.20, z: D * 0.93 },
+        { y: H * 0.54, rx: W * 0.06, rz: D * 0.09, z: D * 0.89 },
       ],
-      6,
+      4,
       skin,
     ),
   );
 
-  // Expressive cozy eyes: curved warm sclera + espresso iris + dark pupil + crisp white catchlight!
-  const eyeY = H * 0.47;
-  const eyeX = W * 0.34;
-  const eyeZ = D * 0.905;
-  const eyeYaw = 0.22; // follows curved cheek surface
-  const scleraRx = W * (isWoman ? 0.19 : 0.175);
-  const scleraRy = H * (isWoman ? 0.092 : 0.080);
+  // Realistic human eyes: slender almond shape (~1/5 face width, natural height — NO anime big eyes or sparkles)
+  const eyeY = H * 0.51;
+  const eyeX = W * 0.35;
+  const eyeZ = D * 0.865;
+  const eyeYaw = 0.20;
+  const scleraRx = W * 0.165;
+  const scleraRy = H * (isWoman ? 0.044 : 0.038);
 
   for (const side of [-1, 1]) {
     const yaw = side * eyeYaw;
-    // Soft warm-white sclera
-    parts.push(disc(scleraRx, scleraRy, 10, side * eyeX, eyeY, eyeZ, '#f4efe7', 0, yaw, 0));
-    // Warm dark-brown iris
-    const irisR = scleraRy * 0.82;
-    parts.push(disc(irisR * 0.95, irisR, 10, side * (eyeX - W * 0.012), eyeY - H * 0.003, eyeZ + D * 0.014, isWoman ? '#3c2419' : '#2e1f17', 0, yaw, 0));
-    // Crisp dark pupil
-    parts.push(disc(irisR * 0.56, irisR * 0.60, 8, side * (eyeX - W * 0.012), eyeY - H * 0.004, eyeZ + D * 0.022, '#150f0d', 0, yaw, 0));
-    // Tiny white catchlight sparkle (brings eyes to life!)
-    parts.push(disc(irisR * 0.26, irisR * 0.26, 6, side * (eyeX - W * 0.036), eyeY + scleraRy * 0.26, eyeZ + D * 0.029, '#ffffff', 0, yaw, 0));
-    // Upper lash curve (slightly fuller on woman)
-    parts.push(
-      wedge(
-        scleraRx * (isWoman ? 2.15 : 1.95),
-        H * (isWoman ? 0.026 : 0.020),
-        D * 0.036,
-        side * (eyeX + (isWoman ? W * 0.015 : 0)),
-        eyeY + scleraRy * 0.92,
-        eyeZ + D * 0.016,
-        '#2a1d17',
-        0,
-        yaw,
-        side * (isWoman ? 0.06 : -0.04),
-      ),
-    );
-    // Expressive friendly eyebrow (gentle warm arch, never worried/frowning)
+    // Subtle warm-white sclera
+    parts.push(disc(scleraRx, scleraRy, 8, side * eyeX, eyeY, eyeZ, '#e9e4dc', 0, yaw, 0));
+    // Natural dark iris/pupil sized proportionally to real human eye
+    const irisR = scleraRy * 0.92;
+    parts.push(disc(irisR * 0.95, irisR, 8, side * (eyeX - W * 0.006), eyeY, eyeZ + D * 0.012, '#221814', 0, yaw, 0));
+    // Subtle upper eyelid crease / lash line
     parts.push(
       wedge(
         scleraRx * 2.05,
-        H * (isWoman ? 0.025 : 0.036),
-        D * 0.045,
+        H * (isWoman ? 0.018 : 0.015),
+        D * 0.03,
         side * eyeX,
-        eyeY + H * (isWoman ? 0.142 : 0.132),
-        eyeZ + D * 0.028,
+        eyeY + scleraRy * 0.96,
+        eyeZ + D * 0.014,
+        '#36261e',
+        0,
+        yaw,
+        side * 0.03,
+      ),
+    );
+    // Natural human eyebrow sitting close above eye socket
+    parts.push(
+      wedge(
+        scleraRx * 2.25,
+        H * (isWoman ? 0.020 : 0.028),
+        D * 0.038,
+        side * eyeX,
+        eyeY + H * (isWoman ? 0.088 : 0.078),
+        eyeZ + D * 0.032,
         brow,
         0,
         yaw,
-        side * (isWoman ? 0.05 : 0.02),
+        side * (isWoman ? 0.04 : -0.02),
       ),
     );
-    // Warm subtle cheek blush
-    parts.push(disc(W * 0.14, H * 0.048, 8, side * W * 0.53, H * 0.31, D * 0.835, blush, 0, side * 0.42, 0));
   }
 
-  // Warm friendly gentle smile sitting cleanly proud of the lower face plane
-  const mouthY = H * 0.215;
-  const mouthZ = D * 0.915;
-  parts.push(wedge(W * 0.22, H * (isWoman ? 0.032 : 0.026), D * 0.04, 0, mouthY, mouthZ, lip));
-  for (const side of [-1, 1]) {
-    parts.push(wedge(W * 0.11, H * (isWoman ? 0.024 : 0.020), D * 0.035, side * W * 0.135, mouthY + H * 0.011, mouthZ - D * 0.022, lip, 0, side * 0.28, side * 0.26));
-  }
+  // Understated realistic lips
+  const mouthY = H * 0.22;
+  const mouthZ = D * 0.875;
+  parts.push(wedge(W * (isWoman ? 0.26 : 0.28), H * (isWoman ? 0.024 : 0.020), D * 0.035, 0, mouthY, mouthZ, lip));
 
-  // ── LAYERED SCULPTED LOW-POLY HAIR (handcrafted volume & bangs, never a flat cap) ──
+  // ── SLEEK REALISTIC LOW-POLY HAIR (head-hugging, natural proportions — no bulbous anime hair) ──
   if (isWoman) {
-    // Full warm base hair volume hugging back & crown
+    // Sleek parted hair hugging the cranium and sweeping back cleanly into a realistic low chignon bun
     parts.push(
       loft(
         [
-          { y: H * 0.28, rx: W * 1.00, rz: D * 0.95, z: -D * 0.16 },
-          { y: H * 0.55, rx: W * 1.06, rz: D * 1.03, z: -D * 0.10 },
-          { y: H * 0.82, rx: W * 1.02, rz: D * 1.02, z: -D * 0.05 },
-          { y: H * 0.99, rx: W * 0.72, rz: D * 0.76, z: -D * 0.05 },
-          { y: H * 1.06, rx: W * 0.30, rz: D * 0.34, z: -D * 0.05 },
+          { y: H * 0.28, rx: W * 0.99, rz: D * 0.96, z: -D * 0.16 },
+          { y: H * 0.56, rx: W * 1.03, rz: D * 1.01, z: -D * 0.10 },
+          { y: H * 0.82, rx: W * 1.01, rz: D * 1.02, z: -D * 0.05 },
+          { y: H * 0.98, rx: W * 0.70, rz: D * 0.76, z: -D * 0.06 },
+          { y: H * 1.04, rx: W * 0.28, rz: D * 0.32, z: -D * 0.06 },
         ],
-        12,
+        10,
         hair,
       ),
     );
-    // Soft centre-parted curtain bangs framing forehead & cheekbones
+    // Neat center-parted front sweeps framing the forehead naturally (no floating side blobs!)
     for (const side of [-1, 1]) {
-      parts.push(hairChunk(W * 0.42, H * 0.20, D * 0.34, side * W * 0.46, H * 0.80, D * 0.62, hairHi, 0.25, side * 0.35, side * -0.35));
-      parts.push(hairChunk(W * 0.26, H * 0.28, D * 0.28, side * W * 0.82, H * 0.58, D * 0.24, hair, 0.1, side * 0.2, side * -0.14));
-      // Soft side waves falling gently past ears
-      parts.push(hairChunk(W * 0.24, H * 0.34, D * 0.30, side * W * 0.88, H * 0.30, -D * 0.12, hair, 0.15, 0, side * 0.12));
+      parts.push(wedge(W * 0.56, H * 0.18, D * 0.34, side * W * 0.44, H * 0.79, D * 0.62, hairHi, 0.24, side * 0.32, side * -0.24));
+      parts.push(wedge(W * 0.18, H * 0.38, D * 0.42, side * W * 0.92, H * 0.48, -D * 0.06, hair, 0.08, side * 0.10, side * 0.04));
     }
-    // Sculpted low 1875 frontier bun at back of head + burgundy ribbon tie
-    parts.push(hairChunk(W * 0.48, H * 0.26, D * 0.36, 0, H * 0.32, -D * 1.06, hairHi, 0.1, 0, 0));
+    // Realistic tidy low bun at nape of neck with subtle ribbon band
     parts.push(
       loft(
         [
-          { y: H * 0.28, rx: W * 0.38, rz: D * 0.16, z: -D * 0.84 },
-          { y: H * 0.36, rx: W * 0.38, rz: D * 0.16, z: -D * 0.84 },
+          { y: H * 0.22, rx: W * 0.36, rz: D * 0.28, z: -D * 1.04 },
+          { y: H * 0.34, rx: W * 0.44, rz: D * 0.34, z: -D * 1.10 },
+          { y: H * 0.46, rx: W * 0.34, rz: D * 0.26, z: -D * 1.04 },
         ],
         8,
-        '#9c3b36',
+        hairHi,
+      ),
+    );
+    parts.push(
+      loft(
+        [
+          { y: H * 0.30, rx: W * 0.38, rz: D * 0.12, z: -D * 0.86 },
+          { y: H * 0.37, rx: W * 0.38, rz: D * 0.12, z: -D * 0.86 },
+        ],
+        8,
+        '#8c3935',
       ),
     );
   } else {
-    // Man: layered sculpted crown + swept side-part hair chunks + neat sideburns
+    // Man: realistic short tapered 19th-century side-part hairstyle hugging the skull cleanly
     parts.push(
       loft(
         [
-          { y: H * 0.36, rx: W * 0.96, rz: D * 0.90, z: -D * 0.16 },
-          { y: H * 0.62, rx: W * 1.04, rz: D * 1.00, z: -D * 0.10 },
+          { y: H * 0.38, rx: W * 0.96, rz: D * 0.92, z: -D * 0.15 },
+          { y: H * 0.64, rx: W * 1.02, rz: D * 0.99, z: -D * 0.09 },
           { y: H * 0.84, rx: W * 1.00, rz: D * 1.00, z: -D * 0.05 },
-          { y: H * 0.99, rx: W * 0.72, rz: D * 0.76, z: -D * 0.04 },
-          { y: H * 1.06, rx: W * 0.32, rz: D * 0.36, z: -D * 0.04 },
+          { y: H * 0.98, rx: W * 0.70, rz: D * 0.75, z: -D * 0.05 },
+          { y: H * 1.04, rx: W * 0.30, rz: D * 0.34, z: -D * 0.05 },
         ],
-        12,
+        10,
         hair,
       ),
     );
-    // Textured side-part front quiff & swept locks (gives lively handcrafted Polyfork silhouette!)
-    parts.push(hairChunk(W * 0.56, H * 0.18, D * 0.38, W * 0.22, H * 0.88, D * 0.58, hairHi, 0.18, -0.15, -0.16));
-    parts.push(hairChunk(W * 0.40, H * 0.15, D * 0.32, -W * 0.44, H * 0.84, D * 0.56, hair, 0.22, 0.25, 0.22));
-    parts.push(hairChunk(W * 0.46, H * 0.17, D * 0.44, W * 0.14, H * 0.96, D * 0.18, hairHi, -0.08, 0, -0.10));
-    // Neat sideburns framing ears
+    // Clean swept side-part hairline & neat sideburns
+    parts.push(wedge(W * 1.18, H * 0.15, D * 0.38, W * 0.08, H * 0.84, D * 0.62, hairHi, 0.20, -0.06, -0.08));
     for (const side of [-1, 1]) {
-      parts.push(wedge(W * 0.14, H * 0.24, D * 0.24, side * W * 0.92, H * 0.54, D * 0.14, hair, 0, side * 0.12, 0));
+      parts.push(wedge(W * 0.13, H * 0.24, D * 0.22, side * W * 0.94, H * 0.54, D * 0.12, hair, 0, side * 0.10, 0));
     }
   }
 
@@ -382,34 +374,33 @@ function buildHead(gender: BaseGender, H: number, W: number, D: number): THREE.B
 }
 
 /**
- * Builds one articulated cozy stylized low-poly base character ('man' or 'woman').
- * Ready to stand as the clean foundational model for all future jobs, outfits & seasons.
+ * Builds one realistic-proportion (~7-head) articulated low-poly base character ('man' or 'woman').
  */
 export function buildBaseCharacter(gender: BaseGender): BaseCharacterRig {
   const isWoman = gender === 'woman';
   const H = isWoman ? 1.06 : 1.12;
-  const s = H / 1.1;
+  const s = H / 1.12;
 
-  // Cozy ~4.7-head proportions
-  const hipY = H * 0.44;
-  const kneeY = H * 0.23;
-  const waistY = H * 0.54;
-  const chestY = H * 0.67;
-  const shoulderY = H * 0.745;
-  const neckY = H * 0.79;
-  const headH = H * (isWoman ? 0.215 : 0.21);
-  const headW = headH * (isWoman ? 0.46 : 0.49);
-  const headD = headH * 0.49;
+  // Realistic 7.0-head human vertical proportions (legs = 50% of total height!)
+  const hipY = H * 0.50;
+  const kneeY = H * 0.265;
+  const waistY = H * 0.61;
+  const chestY = H * 0.735;
+  const shoulderY = H * 0.812;
+  const neckY = H * 0.855;
+  const headH = H * (isWoman ? 0.145 : 0.142);
+  const headW = headH * (isWoman ? 0.42 : 0.44);
+  const headD = headH * 0.48;
 
-  const shoulderW = (isWoman ? 0.142 : 0.172) * s;
-  const chestW = (isWoman ? 0.128 : 0.154) * s;
-  const waistW = (isWoman ? 0.098 : 0.126) * s;
-  const hipW = (isWoman ? 0.132 : 0.134) * s;
-  const torsoD = (isWoman ? 0.084 : 0.092) * s;
+  // Realistic adult human widths & depths
+  const shoulderW = (isWoman ? 0.136 : 0.168) * s;
+  const chestW = (isWoman ? 0.118 : 0.148) * s;
+  const waistW = (isWoman ? 0.090 : 0.116) * s;
+  const hipW = (isWoman ? 0.126 : 0.124) * s;
+  const torsoD = (isWoman ? 0.074 : 0.084) * s;
 
   let totalTris = 0;
 
-  // Root & Hip pivot (all upper body rides on hips for natural walk bounce & sway)
   const root = new THREE.Group();
   const hipsGroup = new THREE.Group();
   hipsGroup.position.set(0, hipY, 0);
@@ -421,63 +412,63 @@ export function buildBaseCharacter(gender: BaseGender): BaseCharacterRig {
   // ── 1. HEAD ──
   const headGroup = new THREE.Group();
   headGroup.position.set(0, neckY - hipY, 0);
-  const headBuilt = finalizePart(buildHead(gender, headH, headW, headD));
+  const headBuilt = finalizePart(buildRealisticHead(gender, headH, headW, headD));
   headGroup.add(headBuilt.mesh);
   torsoGroup.add(headGroup);
   totalTris += headBuilt.tris;
 
-  // ── 2. TORSO & TAILORED 1875 BASE WARDROBE ──
+  // ── 2. TORSO & 1875 FRONTIER BASE WARDROBE ──
   const torsoParts: THREE.BufferGeometry[] = [];
   const y0 = (worldY: number) => worldY - hipY;
 
   if (isWoman) {
-    const blouse = '#f4ece0';
-    const bodice = '#873f3a';
-    const bodiceTrim = '#6b2f2b';
-    const skirt = '#465e78';
-    const petticoat = '#ede5d6';
+    const blouse = '#f2eadc';
+    const bodice = '#823d38';
+    const bodiceTrim = '#662d29';
+    const skirt = '#455c75';
+    const petticoat = '#eae2d2';
 
-    // Upper ivory blouse + sloped graceful shoulders
+    // Upper blouse + realistic slender sloped trapezius/shoulders
     torsoParts.push(
       loft(
         [
           { y: y0(chestY - 0.02), rx: chestW * 0.96, rz: torsoD * 0.98 },
-          { y: y0(shoulderY - 0.015), rx: shoulderW * 0.96, rz: torsoD * 0.98 },
-          { y: y0(shoulderY + 0.025), rx: shoulderW * 0.68, rz: torsoD * 0.80 },
-          { y: y0(neckY + 0.005), rx: headW * 0.44, rz: headD * 0.44 },
+          { y: y0(shoulderY - 0.012), rx: shoulderW * 0.94, rz: torsoD * 0.96 },
+          { y: y0(shoulderY + 0.022), rx: shoulderW * 0.62, rz: torsoD * 0.76 },
+          { y: y0(neckY + 0.004), rx: headW * 0.48, rz: headD * 0.44 },
         ],
         10,
         blouse,
       ),
     );
-    // Charming rounded 1875 ivory collar around neckline
+    // Modest 1875 blouse collar
     torsoParts.push(
       loft(
         [
-          { y: y0(neckY - 0.028), rx: headW * 0.84, rz: headD * 0.78, z: 0.008 },
-          { y: y0(neckY - 0.004), rx: headW * 0.56, rz: headD * 0.54, z: 0.004 },
+          { y: y0(neckY - 0.024), rx: headW * 0.86, rz: headD * 0.78, z: 0.006 },
+          { y: y0(neckY - 0.002), rx: headW * 0.56, rz: headD * 0.52, z: 0.003 },
         ],
         10,
         '#faf6ee',
       ),
     );
-    // Fitted warm burgundy bodice vest (waist -> bust)
+    // Fitted bodice vest (natural waist -> bust)
     torsoParts.push(
       loft(
         [
-          { y: y0(waistY - 0.025), rx: waistW * 1.06, rz: torsoD * 1.04 },
-          { y: y0(waistY + 0.03), rx: waistW * 1.02, rz: torsoD * 1.02 },
-          { y: y0(chestY + 0.015), rx: chestW * 1.03, rz: torsoD * 1.06, frontZ: 0.014 * s },
+          { y: y0(waistY - 0.022), rx: waistW * 1.06, rz: torsoD * 1.05 },
+          { y: y0(waistY + 0.032), rx: waistW * 1.02, rz: torsoD * 1.03 },
+          { y: y0(chestY + 0.015), rx: chestW * 1.03, rz: torsoD * 1.08, frontZ: 0.016 * s },
         ],
         10,
         bodice,
       ),
     );
-    // Subtle gold buttons & waist sash ribbon
+    // Waist sash & buttons
     torsoParts.push(
       loft(
         [
-          { y: y0(waistY - 0.032), rx: waistW * 1.12, rz: torsoD * 1.10 },
+          { y: y0(waistY - 0.028), rx: waistW * 1.12, rz: torsoD * 1.10 },
           { y: y0(waistY - 0.002), rx: waistW * 1.10, rz: torsoD * 1.08 },
         ],
         10,
@@ -485,41 +476,41 @@ export function buildBaseCharacter(gender: BaseGender): BaseCharacterRig {
       ),
     );
     for (let b = 0; b < 3; b++) {
-      torsoParts.push(disc(0.010 * s, 0.010 * s, 6, 0, y0(waistY + 0.028 + b * 0.035 * s), torsoD * 1.14, '#deb662'));
+      torsoParts.push(disc(0.008 * s, 0.008 * s, 6, 0, y0(waistY + 0.024 + b * 0.034 * s), torsoD * 1.16, '#d9b25e'));
     }
 
-    // Gracefully flared A-line prairie-blue frontier long skirt with generous front clearance for walking
+    // Long realistic 1875 A-line skirt (from high waist down to ankle, ample walk clearance)
     torsoParts.push(
       loft(
         [
-          { y: y0(H * 0.115), rx: hipW * 1.66, rz: torsoD * 1.82, pleat: 0.035 },
-          { y: y0(H * 0.28), rx: hipW * 1.44, rz: torsoD * 1.62, pleat: 0.025 },
-          { y: y0(hipY), rx: hipW * 1.18, rz: torsoD * 1.24, pleat: 0.015 },
+          { y: y0(H * 0.095), rx: hipW * 1.62, rz: torsoD * 1.88, pleat: 0.03 },
+          { y: y0(H * 0.28), rx: hipW * 1.40, rz: torsoD * 1.64, pleat: 0.02 },
+          { y: y0(hipY), rx: hipW * 1.14, rz: torsoD * 1.24, pleat: 0.012 },
           { y: y0(waistY - 0.015), rx: waistW * 1.06, rz: torsoD * 1.06 },
         ],
         12,
         skirt,
       ),
     );
-    // Peeking cream petticoat hem trim beneath skirt
+    // Peeking petticoat hem
     torsoParts.push(
       loft(
         [
-          { y: y0(H * 0.095), rx: hipW * 1.56, rz: torsoD * 1.72, pleat: 0.03 },
-          { y: y0(H * 0.125), rx: hipW * 1.58, rz: torsoD * 1.74, pleat: 0.03 },
+          { y: y0(H * 0.078), rx: hipW * 1.52, rz: torsoD * 1.78, pleat: 0.025 },
+          { y: y0(H * 0.104), rx: hipW * 1.54, rz: torsoD * 1.80, pleat: 0.025 },
         ],
         12,
         petticoat,
       ),
     );
   } else {
-    const shirt = '#efe6d6';
-    const vest = '#364b61';
-    const vestTrim = '#293a4d';
-    const trousers = '#3f3a36';
-    const belt = '#4d311f';
+    const shirt = '#ede4d3';
+    const vest = '#364a5e';
+    const vestTrim = '#28394a';
+    const trousers = '#3d3935';
+    const belt = '#4b301e';
 
-    // Pelvis / upper trousers hip block
+    // Pelvis / upper trousers
     torsoParts.push(
       loft(
         [
@@ -530,112 +521,109 @@ export function buildBaseCharacter(gender: BaseGender): BaseCharacterRig {
         trousers,
       ),
     );
-    // Cream frontier shirt torso + sloped athletic shoulders
+    // Shirt torso + realistic athletic shoulders
     torsoParts.push(
       loft(
         [
           { y: y0(waistY - 0.01), rx: waistW * 1.00, rz: torsoD * 0.98 },
           { y: y0(chestY), rx: chestW * 0.98, rz: torsoD * 1.02, frontZ: 0.008 * s },
-          { y: y0(shoulderY - 0.012), rx: shoulderW * 0.96, rz: torsoD * 1.00 },
-          { y: y0(shoulderY + 0.028), rx: shoulderW * 0.68, rz: torsoD * 0.82 },
-          { y: y0(neckY + 0.006), rx: headW * 0.44, rz: headD * 0.44 },
+          { y: y0(shoulderY - 0.010), rx: shoulderW * 0.96, rz: torsoD * 1.00 },
+          { y: y0(shoulderY + 0.024), rx: shoulderW * 0.64, rz: torsoD * 0.80 },
+          { y: y0(neckY + 0.004), rx: headW * 0.52, rz: headD * 0.48 },
         ],
         10,
         shirt,
       ),
     );
-    // Turned-down shirt collar flaps
+    // Turned-down collar flaps
     for (const side of [-1, 1]) {
-      torsoParts.push(wedge(headW * 0.46, 0.032 * s, 0.042 * s, side * headW * 0.34, y0(neckY - 0.016), torsoD * 0.56, '#faf4e8', 0.28, side * 0.35, side * -0.22));
+      torsoParts.push(wedge(headW * 0.52, 0.026 * s, 0.036 * s, side * headW * 0.36, y0(neckY - 0.014), torsoD * 0.56, '#f7f1e5', 0.26, side * 0.35, side * -0.22));
     }
-    // Tailored slate-navy frontier waistcoat wrapping cleanly over the cream shirt
+    // Tailored waistcoat wrapping cleanly over the chest
     torsoParts.push(
       loft(
         [
           { y: y0(waistY - 0.012), rx: waistW * 1.07, rz: torsoD * 1.09 },
-          { y: y0(chestY + 0.015), rx: chestW * 1.06, rz: torsoD * 1.12, frontZ: 0.010 * s },
-          { y: y0(shoulderY - 0.005), rx: shoulderW * 0.90, rz: torsoD * 1.04 },
+          { y: y0(chestY + 0.015), rx: chestW * 1.06, rz: torsoD * 1.12, frontZ: 0.008 * s },
+          { y: y0(shoulderY - 0.005), rx: shoulderW * 0.88, rz: torsoD * 1.04 },
         ],
         10,
         vest,
       ),
     );
-    // Crisp triangular cream V-neck shirt opening at upper chest + center buttons down the navy vest
+    // Crisp triangular V-neck shirt inset + center brass buttons
     torsoParts.push(
       loft(
         [
-          { y: y0(chestY - 0.005), rx: waistW * 0.06, rz: 0.016 * s, z: torsoD * 1.15 },
-          { y: y0(shoulderY + 0.005), rx: waistW * 0.44, rz: 0.022 * s, z: torsoD * 1.02 },
+          { y: y0(chestY - 0.004), rx: waistW * 0.06, rz: 0.015 * s, z: torsoD * 1.15 },
+          { y: y0(shoulderY + 0.004), rx: waistW * 0.42, rz: 0.020 * s, z: torsoD * 1.02 },
         ],
         6,
         shirt,
       ),
     );
     for (let b = 0; b < 3; b++) {
-      torsoParts.push(disc(0.010 * s, 0.010 * s, 6, 0, y0(waistY + 0.022 + b * 0.036 * s), torsoD * 1.19, '#deb662'));
+      torsoParts.push(disc(0.008 * s, 0.008 * s, 6, 0, y0(waistY + 0.022 + b * 0.035 * s), torsoD * 1.19, '#d9b25e'));
     }
     torsoParts.push(
       loft(
         [
-          { y: y0(waistY - 0.022), rx: waistW * 1.09, rz: torsoD * 1.10 },
+          { y: y0(waistY - 0.020), rx: waistW * 1.09, rz: torsoD * 1.10 },
           { y: y0(waistY - 0.004), rx: waistW * 1.08, rz: torsoD * 1.10 },
         ],
         10,
         vestTrim,
       ),
     );
-    // Leather frontier belt + brass buckle
+    // Leather belt + brass buckle
     torsoParts.push(
       loft(
         [
-          { y: y0(waistY - 0.046), rx: waistW * 1.11, rz: torsoD * 1.12 },
+          { y: y0(waistY - 0.042), rx: waistW * 1.11, rz: torsoD * 1.12 },
           { y: y0(waistY - 0.016), rx: waistW * 1.11, rz: torsoD * 1.12 },
         ],
         10,
         belt,
       ),
     );
-    torsoParts.push(wedge(0.038 * s, 0.034 * s, 0.022 * s, 0, y0(waistY - 0.031), torsoD * 1.14, '#deb662'));
+    torsoParts.push(wedge(0.032 * s, 0.028 * s, 0.020 * s, 0, y0(waistY - 0.029), torsoD * 1.14, '#d9b25e'));
   }
 
   const torsoBuilt = finalizePart(torsoParts);
   torsoGroup.add(torsoBuilt.mesh);
   totalTris += torsoBuilt.tris;
 
-  // ── 3. TWO-SEGMENT ARTICULATED ARMS (Shoulder -> Upper Arm -> Elbow -> Forearm -> Sculpted Hand) ──
-  const upperLen = (isWoman ? 0.178 : 0.192) * s;
-  const foreLen = (isWoman ? 0.165 : 0.180) * s;
-  const armR = (isWoman ? 0.034 : 0.041) * s;
-  const sleeveCol = isWoman ? '#f4ece0' : '#efe6d6';
-  const cuffCol = isWoman ? '#e6dccb' : '#ddd1bc';
-  const skinCol = isWoman ? '#f0c8ab' : '#e5b694';
+  // ── 3. REALISTIC TWO-SEGMENT ARMS (fingertips reach mid-thigh, realistic slim wrists & hands) ──
+  const upperLen = (isWoman ? 0.205 : 0.222) * s;
+  const foreLen = (isWoman ? 0.195 : 0.210) * s;
+  const armR = (isWoman ? 0.029 : 0.036) * s;
+  const sleeveCol = isWoman ? '#f2eadc' : '#ede4d3';
+  const cuffCol = isWoman ? '#e3d9c8' : '#dbd0bc';
+  const skinCol = isWoman ? '#ecc4a8' : '#e0b190';
 
   const makeArm = (side: -1 | 1): { shoulder: THREE.Group; elbow: THREE.Group } => {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * (shoulderW * 0.84 + armR * 0.14), y0(shoulderY - 0.016 * s), 0);
+    shoulder.position.set(side * (shoulderW * 0.85 + armR * 0.15), y0(shoulderY - 0.014 * s), 0);
     torsoGroup.add(shoulder);
 
-    // Upper arm with organic rounded shoulder deltoid cap (puffed gently on woman!)
     const upperParts: THREE.BufferGeometry[] = [
       loft(
         [
-          { y: -upperLen, rx: armR * 0.84, rz: armR * 0.86 },
-          { y: -upperLen * 0.52, rx: armR * (isWoman ? 0.98 : 0.96), rz: armR * (isWoman ? 0.98 : 0.96) },
-          { y: -upperLen * 0.15, rx: armR * (isWoman ? 1.24 : 1.06), rz: armR * (isWoman ? 1.24 : 1.06) },
-          { y: 0.018 * s, rx: armR * 0.90, rz: armR * 0.92, x: -side * armR * 0.20 },
-          { y: 0.036 * s, rx: armR * 0.45, rz: armR * 0.48, x: -side * armR * 0.34 },
+          { y: -upperLen, rx: armR * 0.82, rz: armR * 0.84 },
+          { y: -upperLen * 0.50, rx: armR * 0.94, rz: armR * 0.96 },
+          { y: -upperLen * 0.14, rx: armR * (isWoman ? 1.16 : 1.04), rz: armR * (isWoman ? 1.16 : 1.04) },
+          { y: 0.016 * s, rx: armR * 0.88, rz: armR * 0.90, x: -side * armR * 0.22 },
+          { y: 0.032 * s, rx: armR * 0.42, rz: armR * 0.46, x: -side * armR * 0.36 },
         ],
         8,
         sleeveCol,
       ),
-      // Soft elbow joint sphere-cap so bending never cracks open!
-      hairChunk(armR * 0.84, armR * 0.84, armR * 0.84, 0, -upperLen, 0, sleeveCol),
+      sculptBlob(armR * 0.82, armR * 0.82, armR * 0.82, 0, -upperLen, 0, sleeveCol),
     ];
     const upperBuilt = finalizePart(upperParts);
     shoulder.add(upperBuilt.mesh);
     totalTris += upperBuilt.tris;
 
-    // Forearm + cuff + sculpted low-poly hand with thumb
     const elbow = new THREE.Group();
     elbow.position.set(0, -upperLen, 0);
     shoulder.add(elbow);
@@ -643,25 +631,32 @@ export function buildBaseCharacter(gender: BaseGender): BaseCharacterRig {
     const foreParts: THREE.BufferGeometry[] = [
       loft(
         [
-          { y: -foreLen * 0.78, rx: armR * 0.68, rz: armR * 0.72 },
-          { y: -foreLen * 0.36, rx: armR * 0.78, rz: armR * 0.80 },
-          { y: 0.0, rx: armR * 0.84, rz: armR * 0.86 },
+          { y: -foreLen * 0.80, rx: armR * 0.64, rz: armR * 0.68 },
+          { y: -foreLen * 0.38, rx: armR * 0.76, rz: armR * 0.78 },
+          { y: 0.0, rx: armR * 0.82, rz: armR * 0.84 },
         ],
         8,
         sleeveCol,
       ),
-      // Neat sleeve cuff
       loft(
         [
-          { y: -foreLen * 0.84, rx: armR * 0.74, rz: armR * 0.78 },
-          { y: -foreLen * 0.72, rx: armR * 0.78, rz: armR * 0.80 },
+          { y: -foreLen * 0.85, rx: armR * 0.70, rz: armR * 0.74 },
+          { y: -foreLen * 0.75, rx: armR * 0.74, rz: armR * 0.78 },
         ],
         8,
         cuffCol,
       ),
-      // Sculpted rounded-facet hand (palm + fingers + subtle thumb!)
-      hairChunk(armR * 0.62, armR * 0.92, armR * 0.76, 0, -foreLen * 0.98, 0.006 * s, skinCol),
-      hairChunk(armR * 0.30, armR * 0.44, armR * 0.30, -side * armR * 0.46, -foreLen * 0.92, 0.022 * s, skinCol, 0.2, 0, side * -0.45),
+      // Realistic slender low-poly hand + thumb
+      loft(
+        [
+          { y: -foreLen * 1.03, rx: armR * 0.40, rz: armR * 0.62, z: 0.005 * s },
+          { y: -foreLen * 0.93, rx: armR * 0.54, rz: armR * 0.74, z: 0.005 * s },
+          { y: -foreLen * 0.85, rx: armR * 0.50, rz: armR * 0.64, z: 0.002 * s },
+        ],
+        6,
+        skinCol,
+      ),
+      wedge(armR * 0.34, armR * 0.68, armR * 0.34, -side * armR * 0.36, -foreLen * 0.92, 0.018 * s, skinCol, 0.22, 0, side * -0.35),
     ];
     const foreBuilt = finalizePart(foreParts);
     elbow.add(foreBuilt.mesh);
@@ -673,30 +668,30 @@ export function buildBaseCharacter(gender: BaseGender): BaseCharacterRig {
   const leftArm = makeArm(1);
   const rightArm = makeArm(-1);
 
-  // ── 4. TWO-SEGMENT ARTICULATED LEGS + SCULPTED BOOTS (Hip -> Thigh -> Knee -> Calf -> Boot) ──
+  // ── 4. REALISTIC LONG TWO-SEGMENT LEGS + SLEEK BOOTS (50% of total body height!) ──
   const thighLen = hipY - kneeY;
   const calfLen = kneeY;
-  const legR = (isWoman ? 0.042 : 0.051) * s;
-  const legCol = isWoman ? '#ede5d6' : '#3f3a36';
-  const bootCol = isWoman ? '#4a3122' : '#4e3321';
-  const soleCol = '#2a1d15';
+  const legR = (isWoman ? 0.039 : 0.047) * s;
+  const legCol = isWoman ? '#e8e0d2' : '#3d3935';
+  const bootCol = isWoman ? '#472f21' : '#4b3221';
+  const soleCol = '#281c14';
 
   const makeLeg = (side: -1 | 1): { hip: THREE.Group; knee: THREE.Group } => {
     const hip = new THREE.Group();
-    hip.position.set(side * (hipW * 0.48), 0, 0);
+    hip.position.set(side * (hipW * 0.46), 0, 0);
     hipsGroup.add(hip);
 
     const thighParts: THREE.BufferGeometry[] = [
       loft(
         [
-          { y: -thighLen, rx: legR * 0.84, rz: legR * 0.86 },
-          { y: -thighLen * 0.48, rx: legR * 0.94, rz: legR * 0.96 },
+          { y: -thighLen, rx: legR * 0.80, rz: legR * 0.82 },
+          { y: -thighLen * 0.46, rx: legR * 0.92, rz: legR * 0.96 },
           { y: 0.02 * s, rx: legR * 1.04, rz: legR * 1.04 },
         ],
         8,
         legCol,
       ),
-      hairChunk(legR * 0.84, legR * 0.84, legR * 0.84, 0, -thighLen, 0, legCol),
+      sculptBlob(legR * 0.80, legR * 0.80, legR * 0.80, 0, -thighLen, 0, legCol),
     ];
     const thighBuilt = finalizePart(thighParts);
     hip.add(thighBuilt.mesh);
@@ -706,41 +701,41 @@ export function buildBaseCharacter(gender: BaseGender): BaseCharacterRig {
     knee.position.set(0, -thighLen, 0);
     hip.add(knee);
 
-    const bootTop = -calfLen * 0.42;
+    const bootTop = -calfLen * 0.44;
     const calfParts: THREE.BufferGeometry[] = [
       loft(
         [
-          { y: bootTop, rx: legR * 0.78, rz: legR * 0.80 },
-          { y: 0.0, rx: legR * 0.84, rz: legR * 0.86 },
+          { y: bootTop, rx: legR * 0.70, rz: legR * 0.74 },
+          { y: -calfLen * 0.22, rx: legR * 0.82, rz: legR * 0.86, z: -0.005 * s }, // subtle realistic calf curve
+          { y: 0.0, rx: legR * 0.80, rz: legR * 0.82 },
         ],
         8,
         legCol,
       ),
-      // Cuffed frontier boot shaft
+      // Sleek frontier leather boot shaft
       loft(
         [
-          { y: -calfLen + 0.055 * s, rx: legR * 0.78, rz: legR * 0.84 },
-          { y: bootTop - 0.015 * s, rx: legR * 0.86, rz: legR * 0.90 },
-          { y: bootTop + 0.018 * s, rx: legR * 0.94, rz: legR * 0.96 },
+          { y: -calfLen + 0.050 * s, rx: legR * 0.70, rz: legR * 0.76 },
+          { y: bootTop - 0.012 * s, rx: legR * 0.78, rz: legR * 0.82 },
+          { y: bootTop + 0.016 * s, rx: legR * 0.84, rz: legR * 0.88 },
         ],
         8,
         bootCol,
       ),
-      // Sculpted rounded-toe leather boot foot grounded cleanly at y = -calfLen
+      // Sleek sculpted boot foot grounded cleanly at y = -calfLen
       loft(
         [
-          { y: -calfLen + 0.018 * s, rx: legR * 0.86, rz: legR * 1.42, z: legR * 0.56 },
-          { y: -calfLen + 0.048 * s, rx: legR * 0.82, rz: legR * 1.32, z: legR * 0.48 },
-          { y: -calfLen + 0.075 * s, rx: legR * 0.72, rz: legR * 0.92, z: legR * 0.14 },
+          { y: -calfLen + 0.015 * s, rx: legR * 0.78, rz: legR * 1.44, z: legR * 0.56 },
+          { y: -calfLen + 0.042 * s, rx: legR * 0.74, rz: legR * 1.32, z: legR * 0.46 },
+          { y: -calfLen + 0.066 * s, rx: legR * 0.66, rz: legR * 0.86, z: legR * 0.14 },
         ],
         8,
         bootCol,
       ),
-      // Darker boot sole grounded at y = -calfLen (world y = 0)
       loft(
         [
-          { y: -calfLen, rx: legR * 0.90, rz: legR * 1.46, z: legR * 0.56 },
-          { y: -calfLen + 0.020 * s, rx: legR * 0.88, rz: legR * 1.44, z: legR * 0.56 },
+          { y: -calfLen, rx: legR * 0.82, rz: legR * 1.48, z: legR * 0.56 },
+          { y: -calfLen + 0.016 * s, rx: legR * 0.80, rz: legR * 1.46, z: legR * 0.56 },
         ],
         8,
         soleCol,
@@ -774,52 +769,48 @@ export function buildBaseCharacter(gender: BaseGender): BaseCharacterRig {
   };
 }
 
-/** Smooth, natural Idle or Walk animation taking advantage of the full 2-segment arm & leg rig. */
+/** Natural adult Idle or Walk animation for the 7-head realistic rig. */
 export function animateBaseCharacter(rig: BaseCharacterRig, t: number, seed: number, mode: 'idle' | 'walk'): void {
-  const baseHipY = rig.gender === 'woman' ? 1.06 * 0.44 : 1.12 * 0.44;
+  const baseHipY = rig.gender === 'woman' ? 1.06 * 0.50 : 1.12 * 0.50;
   if (mode === 'walk') {
-    const p = t * 5.2 + seed * 1.7;
+    const p = t * 5.0 + seed * 1.7;
     const stride = Math.sin(p);
-    const bounce = Math.abs(Math.cos(p)) * 0.024;
+    const bounce = Math.abs(Math.cos(p)) * 0.020;
     rig.hips.position.y = baseHipY + bounce;
-    rig.hips.rotation.y = stride * 0.08;
-    rig.torso.rotation.y = -stride * 0.09;
-    rig.torso.rotation.x = 0.05;
-    rig.head.rotation.y = Math.sin(p * 0.25) * 0.08;
+    rig.hips.rotation.y = stride * 0.07;
+    rig.torso.rotation.y = -stride * 0.08;
+    rig.torso.rotation.x = 0.04;
+    rig.head.rotation.y = Math.sin(p * 0.25) * 0.07;
     rig.head.rotation.x = -0.02;
 
-    // Legs with natural knee bend (graceful smaller stride on long-skirted woman so knees never clip skirt!)
-    const legAmp = rig.gender === 'woman' ? 0.24 : 0.42;
-    const kneeAmp = rig.gender === 'woman' ? 0.30 : 0.60;
-    rig.leftHip.rotation.set(stride * legAmp, 0.06, 0.03);
-    rig.leftKnee.rotation.x = Math.max(0, -stride) * kneeAmp + 0.06;
-    rig.rightHip.rotation.set(-stride * legAmp, -0.06, -0.03);
-    rig.rightKnee.rotation.x = Math.max(0, stride) * kneeAmp + 0.06;
+    const legAmp = rig.gender === 'woman' ? 0.24 : 0.40;
+    const kneeAmp = rig.gender === 'woman' ? 0.28 : 0.55;
+    rig.leftHip.rotation.set(stride * legAmp, 0.05, 0.025);
+    rig.leftKnee.rotation.x = Math.max(0, -stride) * kneeAmp + 0.05;
+    rig.rightHip.rotation.set(-stride * legAmp, -0.05, -0.025);
+    rig.rightKnee.rotation.x = Math.max(0, stride) * kneeAmp + 0.05;
 
-    // Opposite arms with smooth elbow bend
-    rig.leftShoulder.rotation.set(-stride * 0.36, 0, 0.12);
-    rig.leftElbow.rotation.x = -0.26 - Math.max(0, stride) * 0.32;
-    rig.rightShoulder.rotation.set(stride * 0.36, 0, -0.12);
-    rig.rightElbow.rotation.x = -0.26 - Math.max(0, -stride) * 0.32;
+    rig.leftShoulder.rotation.set(-stride * 0.34, 0, 0.09);
+    rig.leftElbow.rotation.x = -0.22 - Math.max(0, stride) * 0.28;
+    rig.rightShoulder.rotation.set(stride * 0.34, 0, -0.09);
+    rig.rightElbow.rotation.x = -0.22 - Math.max(0, -stride) * 0.28;
     return;
   }
 
-  // Relaxed, living idle pose (gentle breathing, subtle elbow bend, soft natural stance)
-  const p = t * 1.8 + seed * 1.3;
-  rig.hips.position.y = baseHipY + Math.sin(p) * 0.007;
-  rig.hips.rotation.y = Math.sin(p * 0.35) * 0.03;
-  rig.torso.rotation.set(Math.sin(p) * 0.015, Math.sin(p * 0.3) * 0.03, 0);
-  rig.head.rotation.set(Math.sin(p * 0.45 + 0.8) * 0.04, Math.sin(p * 0.38) * 0.16, Math.sin(p * 0.27) * 0.025);
+  // Relaxed natural adult idle stance
+  const p = t * 1.6 + seed * 1.3;
+  rig.hips.position.y = baseHipY + Math.sin(p) * 0.005;
+  rig.hips.rotation.y = Math.sin(p * 0.32) * 0.025;
+  rig.torso.rotation.set(Math.sin(p) * 0.012, Math.sin(p * 0.28) * 0.025, 0);
+  rig.head.rotation.set(Math.sin(p * 0.42 + 0.8) * 0.03, Math.sin(p * 0.35) * 0.14, Math.sin(p * 0.24) * 0.02);
 
-  // Relaxed natural A-stance with subtle outward foot turn
-  rig.leftHip.rotation.set(0.02, 0.11, 0.04);
-  rig.leftKnee.rotation.x = 0.04;
-  rig.rightHip.rotation.set(-0.02, -0.11, -0.04);
-  rig.rightKnee.rotation.x = 0.04;
+  rig.leftHip.rotation.set(0.015, 0.09, 0.035);
+  rig.leftKnee.rotation.x = 0.03;
+  rig.rightHip.rotation.set(-0.015, -0.09, -0.035);
+  rig.rightKnee.rotation.x = 0.03;
 
-  // Natural relaxed arms angled slightly out with soft 15° elbow bend
-  rig.leftShoulder.rotation.set(0.06 + Math.sin(p * 0.5) * 0.03, 0, 0.13 + Math.sin(p) * 0.015);
-  rig.leftElbow.rotation.x = -0.26 - Math.sin(p) * 0.03;
-  rig.rightShoulder.rotation.set(0.06 - Math.sin(p * 0.5) * 0.03, 0, -0.13 - Math.sin(p) * 0.015);
-  rig.rightElbow.rotation.x = -0.26 - Math.sin(p) * 0.03;
+  rig.leftShoulder.rotation.set(0.05 + Math.sin(p * 0.45) * 0.025, 0, 0.095 + Math.sin(p) * 0.012);
+  rig.leftElbow.rotation.x = -0.20 - Math.sin(p) * 0.025;
+  rig.rightShoulder.rotation.set(0.05 - Math.sin(p * 0.45) * 0.025, 0, -0.095 - Math.sin(p) * 0.012);
+  rig.rightElbow.rotation.x = -0.20 - Math.sin(p) * 0.025;
 }

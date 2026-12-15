@@ -4,6 +4,14 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Realistic 7-Head Proportions on Base Man & Base Woman (`baseCharacters.ts`)
+**Changed:**
+- Rebuilt `frontend/src/modules/map/baseCharacters.ts` from 4.7-head stylized/anime proportions to **realistic ~7.0-head adult human proportions** (`headH ≈ 14.2–14.5%` of height, legs = `50%` of height, arms reaching mid-thigh, natural athletic/slender adult torso & limb tapers).
+- Replaced large cartoon eyes, white catchlight sparkles, and pink cheek blush with realistic slender almond human eyes (~1/5 face width), sculpted nose bridge, understated lips, and sleek skull-hugging low-poly hair (2,010 tris Man / 2,126 tris Woman).
+
+**Why:**
+- Operator feedback (2026-12-15): the 4.7-head version had an overly large anime head and oversized eyes; explicitly requested realistic human body proportions.
+
 ### 2026-12-15 — Cozy Stylized Low-Poly Base Character Pair (Man & Woman)
 **Changed:**
 - Cleared all previous experimental character models from Tab 5 and `showcaseModels.json`.
