@@ -527,12 +527,17 @@ function loadShowcasePersonRaw(key: string): Promise<RawPersonAsset | null> {
  * Prepares an authentic Polyfork `characters-v3` model with its original unsimplified `body`
  * (eyes, eyebrows, lips, smooth face normals preserved identically to polyfork.dev/assets?cat=characters-v3)
  * and native Polyfork hair/hats/beanies (no custom head override, no hair-clipping donor beanie).
+ *
+ * Some Polyfork winter assets (e.g. `caroler-base`) paint the entire eye socket solid black with
+ * no sclera. When `fixBlackEyes` is set, those pure-black eye vertices are tinted to soft sclera
+ * white and a matching dark-brown iris disc is mounted on the `Head` bone at each eye centre.
  */
 function buildV3Person(
   raw: RawPersonAsset,
   height: number,
   recolor: Record<string, string>,
   hide: string[] = [],
+  fixBlackEyes = false,
 ): ShowcasePerson {
   const inner = cloneSkinned(raw.scene) as THREE.Group;
   inner.updateMatrixWorld(true);
@@ -548,13 +553,18 @@ function buildV3Person(
   scaled.add(inner);
   root.add(scaled);
 
+  let bodyMesh: THREE.Mesh | null = null;
+  let headBone: THREE.Object3D | null = null;
+
   inner.traverse((o) => {
+    if (/^head$/i.test(o.name)) headBone = o;
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     if (hide.includes(m.name)) {
       m.visible = false;
       return;
     }
+    if (m.name === 'body') bodyMesh = m;
     m.castShadow = true;
     m.frustumCulled = false;
 
@@ -575,6 +585,63 @@ function buildV3Person(
     m.material = Array.isArray(m.material) ? next : next[0];
   });
 
+  if (fixBlackEyes && bodyMesh && headBone) {
+    const bm = bodyMesh as THREE.SkinnedMesh;
+    const hb = headBone as THREE.Object3D;
+    const geo = bm.geometry.clone();
+    bm.geometry = geo;
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
+    const col = geo.getAttribute('color') as THREE.BufferAttribute | undefined;
+    if (pos && col) {
+      const newCol = col.clone();
+      geo.setAttribute('color', newCol);
+      root.updateMatrixWorld(true);
+      if (bm.isSkinnedMesh) bm.skeleton.update();
+
+      const leftPts: THREE.Vector3[] = [];
+      const rightPts: THREE.Vector3[] = [];
+      const tmp = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        const r = newCol.getX(i);
+        const g = newCol.getY(i);
+        const b = newCol.getZ(i);
+        // Pure-black eye socket vertices (r < 0.08, g < 0.05, b < 0.05 in linear vertex color)
+        if (r < 0.08 && g < 0.05 && b < 0.05) {
+          // Soft natural sclera (matches other characters-v3 models, not stark neon white)
+          newCol.setXYZ(i, 0.72, 0.70, 0.67);
+          tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i));
+          if (bm.isSkinnedMesh) bm.applyBoneTransform(i, tmp);
+          tmp.applyMatrix4(bm.matrixWorld);
+          const inHead = hb.worldToLocal(tmp.clone());
+          if (inHead.x < 0) leftPts.push(inHead);
+          else rightPts.push(inHead);
+        }
+      }
+      newCol.needsUpdate = true;
+
+      const irisMat = new THREE.MeshStandardMaterial({ color: '#1b1411', roughness: 0.35 });
+      for (const pts of [leftPts, rightPts]) {
+        if (!pts.length) continue;
+        const avg = new THREE.Vector3();
+        let minY = Infinity;
+        let maxY = -Infinity;
+        let maxZ = -Infinity;
+        for (const p of pts) {
+          avg.add(p);
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+          if (p.z > maxZ) maxZ = p.z;
+        }
+        avg.divideScalar(pts.length);
+        const irisRadius = Math.max((maxY - minY) * 0.42, 0.005);
+        const iris = new THREE.Mesh(new THREE.CircleGeometry(irisRadius, 12), irisMat);
+        // Place iris dead-centre on the sclera, nudged slightly forward along +Z to prevent z-fighting
+        iris.position.set(avg.x, avg.y, maxZ + irisRadius * 0.15);
+        hb.add(iris);
+      }
+    }
+  }
+
   const mixer = raw.clips.length ? new THREE.AnimationMixer(inner) : null;
   const idle = raw.clips.find((c) => /idle/i.test(c.name)) ?? raw.clips[0];
   if (mixer && idle) mixer.clipAction(idle).play();
@@ -592,7 +659,7 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
     let alive = true;
     const keys = ['person.man', 'person.woman', 'person.farmer', 'person.settler', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
-    const v3Keys = ['person.v2.man', 'person.v2.settler', 'person.v3.caroler', 'person.v3.woman_coat', 'person.v3.elder_f', 'person.v3.beanie_man', 'person.v3.kid_winter', 'person.v3.station'];
+    const v3Keys = ['person.v2.man', 'person.v2.settler', 'person.v3.caroler', 'person.v3.woman_coat', 'person.v3.elder_f', 'person.v3.keeper', 'person.v3.winter_dad', 'person.v3.kid_winter', 'person.v3.station'];
     for (const k of v3Keys) {
       void loadShowcasePersonRaw(k).then((g) => alive && setV3Raw((p) => ({ ...p, [k]: g })));
     }
@@ -616,13 +683,13 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
     // BEFORE row: old simplify=0.3 characters with clipping donor beanie
     const beforeNpc = [man, woman, settler, farmer].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
 
-    // AFTER row: authentic Polyfork characters-v3 models (unsimplified faces + smooth shading + native hats/beanies)
-    const v3Specs: { key: string; height: number; recolor: Record<string, string>; hide?: string[] }[] = winterHat
+    // AFTER row: authentic Polyfork characters-v3 models (unsimplified faces + smooth shading + native long-sleeve coats & hats/beanies)
+    const v3Specs: { key: string; height: number; recolor: Record<string, string>; hide?: string[]; fixBlackEyes?: boolean }[] = winterHat
       ? [
-          // Winter cast: native Polyfork beanie man, winter caroler woman (beret+scarf), settler (hat), winter kid (pom-pom beanie), elder woman, station master
-          { key: 'person.v3.beanie_man', height: 1.1, recolor: { 'garment-vest': '#384a63', 'garment-shirt': '#2a3444', 'garment-beanie': '#8b2c24', 'garment-trousers': '#383d46', 'garment-shoes': '#3a2c22' } },
-          { key: 'person.v3.caroler', height: 1.06, recolor: {}, hide: ['attach-lefthand-mesh'] },
-          { key: 'person.v2.settler', height: 1.12, recolor: { 'garment-shirt': '#6b3b3b' } },
+          // Winter cast: all long-sleeve winter coats/jackets + authentic Polyfork hats/beanies + sclera+iris eyes
+          { key: 'person.v3.keeper', height: 1.1, recolor: { 'garment-coat': '#32445a', 'garment-hat': '#8b2c24' } },
+          { key: 'person.v3.caroler', height: 1.06, recolor: {}, hide: ['attach-lefthand-mesh'], fixBlackEyes: true },
+          { key: 'person.v3.winter_dad', height: 1.1, recolor: {}, hide: ['attach-righthand-mesh'] },
           { key: 'person.v3.kid_winter', height: 0.78, recolor: {} },
           { key: 'person.v3.elder_f', height: 1.02, recolor: { 'garment-cardigan': '#5a4a5a' }, hide: ['attach-lefthand-mesh', 'attach-righthand-mesh'] },
           { key: 'person.v3.station', height: 1.1, recolor: {}, hide: ['attach-righthand-mesh'] },
@@ -636,7 +703,7 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
           { key: 'person.v3.station', height: 1.1, recolor: {}, hide: ['attach-righthand-mesh'] },
         ];
     const afterNpc = v3Specs
-      .map((s) => (v3Raw[s.key] ? buildV3Person(v3Raw[s.key]!, s.height, s.recolor, s.hide) : null))
+      .map((s) => (v3Raw[s.key] ? buildV3Person(v3Raw[s.key]!, s.height, s.recolor, s.hide, s.fixBlackEyes) : null))
       .filter((x): x is ShowcasePerson => !!x);
 
     const birdBefore = bird ? makeActor(bird) : null;

@@ -195,8 +195,14 @@
       "simplify": 0.45,
       "preserveBody": true
     },
-    "person.v3.beanie_man": {
-      "polyfork": "warehouse-apprentice-base",
+    "person.v3.keeper": {
+      "polyfork": "lighthouse-keeper-base",
+      "height": 1.1,
+      "simplify": 0.45,
+      "preserveBody": true
+    },
+    "person.v3.winter_dad": {
+      "polyfork": "parent-carrying-a-cut-tree-base",
       "height": 1.1,
       "simplify": 0.45,
       "preserveBody": true
