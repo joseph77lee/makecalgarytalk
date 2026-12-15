@@ -4,6 +4,17 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Cozy Stylized Low-Poly Base Character Pair (Man & Woman)
+**Changed:**
+- Cleared all previous experimental character models from Tab 5 and `showcaseModels.json`.
+- Created `frontend/src/modules/map/baseCharacters.ts` with a dedicated foundational pair (**Base Man** & **Base Woman**) built in a warm ~4.7-head cozy town-builder diorama style:
+  - 12-sided sculpted low-poly faces with warm sclera, espresso irises, white catchlight sparkles, gentle smiles, and layered sculpted hair chunks (side-part swept locks for Man; curtain bangs + low bun with ribbon for Woman).
+  - Tailored 1875 Calgary frontier base outfits (slate-navy waistcoat over cream V-neck shirt, leather belt & cuffed boots for Man; ivory collared blouse, burgundy fitted bodice, flared prairie-blue skirt with petticoat hem & ankle boots for Woman).
+  - Full 2-segment articulated rig (`hips`, `torso`, `head`, `shoulder+elbow+hand`, `hip+knee+boot`) supporting smooth `Idle` and `Walk` animations with zero skirt clipping.
+
+**Why:**
+- Operator decision (2026-12-15): cleared prior character experiments and asked to establish a clean, city-fitting Man & Woman base character pair first before building roles and seasonal variants on top of it.
+
 ### 2026-12-15 — Targeted 3-Role Fixes on Existing `-base` NPC Cast (Showcase Tab 5)
 **Changed:**
 - Kept the 7 existing main-app `-base` models the operator liked (`person.man`, `person.farmer`, `person.settler`, `person.woman`, `person.elder`, `person.elder.f`, `person.child.f`) untouched, and added 3 targeted same-family (22-bone `-base`) replacements in `VisualShowcase.tsx` & `showcaseModels.json`:

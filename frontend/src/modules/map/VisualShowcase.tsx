@@ -11,188 +11,15 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { DayPhase } from '../common';
+import { animateBaseCharacter, buildBaseCharacter } from './baseCharacters';
 import { BuildingModel } from './buildings';
-// Existing main-app Fort Era NPC models kept as-is + 3 targeted improvements under review:
-//   - RCMP (`candidate.rcmp_serge`: station-attendant-base tailored red serge + brown campaign hat)
-//   - Woman (`candidate.woman_frontier`: mrs-claus-base recoloured 1875 long dress, apron & wool shawl)
-//   - Boy (`candidate.boy_wool` & `candidate.boy_overalls`: short boy hair from person.man)
-const EXISTING_KEEP = [
-  'person.man',
-  'person.farmer',
-  'person.settler',
-  'person.woman',
-  'person.elder',
-  'person.elder.f',
-  'person.child.f',
-] as const;
-
-interface RawCandidateAsset {
-  scene: THREE.Group;
-  clips: THREE.AnimationClip[];
-}
-
-const candidateCache = new Map<string, Promise<RawCandidateAsset | null>>();
-function loadCandidateRaw(url: string): Promise<RawCandidateAsset | null> {
-  let p = candidateCache.get(url);
-  if (!p) {
-    p = gltfLoader
-      .loadAsync(url)
-      .then((g) => ({ scene: g.scene, clips: g.animations }))
-      .catch(() => null);
-    candidateCache.set(url, p);
-  }
-  return p;
-}
-
-/** Extracts a skinned head garment (e.g. short hair from `person.man`) into the `Head` bone's local space. */
-function extractHeadPart(raw: RawCandidateAsset, partName: string): { geo: THREE.BufferGeometry; box: THREE.Box3 } | null {
-  const clone = cloneSkinned(raw.scene) as THREE.Group;
-  clone.updateMatrixWorld(true);
-  let headBone: THREE.Object3D | null = null;
-  let partMesh: THREE.SkinnedMesh | null = null;
-  clone.traverse((o) => {
-    if (/^head$/i.test(o.name)) headBone = o;
-    if ((o as THREE.Mesh).isMesh && o.name === partName) partMesh = o as THREE.SkinnedMesh;
-  });
-  if (!headBone || !partMesh) return null;
-  const hb = headBone as THREE.Object3D;
-  const pm = partMesh as THREE.SkinnedMesh;
-  if (pm.isSkinnedMesh) pm.skeleton.update();
-
-  const src = pm.geometry;
-  const pos = src.getAttribute('position') as THREE.BufferAttribute;
-  const outPos = new Float32Array(pos.count * 3);
-  const tmp = new THREE.Vector3();
-  const box = new THREE.Box3();
-  for (let i = 0; i < pos.count; i++) {
-    tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i));
-    if (pm.isSkinnedMesh) pm.applyBoneTransform(i, tmp);
-    tmp.applyMatrix4(pm.matrixWorld);
-    hb.worldToLocal(tmp);
-    outPos[i * 3] = tmp.x;
-    outPos[i * 3 + 1] = tmp.y;
-    outPos[i * 3 + 2] = tmp.z;
-    box.expandByPoint(tmp);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
-  if (src.index) geo.setIndex(src.index.clone());
-  geo.computeVertexNormals();
-  return { geo, box };
-}
-
-function buildCandidateActor(
-  raw: RawCandidateAsset,
-  height: number,
-  recolor: Record<string, string>,
-  hide: string[],
-  attachHead?: { part: { geo: THREE.BufferGeometry; box: THREE.Box3 }; colour: string; mode: 'hair' | 'hat' } | null,
-): { root: THREE.Group; mixer: THREE.AnimationMixer | null; triangles: number } {
-  const inner = cloneSkinned(raw.scene) as THREE.Group;
-  inner.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(inner);
-  const size = box.getSize(new THREE.Vector3());
-  const s = height / Math.max(size.y, 1e-4);
-  const centre = box.getCenter(new THREE.Vector3());
-  inner.position.set(-centre.x, -box.min.y, -centre.z);
-
-  const root = new THREE.Group();
-  const scaled = new THREE.Group();
-  scaled.scale.setScalar(s);
-  scaled.add(inner);
-  root.add(scaled);
-
-  let headBone: THREE.Object3D | null = null;
-  let bodyMesh: THREE.SkinnedMesh | null = null;
-  let tris = 0;
-
-  inner.traverse((o) => {
-    if (/^head$/i.test(o.name)) headBone = o;
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    if (hide.includes(m.name)) {
-      m.visible = false;
-      return;
-    }
-    if (m.name === 'body') bodyMesh = m as THREE.SkinnedMesh;
-    const g = m.geometry;
-    tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
-    m.castShadow = true;
-    m.frustumCulled = false;
-
-    const tint = recolor[m.name];
-    const mats = Array.isArray(m.material) ? m.material : [m.material];
-    const next = mats.map((mat) => {
-      const c = (mat as THREE.MeshStandardMaterial).clone();
-      c.flatShading = true;
-      c.roughness = 0.88;
-      if (tint) {
-        c.vertexColors = false;
-        c.color.set(tint);
-        c.needsUpdate = true;
-      }
-      return c;
-    });
-    m.material = Array.isArray(m.material) ? next : next[0];
-  });
-
-  // Fit donor short boy hair (from person.man) cleanly onto the boy's Head bone
-  if (attachHead && headBone && bodyMesh) {
-    const hb = headBone as THREE.Object3D;
-    const bm = bodyMesh as THREE.SkinnedMesh;
-    root.updateMatrixWorld(true);
-    if (bm.isSkinnedMesh) bm.skeleton.update();
-    const pos = bm.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
-    const headBox = new THREE.Box3();
-    if (pos) {
-      const tmp = new THREE.Vector3();
-      for (let i = 0; i < pos.count; i++) {
-        tmp.set(pos.getX(i), pos.getY(i), pos.getZ(i));
-        if (bm.isSkinnedMesh) bm.applyBoneTransform(i, tmp);
-        tmp.applyMatrix4(bm.matrixWorld);
-        hb.worldToLocal(tmp);
-        if (tmp.y >= 0.0) headBox.expandByPoint(tmp);
-      }
-    }
-    const hairMat = new THREE.MeshStandardMaterial({ color: attachHead.colour, flatShading: true, roughness: 0.92 });
-    const hairMesh = new THREE.Mesh(attachHead.part.geo, hairMat);
-    hairMesh.castShadow = true;
-    if (attachHead.mode === 'hat') {
-      // Same 22-bone -base Head space: slight downward nudge seats the wide-brim campaign hat snugly on the brow
-      hairMesh.position.set(0, -0.022, 0);
-    } else if (attachHead.mode === 'hair' && !headBox.isEmpty()) {
-      const bSize = attachHead.part.box.getSize(new THREE.Vector3());
-      const bCentre = attachHead.part.box.getCenter(new THREE.Vector3());
-      const hSize = headBox.getSize(new THREE.Vector3());
-      const hCentre = headBox.getCenter(new THREE.Vector3());
-      const sx = (hSize.x * 1.06) / Math.max(bSize.x, 1e-4);
-      const sz = (hSize.z * 1.06) / Math.max(bSize.z, 1e-4);
-      const sy = (sx + sz) * 0.5;
-      hairMesh.scale.set(sx, sy, sz);
-      hairMesh.position.set(
-        hCentre.x - bCentre.x * sx,
-        headBox.max.y + hSize.y * 0.06 - attachHead.part.box.max.y * sy,
-        hCentre.z - bCentre.z * sz - hSize.z * 0.04,
-      );
-    }
-    hb.add(hairMesh);
-  }
-
-  const mixer = raw.clips.length ? new THREE.AnimationMixer(inner) : null;
-  const idle = raw.clips.find((c) => /idle/i.test(c.name)) ?? raw.clips[0];
-  if (mixer && idle) mixer.clipAction(idle).play();
-
-  return { root, mixer, triangles: Math.round(tris) };
-}
 import { houseKey, houseMaterial } from './houseAssets';
 import { HouseInstances, type HouseInstance } from './houseInstances';
-import { loadLifeModel, makeActor, posePerson, seatAt, type LifeModel } from './lifeModels';
+import { loadLifeModel, makeActor, seatAt, type LifeModel } from './lifeModels';
 import { FortModel, NoticeBoardModel } from './models';
 import { prepareModel } from './modelPrep';
-import { drivePose, idlePose } from './personPose';
-import { newPersonProps, placeProps } from './personProps';
+import { drivePose } from './personPose';
 import { StationModel } from './railway';
 import { groundColours, LEAVES, type MapSeason } from './scene';
 import showcaseManifest from './showcaseModels.json';
@@ -221,7 +48,7 @@ const TABS: { id: TabId; label: string; cam: [number, number, number]; target: [
   { id: 'landmarks', label: '2. Landmarks', cam: [0, 18, 30], target: [0, 1.5, 0] },
   { id: 'buildings', label: '3. Buildings', cam: [0, 14, 28], target: [0, 1.2, 0] },
   { id: 'houses', label: '4. Houses & Eras', cam: [0, 17, 32], target: [0, 1.0, 0.8] },
-  { id: 'life', label: '5. Life & Vehicles', cam: [0, 7, 16], target: [0, 0.9, 0] },
+  { id: 'life', label: '5. Life & Vehicles', cam: [-5.2, 1.35, 5.2], target: [-5.2, 0.62, 2.2] },
 ];
 
 interface PreparedShowcase {
@@ -685,42 +512,42 @@ function HousesTab({
   );
 }
 
-/** Animated NPC & Vehicle comparison row for Tab 5. */
+/** Animated Base Characters (Man & Woman) & Vehicles for Tab 5. */
 function LifeTab({
   snow,
-  winterHat,
+  walkMode,
   onStats,
 }: {
   snow: number;
-  winterHat: boolean;
+  walkMode: boolean;
   onStats: (k: string, tris: number) => void;
 }) {
   const [models, setModels] = useState<Record<string, LifeModel | null>>({});
-  const [candRaw, setCandRaw] = useState<Record<string, RawCandidateAsset | null>>({});
-  const worldRef = useRef<THREE.Group>(null);
 
   useEffect(() => {
     let alive = true;
-    const keys = [...EXISTING_KEEP, 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
+    const keys = ['person.man', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
-    const base = import.meta.env.BASE_URL;
-    const cands: [string, string][] = [
-      ['candidate.rcmp_serge', `${base}models/showcase/candidate.rcmp_serge.glb`],
-      ['candidate.woman_frontier', `${base}models/showcase/candidate.woman_frontier.glb`],
-      ['candidate.boy_wool', `${base}models/showcase/candidate.boy_wool.glb`],
-      ['candidate.boy_overalls', `${base}models/showcase/candidate.boy_overalls.glb`],
-      ['donor.man', `${base}models/person.man.glb`],
-      ['donor.settler', `${base}models/person.settler.glb`],
-    ];
-    for (const [k, url] of cands) {
-      void loadCandidateRaw(url).then((r) => alive && setCandRaw((p) => ({ ...p, [k]: r })));
-    }
     return () => {
       alive = false;
     };
   }, []);
 
-  // Build actors once models arrive
+  // Build our 2 new cozy low-poly Base Characters (Man & Woman) cleanly without old NPC clutter
+  const basePair = useMemo(() => {
+    const man = buildBaseCharacter('man');
+    const woman = buildBaseCharacter('woman');
+    man.root.position.set(-5.78, 0, 2.2);
+    woman.root.position.set(-4.62, 0, 2.2);
+    return { man, woman };
+  }, []);
+
+  useEffect(() => {
+    onStats('base.man', basePair.man.triangles);
+    onStats('base.woman', basePair.woman.triangles);
+  }, [basePair, onStats]);
+
+  // Build vehicle / animal actors (kept cleanly to the right of the character stage)
   const actors = useMemo(() => {
     const man = models['person.man'];
     const bird = models['animal.bird'];
@@ -729,113 +556,6 @@ function LifeTab({
     const horse = models['animal.drafthorse'];
     const wagon = models['cart.fort'];
 
-    type Slot =
-      | { kind: 'existing'; key: string; actor: ReturnType<typeof makeActor>; props: ReturnType<typeof newPersonProps>; triangles: number }
-      | { kind: 'cand'; key: string; root: THREE.Group; mixer: THREE.AnimationMixer | null; triangles: number };
-
-    const makeExisting = (key: string): Slot | null => {
-      const m = models[key];
-      if (!m) return null;
-      let tris = 0;
-      m.scene.traverse((o) => {
-        const g = (o as THREE.Mesh).geometry;
-        if ((o as THREE.Mesh).isMesh && g) tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
-      });
-      return { kind: 'existing', key, actor: makeActor(m), props: newPersonProps(), triangles: Math.round(tris) };
-    };
-
-    const shortHair = candRaw['donor.man'] ? extractHeadPart(candRaw['donor.man']!, 'garment-hair') : null;
-    const campaignHat = candRaw['donor.settler'] ? extractHeadPart(candRaw['donor.settler']!, 'garment-hat') : null;
-
-    // Clean 10-role lineup (+ 2nd boy option):
-    // Man · Farmer · Cowboy · NEW RCMP (red serge jacket + campaign hat) · Older Woman · NEW Frontier Woman · Elder Man · Elder Woman · NEW Boy A (wool long-sleeve + short hair) · NEW Boy B (overalls + short hair) · Girl
-    const slots: (Slot | null)[] = [
-      makeExisting('person.man'),
-      makeExisting('person.farmer'),
-      makeExisting('person.settler'),
-      candRaw['candidate.rcmp_serge']
-        ? {
-            kind: 'cand',
-            key: 'candidate.rcmp_serge',
-            ...buildCandidateActor(
-              candRaw['candidate.rcmp_serge']!,
-              1.12,
-              {
-                'garment-jacket': '#a3271f',
-                'garment-shirt': '#1d2233',
-                'garment-tie': '#1d2233',
-                'garment-trousers': '#1d2233',
-                'garment-gloves': '#4a2f1d',
-                'garment-shoes': '#241a14',
-                'garment-socks': '#1d2233',
-              },
-              ['garment-cap', 'attach-righthand-mesh'],
-              campaignHat ? { part: campaignHat, colour: '#8a6a44', mode: 'hat' } : null,
-            ),
-          }
-        : null,
-      makeExisting('person.woman'),
-      candRaw['candidate.woman_frontier']
-        ? {
-            kind: 'cand',
-            key: 'candidate.woman_frontier',
-            ...buildCandidateActor(
-              candRaw['candidate.woman_frontier']!,
-              1.06,
-              {
-                'garment-dress': winterHat ? '#423542' : '#4d607c',
-                'garment-apron': '#ebe3d3',
-                'garment-shawl': winterHat ? '#3b2e26' : '#6c5442',
-                'garment-collar': '#f0e9db',
-                'garment-hair': '#4a3222',
-                'garment-shoes': '#33241b',
-              },
-              ['garment-glasses', 'attach-lefthand-mesh'],
-            ),
-          }
-        : null,
-      makeExisting('person.elder'),
-      makeExisting('person.elder.f'),
-      candRaw['candidate.boy_wool']
-        ? {
-            kind: 'cand',
-            key: 'candidate.boy_wool',
-            ...buildCandidateActor(
-              candRaw['candidate.boy_wool']!,
-              0.75,
-              {
-                'garment-hoodie': winterHat ? '#5a3a2a' : '#8a6a3a',
-                'garment-leggings': '#3d3a36',
-                'garment-shoes': '#4a3020',
-                'garment-backpack': '#5a3a22',
-              },
-              ['garment-hair', 'garment-hair-ties'],
-              shortHair ? { part: shortHair, colour: '#4a3020', mode: 'hair' } : null,
-            ),
-          }
-        : null,
-      candRaw['candidate.boy_overalls']
-        ? {
-            kind: 'cand',
-            key: 'candidate.boy_overalls',
-            ...buildCandidateActor(
-              candRaw['candidate.boy_overalls']!,
-              0.75,
-              {
-                'garment-overalls': winterHat ? '#3a332e' : '#424e5e',
-                'garment-shirt': winterHat ? '#6b3b34' : '#e2d7c0',
-                'garment-sneakers': '#4a3020',
-                'garment-socks': '#3a3530',
-              },
-              ['garment-hair', 'garment-bobbles', 'attach-righthand-mesh'],
-              shortHair ? { part: shortHair, colour: '#4a3020', mode: 'hair' } : null,
-            ),
-          }
-        : null,
-      makeExisting('person.child.f'),
-    ];
-    const lineup = slots.filter((s): s is Slot => !!s);
-
     const birdBefore = bird ? makeActor(bird) : null;
     const birdAfter = bird ? makeActor(bird) : null;
     if (birdAfter) birdAfter.root.scale.setScalar(0.64); // 0.30 -> 0.19
@@ -843,7 +563,6 @@ function LifeTab({
     const locoBefore = loco ? makeActor(loco) : null;
     const locoAfter = loco ? makeActor(loco) : null;
     const tenderAfter = tender ? makeActor(tender) : null;
-    // Tint candidate locomotive to dark 1883 CPR iron/charcoal (preserving rim & brass readability)
     for (const a of [locoAfter, tenderAfter]) {
       a?.root.traverse((o) => {
         const mesh = o as THREE.Mesh;
@@ -866,36 +585,15 @@ function LifeTab({
     const wagonAfter = wagon ? makeActor(wagon) : null;
     const driverAfter = man ? makeActor(man) : null;
 
-    return { lineup, birdBefore, birdAfter, locoBefore, locoAfter, tenderAfter, horseBefore, wagonBefore, driverBefore, horseAfter, wagonAfter, driverAfter };
-  }, [models, candRaw, winterHat]);
-
-  useEffect(() => {
-    const n = actors.lineup.length;
-    actors.lineup.forEach((p, i) => {
-      const root = p.kind === 'existing' ? p.actor.root : p.root;
-      root.position.set(-6.3 + (i - (n - 1) / 2) * 0.86, 0, 2.2);
-      onStats(p.key, p.triangles);
-    });
-  }, [actors.lineup, onStats]);
+    return { birdBefore, birdAfter, locoBefore, locoAfter, tenderAfter, horseBefore, wagonBefore, driverBefore, horseAfter, wagonAfter, driverAfter };
+  }, [models]);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const t = clock.elapsedTime;
-    const w = worldRef.current;
-
-    actors.lineup.forEach((n, i) => {
-      if (n.kind === 'cand') {
-        n.mixer?.update(dt);
-        return;
-      }
-      const isOfficer = n.key === 'person.officer';
-      n.actor.play('Idle');
-      n.actor.update(dt);
-      posePerson(n.actor, idlePose(t, i));
-      const useBeanie = winterHat && !isOfficer;
-      n.actor.dress(winterHat && !isOfficer ? '#5a3a2a' : null, useBeanie && !!n.actor.model.person?.hasHat, 0);
-      if (w) placeProps(n.actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: useBeanie, hair: false, cap: false }, n.props, w);
-    });
+    const mode = walkMode ? 'walk' : 'idle';
+    animateBaseCharacter(basePair.man, t, 0, mode);
+    animateBaseCharacter(basePair.woman, t, 1.4, mode);
 
     // Crows
     if (actors.birdBefore) {
@@ -949,10 +647,8 @@ function LifeTab({
 
   return (
     <group>
-      <group ref={worldRef} />
-      {actors.lineup.map((p) => (
-        <primitive key={`${p.key}-${winterHat}`} object={p.kind === 'existing' ? p.actor.root : p.root} />
-      ))}
+      <primitive object={basePair.man.root} />
+      <primitive object={basePair.woman.root} />
       {actors.birdBefore && <primitive object={actors.birdBefore.root} />}
       {actors.birdAfter && <primitive object={actors.birdAfter.root} />}
       {actors.locoBefore && <primitive object={actors.locoBefore.root} />}
@@ -1025,10 +721,10 @@ function SceneRig({
     const spec = TABS.find((t) => t.id === tab);
     if (!spec) return;
     if (tab === 'life' && faceCloseUp) {
-      camera.position.set(-6.3, 1.62, 11.4);
+      camera.position.set(-5.2, 0.96, 4.35);
       const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
       if (c?.target) {
-        c.target.set(-6.3, 0.72, 2.2);
+        c.target.set(-5.2, 0.78, 2.2);
         c.update?.();
       }
       return;
@@ -1055,7 +751,7 @@ export function VisualShowcase() {
   const [paint, setPaint] = useState(false);
   const [houseEra, setHouseEra] = useState<'fort' | 'railway'>('fort');
   const [farLod, setFarLod] = useState(false);
-  const [winterHat, setWinterHat] = useState(true);
+  const [winterHat, setWinterHat] = useState(false);
   const [faceCloseUp, setFaceCloseUp] = useState(false);
   const [perf, setPerf] = useState<PerfSnapshot>({ fps: 0, calls: 0, triangles: 0, geometries: 0 });
   const [modelTris, setModelTris] = useState<Record<string, number>>({});
@@ -1117,7 +813,7 @@ export function VisualShowcase() {
         {tab === 'landmarks' && <LandmarksTab snow={snow} glow={light.glow} onStats={recordStats} />}
         {tab === 'buildings' && <BuildingsTab snow={snow} glow={light.glow} onStats={recordStats} />}
         {tab === 'houses' && <HousesTab snow={snow} glow={light.glow} paint={paint} era={houseEra} onStats={recordStats} />}
-        {tab === 'life' && <LifeTab snow={snow} winterHat={winterHat} onStats={recordStats} />}
+        {tab === 'life' && <LifeTab snow={snow} walkMode={winterHat} onStats={recordStats} />}
 
         <SceneRig tab={tab} faceCloseUp={faceCloseUp} glow={light.glow} snow={snow} />
         <PerfMonitor onSample={setPerf} />
@@ -1227,7 +923,7 @@ export function VisualShowcase() {
                 onClick={() => setWinterHat((v) => !v)}
                 className={`rounded-md px-2 py-0.5 font-semibold ${winterHat ? 'bg-accent text-on-accent' : 'bg-chip'}`}
               >
-                Winter Toque: {winterHat ? 'ON' : 'OFF'}
+                Pose: {winterHat ? 'Walk' : 'Idle'}
               </button>
               <button
                 type="button"

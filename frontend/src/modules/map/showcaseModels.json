@@ -160,30 +160,6 @@
       "polyfork": "haunted-victorian-house-886931",
       "width": 4.7,
       "simplify": 0.7
-    },
-    "candidate.rcmp_serge": {
-      "polyfork": "station-attendant-base",
-      "height": 1.12,
-      "simplify": 0.35,
-      "preserveBody": true
-    },
-    "candidate.woman_frontier": {
-      "polyfork": "mrs-claus-base",
-      "height": 1.06,
-      "simplify": 0.35,
-      "preserveBody": true
-    },
-    "candidate.boy_wool": {
-      "polyfork": "child-base",
-      "height": 0.75,
-      "simplify": 0.35,
-      "preserveBody": true
-    },
-    "candidate.boy_overalls": {
-      "polyfork": "child-at-the-fun-fair-base",
-      "height": 0.75,
-      "simplify": 0.35,
-      "preserveBody": true
     }
   }
 }
