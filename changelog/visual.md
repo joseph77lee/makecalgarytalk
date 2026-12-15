@@ -4,6 +4,19 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Showcase tab 5: the pair really walk
+**Changed:**
+- In Walk mode, the man and woman of tab 5 now walk round an oval track around the stage (`showcaseWalk.ts`: 1.8 m straights, 0.45 m turns), the woman 1.1 m behind the man. They show their side on the straights and their front and back on the turns.
+- They move at one shared pace: the average of their Walk clips' ground speeds, measured with the map's `measureGait` (exported as `gaitSpeedOf`). Each plays its Walk at the rate that keeps its own feet planted.
+- In Idle they go back to their places facing the camera.
+
+**Why:**
+- Operator request (2026-12-15): after the calmer walk, see them walk forward for real rather than in place.
+
+**Known gaps:**
+- With Face Close-up on, the camera stays at their home spots, so walking takes them out of the close-up.
+- Foot slide was checked by eye from frames, not measured.
+
 ### 2026-12-15 — Modular characters: calmer walk (no more dancing)
 **Changed:**
 - `calmWalkClip` (`characterRig.ts`) makes a calmer copy of the base rigs' Walk, used by every modular character:

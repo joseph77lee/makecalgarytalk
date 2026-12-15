@@ -284,7 +284,7 @@ function mergeSkinned(root: THREE.Object3D, recolor: Record<string, string>, rol
  * body) while they are planted, measured over one loop. Playing the clip at movingSpeed / gait
  * keeps the feet from sliding.
  */
-function measureGait(model: LifeModel, clip: THREE.AnimationClip): number {
+function measureGait(model: Pick<LifeModel, 'scene'>, clip: THREE.AnimationClip): number {
   const root = cloneSkinned(model.scene);
   const feet = footContacts(root);
   if (!feet.length || clip.duration <= 0) return 0;
@@ -319,6 +319,11 @@ function measureGait(model: LifeModel, clip: THREE.AnimationClip): number {
   if (!speeds.length) return 0;
   speeds.sort((a, b) => a - b);
   return speeds[Math.floor(speeds.length / 2)];
+}
+
+/** Ground speed (m/s, in the scene's own scale) at which `clip` plays without the feet sliding. */
+export function gaitSpeedOf(scene: THREE.Object3D, clip: THREE.AnimationClip): number {
+  return measureGait({ scene: scene as THREE.Group }, clip);
 }
 
 /** Each foot bone with its toe bone (if the rig has one): the lower of the two touches the ground. */

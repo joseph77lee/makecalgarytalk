@@ -34,9 +34,10 @@ import type { DayPhase } from '../common';
 import { BuildingModel } from './buildings';
 import { houseKey, houseMaterial } from './houseAssets';
 import { HouseInstances, type HouseInstance } from './houseInstances';
-import { loadLifeModel, makeActor, seatAt, type LifeModel } from './lifeModels';
+import { gaitSpeedOf, loadLifeModel, makeActor, seatAt, type LifeModel } from './lifeModels';
 import { FortModel, NoticeBoardModel } from './models';
 import { prepareModel } from './modelPrep';
+import { ovalPose, type OvalTrack } from './showcaseWalk';
 import { drivePose } from './personPose';
 import { StationModel } from './railway';
 import { groundColours, LEAVES, type MapSeason } from './scene';
@@ -548,6 +549,26 @@ interface ActiveModularActor {
   char: ModularCharacter;
   mixer: THREE.AnimationMixer | null;
   activeClip: string | null;
+  /** Ground speed of its Walk without foot slide (m/s). */
+  walkSpeed: number;
+  /** Where it stands when not walking. */
+  home: THREE.Vector3;
+}
+
+/** The walking track round the character stage (Walk mode): the pair follow each other round it. */
+const STAGE_TRACK: OvalTrack = { cx: -4.6, cz: 2.0, straight: 1.8, radius: 0.45 };
+/** How far the woman walks behind the man (metres along the track). */
+const WALK_SPACING = 1.1;
+
+/** The pair's shared walking pace: the average of their clips' own ground speeds. */
+function walkPace(...actors: (ActiveModularActor | null)[]): number {
+  const speeds = actors.map((a) => a?.walkSpeed ?? 0).filter((v) => v > 0);
+  return speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : 0;
+}
+
+function walkSpeedOf(c: ModularCharacter): number {
+  const walk = c.clips.find((k) => /walk/i.test(k.name));
+  return walk ? gaitSpeedOf(c.root, walk) : 0;
 }
 
 function mapSeasonToCharacterSeason(s: MapSeason): CharacterSeason {
@@ -584,6 +605,14 @@ function LifeTab({
   const [womanActor, setWomanActor] = useState<ActiveModularActor | null>(null);
 
   const charSeason = mapSeasonToCharacterSeason(season);
+
+  // Walk mode and the time walked, read by the frame loop.
+  const walkRef = useRef(walkMode);
+  const trackRef = useRef(0);
+  useEffect(() => {
+    walkRef.current = walkMode;
+    if (walkMode) trackRef.current = 0;
+  }, [walkMode]);
 
   // Keep live expression / blink state in refs so useFrame never triggers React renders
   const exprRef = useRef({ expression: charState.expression, autoBlink: charState.autoBlink });
@@ -623,7 +652,7 @@ function LifeTab({
       c.root.position.set(-5.5, 0, 2.2);
       const mixer = c.clips.length ? new THREE.AnimationMixer(c.root) : null;
       onStats('base.man', countSceneTriangles(c.root));
-      setManActor({ char: c, mixer, activeClip: null });
+      setManActor({ char: c, mixer, activeClip: null, walkSpeed: walkSpeedOf(c), home: c.root.position.clone() });
     });
     return () => {
       alive = false;
@@ -656,7 +685,7 @@ function LifeTab({
       c.root.position.set(-4.72, 0, 2.2);
       const mixer = c.clips.length ? new THREE.AnimationMixer(c.root) : null;
       onStats('base.woman', countSceneTriangles(c.root));
-      setWomanActor({ char: c, mixer, activeClip: null });
+      setWomanActor({ char: c, mixer, activeClip: null, walkSpeed: walkSpeedOf(c), home: c.root.position.clone() });
     });
     return () => {
       alive = false;
@@ -698,10 +727,15 @@ function LifeTab({
     for (const rig of [manActor, womanActor]) {
       if (!rig?.mixer) continue;
       const clip = rig.char.clips.find((c) => want.test(c.name)) ?? rig.char.clips[0];
-      if (!clip || rig.activeClip === clip.name) continue;
-      rig.mixer.stopAllAction();
-      rig.mixer.clipAction(clip).reset().play();
-      rig.activeClip = clip.name;
+      if (!clip) continue;
+      if (rig.activeClip !== clip.name) {
+        rig.mixer.stopAllAction();
+        rig.mixer.clipAction(clip).reset().play();
+        rig.activeClip = clip.name;
+      }
+      // Both walk at one shared pace; each plays its Walk at the rate that keeps its feet planted
+      // (set again whenever either of them is rebuilt, since the pace depends on both).
+      rig.mixer.clipAction(clip).timeScale = walkMode && rig.walkSpeed > 0 ? walkPace(manActor, womanActor) / rig.walkSpeed : 1;
     }
   }, [manActor, womanActor, walkMode]);
 
@@ -751,6 +785,26 @@ function LifeTab({
     const t = clock.elapsedTime;
     manActor?.mixer?.update(dt);
     womanActor?.mixer?.update(dt);
+
+    // Walk mode: the pair really walk round the stage, at their clip's own ground speed (no foot
+    // slide); otherwise they stand at home facing the camera.
+    const walking = walkRef.current;
+    if (walking) trackRef.current += dt;
+    [
+      { actor: manActor, behind: 0 },
+      { actor: womanActor, behind: WALK_SPACING },
+    ].forEach(({ actor, behind }) => {
+      if (!actor) return;
+      const root = actor.char.root;
+      if (!walking) {
+        root.position.copy(actor.home);
+        root.rotation.set(0, 0, 0);
+        return;
+      }
+      const p = ovalPose(STAGE_TRACK, trackRef.current * walkPace(manActor, womanActor) - behind);
+      root.position.set(p.x, 0, p.z);
+      root.rotation.set(0, p.heading, 0);
+    });
 
     // Subtle natural periodic blink via GPU morph target
     const { expression, autoBlink } = exprRef.current;
