@@ -4,6 +4,16 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Targeted 3-Role Fixes on Existing `-base` NPC Cast (Showcase Tab 5)
+**Changed:**
+- Kept the 7 existing main-app `-base` models the operator liked (`person.man`, `person.farmer`, `person.settler`, `person.woman`, `person.elder`, `person.elder.f`, `person.child.f`) untouched, and added 3 targeted same-family (22-bone `-base`) replacements in `VisualShowcase.tsx` & `showcaseModels.json`:
+  1. **RCMP (`candidate.rcmp_serge`):** `station-attendant-base` tailored uniform recoloured to scarlet red serge jacket, navy collar/tie/trousers, brown gloves, and seated brown campaign hat (`person.settler`'s `garment-hat`).
+  2. **Adult Woman (`candidate.woman_frontier`):** `mrs-claus-base` recoloured to 1875 frontier dusty-blue long-sleeve dress, cream apron, brown wool shawl, chestnut hair, and shoes (replaces sleeveless barefoot `village-woman-with-water-jar-base`).
+  3. **Boy (`candidate.boy_wool` / `candidate.boy_overalls`):** `child-base` and `child-at-the-fun-fair-base` with long pigtails/bobbles hidden and short boy hair (`person.man`'s `garment-hair`) fitted to the `Head` bone.
+
+**Why:**
+- Operator review (2026-12-15): preferred the existing `-base` men, cowboys, and elders, and requested targeted fixes only for RCMP uniform authenticity, sleeved period dress for the adult woman, and short hair for the boy.
+
 ### 2026-12-15 — Reset Tab 5 Characters to Existing Main-App NPC Models
 **Changed:**
 - Deleted `frontend/src/modules/map/fortCharacters.ts`, removed `person.fort.*` entries from `polyforkModels.json`, and removed `person.v2.*` / `donor.beanie` entries from `showcaseModels.json`.
