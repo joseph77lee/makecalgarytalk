@@ -164,6 +164,42 @@
       "height": 1.1,
       "simplify": 0.45,
       "preserveBody": true
+    },
+    "person.v3.caroler": {
+      "polyfork": "caroler-base",
+      "height": 1.06,
+      "simplify": 0.45,
+      "preserveBody": true
+    },
+    "person.v3.woman_coat": {
+      "polyfork": "woman-with-shopping-bag-base",
+      "height": 1.06,
+      "simplify": 0.45,
+      "preserveBody": true
+    },
+    "person.v3.elder_f": {
+      "polyfork": "elderly-woman-with-an-umbrella-base",
+      "height": 1.02,
+      "simplify": 0.45,
+      "preserveBody": true
+    },
+    "person.v3.station": {
+      "polyfork": "station-attendant-base",
+      "height": 1.1,
+      "simplify": 0.45,
+      "preserveBody": true
+    },
+    "person.v3.kid_winter": {
+      "polyfork": "kid-in-a-puffy-coat-base",
+      "height": 0.78,
+      "simplify": 0.45,
+      "preserveBody": true
+    },
+    "person.v3.beanie_man": {
+      "polyfork": "warehouse-apprentice-base",
+      "height": 1.1,
+      "simplify": 0.45,
+      "preserveBody": true
     }
   }
 }

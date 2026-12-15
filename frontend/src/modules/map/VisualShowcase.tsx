@@ -25,7 +25,6 @@ import { StationModel } from './railway';
 import { groundColours, LEAVES, type MapSeason } from './scene';
 import showcaseManifest from './showcaseModels.json';
 import { BridgeModelV2, FarTreeStandIn, FortModelV2, StationModelV2 } from './upgradedLandmarks';
-import { buildStylizedHead, stripHeadTriangles, type BuiltHead, type HeadSpec } from './stylizedHead';
 
 type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life';
 
@@ -500,13 +499,9 @@ function HousesTab({
   );
 }
 
-const WINTER_COATS = ['#384a63', '#4d5a43', '#6b3b3b', '#5a4636', '#3d3e45'];
-const BEANIE_TONES = ['#8b2c24', '#2e455d', '#4e5b3f', '#6b5336', '#46414d'];
-
 interface ShowcasePerson {
   root: THREE.Group;
   mixer: THREE.AnimationMixer | null;
-  head: BuiltHead;
 }
 
 interface RawPersonAsset {
@@ -529,16 +524,15 @@ function loadShowcasePersonRaw(key: string): Promise<RawPersonAsset | null> {
 }
 
 /**
- * Prepares a V2 showcase character: keeps the animated Polyfork `-base` body/clothes/skeleton,
- * strips the uncanny sculpted Polyfork head vertices, and mounts a clean stylized head + slim
- * fitted winter beanie on the Head bone.
+ * Prepares an authentic Polyfork `characters-v3` model with its original unsimplified `body`
+ * (eyes, eyebrows, lips, smooth face normals preserved identically to polyfork.dev/assets?cat=characters-v3)
+ * and native Polyfork hair/hats/beanies (no custom head override, no hair-clipping donor beanie).
  */
-function buildShowcasePerson(
+function buildV3Person(
   raw: RawPersonAsset,
   height: number,
-  coatParts: string[],
-  coatColor: string,
-  headOpts: Omit<HeadSpec, 'radius'>,
+  recolor: Record<string, string>,
+  hide: string[] = [],
 ): ShowcasePerson {
   const inner = cloneSkinned(raw.scene) as THREE.Group;
   inner.updateMatrixWorld(true);
@@ -554,36 +548,26 @@ function buildShowcasePerson(
   scaled.add(inner);
   root.add(scaled);
 
-  let headBone: THREE.Object3D | null = null;
-
   inner.traverse((o) => {
-    if (/^Head$/i.test(o.name) && (o as THREE.Bone).isBone) headBone = o;
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    // Hide Polyfork head accessories (we replace head + hair + hat cleanly via buildStylizedHead)
-    if (/garment-(hair|hat|headscarf|cap|headband|beard)/i.test(m.name)) {
+    if (hide.includes(m.name)) {
       m.visible = false;
       return;
-    }
-    if (/attach-(lefthand|righthand)-mesh/i.test(m.name)) {
-      m.visible = false;
-      return;
-    }
-    if (m.name === 'body' && (m as THREE.SkinnedMesh).isSkinnedMesh) {
-      stripHeadTriangles(m as THREE.SkinnedMesh);
     }
     m.castShadow = true;
     m.frustumCulled = false;
 
-    const isCoat = coatParts.includes(m.name);
+    const tint = recolor[m.name];
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     const next = mats.map((mat) => {
       const c = (mat as THREE.MeshStandardMaterial).clone();
-      c.flatShading = true;
-      c.roughness = 0.92;
-      if (isCoat) {
+      // Match Polyfork characters-v3 official smooth shading (never force flatShading on characters-v3!).
+      c.flatShading = false;
+      c.roughness = m.name === 'body' ? 0.78 : 0.88;
+      if (tint) {
         c.vertexColors = false;
-        c.color.set(coatColor);
+        c.color.set(tint);
         c.needsUpdate = true;
       }
       return c;
@@ -591,35 +575,26 @@ function buildShowcasePerson(
     m.material = Array.isArray(m.material) ? next : next[0];
   });
 
-  // Compute exact Head-bone local scale so stylized head matches natural human shoulder-to-head ratio (~1:7.2 of height).
-  root.updateMatrixWorld(true);
-  const headWorldScale = new THREE.Vector3(1, 1, 1);
-  if (headBone) (headBone as THREE.Object3D).getWorldScale(headWorldScale);
-  const sceneHeadRadius = height * 0.072; // ~0.079 scene units for 1.1m character = natural human head proportion!
-  const localRadius = sceneHeadRadius / Math.max(headWorldScale.y, 1e-4);
-
-  const head = buildStylizedHead({ ...headOpts, radius: localRadius });
-  if (headBone) (headBone as THREE.Object3D).add(head.group);
-
   const mixer = raw.clips.length ? new THREE.AnimationMixer(inner) : null;
   const idle = raw.clips.find((c) => /idle/i.test(c.name)) ?? raw.clips[0];
   if (mixer && idle) mixer.clipAction(idle).play();
 
-  return { root, mixer, head };
+  return { root, mixer };
 }
 
 /** Animated NPC & Vehicle comparison row for Tab 5. */
 function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
   const [models, setModels] = useState<Record<string, LifeModel | null>>({});
-  const [v2Raw, setV2Raw] = useState<Record<string, RawPersonAsset | null>>({});
+  const [v3Raw, setV3Raw] = useState<Record<string, RawPersonAsset | null>>({});
   const worldRef = useRef<THREE.Group>(null);
 
   useEffect(() => {
     let alive = true;
     const keys = ['person.man', 'person.woman', 'person.farmer', 'person.settler', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
-    for (const k of ['person.v2.man', 'person.v2.woman', 'person.v2.settler', 'person.v2.farmer']) {
-      void loadShowcasePersonRaw(k).then((g) => alive && setV2Raw((p) => ({ ...p, [k]: g })));
+    const v3Keys = ['person.v2.man', 'person.v2.settler', 'person.v3.caroler', 'person.v3.woman_coat', 'person.v3.elder_f', 'person.v3.beanie_man', 'person.v3.kid_winter', 'person.v3.station'];
+    for (const k of v3Keys) {
+      void loadShowcasePersonRaw(k).then((g) => alive && setV3Raw((p) => ({ ...p, [k]: g })));
     }
     return () => {
       alive = false;
@@ -641,39 +616,27 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
     // BEFORE row: old simplify=0.3 characters with clipping donor beanie
     const beforeNpc = [man, woman, settler, farmer].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
 
-    // AFTER row: stylized cozy low-poly head + slim fitted winter beanie over animated Polyfork bodies
-    const v2Specs: { key: string; height: number; coat: string[]; coatCol: string; head: Omit<HeadSpec, 'radius'> }[] = [
-      {
-        key: 'person.v2.man',
-        height: 1.1,
-        coat: ['garment-jacket'],
-        coatCol: WINTER_COATS[0],
-        head: { skin: '#ebc5a8', hair: '#4a3525', style: 'short', beanieColor: BEANIE_TONES[0] },
-      },
-      {
-        key: 'person.v2.woman',
-        height: 1.06,
-        coat: ['garment-dress'],
-        coatCol: WINTER_COATS[1],
-        head: { skin: '#f0ccb0', hair: '#5a3d2b', style: 'bun', beanieColor: BEANIE_TONES[1] },
-      },
-      {
-        key: 'person.v2.settler',
-        height: 1.12,
-        coat: ['garment-shirt'],
-        coatCol: WINTER_COATS[2],
-        head: { skin: '#e4b896', hair: '#6b492b', style: 'short', beanieColor: BEANIE_TONES[2], frontierHat: '#8b6a46' },
-      },
-      {
-        key: 'person.v2.farmer',
-        height: 1.1,
-        coat: ['garment-shirt', 'garment-gilet'],
-        coatCol: WINTER_COATS[3],
-        head: { skin: '#dfae8c', hair: '#5c4636', style: 'bearded', beanieColor: BEANIE_TONES[3] },
-      },
-    ];
-    const afterNpc = v2Specs
-      .map((s) => (v2Raw[s.key] ? buildShowcasePerson(v2Raw[s.key]!, s.height, s.coat, s.coatCol, s.head) : null))
+    // AFTER row: authentic Polyfork characters-v3 models (unsimplified faces + smooth shading + native hats/beanies)
+    const v3Specs: { key: string; height: number; recolor: Record<string, string>; hide?: string[] }[] = winterHat
+      ? [
+          // Winter cast: native Polyfork beanie man, winter caroler woman (beret+scarf), settler (hat), winter kid (pom-pom beanie), elder woman, station master
+          { key: 'person.v3.beanie_man', height: 1.1, recolor: { 'garment-vest': '#384a63', 'garment-shirt': '#2a3444', 'garment-beanie': '#8b2c24', 'garment-trousers': '#383d46', 'garment-shoes': '#3a2c22' } },
+          { key: 'person.v3.caroler', height: 1.06, recolor: {}, hide: ['attach-lefthand-mesh'] },
+          { key: 'person.v2.settler', height: 1.12, recolor: { 'garment-shirt': '#6b3b3b' } },
+          { key: 'person.v3.kid_winter', height: 0.78, recolor: {} },
+          { key: 'person.v3.elder_f', height: 1.02, recolor: { 'garment-cardigan': '#5a4a5a' }, hide: ['attach-lefthand-mesh', 'attach-righthand-mesh'] },
+          { key: 'person.v3.station', height: 1.1, recolor: {}, hide: ['attach-righthand-mesh'] },
+        ]
+      : [
+          // Everyday cast: man, woman in coat, settler (cowboy hat), elder woman, station master
+          { key: 'person.v2.man', height: 1.1, recolor: { 'garment-jacket': '#384a63' } },
+          { key: 'person.v3.woman_coat', height: 1.06, recolor: { 'garment-coat': '#5a4636' }, hide: ['attach-lefthand-mesh'] },
+          { key: 'person.v2.settler', height: 1.12, recolor: {} },
+          { key: 'person.v3.elder_f', height: 1.02, recolor: { 'garment-cardigan': '#5a4a5a' }, hide: ['attach-lefthand-mesh', 'attach-righthand-mesh'] },
+          { key: 'person.v3.station', height: 1.1, recolor: {}, hide: ['attach-righthand-mesh'] },
+        ];
+    const afterNpc = v3Specs
+      .map((s) => (v3Raw[s.key] ? buildV3Person(v3Raw[s.key]!, s.height, s.recolor, s.hide) : null))
       .filter((x): x is ShowcasePerson => !!x);
 
     const birdBefore = bird ? makeActor(bird) : null;
@@ -707,16 +670,14 @@ function LifeTab({ snow, winterHat }: { snow: number; winterHat: boolean }) {
     const driverAfter = man ? makeActor(man) : null;
 
     return { beforeNpc, afterNpc, birdBefore, birdAfter, locoBefore, locoAfter, tenderAfter, horseBefore, wagonBefore, driverBefore, horseAfter, wagonAfter, driverAfter };
-  }, [models, v2Raw]);
+  }, [models, v3Raw, winterHat]);
 
   useEffect(() => {
+    const n = actors.afterNpc.length;
     actors.afterNpc.forEach((p, i) => {
-      p.root.position.set(-7.5 + i * 1.45, 0, 2.2);
-      p.head.beanie.visible = winterHat;
-      p.head.crownHair.visible = !winterHat;
-      if (p.head.hat) p.head.hat.visible = !winterHat;
+      p.root.position.set(-5.35 + (i - (n - 1) / 2) * 0.96, 0, 2.2);
     });
-  }, [actors.afterNpc, winterHat]);
+  }, [actors.afterNpc]);
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
@@ -865,10 +826,10 @@ function SceneRig({
     const spec = TABS.find((t) => t.id === tab);
     if (!spec) return;
     if (tab === 'life' && faceCloseUp) {
-      camera.position.set(-5.35, 1.4, 6.2);
+      camera.position.set(-5.35, 1.38, 7.3);
       const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
       if (c?.target) {
-        c.target.set(-5.35, 0.85, 2.2);
+        c.target.set(-5.35, 0.78, 2.2);
         c.update?.();
       }
       return;
