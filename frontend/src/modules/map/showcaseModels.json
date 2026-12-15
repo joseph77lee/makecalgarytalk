@@ -160,6 +160,18 @@
       "polyfork": "haunted-victorian-house-886931",
       "width": 4.7,
       "simplify": 0.7
+    },
+    "base.man": {
+      "polyfork": "farm-worker-with-spade-base",
+      "height": 1.1,
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "base.woman": {
+      "polyfork": "woman-with-shopping-bag-base",
+      "height": 1.06,
+      "simplify": 0.5,
+      "preserveBody": true
     }
   }
 }

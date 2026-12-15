@@ -4,6 +4,16 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Authentic Polyfork Base Pair (`farm-worker-with-spade-base` & `woman-with-shopping-bag-base`)
+**Changed:**
+- Deleted procedural `frontend/src/modules/map/baseCharacters.ts` and replaced Tab 5 with the exact 2 authentic Polyfork `-base` models chosen by the operator in `frontend/src/modules/map/showcaseModels.json`:
+  - **`base.man`:** `farm-worker-with-spade-base` (`height: 1.1`, `simplify: 0.5`, `preserveBody: true`, 217 KB GLB, 3,320 tris; handheld spade `attach-righthand-mesh` hidden).
+  - **`base.woman`:** `woman-with-shopping-bag-base` (`height: 1.06`, `simplify: 0.5`, `preserveBody: true`, 195 KB GLB, 2,735 tris; handheld shopping bag `attach-lefthand-mesh` hidden).
+- Updated `VisualShowcase.tsx` Tab 5 (`LifeTab`) to render both models via `preparePolyforkBase` with **`flatShading: false`** (matching `polyfork.dev`'s official smooth facial shading instead of the flat-shaded distortion previously forced in `lifeModels.ts`) and live `Idle` / `Walk` 22-bone skeletal animation playback + `Face Close-up` inspection.
+
+**Why:**
+- Operator decision (2026-12-15): explicitly selected `farm-worker-with-spade-base` and `woman-with-shopping-bag-base` as the reference Base Man and Base Woman for facial features, look, and realistic human proportions. Preserving the `body` mesh untouched (`preserveBody: true`) and turning off `flatShading` reproduces the exact official `polyfork.dev` appearance while remaining 100% compatible with the app's existing 22-bone `-base` animation/prop pipeline.
+
 ### 2026-12-15 — Realistic 7-Head Proportions on Base Man & Base Woman (`baseCharacters.ts`)
 **Changed:**
 - Rebuilt `frontend/src/modules/map/baseCharacters.ts` from 4.7-head stylized/anime proportions to **realistic ~7.0-head adult human proportions** (`headH ≈ 14.2–14.5%` of height, legs = `50%` of height, arms reaching mid-thigh, natural athletic/slender adult torso & limb tapers).

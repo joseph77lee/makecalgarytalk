@@ -11,8 +11,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { DayPhase } from '../common';
-import { animateBaseCharacter, buildBaseCharacter } from './baseCharacters';
 import { BuildingModel } from './buildings';
 import { houseKey, houseMaterial } from './houseAssets';
 import { HouseInstances, type HouseInstance } from './houseInstances';
@@ -512,7 +512,80 @@ function HousesTab({
   );
 }
 
-/** Animated Base Characters (Man & Woman) & Vehicles for Tab 5. */
+interface RawBaseAsset {
+  scene: THREE.Group;
+  clips: THREE.AnimationClip[];
+}
+
+const baseAssetCache = new Map<string, Promise<RawBaseAsset | null>>();
+function loadBaseAsset(key: string): Promise<RawBaseAsset | null> {
+  let p = baseAssetCache.get(key);
+  if (!p) {
+    p = gltfLoader
+      .loadAsync(`${import.meta.env.BASE_URL}models/showcase/${key}.glb`)
+      .then((g) => ({ scene: g.scene, clips: g.animations }))
+      .catch(() => null);
+    baseAssetCache.set(key, p);
+  }
+  return p;
+}
+
+interface BaseRig {
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer | null;
+  clips: THREE.AnimationClip[];
+  activeClip: string | null;
+  triangles: number;
+}
+
+/**
+ * Prepares an authentic Polyfork `-base` reference model (`farm-worker-with-spade-base` /
+ * `woman-with-shopping-bag-base`) with its original unsimplified `body` and official smooth
+ * shading (`flatShading: false`) matching polyfork.dev/asset/... previews, hiding hand props.
+ */
+function preparePolyforkBase(raw: RawBaseAsset, height: number, hide: string[]): BaseRig {
+  const inner = cloneSkinned(raw.scene) as THREE.Group;
+  inner.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(inner);
+  const size = box.getSize(new THREE.Vector3());
+  const s = height / Math.max(size.y, 1e-4);
+  const centre = box.getCenter(new THREE.Vector3());
+  inner.position.set(-centre.x, -box.min.y, -centre.z);
+
+  const root = new THREE.Group();
+  const scaled = new THREE.Group();
+  scaled.scale.setScalar(s);
+  scaled.add(inner);
+  root.add(scaled);
+
+  let tris = 0;
+  inner.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    if (hide.includes(m.name)) {
+      m.visible = false;
+      return;
+    }
+    const g = m.geometry;
+    tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    m.castShadow = true;
+    m.frustumCulled = false;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const next = mats.map((mat) => {
+      const c = (mat as THREE.MeshStandardMaterial).clone();
+      // Match Polyfork's official asset page rendering (smooth shading on characters-v3 `-base`).
+      c.flatShading = false;
+      c.roughness = m.name === 'body' ? 0.78 : 0.86;
+      return c;
+    });
+    m.material = Array.isArray(m.material) ? next : next[0];
+  });
+
+  const mixer = raw.clips.length ? new THREE.AnimationMixer(inner) : null;
+  return { root, mixer, clips: raw.clips, activeClip: null, triangles: Math.round(tris) };
+}
+
+/** Animated Base Characters (Polyfork Man & Woman) & Vehicles for Tab 5. */
 function LifeTab({
   snow,
   walkMode,
@@ -523,29 +596,46 @@ function LifeTab({
   onStats: (k: string, tris: number) => void;
 }) {
   const [models, setModels] = useState<Record<string, LifeModel | null>>({});
+  const [rawBase, setRawBase] = useState<Record<string, RawBaseAsset | null>>({});
 
   useEffect(() => {
     let alive = true;
     const keys = ['person.man', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
+    for (const k of ['base.man', 'base.woman']) {
+      void loadBaseAsset(k).then((r) => alive && setRawBase((p) => ({ ...p, [k]: r })));
+    }
     return () => {
       alive = false;
     };
   }, []);
 
-  // Build our 2 new cozy low-poly Base Characters (Man & Woman) cleanly without old NPC clutter
+  // Build our 2 authentic Polyfork Base Characters (farm-worker-with-spade-base & woman-with-shopping-bag-base)
   const basePair = useMemo(() => {
-    const man = buildBaseCharacter('man');
-    const woman = buildBaseCharacter('woman');
-    man.root.position.set(-5.78, 0, 2.2);
-    woman.root.position.set(-4.62, 0, 2.2);
+    const man = rawBase['base.man'] ? preparePolyforkBase(rawBase['base.man']!, 1.1, ['attach-righthand-mesh']) : null;
+    const woman = rawBase['base.woman'] ? preparePolyforkBase(rawBase['base.woman']!, 1.06, ['attach-lefthand-mesh']) : null;
+    if (man) man.root.position.set(-5.72, 0, 2.2);
+    if (woman) woman.root.position.set(-4.68, 0, 2.2);
     return { man, woman };
-  }, []);
+  }, [rawBase]);
 
   useEffect(() => {
-    onStats('base.man', basePair.man.triangles);
-    onStats('base.woman', basePair.woman.triangles);
+    if (basePair.man) onStats('base.man', basePair.man.triangles);
+    if (basePair.woman) onStats('base.woman', basePair.woman.triangles);
   }, [basePair, onStats]);
+
+  // Switch between authentic Polyfork Idle & Walk animation clips cleanly
+  useEffect(() => {
+    const want = walkMode ? /walk/i : /idle/i;
+    for (const rig of [basePair.man, basePair.woman]) {
+      if (!rig?.mixer) continue;
+      const clip = rig.clips.find((c) => want.test(c.name)) ?? rig.clips[0];
+      if (!clip || rig.activeClip === clip.name) continue;
+      rig.mixer.stopAllAction();
+      rig.mixer.clipAction(clip).reset().play();
+      rig.activeClip = clip.name;
+    }
+  }, [basePair, walkMode]);
 
   // Build vehicle / animal actors (kept cleanly to the right of the character stage)
   const actors = useMemo(() => {
@@ -591,9 +681,8 @@ function LifeTab({
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const t = clock.elapsedTime;
-    const mode = walkMode ? 'walk' : 'idle';
-    animateBaseCharacter(basePair.man, t, 0, mode);
-    animateBaseCharacter(basePair.woman, t, 1.4, mode);
+    basePair.man?.mixer?.update(dt);
+    basePair.woman?.mixer?.update(dt);
 
     // Crows
     if (actors.birdBefore) {
@@ -647,8 +736,8 @@ function LifeTab({
 
   return (
     <group>
-      <primitive object={basePair.man.root} />
-      <primitive object={basePair.woman.root} />
+      {basePair.man && <primitive object={basePair.man.root} />}
+      {basePair.woman && <primitive object={basePair.woman.root} />}
       {actors.birdBefore && <primitive object={actors.birdBefore.root} />}
       {actors.birdAfter && <primitive object={actors.birdAfter.root} />}
       {actors.locoBefore && <primitive object={actors.locoBefore.root} />}
