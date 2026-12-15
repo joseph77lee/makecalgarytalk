@@ -460,52 +460,56 @@ function HousesTab({
 
   const recommendedA = useMemo<HouseInstance[]>(
     () =>
-      Array.from({ length: 8 }, (_, i) => ({
-        id: `recA-${era}-${i + 1}`,
-        key: houseKey(era, i + 1),
-        x: colX(i + 1),
+      [1, 2, 3, 4, 5].map((lv) => ({
+        id: `recA-${era}-${lv}`,
+        key: houseKey(era, lv),
+        x: colX(lv),
         y: 0,
         z: 1.6,
         rotation: 0,
-        colour: paint && i >= 2 ? '#3c6e91' : null,
+        colour: paint && lv >= 3 ? '#3c6e91' : null,
       })),
     [paint, era],
   );
 
-  const lv4X = colX(4);
-  const lv5X = colX(5);
+  const lv7Alt = useMemo<HouseInstance[]>(
+    () => [
+      {
+        id: `recB-lv7-${era}`,
+        key: houseKey(era, 7),
+        x: colX(7),
+        y: 0,
+        z: 6.6,
+        rotation: 0,
+        colour: paint ? '#3c6e91' : null,
+      },
+    ],
+    [paint, era],
+  );
 
   return (
     <group>
       {/* Back row: CURRENT Fort Era Lv1 -> Lv8 (single model per level) */}
       <HouseInstances items={currentItems} glow={glow} snow={snow} />
 
-      {/* Middle row: RECOMMENDED Lv1 -> Lv8 Variant A (respects Fort vs Railway Era on Lv3) */}
+      {/* Middle row (z = 1.6): Strictly ascending Lv1 -> Lv8 primary progression */}
       <HouseInstances items={recommendedA} glow={glow} snow={snow} />
+      <ShowcaseMesh assetKey="house.candidate.twostory" mode="building" position={[colX(6), 0, 1.6]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
+      <ShowcaseMesh assetKey="house.candidate.chalet" mode="building" position={[colX(7), 0, 1.6]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
+      <ShowcaseMesh assetKey="house.candidate.victorian_house" mode="building" position={[colX(8), 0, 1.6]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
 
-      {/* Subtle ground connectors highlighting the Lv4 & Lv5 deterministic 50/50 A/B mix columns */}
-      {[lv4X, lv5X].map((x) => (
-        <mesh key={x} position={[x, 0.012, 4.1]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[3.4, 8.6]} />
-          <meshBasicMaterial color="#d8b97a" transparent opacity={0.32} />
+      {/* Front row (z = 6.6): Deterministic 50% Variant B aligned under Lv4-Lv7 + Lv8 alternate candidate */}
+      {[4, 5, 6, 7, 8].map((lv) => (
+        <mesh key={lv} position={[colX(lv), 0.012, 4.1]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[3.6, 8.6]} />
+          <meshBasicMaterial color="#d8b97a" transparent opacity={0.3} />
         </mesh>
       ))}
-
-      {/* Front row: Deterministic 50% Variant B directly under Lv4 (width 2.8) & Lv5 (width 3.0) */}
-      <ShowcaseMesh
-        assetKey="house.candidate.gabled"
-        mode="building"
-        position={[lv4X, 0, 6.6]}
-        material={SHARED_BUILDING_MAT.material}
-        onStats={onStats}
-      />
-      <ShowcaseMesh
-        assetKey="house.candidate.twostory"
-        mode="building"
-        position={[lv5X, 0, 6.6]}
-        material={SHARED_BUILDING_MAT.material}
-        onStats={onStats}
-      />
+      <ShowcaseMesh assetKey="house.candidate.crossing_cottage" mode="building" position={[colX(4), 0, 6.6]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
+      <ShowcaseMesh assetKey="house.candidate.gabled" mode="building" position={[colX(5), 0, 6.6]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
+      <ShowcaseMesh assetKey="house.candidate.tavern" mode="building" position={[colX(6), 0, 6.6]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
+      <HouseInstances items={lv7Alt} glow={glow} snow={snow} />
+      <ShowcaseMesh assetKey="house.candidate.victorian_dome" mode="building" position={[colX(8), 0, 6.6]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
     </group>
   );
 }
