@@ -14,11 +14,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { DayPhase } from '../common';
 import { BuildingModel } from './buildings';
-import { houseKey, houseMaterial, loadHouse } from './houseAssets';
+import { houseKey, houseMaterial } from './houseAssets';
 import { HouseInstances, type HouseInstance } from './houseInstances';
 import { loadLifeModel, makeActor, posePerson, seatAt, type LifeModel } from './lifeModels';
 import { FortModel, NoticeBoardModel } from './models';
-import { prepareModel, type PreparedModel } from './modelPrep';
+import { prepareModel } from './modelPrep';
 import { drivePose, idlePose } from './personPose';
 import { newPersonProps, placeProps } from './personProps';
 import { StationModel } from './railway';
@@ -48,7 +48,7 @@ const TABS: { id: TabId; label: string; cam: [number, number, number]; target: [
   { id: 'nature', label: '1. Nature & Ground', cam: [0, 12, 22], target: [0, 1.2, 0] },
   { id: 'landmarks', label: '2. Landmarks', cam: [0, 18, 30], target: [0, 1.5, 0] },
   { id: 'buildings', label: '3. Buildings', cam: [0, 14, 28], target: [0, 1.2, 0] },
-  { id: 'houses', label: '4. Houses & Eras', cam: [0, 15, 28], target: [0, 1.2, 0] },
+  { id: 'houses', label: '4. Houses & Eras', cam: [0, 17, 32], target: [0, 1.0, 0.8] },
   { id: 'life', label: '5. Life & Vehicles', cam: [0, 7, 16], target: [0, 0.9, 0] },
 ];
 
@@ -210,42 +210,6 @@ function ShowcaseMesh({
   }, [assetKey, mode, onStats]);
   if (!item) return null;
   return <mesh geometry={item.geometry} material={material} position={position} rotation={[0, rotation, 0]} castShadow receiveShadow />;
-}
-
-/** Renders a Polyfork model from the existing main `/models/` folder (for Before comparisons). */
-function MainHouseMesh({
-  assetKey,
-  position,
-  colour = null,
-  glow,
-  snow,
-  onStats,
-}: {
-  assetKey: string;
-  position: [number, number, number];
-  colour?: string | null;
-  glow: number;
-  snow: number;
-  onStats?: (key: string, tris: number) => void;
-}) {
-  const [model, setModel] = useState<PreparedModel | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void loadHouse(assetKey).then((m) => {
-      if (!alive) return;
-      setModel(m);
-      onStats?.(assetKey, Math.round(m.geometry.attributes.position.count / 3));
-    });
-    return () => {
-      alive = false;
-    };
-  }, [assetKey, onStats]);
-  const items = useMemo<HouseInstance[]>(
-    () => (model ? [{ id: assetKey, key: assetKey, x: position[0], y: position[1], z: position[2], rotation: 0, colour }] : []),
-    [model, assetKey, position, colour],
-  );
-  if (!model) return null;
-  return <HouseInstances items={items} glow={glow} snow={snow} />;
 }
 
 /** Tab 1: Nature & Ground — Current code trees vs Polyfork simplified trees, ground props, Far LOD & smoother terrain. */
@@ -459,42 +423,89 @@ function BuildingsTab({ snow, glow, onStats }: { snow: number; glow: number; onS
   );
 }
 
-/** Tab 4: Houses & Eras — Current Fort Lv1–Lv8 vs Balanced scale & Railway Era candidates. */
+/**
+ * Tab 4: Houses & Eras — Lv1 → Lv8 ordered progression (requirement.md §9).
+ * Back row (behind red line) = Current single-model Lv1–Lv8.
+ * Middle row (z = 1.6) = Recommended Variant A (Lv1–Lv8, with Fort vs Railway era style on Lv3).
+ * Front row (z = 6.6) = Deterministic 50% Variant B aligned directly under Lv4 & Lv5 (exact same lot width).
+ */
 function HousesTab({
   snow,
   glow,
   paint,
+  era,
   onStats,
 }: {
   snow: number;
   glow: number;
   paint: boolean;
+  era: 'fort' | 'railway';
   onStats: (k: string, tris: number) => void;
 }) {
+  const colX = (lv: number) => (lv - 4.5) * 4.5;
+
   const currentItems = useMemo<HouseInstance[]>(
     () =>
       Array.from({ length: 8 }, (_, i) => ({
-        id: `cur-${i + 1}`,
+        id: `cur-${era}-${i + 1}`,
         key: houseKey('fort', i + 1),
-        x: (i - 3.5) * 4.5,
+        x: colX(i + 1),
         y: 0,
-        z: -5.5,
+        z: -5.4,
         rotation: 0,
         colour: paint && i >= 2 ? '#b5322a' : null,
       })),
-    [paint],
+    [paint, era],
   );
+
+  const recommendedA = useMemo<HouseInstance[]>(
+    () =>
+      Array.from({ length: 8 }, (_, i) => ({
+        id: `recA-${era}-${i + 1}`,
+        key: houseKey(era, i + 1),
+        x: colX(i + 1),
+        y: 0,
+        z: 1.6,
+        rotation: 0,
+        colour: paint && i >= 2 ? '#3c6e91' : null,
+      })),
+    [paint, era],
+  );
+
+  const lv4X = colX(4);
+  const lv5X = colX(5);
+
   return (
     <group>
-      {/* Back row: CURRENT Fort Era Lv1 -> Lv8 */}
+      {/* Back row: CURRENT Fort Era Lv1 -> Lv8 (single model per level) */}
       <HouseInstances items={currentItems} glow={glow} snow={snow} />
 
-      {/* Front row: Candidates for Lv3-Lv6 & Railway Era differentiation */}
-      <MainHouseMesh assetKey="house.railway.lv3" position={[-11.5, 0, 3.8]} colour={paint ? '#3c6e91' : null} glow={glow} snow={snow} onStats={onStats} />
-      <ShowcaseMesh assetKey="house.candidate.thatched" mode="building" position={[-6.5, 0, 3.8]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
-      <ShowcaseMesh assetKey="house.candidate.gabled" mode="building" position={[-1.5, 0, 3.8]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
-      <ShowcaseMesh assetKey="house.candidate.twostory" mode="building" position={[3.8, 0, 3.8]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
-      <ShowcaseMesh assetKey="house.candidate.stage_office" mode="building" position={[9.2, 0, 3.8]} material={SHARED_BUILDING_MAT.material} onStats={onStats} />
+      {/* Middle row: RECOMMENDED Lv1 -> Lv8 Variant A (respects Fort vs Railway Era on Lv3) */}
+      <HouseInstances items={recommendedA} glow={glow} snow={snow} />
+
+      {/* Subtle ground connectors highlighting the Lv4 & Lv5 deterministic 50/50 A/B mix columns */}
+      {[lv4X, lv5X].map((x) => (
+        <mesh key={x} position={[x, 0.012, 4.1]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[3.4, 8.6]} />
+          <meshBasicMaterial color="#d8b97a" transparent opacity={0.32} />
+        </mesh>
+      ))}
+
+      {/* Front row: Deterministic 50% Variant B directly under Lv4 (width 2.8) & Lv5 (width 3.0) */}
+      <ShowcaseMesh
+        assetKey="house.candidate.gabled"
+        mode="building"
+        position={[lv4X, 0, 6.6]}
+        material={SHARED_BUILDING_MAT.material}
+        onStats={onStats}
+      />
+      <ShowcaseMesh
+        assetKey="house.candidate.twostory"
+        mode="building"
+        position={[lv5X, 0, 6.6]}
+        material={SHARED_BUILDING_MAT.material}
+        onStats={onStats}
+      />
     </group>
   );
 }
@@ -1008,6 +1019,7 @@ export function VisualShowcase() {
   const [phase, setPhase] = useState<DayPhase>('day');
   const [snow, setSnow] = useState(0);
   const [paint, setPaint] = useState(false);
+  const [houseEra, setHouseEra] = useState<'fort' | 'railway'>('fort');
   const [farLod, setFarLod] = useState(false);
   const [winterHat, setWinterHat] = useState(true);
   const [faceCloseUp, setFaceCloseUp] = useState(false);
@@ -1070,7 +1082,7 @@ export function VisualShowcase() {
         {tab === 'nature' && <NatureTab season={season} snow={snow} farLod={farLod} onStats={recordStats} />}
         {tab === 'landmarks' && <LandmarksTab snow={snow} glow={light.glow} onStats={recordStats} />}
         {tab === 'buildings' && <BuildingsTab snow={snow} glow={light.glow} onStats={recordStats} />}
-        {tab === 'houses' && <HousesTab snow={snow} glow={light.glow} paint={paint} onStats={recordStats} />}
+        {tab === 'houses' && <HousesTab snow={snow} glow={light.glow} paint={paint} era={houseEra} onStats={recordStats} />}
         {tab === 'life' && <LifeTab snow={snow} winterHat={winterHat} />}
 
         <SceneRig tab={tab} faceCloseUp={faceCloseUp} glow={light.glow} snow={snow} />
@@ -1157,13 +1169,22 @@ export function VisualShowcase() {
             </button>
           )}
           {tab === 'houses' && (
-            <button
-              type="button"
-              onClick={() => setPaint((v) => !v)}
-              className={`rounded-md px-2 py-0.5 font-semibold ${paint ? 'bg-accent text-on-accent' : 'bg-chip'}`}
-            >
-              Roof paint: {paint ? 'ON' : 'OFF'}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setHouseEra((e) => (e === 'fort' ? 'railway' : 'fort'))}
+                className={`rounded-md px-2 py-0.5 font-semibold ${houseEra === 'railway' ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+              >
+                Era: {houseEra === 'fort' ? 'Fort (1875)' : 'Railway (1883)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaint((v) => !v)}
+                className={`rounded-md px-2 py-0.5 font-semibold ${paint ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+              >
+                Roof paint: {paint ? 'ON' : 'OFF'}
+              </button>
+            </>
           )}
           {tab === 'life' && (
             <>

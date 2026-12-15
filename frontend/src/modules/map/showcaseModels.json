@@ -123,12 +123,12 @@
     },
     "house.candidate.gabled": {
       "polyfork": "gabled-farmhouse-c7534f",
-      "width": 3.0,
+      "width": 2.8,
       "simplify": 0.75
     },
     "house.candidate.twostory": {
       "polyfork": "two-story-house-40f6dc",
-      "width": 3.2,
+      "width": 3.0,
       "simplify": 0.7
     },
     "house.candidate.thatched": {
