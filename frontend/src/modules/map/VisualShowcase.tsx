@@ -30,6 +30,7 @@ import {
   type ModularCharacter,
   type WomanHairId,
 } from './characterRig';
+import { buildFortAdultMan3D, poseFortAdultMan, type FortManPoseMode } from './fortAdultMan3D';
 import type { DayPhase } from '../common';
 import { BuildingModel } from './buildings';
 import { houseKey, houseMaterial } from './houseAssets';
@@ -43,7 +44,8 @@ import { groundColours, LEAVES, type MapSeason } from './scene';
 import showcaseManifest from './showcaseModels.json';
 import { BridgeModelV2, FarTreeStandIn, FortModelV2, StationModelV2 } from './upgradedLandmarks';
 
-type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life';
+type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life' | 'proto3d';
+type ProtoCamView = 'front' | 'back' | 'threequarter' | 'closeup';
 
 interface ShowcaseSpec {
   polyfork: string;
@@ -67,6 +69,7 @@ const TABS: { id: TabId; label: string; cam: [number, number, number]; target: [
   { id: 'buildings', label: '3. Buildings', cam: [0, 14, 28], target: [0, 1.2, 0] },
   { id: 'houses', label: '4. Houses & Eras', cam: [0, 17, 32], target: [0, 1.0, 0.8] },
   { id: 'life', label: '5. Life & Vehicles', cam: [-5.18, 0.96, 5.15], target: [-5.18, 0.56, 2.2] },
+  { id: 'proto3d', label: '6. 2D→3D Adult Man', cam: [0, 0.62, 2.35], target: [0, 0.56, 0] },
 ];
 
 interface PreparedShowcase {
@@ -870,15 +873,67 @@ function PerfMonitor({ onSample }: { onSample: (p: PerfSnapshot) => void }) {
   return null;
 }
 
+/** Dedicated Tab 6 stage for the sculpted 2D->3D Fort Era Adult Man prototype. */
+function Proto3DTab({
+  pose,
+  spin,
+  onStats,
+}: {
+  pose: FortManPoseMode;
+  spin: boolean;
+  onStats: (k: string, tris: number) => void;
+}) {
+  const rig = useMemo(() => buildFortAdultMan3D(1.1), []);
+  const stageRef = useRef<THREE.Group>(null);
+  const poseRef = useRef({ pose, spin });
+
+  useEffect(() => {
+    poseRef.current = { pose, spin };
+  }, [pose, spin]);
+
+  useEffect(() => {
+    onStats('proto.fort_adult_man', rig.triangles);
+    return () => rig.dispose();
+  }, [rig, onStats]);
+
+  useFrame(({ clock }, rawDt) => {
+    const dt = Math.min(rawDt, 0.1);
+    const { pose: mode, spin: autoSpin } = poseRef.current;
+    poseFortAdultMan(rig, mode, clock.elapsedTime);
+    const g = stageRef.current;
+    if (!g) return;
+    if (autoSpin) {
+      g.rotation.y += dt * 0.65;
+    } else if (g.rotation.y !== 0) {
+      g.rotation.y = 0;
+    }
+  });
+
+  return (
+    <group>
+      <group ref={stageRef}>
+        <primitive object={rig.root} />
+      </group>
+      {/* Subtle circular studio pedestal disc */}
+      <mesh position={[0, 0.004, 0]} receiveShadow>
+        <cylinderGeometry args={[0.58, 0.62, 0.008, 24]} />
+        <meshStandardMaterial color="#e6e2da" roughness={0.95} />
+      </mesh>
+    </group>
+  );
+}
+
 /** Syncs shared houseMaterial uniforms + resets camera cleanly when switching tabs. */
 function SceneRig({
   tab,
   faceCloseUp,
+  protoView,
   glow,
   snow,
 }: {
   tab: TabId;
   faceCloseUp: boolean;
+  protoView: ProtoCamView;
   glow: number;
   snow: number;
 }) {
@@ -886,9 +941,24 @@ function SceneRig({
   useEffect(() => {
     const spec = TABS.find((t) => t.id === tab);
     if (!spec) return;
+    const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
+    if (tab === 'proto3d') {
+      const views: Record<ProtoCamView, { cam: [number, number, number]; target: [number, number, number] }> = {
+        front: { cam: [0, 0.6, 2.25], target: [0, 0.56, 0] },
+        back: { cam: [0, 0.6, -2.25], target: [0, 0.56, 0] },
+        threequarter: { cam: [1.45, 0.72, 1.75], target: [0, 0.56, 0] },
+        closeup: { cam: [0.18, 0.99, 0.92], target: [0, 0.94, 0] },
+      };
+      const v = views[protoView];
+      camera.position.set(...v.cam);
+      if (c?.target) {
+        c.target.set(...v.target);
+        c.update?.();
+      }
+      return;
+    }
     if (tab === 'life' && faceCloseUp) {
       camera.position.set(-5.11, 0.98, 3.62);
-      const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
       if (c?.target) {
         c.target.set(-5.11, 0.92, 2.2);
         c.update?.();
@@ -896,12 +966,11 @@ function SceneRig({
       return;
     }
     camera.position.set(...spec.cam);
-    const c = controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
     if (c?.target) {
       c.target.set(...spec.target);
       c.update?.();
     }
-  }, [tab, faceCloseUp, camera, controls]);
+  }, [tab, faceCloseUp, protoView, camera, controls]);
   useFrame(() => {
     SHARED_BUILDING_MAT.uniforms.uGlow.value = glow;
     SHARED_BUILDING_MAT.uniforms.uSnow.value = snow;
@@ -919,6 +988,9 @@ export function VisualShowcase() {
   const [farLod, setFarLod] = useState(false);
   const [winterHat, setWinterHat] = useState(false);
   const [faceCloseUp, setFaceCloseUp] = useState(false);
+  const [protoPose, setProtoPose] = useState<FortManPoseMode>('apose');
+  const [protoView, setProtoView] = useState<ProtoCamView>('front');
+  const [protoSpin, setProtoSpin] = useState(false);
   const [charState, setCharState] = useState<CharacterControlState>({
     ethnicity: 'east_asian',
     manHair: 'side_part',
@@ -993,8 +1065,9 @@ export function VisualShowcase() {
         {tab === 'life' && (
           <LifeTab season={season} snow={snow} walkMode={winterHat} charState={charState} onStats={recordStats} />
         )}
+        {tab === 'proto3d' && <Proto3DTab pose={protoPose} spin={protoSpin} onStats={recordStats} />}
 
-        <SceneRig tab={tab} faceCloseUp={faceCloseUp} glow={light.glow} snow={snow} />
+        <SceneRig tab={tab} faceCloseUp={faceCloseUp} protoView={protoView} glow={light.glow} snow={snow} />
         <PerfMonitor onSample={setPerf} />
         <MapControls makeDefault enableRotate />
       </Canvas>
@@ -1119,6 +1192,46 @@ export function VisualShowcase() {
                 Blink: {charState.autoBlink ? 'ON' : 'OFF'}
               </button>
             </>
+          )}
+          {tab === 'proto3d' && (
+            <div className="flex w-full flex-col gap-1.5 pt-1">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="w-12 font-semibold text-muted">Pose</span>
+                {(['apose', 'idle', 'walk'] as FortManPoseMode[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setProtoPose(m)}
+                    className={`rounded-md px-2 py-0.5 font-semibold ${protoPose === m ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+                  >
+                    {m === 'apose' ? 'A-Pose (35°)' : m === 'idle' ? 'Idle' : 'Walk'}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setProtoSpin((v) => !v)}
+                  className={`ml-1 rounded-md px-2 py-0.5 font-semibold ${protoSpin ? 'bg-ink text-white' : 'bg-chip'}`}
+                >
+                  Spin: {protoSpin ? 'ON' : 'OFF'}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="w-12 font-semibold text-muted">View</span>
+                {(['front', 'back', 'threequarter', 'closeup'] as ProtoCamView[]).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => {
+                      setProtoSpin(false);
+                      setProtoView(v);
+                    }}
+                    className={`rounded-md px-2 py-0.5 font-semibold ${protoView === v ? 'bg-ink text-white' : 'bg-chip'}`}
+                  >
+                    {v === 'front' ? 'Front' : v === 'back' ? 'Back' : v === 'threequarter' ? '3/4' : 'Face Close-up'}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       </div>

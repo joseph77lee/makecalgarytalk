@@ -4,6 +4,15 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Hand-Sculpted Low-Poly 3D Prototype of Fort Era Adult Man (`fortAdultMan3D.ts`)
+**Changed:**
+- Built `frontend/src/modules/map/fortAdultMan3D.ts` and unit tests `frontend/src/modules/map/fortAdultMan3D.test.ts` modelling the 1875 Calgary Fort Era Adult Man directly from our approved 2D reference (`docs/references/3d-turnarounds/fort-era-summer/adult_man_front.jpg`).
+- Uses continuous anatomical cross-section lofting (`loftRings`) with subtle per-triangle facet shading (`flatShading: true`), sculpted masculine head/nose/almond eyes/brows/side-part hair/beard, V-neck 4-button brown frontier vest with welt pockets and back cinch strap, rolled-sleeve cream cotton shirt, muscular forearms with 5 individually separated fingers, slate work trousers, and mid-calf leather boots (2,864 tris, 0 KB download, single shared matte material).
+- Added Tab `6. 2D→3D Adult Man` to `VisualShowcase.tsx` (`?showcase=1`) with `A-Pose (35°)` / `Idle` / `Walk` pose playback, `Front` / `Back` / `3/4` / `Face Close-up` camera views, and turntable spin.
+
+**Why:**
+- Operator request (2026-12-15): test building a single low-poly 3D Fort Era Adult Man directly from our newly generated 2D character concept while image-generation quota resets.
+
 ### 2026-12-15 — Modular characters, round 2: no bald women under hats, no holes, RCMP uniforms, future removed
 **Changed:**
 - **Hats:** the base hair now always stays on, tucked under any hat or other hairstyle, for both genders. The woman was bald under a hat because she has only a thin painted scalp.
