@@ -4,6 +4,20 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Base woman: upright walk, clean back of the dress collar
+**Changed:**
+- **Posture:** the woman's Walk is straightened by 9° (`CALM_WALK.woman.upright`). Spine1 and Spine2 each lean 4.5° less, and the neck tips forward by the same 9° so the head stays where it was. The clip leaned the chest about 18° forward, which in her dress read as a stoop. The man's walk is unchanged.
+- **Back of the collar:** the dress torso take-in (`slimTorso`) no longer reaches the back of the collar.
+  - Above the shoulder line, the take-in fades out at the back. The front keeps it; fading it there too left the collar wide with a gap under it.
+  - The collar press-down now works on the front and over the shoulders only.
+  - Before, the back of the collar was pulled into the neck. That opened a second, front-like neckline at the back, and the collar edges stuck out when she walked.
+
+**Why:**
+- Operator review (2026-12-15): while walking the woman stooped, and the back of her dress looked like its front with something sticking out.
+
+**Lesson:**
+- When a fix moves points round the neck, look at the back too. The first slimming pass was only checked from the front.
+
 ### 2026-12-15 — Showcase tab 5: the pair really walk
 **Changed:**
 - In Walk mode, the man and woman of tab 5 now walk round an oval track around the stage (`showcaseWalk.ts`: 1.8 m straights, 0.45 m turns), the woman 1.1 m behind the man. They show their side on the straights and their front and back on the turns.

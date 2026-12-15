@@ -1033,10 +1033,22 @@ export interface CalmWalkOptions {
   sway: number;
   /** Share of the hips' and chest's tilt and twist that is kept. */
   turn: number;
+  /**
+   * Degrees the chest is straightened up, split over Spine1 and Spine2; the neck tips forward by the
+   * same amount so the head stays where it was (default 0).
+   */
+  upright?: number;
 }
 
-/** The base rigs' Walk swings the hips and tilts the chest so much that walking reads as dancing. */
-const CALM_WALK: CalmWalkOptions = { sway: 0.4, turn: 0.5 };
+/**
+ * The base rigs' Walk swings the hips and tilts the chest so much that walking reads as dancing.
+ * It also leans the chest about 18° forward (Spine1 and Spine2 about 9° each, the neck tipping the
+ * head back up), which in the woman's dress reads as a stoop, so she walks more upright.
+ */
+const CALM_WALK: Record<CharacterGender, CalmWalkOptions> = {
+  man: { sway: 0.4, turn: 0.5 },
+  woman: { sway: 0.4, turn: 0.5, upright: 9 },
+};
 const CALM_BONES = ['Hips', 'Spine1', 'Spine2'];
 
 /**
@@ -1047,8 +1059,22 @@ const CALM_BONES = ['Hips', 'Spine1', 'Spine2'];
  */
 export function calmWalkClip(clip: THREE.AnimationClip, opts: CalmWalkOptions): THREE.AnimationClip {
   const out = clip.clone();
+  // Straighten the chest about each bone's own sideways (X) axis; the neck gives it back.
+  const lean: Record<string, number> = { Spine1: -0.5, Spine2: -0.5, Neck: 1 };
   for (const track of out.tracks) {
     const [bone, prop] = track.name.split('.');
+    if (opts.upright && prop === 'quaternion' && bone in lean) {
+      const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(opts.upright * lean[bone]));
+      const q = new THREE.Quaternion();
+      const v = track.values;
+      for (let i = 0; i < v.length; i += 4) {
+        q.set(v[i], v[i + 1], v[i + 2], v[i + 3]).multiply(turn);
+        v[i] = q.x;
+        v[i + 1] = q.y;
+        v[i + 2] = q.z;
+        v[i + 3] = q.w;
+      }
+    }
     if (!CALM_BONES.includes(bone)) continue;
     const v = track.values;
     if (prop === 'position' && bone === 'Hips') {
@@ -1081,10 +1107,10 @@ export function calmWalkClip(clip: THREE.AnimationClip, opts: CalmWalkOptions): 
 
 const calmClips = new WeakMap<THREE.AnimationClip[], THREE.AnimationClip[]>();
 /** The base model's clips with a calmer Walk (made once per loaded model). */
-function calmClipsOf(model: LoadedModel): THREE.AnimationClip[] {
+function calmClipsOf(model: LoadedModel, gender: CharacterGender): THREE.AnimationClip[] {
   let clips = calmClips.get(model.clips);
   if (!clips) {
-    clips = model.clips.map((c) => (/walk/i.test(c.name) ? calmWalkClip(c, CALM_WALK) : c));
+    clips = model.clips.map((c) => (/walk/i.test(c.name) ? calmWalkClip(c, CALM_WALK[gender]) : c));
     calmClips.set(model.clips, clips);
   }
   return clips;
@@ -1322,7 +1348,7 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     body,
     jawBeard,
     faceMeta,
-    clips: calmClipsOf(base),
+    clips: calmClipsOf(base, config.gender),
     outfitLabel: outfit.label,
     dispose: () => {
       for (const c of created) {

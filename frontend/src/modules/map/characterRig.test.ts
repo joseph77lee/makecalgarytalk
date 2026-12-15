@@ -247,3 +247,22 @@ describe('calmWalkClip', () => {
     expect(clip.tracks[0].values[3]).toBeCloseTo(0.05, 5);
   });
 });
+
+describe('calmWalkClip upright', () => {
+  it('straightens the chest by the given degrees and tips the neck back by the same, keeping the head', () => {
+    const id = [0, 0, 0, 1];
+    const clip = new THREE.AnimationClip('Walk', 1, [
+      new THREE.QuaternionKeyframeTrack('Spine1.quaternion', [0, 1], [...id, ...id]),
+      new THREE.QuaternionKeyframeTrack('Spine2.quaternion', [0, 1], [...id, ...id]),
+      new THREE.QuaternionKeyframeTrack('Neck.quaternion', [0, 1], [...id, ...id]),
+    ]);
+    const calm = calmWalkClip(clip, { sway: 1, turn: 1, upright: 10 });
+    const pitch = (name: string) => {
+      const v = calm.tracks.find((t) => t.name === name)!.values;
+      return THREE.MathUtils.radToDeg(new THREE.Euler().setFromQuaternion(new THREE.Quaternion(v[0], v[1], v[2], v[3])).x);
+    };
+    expect(pitch('Spine1.quaternion')).toBeCloseTo(-5, 4);
+    expect(pitch('Spine2.quaternion')).toBeCloseTo(-5, 4);
+    expect(pitch('Neck.quaternion')).toBeCloseTo(10, 4);
+  });
+});

@@ -274,12 +274,27 @@ describe('slimTorso', () => {
     expect(pos).toEqual(before);
   });
 
-  it('presses whatever rises above the shoulder line down towards it', () => {
+  it('presses the collar down towards the shoulder line on the front only, not at the back', () => {
     const pos = torso();
+    const before = pos.slice();
     const n = pos.length / 3;
-    slimTorso(pos, new Float32Array(n), new Float32Array(n).fill(1), heights, opts);
-    let top = 0;
-    for (let i = 1; i < pos.length; i += 3) top = Math.max(top, pos[i]);
-    expect(top).toBeCloseTo(0.4 + 0.1 * 0.5, 4);
+    slimTorso(pos, new Float32Array(n).fill(1), new Float32Array(n).fill(1), heights, opts);
+    for (let i = 0; i < pos.length; i += 3) {
+      if (Math.abs(before[i + 1] - 0.5) > 1e-6) continue;
+      if (before[i + 2] > 0.01) expect(pos[i + 1]).toBeCloseTo(0.4 + 0.1 * 0.5, 4); // front: pressed
+      if (before[i + 2] < -0.149) expect(pos[i + 1]).toBeCloseTo(0.5, 6); // back: as it was
+    }
+  });
+
+  it('does not pull the back of the collar in (it sank into the neck), but keeps the front taken in', () => {
+    const pos = torso();
+    const before = pos.slice();
+    const n = pos.length / 3;
+    slimTorso(pos, new Float32Array(n).fill(1), new Float32Array(n), heights, opts);
+    for (let i = 0; i < pos.length; i += 3) {
+      if (Math.abs(before[i + 1] - 0.5) > 1e-6) continue;
+      if (before[i + 2] < -0.149) expect(pos[i + 2]).toBeCloseTo(before[i + 2], 6);
+      if (before[i + 2] > 0.149) expect(pos[i + 2]).toBeLessThan(before[i + 2] * 0.9);
+    }
   });
 });

@@ -533,8 +533,19 @@ export interface SlimOptions {
  * weighted to the torso bones (`torsoWeight`, 0–1, so sleeves and skirt stay put), fading in from the
  * waist (`waistY`) to the chest (`chestY`); points above the shoulder line (`shoulderY`) are also
  * pressed down towards it as much as they are weighted to the torso, shoulder or neck bones
- * (`riseWeight`). Rest space, body facing +Z. Returns how many points moved.
+ * (`riseWeight`), on the front and over the shoulders only: pressing the back of the collar down
+ * opened a second neckline at the back. Rest space, body facing +Z. Returns how many points moved.
  */
+/** 1 on the front half of a torso band, fading to 0 at its back. */
+function frontness(z: number, band: { zMin: number; zMax: number }): number {
+  const cz = (band.zMin + band.zMax) / 2;
+  const half = Math.max((band.zMax - band.zMin) / 2, 1e-6);
+  return Math.min(1, Math.max(0, 1 + (z - cz) / half));
+}
+
+/** Half-height of the band round the shoulder line over which the torso take-in fades out at the back (m). */
+const COLLAR_FADE = 0.03;
+
 export function slimTorso(
   pos: Float32Array,
   torsoWeight: Float32Array,
@@ -563,9 +574,15 @@ export function slimTorso(
     let changed = false;
     const w = torsoWeight[i];
     if (w > 0 && y > waistY) {
-      const t = Math.min(1, (y - waistY) / Math.max(chestY - waistY, 1e-6));
-      const k = w * t * t * (3 - 2 * t);
       const s = sums.get(band(y)) ?? sums.get(band(y) - 1) ?? sums.get(band(y) + 1);
+      const t = Math.min(1, (y - waistY) / Math.max(chestY - waistY, 1e-6));
+      // At the back, it fades out again over the shoulder line: pulling the back of the collar in
+      // sank it into the neck and opened a second neckline there. The front keeps it (fading it
+      // there too left the collar wide and a gap under it).
+      const above = Math.min(1, Math.max(0, (shoulderY + COLLAR_FADE - y) / (2 * COLLAR_FADE)));
+      const collar = above * above * (3 - 2 * above);
+      const front = s ? frontness(pos[i * 3 + 2], s) : 1;
+      const k = w * t * t * (3 - 2 * t) * (front + (1 - front) * collar);
       if (s && k > 0) {
         const cx = s.x / s.n;
         const cz = (s.zMin + s.zMax) / 2;
@@ -575,8 +592,13 @@ export function slimTorso(
       }
     }
     if (riseWeight[i] > 0 && y > shoulderY) {
-      pos[i * 3 + 1] = shoulderY + (y - shoulderY) * (1 - (1 - opts.rise) * riseWeight[i]);
-      changed = true;
+      // Full on the front half, fading out from the shoulders to the back.
+      const s = sums.get(band(y)) ?? sums.get(band(y) - 1) ?? sums.get(band(y) + 1);
+      const k = riseWeight[i] * (s ? frontness(pos[i * 3 + 2], s) : 1);
+      if (k > 0) {
+        pos[i * 3 + 1] = shoulderY + (y - shoulderY) * (1 - (1 - opts.rise) * k);
+        changed = true;
+      }
     }
     if (changed) moved++;
   }
