@@ -31,6 +31,7 @@ import {
   type WomanHairId,
 } from './characterRig';
 import { buildFortAdultMan3D, poseFortAdultMan, type FortManPoseMode } from './fortAdultMan3D';
+import { fortAdultManConcept } from './conceptCharacters';
 import type { DayPhase } from '../common';
 import { BuildingModel } from './buildings';
 import { houseKey, houseMaterial } from './houseAssets';
@@ -873,6 +874,79 @@ function PerfMonitor({ onSample }: { onSample: (p: PerfSnapshot) => void }) {
   return null;
 }
 
+/**
+ * The 2D concept Adult Man on the Polyfork base rig. `apose` shows the rig's rest pose; Idle and
+ * Walk play the Polyfork clips.
+ */
+function ConceptMan({
+  pose,
+  onStats,
+}: {
+  pose: FortManPoseMode;
+  onStats: (k: string, tris: number) => void;
+}) {
+  const [actor, setActor] = useState<{
+    char: ModularCharacter;
+    mixer: THREE.AnimationMixer;
+    rest: { bone: THREE.Bone; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }[];
+  } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let built: ModularCharacter | null = null;
+    const concept = fortAdultManConcept();
+    void buildModularCharacter(concept.config, concept.outfit).then((c) => {
+      if (!alive) {
+        c.dispose();
+        return;
+      }
+      built = c;
+      onStats('concept.fort_adult_man', countSceneTriangles(c.root));
+      // The bones' local transforms as loaded are the rig's rest pose.
+      const rest = c.body.skeleton.bones.map((bone) => ({ bone, p: bone.position.clone(), q: bone.quaternion.clone(), s: bone.scale.clone() }));
+      setActor({ char: c, mixer: new THREE.AnimationMixer(c.root), rest });
+    });
+    return () => {
+      alive = false;
+      built?.dispose();
+    };
+  }, [onStats]);
+
+  useEffect(() => {
+    if (!actor) return;
+    actor.mixer.stopAllAction();
+    if (pose === 'apose') {
+      for (const r of actor.rest) {
+        r.bone.position.copy(r.p);
+        r.bone.quaternion.copy(r.q);
+        r.bone.scale.copy(r.s);
+      }
+      // The rig rests in a T-pose; lower the upper arms to 35° below horizontal (world Z axis).
+      actor.char.root.updateMatrixWorld(true);
+      for (const [name, sign] of [
+        ['LeftArm', -1],
+        ['RightArm', 1],
+      ] as const) {
+        const bone = actor.rest.find((r) => r.bone.name === name)?.bone;
+        const parent = bone?.parent;
+        if (!bone || !parent) continue;
+        // In the character's own frame, so a turned (spinning) stage does not matter.
+        const rootInv = actor.char.root.getWorldQuaternion(new THREE.Quaternion()).invert();
+        const parentWorld = rootInv.multiply(parent.getWorldQuaternion(new THREE.Quaternion()));
+        const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sign * THREE.MathUtils.degToRad(55));
+        bone.quaternion.premultiply(parentWorld.clone().invert().multiply(turn).multiply(parentWorld));
+      }
+      return;
+    }
+    const want = pose === 'walk' ? /walk/i : /idle/i;
+    const clip = actor.char.clips.find((c) => want.test(c.name));
+    if (clip) actor.mixer.clipAction(clip).reset().play();
+  }, [actor, pose]);
+
+  useFrame((_, dt) => actor?.mixer.update(Math.min(dt, 0.1)));
+  if (!actor) return null;
+  return <primitive object={actor.char.root} />;
+}
+
 /** Dedicated Tab 6 stage for the sculpted 2D->3D Fort Era Adult Man prototype. */
 function Proto3DTab({
   pose,
@@ -900,23 +974,29 @@ function Proto3DTab({
     const dt = Math.min(rawDt, 0.1);
     const { pose: mode, spin: autoSpin } = poseRef.current;
     poseFortAdultMan(rig, mode, clock.elapsedTime);
+    // Each model turns in place (the stage holds two side by side).
     const g = stageRef.current;
     if (!g) return;
-    if (autoSpin) {
-      g.rotation.y += dt * 0.65;
-    } else if (g.rotation.y !== 0) {
-      g.rotation.y = 0;
+    for (const child of g.children) {
+      if (autoSpin) child.rotation.y += dt * 0.65;
+      else child.rotation.y = 0;
     }
   });
 
   return (
     <group>
       <group ref={stageRef}>
-        <primitive object={rig.root} />
+        {/* Left: the code-sculpted prototype; right: the same concept on the Polyfork base rig. */}
+        <group position={[-0.4, 0, 0]}>
+          <primitive object={rig.root} />
+        </group>
+        <group position={[0.4, 0, 0]}>
+          <ConceptMan pose={pose} onStats={onStats} />
+        </group>
       </group>
       {/* Subtle circular studio pedestal disc */}
       <mesh position={[0, 0.004, 0]} receiveShadow>
-        <cylinderGeometry args={[0.58, 0.62, 0.008, 24]} />
+        <cylinderGeometry args={[0.98, 1.02, 0.008, 32]} />
         <meshStandardMaterial color="#e6e2da" roughness={0.95} />
       </mesh>
     </group>
@@ -947,7 +1027,7 @@ function SceneRig({
         front: { cam: [0, 0.6, 2.25], target: [0, 0.56, 0] },
         back: { cam: [0, 0.6, -2.25], target: [0, 0.56, 0] },
         threequarter: { cam: [1.45, 0.72, 1.75], target: [0, 0.56, 0] },
-        closeup: { cam: [0.18, 0.99, 0.92], target: [0, 0.94, 0] },
+        closeup: { cam: [0, 1.0, 1.4], target: [0, 0.96, 0] },
       };
       const v = views[protoView];
       camera.position.set(...v.cam);

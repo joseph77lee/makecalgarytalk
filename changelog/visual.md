@@ -4,6 +4,25 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Fort Era Adult Man from the 2D concept, on the Polyfork base rig (`conceptCharacters.ts`)
+**Changed:**
+- Tab `6. 2D→3D Adult Man` now shows two models side by side: the code-sculpted prototype (left, unchanged) and the same concept built on `farm-worker-with-spade-base` (right). Each spins in place. `A-Pose (35°)` lowers the rig's T-pose arms; `Idle` and `Walk` play the Polyfork clips.
+- `conceptCharacters.ts` holds the concept as a `CharacterConfig` plus an `OutfitRecipe`. It uses the farm worker's own clothes, re-coloured from the reference:
+  - shirt plaid flattened to plain cream (`detail: 0`);
+  - slate trousers, brown boots;
+  - the grey neck patch in skin tone;
+  - dark-brown side part and full beard.
+- His open gilet is closed into the concept's waistcoat by `closeFront` (`garmentFit.ts`). Each front point moves round its height band's torso ellipse until the panels meet, leaving a V-neck above `vBottom` (`vTop` sets how open its top is). `buttonGeometry` (`characterRig.ts`) adds four small faceted buttons that move with the cloth.
+- Builder additions: `retint(..., detail)` (how much of a part's pattern survives a re-tint); `buildModularCharacter(config, outfit?)` takes a recipe directly; native parts accept `detail`, `closeFront` and `buttons`, and `SKIN` as a colour.
+
+**Why:**
+- Operator request (2026-12-15): make the Adult Man of the 2D concept sheets a low-poly character. On a choice of approach, the operator picked the Polyfork base rig over a code sculpt: one art family, real Idle/Walk/Run clips, usable on the map as is.
+
+**Lesson:**
+- Closing the gilet with one opening angle for the whole garment left a gap at the flared hem. Reading the opening between bands, or widening it to the neighbours', tore holes into the chest. One opening per band works and leaves only a small fold on the left chest.
+
+**Known gaps:** small fold on the left chest; the farm worker's flap pockets stay (the concept has welt pockets) and the hem is straight (the concept's points down at the front); trousers stay the farm worker's loose cut; no phone check.
+
 ### 2026-12-15 — Hand-Sculpted Low-Poly 3D Prototype of Fort Era Adult Man (`fortAdultMan3D.ts`)
 **Changed:**
 - Built `frontend/src/modules/map/fortAdultMan3D.ts` and unit tests `frontend/src/modules/map/fortAdultMan3D.test.ts` modelling the 1875 Calgary Fort Era Adult Man directly from our approved 2D reference (`docs/references/3d-turnarounds/fort-era-summer/adult_man_front.jpg`).

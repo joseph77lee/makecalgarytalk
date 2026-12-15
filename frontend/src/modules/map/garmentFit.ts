@@ -516,3 +516,120 @@ export function tuckInner(
   }
   return moved;
 }
+
+export interface CloseFrontOptions {
+  /** Where the V-neck ends, as a share of the garment's height from its hem (0–1). */
+  vBottom: number;
+  /** How far the V is open at the garment's top, as a share of the original opening (default 1). */
+  vTop?: number;
+  /** Bands the garment is cut into for its local width and depth. */
+  bands?: number;
+}
+
+/**
+ * Closes an open-fronted garment (a gilet worn open) so its two front panels meet on the centre
+ * line, leaving a V-neck above `vBottom`. Works in rest space with the body facing +Z: each front
+ * point is moved round the torso's ellipse (its own height band's half-width and front depth), so
+ * the panels stretch towards the middle while the sides and the back stay where they are.
+ * Returns how many points moved.
+ */
+export function closeFront(pos: Float32Array, opts: CloseFrontOptions): number {
+  const n = pos.length / 3;
+  if (n === 0) return 0;
+  const bands = opts.bands ?? 16;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < n; i++) {
+    minX = Math.min(minX, pos[i * 3]);
+    maxX = Math.max(maxX, pos[i * 3]);
+    minY = Math.min(minY, pos[i * 3 + 1]);
+    maxY = Math.max(maxY, pos[i * 3 + 1]);
+    minZ = Math.min(minZ, pos[i * 3 + 2]);
+    maxZ = Math.max(maxZ, pos[i * 3 + 2]);
+  }
+  const height = Math.max(maxY - minY, 1e-6);
+  const cx = (minX + maxX) / 2;
+  const cz = (minZ + maxZ) / 2;
+  // Half-width and front depth per band, read between band centres so neighbours move alike.
+  const halfW = new Float32Array(bands);
+  const depth = new Float32Array(bands);
+  const band = (y: number) => Math.min(bands - 1, Math.max(0, Math.floor(((y - minY) / height) * bands)));
+  for (let i = 0; i < n; i++) {
+    const b = band(pos[i * 3 + 1]);
+    halfW[b] = Math.max(halfW[b], Math.abs(pos[i * 3] - cx));
+    depth[b] = Math.max(depth[b], pos[i * 3 + 2] - cz);
+  }
+  for (let b = 0; b < bands; b++) {
+    // Empty bands borrow from the nearest filled one.
+    if (halfW[b] > 0 && depth[b] > 0) continue;
+    for (let d = 1; d < bands; d++) {
+      const k = [b - d, b + d].find((j) => j >= 0 && j < bands && halfW[j] > 0 && depth[j] > 0);
+      if (k === undefined) continue;
+      halfW[b] = halfW[k];
+      depth[b] = depth[k];
+      break;
+    }
+  }
+  const sample = (arr: Float32Array, y: number) => {
+    const t = ((y - minY) / height) * bands - 0.5;
+    const b0 = Math.min(bands - 1, Math.max(0, Math.floor(t)));
+    const b1 = Math.min(bands - 1, b0 + 1);
+    const f = Math.min(1, Math.max(0, t - b0));
+    return arr[b0] * (1 - f) + arr[b1] * f;
+  };
+  const angleOf = (i: number) => {
+    const y = pos[i * 3 + 1];
+    return Math.atan2((pos[i * 3] - cx) / Math.max(sample(halfW, y), 1e-6), (pos[i * 3 + 2] - cz) / Math.max(sample(depth, y), 1e-6));
+  };
+  // The opening per band: the smallest angle a front point has there (panels often flare at the hem).
+  const side = Math.PI / 2;
+  const openBand = new Float32Array(bands).fill(side);
+  for (let i = 0; i < n; i++) {
+    if (pos[i * 3 + 2] <= cz) continue;
+    const b = band(pos[i * 3 + 1]);
+    openBand[b] = Math.min(openBand[b], Math.abs(angleOf(i)));
+  }
+  const filled = [...openBand].map((o) => o > 1e-3 && o < side - 1e-3);
+  if (!filled.some(Boolean)) return 0;
+  for (let b = 0; b < bands; b++) {
+    if (filled[b]) continue;
+    for (let d = 1; d < bands; d++) {
+      const k = [b - d, b + d].find((j) => j >= 0 && j < bands && filled[j]);
+      if (k === undefined) continue;
+      openBand[b] = openBand[k];
+      break;
+    }
+  }
+  let moved = 0;
+  for (let i = 0; i < n; i++) {
+    const z = pos[i * 3 + 2];
+    if (z <= cz) continue;
+    const y = pos[i * 3 + 1];
+    const theta = angleOf(i);
+    const a = Math.abs(theta);
+    if (a >= side) continue;
+    const h = (y - minY) / height;
+    // Each point keeps its place relative to its own band's opening. (Reading it between bands, or
+    // widening it to the neighbours' opening, tore holes into the chest of the farm worker's gilet.)
+    const open = openBand[band(y)];
+    if (open < 1e-3) continue;
+    // Closed below the V; the V opens linearly to the full opening at the top.
+    const target = h <= opts.vBottom ? 0 : (open * (opts.vTop ?? 1) * (h - opts.vBottom)) / Math.max(1 - opts.vBottom, 1e-6);
+    const na = a <= open ? target * (a / open) : target + ((a - open) * (side - target)) / (side - open);
+    if (Math.abs(na - a) < 1e-6) continue;
+    const w = sample(halfW, y);
+    const d = sample(depth, y);
+    const u = (pos[i * 3] - cx) / w;
+    const v = (z - cz) / d;
+    const r = Math.hypot(u, v);
+    const s = Math.sign(theta) || 1;
+    pos[i * 3] = cx + Math.sin(na * s) * r * w;
+    pos[i * 3 + 2] = cz + Math.cos(na * s) * r * d;
+    moved++;
+  }
+  return moved;
+}

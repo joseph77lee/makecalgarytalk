@@ -17,7 +17,18 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { fitGarment, makeFitContext, tuckInner, tuckUnder, type FitContext, type RestCloud, type RestRig } from './garmentFit';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {
+  closeFront,
+  fitGarment,
+  makeFitContext,
+  tuckInner,
+  tuckUnder,
+  type CloseFrontOptions,
+  type FitContext,
+  type RestCloud,
+  type RestRig,
+} from './garmentFit';
 
 export type CharacterGender = 'man' | 'woman';
 /** Past is split in two because the game's first two eras both need their own look. */
@@ -161,12 +172,32 @@ export interface GarmentLayer {
    * and would otherwise poke through the skirt's wide, sparse panels.
    */
   underSkirt?: string;
+  /** How much of the part's own light/dark pattern survives the re-tint (1 = all, 0 = flat colour). */
+  detail?: number;
+}
+
+/** Buttons down a garment's front centre line, between two shares of its height from the hem. */
+export interface ButtonRow {
+  count: number;
+  color: string;
+  from: number;
+  to: number;
+}
+
+export interface NativePart {
+  part: string;
+  color?: string;
+  /** See `GarmentLayer.detail`. */
+  detail?: number;
+  /** Close an open front (a gilet worn open) into a V-neck; the part is then refitted, not shown as is. */
+  closeFront?: CloseFrontOptions;
+  buttons?: ButtonRow;
 }
 
 export interface OutfitRecipe {
   label: string;
   /** The base model's own garments to keep, with an optional re-tint. */
-  nativeParts: { part: string; color?: string }[];
+  nativeParts: NativePart[];
   /** Donor garments, worn inside-out in this order (shirt before jacket before coat). */
   layers: GarmentLayer[];
 }
@@ -937,7 +968,7 @@ export function applyFacialExpression(body: THREE.SkinnedMesh, expression: Facia
  * Re-tints vertex colours: the part's most common colour becomes `hex`, and every other colour keeps
  * its brightness relative to it (buttons, stripes and seams stay visible).
  */
-export function retint(colors: Float32Array, hex: string, maxLift = 1.8): Float32Array {
+export function retint(colors: Float32Array, hex: string, maxLift = 1.8, detail = 1): Float32Array {
   const counts = new Map<string, { n: number; lum: number }>();
   for (let i = 0; i < colors.length; i += 3) {
     const k = `${Math.round(colors[i] * 200)},${Math.round(colors[i + 1] * 200)},${Math.round(colors[i + 2] * 200)}`;
@@ -951,7 +982,8 @@ export function retint(colors: Float32Array, hex: string, maxLift = 1.8): Float3
   const tint = new THREE.Color(hex);
   const out = new Float32Array(colors.length);
   for (let i = 0; i < colors.length; i += 3) {
-    const f = Math.max(0.35, Math.min(maxLift, lumOf(colors[i], colors[i + 1], colors[i + 2]) / Math.max(ref, 1e-3)));
+    const raw = Math.max(0.35, Math.min(maxLift, lumOf(colors[i], colors[i + 1], colors[i + 2]) / Math.max(ref, 1e-3)));
+    const f = 1 + (raw - 1) * detail;
     out[i] = Math.min(1, tint.r * f);
     out[i + 1] = Math.min(1, tint.g * f);
     out[i + 2] = Math.min(1, tint.b * f);
@@ -1006,6 +1038,59 @@ function colorsOf(mesh: THREE.Mesh): Float32Array {
   return out;
 }
 
+/**
+ * Small faceted buttons on a fitted garment's front centre line (rest space, facing +Z). Each takes
+ * the skin weights of the garment point it sits on, so it moves with the cloth.
+ */
+export function buttonGeometry(cloud: RestCloud, row: ButtonRow): THREE.BufferGeometry {
+  const n = cloud.pos.length / 3;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (let i = 0; i < n; i++) {
+    minX = Math.min(minX, cloud.pos[i * 3]);
+    maxX = Math.max(maxX, cloud.pos[i * 3]);
+    minY = Math.min(minY, cloud.pos[i * 3 + 1]);
+    maxY = Math.max(maxY, cloud.pos[i * 3 + 1]);
+  }
+  const height = maxY - minY;
+  const cx = (minX + maxX) / 2;
+  const radius = height * 0.022;
+  const parts: THREE.BufferGeometry[] = [];
+  const color = new THREE.Color(row.color);
+  for (let k = 0; k < row.count; k++) {
+    const y = minY + height * (row.count === 1 ? row.from : row.from + ((row.to - row.from) * k) / (row.count - 1));
+    // The frontmost garment point near the centre line at this height.
+    let best = -1;
+    for (let i = 0; i < n; i++) {
+      if (Math.abs(cloud.pos[i * 3 + 1] - y) > height * 0.06 || Math.abs(cloud.pos[i * 3] - cx) > height * 0.08) continue;
+      if (best < 0 || cloud.pos[i * 3 + 2] > cloud.pos[best * 3 + 2]) best = i;
+    }
+    if (best < 0) continue;
+    const g = new THREE.OctahedronGeometry(radius, 0);
+    g.scale(1, 1, 0.45);
+    g.translate(cx, y, cloud.pos[best * 3 + 2] + radius * 0.2);
+    const count = g.attributes.position.count;
+    const idx = new Uint16Array(count * 4);
+    const wts = new Float32Array(count * 4);
+    const cols = new Float32Array(count * 3);
+    for (let v = 0; v < count; v++) {
+      idx.set(cloud.idx.subarray(best * 4, best * 4 + 4), v * 4);
+      wts.set(cloud.wts.subarray(best * 4, best * 4 + 4), v * 4);
+      cols.set([color.r, color.g, color.b], v * 3);
+    }
+    g.deleteAttribute('uv');
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(wts, 4));
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    parts.push(g);
+  }
+  const merged = parts.length ? mergeGeometries(parts) : new THREE.BufferGeometry();
+  for (const p of parts) p.dispose();
+  return merged ?? new THREE.BufferGeometry();
+}
+
 function clothMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.85, metalness: 0 });
 }
@@ -1051,11 +1136,13 @@ const GARMENT_LIFT = 1.25;
 const TUCK_GAP = 0.005;
 
 /** Builds an animated character on the base man/woman skeleton with face, hair and wardrobe. */
-export async function buildModularCharacter(config: CharacterConfig): Promise<ModularCharacter> {
+export async function buildModularCharacter(
+  config: CharacterConfig,
+  outfit: OutfitRecipe = resolveOutfit(config.gender, config.era, config.season, config.role),
+): Promise<ModularCharacter> {
   const basePath = BASE_URL[config.gender];
   const hairList = HAIRSTYLES[config.gender];
   const hairSpec = hairList.find((h) => h.id === config.hairstyle) ?? hairList[0];
-  const outfit = resolveOutfit(config.gender, config.era, config.season, config.role);
   const showHair = hairVisible(outfit, hairSpec);
 
   const paths = new Set<string>([basePath, ...outfit.layers.map((l) => wardrobeUrl(l.donor))]);
@@ -1091,7 +1178,7 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     native.set(m.name, m);
     m.visible = false;
   });
-  const showNative = (name: string, hex?: string, maxLift?: number) => {
+  const showNative = (name: string, hex?: string, maxLift?: number, detail?: number) => {
     const m = native.get(name);
     if (!m) return null;
     m.visible = true;
@@ -1099,7 +1186,8 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     m.frustumCulled = false;
     m.geometry = m.geometry.clone();
     const cols = colorsOf(m);
-    m.geometry.setAttribute('color', new THREE.BufferAttribute(hex ? retint(cols, hex, maxLift) : cols, 3));
+    const tint = hex === SKIN ? ETHNICITY_PRESETS[config.ethnicity].skin : hex;
+    m.geometry.setAttribute('color', new THREE.BufferAttribute(tint ? retint(cols, tint, maxLift, detail) : cols, 3));
     const mat = clothMaterial();
     m.material = mat;
     created.push({ geometry: m.geometry, material: mat });
@@ -1107,9 +1195,10 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     if (src) collision.push(restCloudOf(src, base.boneNames));
     return m;
   };
-  for (const p of outfit.nativeParts) showNative(p.part, p.color);
+  for (const p of outfit.nativeParts) if (!p.closeFront) showNative(p.part, p.color, undefined, p.detail);
   // The farm worker's open collar is filled by a tiny `garment-tee` patch; without it the neck shows a hole.
-  if (outfit.nativeParts.some((p) => p.part === 'garment-shirt')) showNative('garment-tee');
+  if (outfit.nativeParts.some((p) => p.part === 'garment-shirt') && !outfit.nativeParts.some((p) => p.part === 'garment-tee'))
+    showNative('garment-tee');
 
   let jawBeard: THREE.SkinnedMesh | null = null;
   if (config.gender === 'man') {
@@ -1128,13 +1217,15 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     donorPath: string,
     part: string,
     hex: string | undefined,
-    opts: { collide: boolean; tuck?: RestCloud[]; maxLift?: number },
+    opts: { collide: boolean; tuck?: RestCloud[]; maxLift?: number; detail?: number; reshape?: (cloud: RestCloud) => void },
   ) => {
     const donor = models.get(donorPath);
     const src = donor?.scene.getObjectByName(part) as THREE.SkinnedMesh | undefined;
     if (!donor || !src?.isSkinnedMesh) return null;
     const ctx = fitContextFor(donorPath, donor, basePath, base);
-    const fitted = fitGarment(ctx, restCloudOf(src, donor.boneNames), { gap: collision.length === 1 ? BODY_GAP : LAYER_GAP, collision });
+    const restCloud = restCloudOf(src, donor.boneNames);
+    opts.reshape?.(restCloud);
+    const fitted = fitGarment(ctx, restCloud, { gap: collision.length === 1 ? BODY_GAP : LAYER_GAP, collision });
     if (opts.tuck?.length) tuckUnder(fitted, opts.tuck, headCenter, TUCK_GAP);
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(fitted.pos, 3));
@@ -1142,7 +1233,7 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     geom.setAttribute('skinWeight', new THREE.BufferAttribute(fitted.wts, 4));
     const cols = colorsOf(src);
     const skinHex = ETHNICITY_PRESETS[config.ethnicity].skin;
-    const tinted = hex === SKIN ? retint(cols, skinHex) : hex ? retint(cols, hex, opts.maxLift ?? GARMENT_LIFT) : cols;
+    const tinted = hex === SKIN ? retint(cols, skinHex) : hex ? retint(cols, hex, opts.maxLift ?? GARMENT_LIFT, opts.detail) : cols;
     geom.setAttribute('color', new THREE.BufferAttribute(hex === SKIN ? tinted : reskin(cols, tinted, donor.skinRef, skinHex), 3));
     if (src.geometry.index) geom.setIndex(src.geometry.index.clone());
     geom.computeVertexNormals();
@@ -1175,8 +1266,24 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
   // Dress inside-out: clothes, then headwear (fitted to the head, not to the hair), then the hair,
   // which goes over collars but under any hat.
   const fittedByPart = new Map<string, { mesh: THREE.SkinnedMesh; cloud: RestCloud }>();
+  for (const p of outfit.nativeParts) {
+    if (!p.closeFront) continue;
+    const opts = p.closeFront;
+    const fitted = addFitted(basePath, p.part, p.color, { collide: true, detail: p.detail, reshape: (c) => closeFront(c.pos, opts) });
+    if (fitted && p.buttons) {
+      const geom = buttonGeometry(fitted.cloud, p.buttons);
+      const mat = clothMaterial();
+      const mesh = new THREE.SkinnedMesh(geom, mat);
+      mesh.name = `buttons-${p.part}`;
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      mesh.bind(new THREE.Skeleton(body.skeleton.bones, inverses), new THREE.Matrix4());
+      attachTo.add(mesh);
+      created.push({ geometry: geom, material: mat });
+    }
+  }
   for (const layer of outfit.layers.filter((l) => !l.headwear)) {
-    const fitted = addFitted(wardrobeUrl(layer.donor), layer.part, layer.color, { collide: true });
+    const fitted = addFitted(wardrobeUrl(layer.donor), layer.part, layer.color, { collide: true, detail: layer.detail });
     if (fitted) fittedByPart.set(layer.part, fitted);
   }
   for (const layer of outfit.layers) {
