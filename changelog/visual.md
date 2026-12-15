@@ -4,6 +4,18 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Fort Era cast as Polyfork "Frontier Town" models (replaces the code-built cast in the showcase)
+**Changed:**
+- The Life tab's front row now shows eight real Polyfork models from the faceted **Frontier Town** family (one family, one 31-bone rig with Idle/Walk/Run, same bone names as the base family so `posePerson`, clips and props work unchanged), manifest keys `person.fort.<role>`:
+  adult man = Saloon Keeper (apron recoloured cream), adult woman = Townswoman, elder man = Prospector (pickaxe hidden), elder woman = Crossing Keeper (hand prop hidden), RCMP man = Sheriff recoloured to red serge / navy / brown campaign hat / brown belts, RCMP woman = Station Master recoloured red coat with navy cap (prop hidden), boy = Waving Child, girl = Pupil Girl.
+- Winter: the same eight people; each role's `top` part takes a darker wool colour (the red serge stays red). No new hats or coats yet.
+- `fortCharacters.ts` (the code-built cast) is no longer used by the showcase; kept for reference until the operator confirms.
+
+**Why:**
+- Operator, 2026-12-15: the code-built people looked stiff (block torsos, stick limbs); asked for natural Polyfork-style people, and chose the faceted Frontier Town family (period 1870s clothes) over the rounded `-base` family. Families must not be mixed (square faces next to round ones look wrong), so the map's people must move to this family too before these are used there.
+
+**Known gaps:** ~3.6–4.8k triangles each (garments simplified, body kept) — check the phone budget before the map (about 30 animated people); winter is only a colour change; a female Mounted Police officer did not exist in 1875 (kept because the operator asked for the role).
+
 ### 2026-12-14 — Bespoke 8-Role 1875 Fort Era Character Cast (`fortCharacters.ts`)
 **Changed:**
 - Built a cohesive 8-role Polyfork-style faceted low-poly Fort Era (1875) character set in `frontend/src/modules/map/fortCharacters.ts` for the visual showcase:

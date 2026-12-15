@@ -13,7 +13,13 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DayPhase } from '../common';
 import { BuildingModel } from './buildings';
-import { animateFortIdle, buildFortCharacter, FORT_ROLES } from './fortCharacters';
+// The 1875 Fort Era cast: Polyfork faceted "Frontier Town" family models (operator choice 2026-12-15),
+// one 31-bone rig with Idle/Walk/Run, replacing the code-built cast of fortCharacters.ts.
+const FORT_CAST = ['adult_m', 'adult_f', 'elder_m', 'elder_f', 'rcmp_m', 'rcmp_f', 'boy', 'girl'] as const;
+/** Winter coat colour per role (the role's `top` part); null keeps the outfit (the red serge stays). */
+const FORT_WINTER: Record<(typeof FORT_CAST)[number], string | null> = {
+  adult_m: '#4a3a2e', adult_f: '#3e4a5e', elder_m: '#4d4436', elder_f: '#5a3d48', rcmp_m: null, rcmp_f: null, boy: '#5b4632', girl: '#6a3a3a',
+};
 import { houseKey, houseMaterial } from './houseAssets';
 import { HouseInstances, type HouseInstance } from './houseInstances';
 import { loadLifeModel, makeActor, posePerson, seatAt, type LifeModel } from './lifeModels';
@@ -528,7 +534,7 @@ function LifeTab({
 
   useEffect(() => {
     let alive = true;
-    const keys = ['person.man', 'person.woman', 'person.farmer', 'person.settler', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort'];
+    const keys = ['person.man', 'person.woman', 'person.farmer', 'person.settler', 'animal.bird', 'train.loco', 'train.tender', 'animal.drafthorse', 'cart.fort', ...FORT_CAST.map((r) => `person.fort.${r}`)];
     for (const k of keys) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
     return () => {
       alive = false;
@@ -551,7 +557,16 @@ function LifeTab({
     const beforeNpc = [man, woman, settler, farmer].filter((m): m is LifeModel => !!m).map((m) => ({ actor: makeActor(m), props: newPersonProps() }));
 
     // AFTER row: all 8 bespoke Polyfork-style 1875 Fort Era characters (identical 8 people across Summer & Winter!)
-    const afterNpc = FORT_ROLES.map((r) => ({ role: r.id, rig: buildFortCharacter(r.id, winterHat) }));
+    const afterNpc = FORT_CAST.flatMap((role) => {
+      const m = models[`person.fort.${role}`];
+      if (!m) return [];
+      let tris = 0;
+      m.scene.traverse((o) => {
+        const g = (o as THREE.Mesh).geometry;
+        if ((o as THREE.Mesh).isMesh && g) tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+      });
+      return [{ role, actor: makeActor(m), triangles: Math.round(tris) }];
+    });
 
     const birdBefore = bird ? makeActor(bird) : null;
     const birdAfter = bird ? makeActor(bird) : null;
@@ -584,13 +599,13 @@ function LifeTab({
     const driverAfter = man ? makeActor(man) : null;
 
     return { beforeNpc, afterNpc, birdBefore, birdAfter, locoBefore, locoAfter, tenderAfter, horseBefore, wagonBefore, driverBefore, horseAfter, wagonAfter, driverAfter };
-  }, [models, winterHat]);
+  }, [models]);
 
   useEffect(() => {
     const n = actors.afterNpc.length;
     actors.afterNpc.forEach((p, i) => {
-      p.rig.root.position.set(-5.65 + (i - (n - 1) / 2) * 0.88, 0, 2.2);
-      onStats(`fort.${p.role}`, p.rig.triangles);
+      p.actor.root.position.set(-5.65 + (i - (n - 1) / 2) * 0.88, 0, 2.2);
+      onStats(`fort.${p.role}`, p.triangles);
     });
   }, [actors.afterNpc, onStats]);
 
@@ -608,7 +623,12 @@ function LifeTab({
       n.actor.dress('#5a3a2a', winterHat && !!n.actor.model.person?.hasHat, 0);
       if (w) placeProps(n.actor, { heading: 0, scale: 1, tool: null, umbrella: false, lantern: false, beanie: winterHat, hair: false, cap: false }, n.props, w);
     });
-    actors.afterNpc.forEach((p, i) => animateFortIdle(p.rig, t, i));
+    actors.afterNpc.forEach((p, i) => {
+      p.actor.play('Idle');
+      p.actor.update(dt);
+      posePerson(p.actor, idlePose(t, i));
+      p.actor.dress(winterHat ? FORT_WINTER[p.role] : null, false, 0);
+    });
 
     // Crows
     if (actors.birdBefore) {
@@ -667,7 +687,7 @@ function LifeTab({
         <primitive key={`bn-${i}`} object={n.actor.root} />
       ))}
       {actors.afterNpc.map((p) => (
-        <primitive key={`${p.role}-${winterHat}`} object={p.rig.root} />
+        <primitive key={p.role} object={p.actor.root} />
       ))}
       {actors.birdBefore && <primitive object={actors.birdBefore.root} />}
       {actors.birdAfter && <primitive object={actors.birdAfter.root} />}
