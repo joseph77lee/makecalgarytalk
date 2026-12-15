@@ -238,15 +238,8 @@ Known gaps: long skirts crease at the hem mid-stride. The man's beard is a separ
 Happy and Laugh morphs can open a small gap behind it. Building one character takes about 65–135 ms
 on a desktop, so the map should cache built people rather than build one per NPC.
 
-### 8.1 Characters from the 2D concept sheets (2026-12-15)
+### 8.1 2D concept sheets (tried and dropped, 2026-12-15)
 
-A concept character is built on the base rig, not sculpted in code. Its recipe lives in
-`frontend/src/modules/map/conceptCharacters.ts`; tab 6 of the showcase shows it.
-
-- **Fort Era Adult Man** (`fortAdultManConcept`, reference `docs/references/3d-turnarounds/fort-era-summer/adult_man_front.jpg`). The farm worker's own clothes are the closest cut:
-  - Shirt: plaid flattened to plain cream (`detail: 0`).
-  - Gilet: closed by `closeFront` into a four-button waistcoat with a V-neck.
-  - Trousers: slate. Boots: brown.
-  - Neck patch: skin tone.
-  - Hair and beard: dark-brown side part and full beard.
-- To add the next one (Adult Woman, Elder, Kids), start from the base model whose clothes are closest. Re-colour with the palette sampled from the sheet, and use donor layers only for parts the base lacks. Compare against the sheet in front, back, 3/4 and walking views before calling it done.
+The Fort Era Adult Man from the 2D concept sheets was built twice: sculpted in code, and on the base rig
+(the farm worker's clothes, with the gilet closed into a buttoned waistcoat). The operator preferred
+the modular characters above, and both were removed. People come from this modular customiser.

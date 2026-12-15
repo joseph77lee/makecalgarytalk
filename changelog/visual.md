@@ -4,6 +4,17 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Tab 6 (2D→3D Adult Man) removed
+**Changed:**
+- Removed showcase tab `6. 2D→3D Adult Man` with both models on it:
+  - the code-sculpted prototype (`fortAdultMan3D.ts` and its test);
+  - the concept man on the base rig (`conceptCharacters.ts`, `closeFront`, `buttonGeometry`, `retint` detail, the `buildModularCharacter` outfit argument).
+- The showcase and character code are back to commit `ec62e76`.
+- The two entries below stay as history.
+
+**Why:**
+- Operator decision (2026-12-15): the modular characters of tab 5 look better than either concept build.
+
 ### 2026-12-15 — Fort Era Adult Man from the 2D concept, on the Polyfork base rig (`conceptCharacters.ts`)
 **Changed:**
 - Tab `6. 2D→3D Adult Man` now shows two models side by side: the code-sculpted prototype (left, unchanged) and the same concept built on `farm-worker-with-spade-base` (right). Each spins in place. `A-Pose (35°)` lowers the rig's T-pose arms; `Idle` and `Walk` play the Polyfork clips.

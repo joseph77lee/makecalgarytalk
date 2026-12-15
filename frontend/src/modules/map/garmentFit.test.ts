@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PointGrid, applyBoneTransfer, boneTransfer, closeFront, fitGarment, makeFitContext, mapBoneName, tuckInner, tuckUnder, type RestCloud, type RestRig } from './garmentFit';
+import { PointGrid, applyBoneTransfer, boneTransfer, fitGarment, makeFitContext, mapBoneName, tuckInner, tuckUnder, type RestCloud, type RestRig } from './garmentFit';
 
 /** Two bones: Hips at the origin, Spine `height` above it (both models stand along +Y). */
 function rig(height: number, extra: Record<string, string> = {}): RestRig {
@@ -232,62 +232,5 @@ describe('tuckInner', () => {
     for (let i = 0; i < n; i++) expect(radial(both, i)).toBeLessThan(0.1175);
     expect([...both.pos.slice(n * 3, n * 3 + 3)]).toEqual([...both.pos.slice(0, 3)]);
     expect(radial(both, n + 1)).toBeCloseTo(0.2, 5);
-  });
-});
-
-describe('closeFront', () => {
-  /** An open vest: a ring of points round an elliptical torso, with the front ±`open` rad missing. */
-  function openVest(open: number, rows = 10) {
-    const pts: number[] = [];
-    for (let r = 0; r < rows; r++) {
-      const y = r * 0.05;
-      for (let k = 0; k < 36; k++) {
-        const a = -Math.PI + (k / 36) * Math.PI * 2;
-        if (Math.abs(a) < open) continue;
-        pts.push(Math.sin(a) * 0.2, y, Math.cos(a) * 0.12);
-      }
-      // The two opening edges, exactly at ±open.
-      pts.push(Math.sin(open) * 0.2, y, Math.cos(open) * 0.12, -Math.sin(open) * 0.2, y, Math.cos(open) * 0.12);
-    }
-    return new Float32Array(pts);
-  }
-  const edgeGap = (pos: Float32Array, y: number) => {
-    let gap = Infinity;
-    for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i + 1] - y) < 1e-6 && pos[i + 2] > 0) gap = Math.min(gap, Math.abs(pos[i]));
-    return gap;
-  };
-
-  it('brings the edges to the centre line below the V and leaves the V open above it', () => {
-    const pos = openVest(0.5);
-    const before = pos.slice();
-    expect(closeFront(pos, { vBottom: 0.5, bands: 10 })).toBeGreaterThan(0);
-    expect(edgeGap(pos, 0)).toBeLessThan(1e-4);
-    expect(edgeGap(pos, 0.2)).toBeLessThan(1e-4);
-    // At the top the V is as open as before; half-way up it is half closed.
-    expect(edgeGap(pos, 0.45)).toBeCloseTo(edgeGap(before, 0.45), 3);
-    expect(edgeGap(pos, 0.35)).toBeGreaterThan(0.01);
-    expect(edgeGap(pos, 0.35)).toBeLessThan(edgeGap(before, 0.35));
-  });
-
-  it('keeps the back and the sides where they are', () => {
-    const pos = openVest(0.5);
-    const before = pos.slice();
-    closeFront(pos, { vBottom: 0.5, bands: 10 });
-    for (let i = 0; i < pos.length; i += 3) {
-      if (before[i + 2] > 0) continue;
-      expect([pos[i], pos[i + 1], pos[i + 2]]).toEqual([before[i], before[i + 1], before[i + 2]]);
-    }
-  });
-
-  it('opens the top of the V only `vTop` of the way', () => {
-    const pos = openVest(0.5);
-    const before = pos.slice();
-    closeFront(pos, { vBottom: 0.5, vTop: 0.5, bands: 10 });
-    expect(edgeGap(pos, 0.45)).toBeLessThan(edgeGap(before, 0.45) * 0.6);
-  });
-
-  it('leaves a garment that is already closed alone', () => {
-    const pos = openVest(0);
-    expect(closeFront(pos, { vBottom: 0.5 })).toBe(0);
   });
 });

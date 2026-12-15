@@ -7,7 +7,6 @@ import {
   HAIR_COLORS,
   HAIRSTYLES,
   applyFacialExpression,
-  buttonGeometry,
   classifyFaceColours,
   defaultHairstyleFor,
   hairVisible,
@@ -182,49 +181,6 @@ describe('retint', () => {
     expect(out[0]).toBeCloseTo(1, 5);
     expect(out[1]).toBeCloseTo(0, 5);
     expect(out[9]).toBeLessThan(out[0] * 0.5);
-  });
-
-  it('flattens the pattern with detail 0 and keeps half of it with detail 0.5', () => {
-    const cols = new Float32Array([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.25, 0.25, 0.25]);
-    const flat = retint(cols, '#808080', 1.8, 0);
-    expect(flat[6]).toBeCloseTo(flat[0], 5);
-    const half = retint(cols, '#808080', 1.8, 0.5);
-    expect(half[6] / half[0]).toBeCloseTo(0.75, 2);
-  });
-});
-
-describe('buttonGeometry', () => {
-  it('puts the buttons down the front centre line, on the cloth, with its skin weights', () => {
-    // A flat front panel 0.5 m tall at z = 0.1, weighted to bone 2.
-    const pos: number[] = [];
-    for (let y = 0; y <= 0.5; y += 0.025) for (let x = -0.2; x <= 0.2; x += 0.05) pos.push(x, y, 0.1);
-    const n = pos.length / 3;
-    const cloud = {
-      pos: new Float32Array(pos),
-      nrm: new Float32Array(n * 3),
-      idx: new Uint16Array(n * 4).map((_, i) => (i % 4 === 0 ? 2 : 0)),
-      wts: new Float32Array(n * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)),
-    };
-    const g = buttonGeometry(cloud, { count: 4, color: '#3b281a', from: 0.1, to: 0.4 });
-    const p = g.attributes.position;
-    const ys = new Set<number>();
-    for (let i = 0; i < p.count; i++) {
-      expect(Math.abs(p.getX(i))).toBeLessThan(0.02);
-      expect(p.getZ(i)).toBeGreaterThan(0.095);
-      ys.add(Math.round(p.getY(i) * 20));
-      expect(g.attributes.skinIndex.getX(i)).toBe(2);
-      expect(g.attributes.skinWeight.getX(i)).toBe(1);
-    }
-    // Four buttons between 10% and 40% of the height (0.05–0.2 m).
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (let i = 0; i < p.count; i++) {
-      minY = Math.min(minY, p.getY(i));
-      maxY = Math.max(maxY, p.getY(i));
-    }
-    expect(minY).toBeGreaterThan(0.03);
-    expect(maxY).toBeLessThan(0.22);
-    expect(p.count).toBe(4 * 24);
   });
 });
 
