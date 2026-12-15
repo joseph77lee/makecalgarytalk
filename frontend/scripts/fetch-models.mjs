@@ -69,7 +69,8 @@ for (const [key, { polyfork, simplify: ratio, preserveBody }] of Object.entries(
           if (srcIdx.length <= 36) continue;
           const srcPos = new Float32Array(pos.getArray());
           const target = Math.min(srcIdx.length, Math.max(12, Math.floor((srcIdx.length / 3) * ratio) * 3));
-          const [dstIdx] = MeshoptSimplifier.simplify(srcIdx, srcPos, 3, target, 0.02);
+          // Lock open borders (hems, cuffs, collars): collapsing them tears visible gaps into garments.
+          const [dstIdx] = MeshoptSimplifier.simplify(srcIdx, srcPos, 3, target, 0.02, ['LockBorder']);
           indices.setArray(srcIdx.length < 65535 ? new Uint16Array(dstIdx) : dstIdx);
         }
       }

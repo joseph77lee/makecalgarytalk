@@ -12,6 +12,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  CHARACTER_ERAS,
   ETHNICITY_PRESETS,
   EXPRESSIONS,
   HAIR_COLORS,
@@ -1128,24 +1129,26 @@ export function VisualShowcase() {
           <div className="flex items-center justify-between">
             <span className="font-bold text-ink">Modular Character Customizer</span>
             <span className="text-[10px] text-muted">
-              {charState.era === 'fort' ? 'Fort 1875' : 'Railway 1883'} · {season}
+              {CHARACTER_ERAS.find((e) => e.id === charState.era)?.label} · {season}
             </span>
           </div>
 
           {/* Era & Role */}
           <div className="flex flex-wrap items-center gap-1">
             <span className="w-16 font-semibold text-muted">Era</span>
-            {(['fort', 'railway'] as CharacterEra[]).map((e) => (
+            {CHARACTER_ERAS.map((e) => (
               <button
-                key={e}
+                key={e.id}
                 type="button"
-                onClick={() => setCharState((c) => ({ ...c, era: e }))}
-                className={`rounded-md px-2 py-0.5 font-semibold ${charState.era === e ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+                onClick={() => setCharState((c) => ({ ...c, era: e.id }))}
+                className={`rounded-md px-2 py-0.5 font-semibold ${charState.era === e.id ? 'bg-accent text-on-accent' : 'bg-chip'}`}
               >
-                {e === 'fort' ? 'Fort (1875)' : 'Railway (1883)'}
+                {e.label}
               </button>
             ))}
-            <span className="mx-0.5 text-muted">|</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="w-16 font-semibold text-muted">Role</span>
             {(['citizen', 'rcmp', 'railway_official'] as CharacterRole[]).map((r) => (
               <button
                 key={r}
@@ -1153,7 +1156,7 @@ export function VisualShowcase() {
                 onClick={() => setCharState((c) => ({ ...c, role: r }))}
                 className={`rounded-md px-2 py-0.5 font-semibold ${charState.role === r ? 'bg-ink text-white' : 'bg-chip'}`}
               >
-                {r === 'citizen' ? 'Citizen' : r === 'rcmp' ? 'NWMP / RCMP' : 'CPR Official'}
+                {r === 'citizen' ? 'Citizen' : r === 'rcmp' ? 'Police (NWMP)' : 'Railway Staff'}
               </button>
             ))}
           </div>

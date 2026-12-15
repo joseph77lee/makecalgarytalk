@@ -140,6 +140,7 @@ base-family people; no Mountie, no bison, no Red River cart in the catalogue.
 - The girl model has 24 bones, so its parts are not merged (more draw calls, no winter coat colour).
 - `simplify: 0.3` in `polyforkModels.json` crushed the `body` mesh too, erasing facial features (eyes/mouth) up close — use `preserveBody: true` in `fetch-models.mjs` so only garments are simplified while face geometry stays intact.
 - `donor.beanie` (`warehouse-apprentice-base`) clipped through `garment-hair` on models whose hair stayed visible (looking like a headband/bandana) — hide `garment-hair` (and any native `hat`) whenever a winter toque is worn, and scale/place the toque to cover the crown cleanly.
+  (Modular showcase characters, 2026-12-15: long hair is still hidden under headwear; short hair and the base man's own hair stay on and are *tucked under* the hat by `tuckUnder`, because hiding them leaves a hole where the man's body has no scalp. Nothing pokes through either way — see §8.)
 
 ## 6a. Era & winter consistency rules (learned 2026-12-14)
 
@@ -198,3 +199,39 @@ How to do it with this pipeline:
   (not built). The Railway cast is recolours of base models for now. Square-faced railway models in
   the catalogue (Station Master, Porter, Guard…) were **not** used: they are a different art family
   (2026-12-13 rule).
+
+## 8. Modular base characters (showcase Life tab, 2026-12-15)
+
+`characterRig.ts` + `garmentFit.ts` build one person from `base.man` (farm-worker-with-spade-base)
+or `base.woman` (woman-with-shopping-bag-base) plus parts from other `-base` people
+(`showcaseModels.json` → `wardrobe.*`, fetched unsimplified). Only `-base` donors are used, so one art family
+is kept (2026-12-13 rule); the faceted characters-v3 people (City Commuter, Civic Security, …) were
+tried and dropped: their hats and coats came out blocky and oversized on the smooth body.
+
+How a part is fitted (rest pose, base model's own space):
+1. Bone transfer by name (`Face_*` and other unknown bones fall back to their nearest known ancestor).
+   Stretch only between a bone's two ends; only bones ≥ 10 cm turn (neck and head do not).
+2. Surface transfer: the gap a garment had to its donor's body is kept on the new body. Where the
+   target has no skin nearby (missing scalp, shins), the bones alone place it.
+3. Clearance against the body and earlier layers, only against surfaces facing the same way.
+4. Tight vertices take the body's skin weights; loose ones (skirts, coat tails) keep the donor's.
+5. Order: clothes → headwear → hair (tucked under hats; the base man's own hair always underneath).
+
+The base bodies have holes where their own clothes were: the man has no scalp (under his hair) and no
+shins or feet (under his boots); the woman has no belly under her coat. Every outfit must cover these.
+`characterRig.test.ts` checks that every recipe only names real parts; the screen check covers the rest.
+
+| Era | Man (citizen) | Woman (citizen) |
+|---|---|---|
+| Fort 1875 | base shirt, gilet, trousers, boots; autumn neckerchief; winter lighthouse-keeper coat + sweater, caroler scarf/mittens, red toque | basket-woman dress, apron, stockings, shoes; autumn scarf; winter caroler coat/scarf/mittens/boots over the dress, brown toque |
+| Railway 1883 | audience-gentleman suit + bow tie (summer: shirtsleeves, dark waistcoat); winter shopper coat, scarf, flat cap | elderly-audience-member long dress; winter caroler coat, scarf, mittens, beret |
+| Present | man-walking jacket, tee, jeans, shoes (summer: young-father shirt, chinos); winter shopper coat, scarf, toque | base coat, shirt, trousers, shoes (summer: makeup-artist smock); winter scarf, mittens, boots, toque |
+| Future | stuntman one-piece suit, boots, belt; winter food-delivery-rider padded jacket + toque | same |
+
+Roles: police = NWMP red serge (station-attendant jacket, cowboy campaign hat) in the past eras,
+buffalo coat + fur cap in winter; police-officer uniform today; navy suit + police cap in the future.
+Railway staff = station-attendant uniform (navy in the past).
+
+Known gaps: long skirts crease at the hem mid-stride. The man's beard is a separate mesh, so the
+Happy and Laugh morphs can open a small gap behind it. Building one character takes about 65–135 ms
+on a desktop, so the map should cache built people rather than build one per NPC.

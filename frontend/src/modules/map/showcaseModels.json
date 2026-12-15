@@ -163,15 +163,71 @@
     },
     "base.man": {
       "polyfork": "farm-worker-with-spade-base",
-      "height": 1.1,
-      "simplify": 0.5,
-      "preserveBody": true
+      "height": 1.1
     },
     "base.woman": {
       "polyfork": "woman-with-shopping-bag-base",
-      "height": 1.06,
-      "simplify": 0.5,
-      "preserveBody": true
+      "height": 1.06
+    },
+    "wardrobe.older-woman-with-a-basket": {
+      "polyfork": "older-woman-with-a-basket-base"
+    },
+    "wardrobe.caroler": {
+      "polyfork": "caroler-base"
+    },
+    "wardrobe.elderly-audience-member": {
+      "polyfork": "elderly-audience-member-base"
+    },
+    "wardrobe.warehouse-apprentice": {
+      "polyfork": "warehouse-apprentice-base"
+    },
+    "wardrobe.cowboy-extra": {
+      "polyfork": "cowboy-extra-base"
+    },
+    "wardrobe.lighthouse-keeper": {
+      "polyfork": "lighthouse-keeper-base"
+    },
+    "wardrobe.audience-gentleman": {
+      "polyfork": "audience-gentleman-base"
+    },
+    "wardrobe.conductor": {
+      "polyfork": "conductor-base"
+    },
+    "wardrobe.shopper": {
+      "polyfork": "shopper-base"
+    },
+    "wardrobe.older-person-with-stick": {
+      "polyfork": "older-person-with-stick-base"
+    },
+    "wardrobe.man-walking": {
+      "polyfork": "man-walking-base"
+    },
+    "wardrobe.young-father": {
+      "polyfork": "young-father-base"
+    },
+    "wardrobe.station-attendant": {
+      "polyfork": "station-attendant-base"
+    },
+    "wardrobe.police-officer": {
+      "polyfork": "police-officer-base"
+    },
+    "wardrobe.opera-soprano": {
+      "polyfork": "opera-soprano-base"
+    },
+    "wardrobe.office-worker": {
+      "polyfork": "office-worker-base"
+    },
+    "wardrobe.makeup-artist": {
+      "polyfork": "makeup-artist-base"
+    },
+    "wardrobe.leading-lady": {
+      "polyfork": "leading-lady-base"
+    },
+    "wardrobe.stuntman": {
+      "polyfork": "stuntman-base"
+    },
+    "wardrobe.food-delivery-rider": {
+      "polyfork": "food-delivery-rider-base"
     }
   }
 }

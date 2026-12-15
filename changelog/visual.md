@@ -4,6 +4,35 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Modular characters: real garment fitting, clear eyes, past / present / future wardrobe
+**Changed:**
+- New `frontend/src/modules/map/garmentFit.ts` (+ `garmentFit.test.ts`, 12 tests) fits a garment, hair or hat from any `-base` person onto the base man/woman: bone transfer (stretch only between a bone's ends; only bones ≥ 10 cm turn), then the donor's gap to its own body is kept on the new body (skin the target lacks is ignored), then a clearance push against the body and earlier layers that ignores inward (lining) faces. Seam twins move identically. Tight parts take the body's skin weights. `tuckUnder` pulls hair in under a hat (radial test from the skull centre).
+- `characterRig.ts` rewritten on top of it:
+  - Replaced the old head-box fit and inflation, which made the gaps and holes.
+  - Dressing order is clothes → headwear → hair: hair sits over collars and is tucked under hats.
+  - The base man's own hair always stays on as a scalp cover, because his body has no scalp under it.
+- Face colours are now classified by the body's flat colour groups plus their place on the head. The old classifier worked from position only and painted the woman's eyes over with skin colour.
+  - Skin and lips are re-tinted by ratio to the main skin colour.
+  - Eye whites are set to a clear white and irises darkened.
+  - The woman's painted scalp takes the hair colour.
+- Wardrobe = Past · Fort 1875, Past · Railway 1883, Present, Future × 4 seasons × citizen / police (NWMP red serge → police → patrol suit) / railway staff. Donors are 19 `-base` people listed in `showcaseModels.json` as `wardrobe.*`. Hairstyles come from real base-family hair parts (leading-lady waves, opera-soprano updo, office-worker ponytail, …).
+- `fetch-models.mjs`: garment simplification now locks open borders (`LockBorder`). The showcase base man/woman and the wardrobe are fetched unsimplified.
+
+**Why:**
+- Operator report (2026-12-15): clothes looked torn, the woman's eyes were faint, and some of the woman's hairstyles looked bald. The operator also asked for clothes by past / present / future, taking parts from Polyfork characters-v3 where needed. Root causes found:
+  - Holes in hems came from simplification collapsing open borders.
+  - Garments were retargeted by bounding boxes and inflated instead of fitted to the body.
+  - The face classifier recoloured the eye area.
+  - A short neck bone (5–8 cm, tilted up to 20° between models) tipped hats over the eyes.
+  - Inner faces of hair pushed hats down.
+  - The base man has no scalp, shins or feet under his hair and boots.
+
+**Lessons:**
+- Polyfork bodies leave out skin that clothes or hair always cover. Never remove a base garment without covering that area again: the man needs full-length trousers or boots, and hair or a hat on his head.
+- Shells (hair, garments) have inner faces. Any "push out of the surface" step must use only surfaces facing the same way.
+- Do not take an orientation from a short bone. Neck and head direction differ a lot between models.
+- Known gaps: long skirts crease at the hem mid-stride. The man's beard is a separate mesh, so the Happy and Laugh mouth can open a small gap behind it. Each character takes about 65–135 ms to build on a desktop, so the map should cache built characters rather than build one per NPC.
+
 ### 2026-12-15 — Modular Character Customization Engine (`characterRig.ts`) on Polyfork `-base` Skeletons
 **Changed:**
 - Added `frontend/src/modules/map/characterRig.ts` and colocated unit tests `frontend/src/modules/map/characterRig.test.ts` (7 tests) built directly on the authentic 22-bone `base.man` (`farm-worker-with-spade-base`) and `base.woman` (`woman-with-shopping-bag-base`) skeletons:
