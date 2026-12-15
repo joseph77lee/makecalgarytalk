@@ -4,6 +4,30 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Modular characters, round 2: no bald women under hats, no holes, RCMP uniforms, future removed
+**Changed:**
+- **Hats:** the base hair now always stays on, tucked under any hat or other hairstyle, for both genders. The woman was bald under a hat because she has only a thin painted scalp.
+- **Neck:** the farm worker's tiny `garment-tee` collar patch is shown whenever his shirt is, which closes the hole at the neck.
+- **Legs:** stockings go under every dress, cut just above the hem (`underSkirt`, `trimAbove`); bare legs under the summer dress use the skin token. The woman's body has no legs under her trousers, which left her legs empty.
+- **Present-day women** (operator picks): teen-audience-member dress + short jacket (spring), elderly-audience-member dress (summer), kite-kid hoodie + jeans (autumn), the base coat (winter). This replaces the smock-over-trousers mix.
+- **RCMP:**
+  - Past (NWMP red serge): red tunic buttoned to the collar (studio-guard shirt, re-tinted), navy breeches, tall brown riding boots (lighthouse-keeper), brown Sam Browne belt, tan campaign hat.
+  - Present: long-sleeved navy duty shirt, navy vest, the police cap with its own gold band and badge.
+- **Future era removed** (operator decision).
+- **Fitting:**
+  - `tuckInner` pulls earlier layers in under each new layer (no shirt showing through a coat).
+  - Winter coats replace bulky jackets and tunics underneath.
+  - Re-tinted garments lighten their details by at most ×1.25, because coat linings were turning white.
+- Garment patches of a donor's skin take the character's skin tone (`reskin`). A skin-tone change now rebuilds the character.
+
+**Why:** Operator review (2026-12-15) with RCMP reference photos.
+
+**Lesson:** each base body is missing whatever its own clothes covered:
+- the man: scalp, torso, legs and feet;
+- the woman: torso, forearms and legs.
+
+Every recipe must cover those areas; a test now checks legs and feet on every recipe, plus long sleeves for women.
+
 ### 2026-12-15 — Modular characters: real garment fitting, clear eyes, past / present / future wardrobe
 **Changed:**
 - New `frontend/src/modules/map/garmentFit.ts` (+ `garmentFit.test.ts`, 12 tests) fits a garment, hair or hat from any `-base` person onto the base man/woman: bone transfer (stretch only between a bone's ends; only bones ≥ 10 cm turn), then the donor's gap to its own body is kept on the new body (skin the target lacks is ignored), then a clearance push against the body and earlier layers that ignores inward (lining) faces. Seam twins move identically. Tight parts take the body's skin weights. `tuckUnder` pulls hair in under a hat (radial test from the skull centre).

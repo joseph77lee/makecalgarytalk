@@ -467,3 +467,52 @@ export function tuckUnder(hair: { pos: Float32Array }, hats: RestCloud[], center
     }
   }
 }
+
+/**
+ * Pulls an inner layer in under a new outer layer wherever it would show through (stockings under a
+ * skirt, a shirt under a coat). Only outer faces facing the same way count, a vertex moves at most
+ * `maxMove`, and the outward direction is shared by every vertex at one position so seams stay
+ * closed. Works in place on `inner.pos`.
+ */
+export function tuckInner(
+  inner: { pos: Float32Array; nrm: Float32Array },
+  outer: RestCloud,
+  gap: number,
+  reach = 0.06,
+  maxMove = 0.04,
+): number {
+  const n = inner.pos.length / 3;
+  const key = (i: number) =>
+    `${Math.round(inner.pos[i * 3] * 5000)},${Math.round(inner.pos[i * 3 + 1] * 5000)},${Math.round(inner.pos[i * 3 + 2] * 5000)}`;
+  const welded = new Map<string, THREE.Vector3>();
+  for (let i = 0; i < n; i++) {
+    const k = key(i);
+    welded.set(k, (welded.get(k) ?? new THREE.Vector3()).add(_b.set(inner.nrm[i * 3], inner.nrm[i * 3 + 1], inner.nrm[i * 3 + 2])));
+  }
+  const keys = Array.from({ length: n }, (_, i) => key(i));
+  const grid = new PointGrid(outer.pos, 0.03);
+  let moved = 0;
+  for (let i = 0; i < n; i++) {
+    const f = welded.get(keys[i])!;
+    if (f.length() < 0.3) continue;
+    const fx = f.x / f.length();
+    const fy = f.y / f.length();
+    const fz = f.z / f.length();
+    const x = inner.pos[i * 3];
+    const y = inner.pos[i * 3 + 1];
+    const z = inner.pos[i * 3 + 2];
+    const j = grid.nearest(x, y, z, reach, (k) => outer.nrm[k * 3] * fx + outer.nrm[k * 3 + 1] * fy + outer.nrm[k * 3 + 2] * fz > 0.2);
+    if (j < 0) continue;
+    const nx = outer.nrm[j * 3];
+    const ny = outer.nrm[j * 3 + 1];
+    const nz = outer.nrm[j * 3 + 2];
+    const s = (x - outer.pos[j * 3]) * nx + (y - outer.pos[j * 3 + 1]) * ny + (z - outer.pos[j * 3 + 2]) * nz;
+    if (s <= -gap) continue;
+    const m = Math.min(s + gap, maxMove);
+    inner.pos[i * 3] = x - nx * m;
+    inner.pos[i * 3 + 1] = y - ny * m;
+    inner.pos[i * 3 + 2] = z - nz * m;
+    moved++;
+  }
+  return moved;
+}

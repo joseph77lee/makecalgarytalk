@@ -627,9 +627,9 @@ function LifeTab({
       alive = false;
       built?.dispose();
     };
-    // Ethnicity & expression update in-place below without geometry rebuilds
+    // Expression updates in place; skin tone rebuilds (garments can carry skin, e.g. bare legs)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [charState.manHair, charState.hairColor, charState.beard, charState.era, charSeason, charState.role, onStats]);
+  }, [charState.manHair, charState.hairColor, charState.beard, charState.era, charSeason, charState.role, charState.ethnicity, onStats]);
 
   // Build / rebuild Woman when structural config changes
   useEffect(() => {
@@ -661,7 +661,7 @@ function LifeTab({
       built?.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [charState.womanHair, charState.hairColor, charState.era, charSeason, charState.role, onStats]);
+  }, [charState.womanHair, charState.hairColor, charState.era, charSeason, charState.role, charState.ethnicity, onStats]);
 
   // Instant in-place Ethnicity skin/lip recoloring (0 rebuilds; also keeps clean-shaven jaw in sync)
   useEffect(() => {

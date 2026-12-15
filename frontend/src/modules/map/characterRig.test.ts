@@ -13,7 +13,9 @@ import {
   hasHeadwear,
   isValidHairstyleFor,
   resolveOutfit,
+  reskin,
   retint,
+  trimAbove,
   type CharacterGender,
   type CharacterRole,
   type CharacterSeason,
@@ -59,8 +61,8 @@ describe('character presets', () => {
     expect(isValidHairstyleFor('woman', 'side_part')).toBe(false);
   });
 
-  it('offers past (two eras), present and future', () => {
-    expect(CHARACTER_ERAS.map((e) => e.group)).toEqual(['past', 'past', 'present', 'future']);
+  it('offers past (two eras) and present', () => {
+    expect(CHARACTER_ERAS.map((e) => e.group)).toEqual(['past', 'past', 'present']);
   });
 });
 
@@ -115,10 +117,29 @@ describe('resolveOutfit', () => {
     }
   });
 
-  it('dresses the NWMP in red serge in the past eras', () => {
-    for (const era of ['fort', 'railway'] as const) {
-      const r = resolveOutfit('man', era, 'summer', 'rcmp');
-      expect(r.layers.find((l) => l.part === 'garment-jacket')?.color).toBe('#a3271f');
+  it('dresses the NWMP in red serge, tall boots and a campaign hat in the past eras', () => {
+    for (const gender of GENDERS)
+      for (const era of ['fort', 'railway'] as const) {
+        const r = resolveOutfit(gender, era, 'summer', 'rcmp');
+        expect(r.layers.find((l) => l.part === 'garment-shirt')?.color).toBe('#b3261e');
+        expect(r.layers.some((l) => l.donor === 'lighthouse-keeper' && l.part === 'garment-boots')).toBe(true);
+        expect(r.layers.some((l) => l.headwear && l.part === 'garment-hat')).toBe(true);
+      }
+  });
+
+  it('never leaves the base bodies\' missing skin uncovered', () => {
+    const covers = (recipe: ReturnType<typeof resolveOutfit>, re: RegExp) =>
+      recipe.nativeParts.some((p) => re.test(p.part)) || recipe.layers.some((l) => re.test(l.part));
+    for (const { gender, recipe, era, season, role } of everyOutfit()) {
+      const what = `${gender} ${era} ${season} ${role}`;
+      // Legs and feet: the man has none under his trousers and boots, the woman none under her trousers.
+      expect(covers(recipe, /trousers|jeans|stockings|leggings/), what).toBe(true);
+      expect(covers(recipe, /boots|shoes/), what).toBe(true);
+      // The woman has no forearms under her coat sleeves: only long-sleeved tops.
+      if (gender === 'woman') {
+        expect(recipe.layers.some((l) => /tank-top|garment-tee$/.test(l.part)), what).toBe(false);
+        if (role === 'rcmp') expect(recipe.layers.some((l) => l.donor === 'police-officer' && l.part === 'garment-shirt'), what).toBe(false);
+      }
     }
   });
 });
@@ -173,5 +194,26 @@ describe('applyFacialExpression', () => {
     expect(mesh.morphTargetInfluences).toEqual([0, 0, 0, 0, 1, 1]);
     applyFacialExpression(mesh, 'neutral', -0.5);
     expect(mesh.morphTargetInfluences).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('reskin', () => {
+  it("turns the donor's skin patches into the character's skin tone and leaves cloth alone", () => {
+    const donorSkin: [number, number, number] = [0.87, 0.65, 0.52];
+    const original = new Float32Array([0.87, 0.65, 0.52, 0.1, 0.13, 0.23]);
+    const out = reskin(original, new Float32Array([0.5, 0.5, 0.5, 0.2, 0.2, 0.2]), donorSkin, '#6e452e');
+    const skin = new THREE.Color('#6e452e');
+    expect(out[0]).toBeCloseTo(skin.r, 5);
+    expect(out[2]).toBeCloseTo(skin.b, 5);
+    expect([...out.slice(3)]).toEqual([0.2, 0.2, 0.2].map(Math.fround));
+  });
+});
+
+describe('trimAbove', () => {
+  it('drops the triangles that reach above the height', () => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2, 0, 1, 2, 0, 0, 3, 0]), 3));
+    g.setIndex([0, 1, 2, 3, 4, 5, 2, 3, 4]);
+    expect(trimAbove(g, 1.5)).toEqual([0, 1, 2]);
   });
 });

@@ -223,11 +223,14 @@
     "wardrobe.leading-lady": {
       "polyfork": "leading-lady-base"
     },
-    "wardrobe.stuntman": {
-      "polyfork": "stuntman-base"
+    "wardrobe.teen-audience-member": {
+      "polyfork": "teen-audience-member-base"
     },
-    "wardrobe.food-delivery-rider": {
-      "polyfork": "food-delivery-rider-base"
+    "wardrobe.kite-kid": {
+      "polyfork": "kite-kid-base"
+    },
+    "wardrobe.studio-guard": {
+      "polyfork": "studio-guard-base"
     }
   }
 }

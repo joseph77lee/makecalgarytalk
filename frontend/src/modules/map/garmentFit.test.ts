@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PointGrid, applyBoneTransfer, boneTransfer, fitGarment, makeFitContext, mapBoneName, tuckUnder, type RestCloud, type RestRig } from './garmentFit';
+import { PointGrid, applyBoneTransfer, boneTransfer, fitGarment, makeFitContext, mapBoneName, tuckInner, tuckUnder, type RestCloud, type RestRig } from './garmentFit';
 
 /** Two bones: Hips at the origin, Spine `height` above it (both models stand along +Y). */
 function rig(height: number, extra: Record<string, string> = {}): RestRig {
@@ -215,5 +215,22 @@ describe('tuckUnder on a low-poly hat', () => {
     const hair = { pos: new Float32Array([0, 0.105, 0]) };
     tuckUnder(hair, [hat], new THREE.Vector3(), 0.005);
     expect(hair.pos[1]).toBeLessThanOrEqual(0.0951);
+  });
+});
+
+describe('tuckInner', () => {
+  it('pulls an inner layer in under an outer one, moving split twins together and at most maxMove', () => {
+    const outer = cylinder(0.12, 1);
+    const inner = cylinder(0.121, 1, 4, 8); // pokes out by 1 mm
+    const far = cylinder(0.2, 1, 2, 4); // outside the reach: untouched
+    const both = {
+      pos: new Float32Array([...inner.pos, ...inner.pos.slice(0, 3), ...far.pos]),
+      nrm: new Float32Array([...inner.nrm, ...inner.nrm.slice(0, 3), ...far.nrm]),
+    };
+    tuckInner(both, outer, 0.003);
+    const n = inner.pos.length / 3;
+    for (let i = 0; i < n; i++) expect(radial(both, i)).toBeLessThan(0.1175);
+    expect([...both.pos.slice(n * 3, n * 3 + 3)]).toEqual([...both.pos.slice(0, 3)]);
+    expect(radial(both, n + 1)).toBeCloseTo(0.2, 5);
   });
 });

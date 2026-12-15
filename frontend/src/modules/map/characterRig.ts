@@ -8,7 +8,7 @@
  *  3. Hairstyle + hair colour (+ beard on the man): real hair parts from other `-base` people
  *  4. Facial expression (`neutral`, `happy`, `laugh`, `surprised`, `sad`, `angry` + `blink`) via
  *     GPU morph targets
- *  5. Era × season × role wardrobe: past (Fort 1875, Railway 1883), present and future, using real
+ *  5. Era × season × role wardrobe: past (Fort 1875, Railway 1883) and present, using real
  *     garment parts from other Polyfork people fitted onto this body by `garmentFit.ts`
  *
  * Donor models live in `showcaseModels.json` as `wardrobe.<name>` (dev showcase only for now).
@@ -17,11 +17,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { fitGarment, makeFitContext, tuckUnder, type FitContext, type RestCloud, type RestRig } from './garmentFit';
+import { fitGarment, makeFitContext, tuckInner, tuckUnder, type FitContext, type RestCloud, type RestRig } from './garmentFit';
 
 export type CharacterGender = 'man' | 'woman';
 /** Past is split in two because the game's first two eras both need their own look. */
-export type CharacterEra = 'fort' | 'railway' | 'present' | 'future';
+export type CharacterEra = 'fort' | 'railway' | 'present';
 export type CharacterSeason = 'spring' | 'summer' | 'fall' | 'winter';
 export type CharacterRole = 'citizen' | 'rcmp' | 'railway_official';
 export type FacialExpression = 'neutral' | 'happy' | 'laugh' | 'surprised' | 'sad' | 'angry';
@@ -32,11 +32,10 @@ export type ManHairId = 'side_part' | 'short_crop' | 'tousled' | 'frontier_back'
 export type WomanHairId = 'modern_bob' | 'long_waves' | 'classic_bun' | 'frontier_tuck' | 'short_pixie';
 export type HairstyleId = ManHairId | WomanHairId;
 
-export const CHARACTER_ERAS: { id: CharacterEra; label: string; group: 'past' | 'present' | 'future' }[] = [
+export const CHARACTER_ERAS: { id: CharacterEra; label: string; group: 'past' | 'present' }[] = [
   { id: 'fort', label: 'Past · Fort 1875', group: 'past' },
   { id: 'railway', label: 'Past · Railway 1883', group: 'past' },
   { id: 'present', label: 'Present', group: 'present' },
-  { id: 'future', label: 'Future', group: 'future' },
 ];
 
 export interface CharacterConfig {
@@ -106,8 +105,9 @@ export type WardrobeDonor =
   | 'office-worker'
   | 'makeup-artist'
   | 'leading-lady'
-  | 'stuntman'
-  | 'food-delivery-rider';
+  | 'teen-audience-member'
+  | 'kite-kid'
+  | 'studio-guard';
 
 export function wardrobeUrl(donor: WardrobeDonor): string {
   return `models/showcase/wardrobe.${donor}.glb`;
@@ -156,6 +156,11 @@ export interface GarmentLayer {
   color?: string;
   /** Hats, caps, toques, scarves over the head: fitted last, over any hair that stays on. */
   headwear?: boolean;
+  /**
+   * Worn under a skirt (this part name): cut away above the skirt's hem, where it is hidden anyway
+   * and would otherwise poke through the skirt's wide, sparse panels.
+   */
+  underSkirt?: string;
 }
 
 export interface OutfitRecipe {
@@ -177,6 +182,8 @@ export function hairVisible(recipe: OutfitRecipe, hair: HairstyleSpec): boolean 
 }
 
 const L = (donor: WardrobeDonor, part: string, color?: string): GarmentLayer => ({ donor, part, color });
+/** Colour token: the character's own skin tone (bare legs under a summer dress). */
+export const SKIN = 'skin';
 const HEAD = (donor: WardrobeDonor, part: string, color?: string): GarmentLayer => ({ donor, part, color, headwear: true });
 
 function seasonPick<T>(season: CharacterSeason, v: { spring: T; summer: T; fall: T; winter: T }): T {
@@ -187,14 +194,13 @@ const ERA_LABEL: Record<CharacterEra, string> = {
   fort: '1875 Fort',
   railway: '1883 Railway',
   present: 'Present',
-  future: 'Future',
 };
 const SEASON_LABEL: Record<CharacterSeason, string> = { spring: 'Spring', summer: 'Summer', fall: 'Autumn', winter: 'Winter' };
 
 /**
  * The wardrobe for gender × era × season × role. Winter always adds a coat and something warm on
  * the head; the North-West Mounted Police wear red serge in the past eras (a buffalo coat and fur
- * cap in winter) and today's and tomorrow's police uniforms later.
+ * cap in winter) and today's RCMP duty uniform (navy shirt, vest, gold-banded cap) in the present.
  */
 export function resolveOutfit(
   gender: CharacterGender,
@@ -206,41 +212,21 @@ export function resolveOutfit(
   const past = era === 'fort' || era === 'railway';
   const label = (what: string) => `${ERA_LABEL[era]} ${what} · ${SEASON_LABEL[season]}`;
 
-  // --- Future: a sleek one-piece suit for everybody (stripes and seams kept), a padded jacket in winter ---
-  if (era === 'future') {
-    const suit =
-      role === 'rcmp' ? '#1d2433' : role === 'railway_official' ? '#2a3550' : seasonPick(season, { spring: '#cfd8de', summer: '#eef1f2', fall: '#8a6f5c', winter: '#5d7380' });
-    return {
-      label: label(role === 'rcmp' ? 'Patrol' : role === 'railway_official' ? 'Transit Crew' : 'Citizen'),
-      nativeParts: [],
-      layers: [
-        L('stuntman', 'garment-jumpsuit', suit),
-        L('stuntman', 'garment-boots', '#2a2d33'),
-        L('stuntman', 'garment-belt', role === 'citizen' ? '#3c4650' : '#c9a23a'),
-        ...(winter ? [L('food-delivery-rider', 'garment-jacket', role === 'citizen' ? '#2f6f7a' : '#1a1f2b')] : []),
-        ...(role === 'rcmp'
-          ? [HEAD('police-officer', 'garment-cap', '#1d2433')]
-          : role === 'railway_official'
-            ? [HEAD('station-attendant', 'garment-cap', '#2a3550')]
-            : winter
-              ? [HEAD('warehouse-apprentice', 'garment-beanie', '#e0e4e6')]
-              : []),
-      ],
-    };
-  }
-
   // --- Police: NWMP red serge (past), police uniform (present) ---
   if (role === 'rcmp') {
     if (!past) {
       return {
         label: label('Police'),
         nativeParts: [],
+        // RCMP duty dress: long-sleeved navy shirt (the base woman has no forearms, so no short
+        // sleeves), navy vest and trousers, the police cap with its own gold band and badge.
         layers: [
-          L('police-officer', 'garment-shirt'),
-          L('police-officer', 'garment-trousers'),
+          L('studio-guard', 'garment-shirt', '#1c2540'),
+          L('police-officer', 'garment-trousers', '#141b2e'),
           L('police-officer', 'garment-shoes'),
-          L('police-officer', 'garment-vest'),
+          L('police-officer', 'garment-vest', '#161d30'),
           L('police-officer', 'garment-belt'),
+          L('police-officer', 'garment-holster'),
           ...(winter ? [L('shopper', 'garment-coat', '#1d2433'), L('caroler', 'garment-scarf', '#1d2433')] : []),
           HEAD('police-officer', 'garment-cap'),
         ],
@@ -251,9 +237,10 @@ export function resolveOutfit(
         label: label('NWMP Buffalo Coat'),
         nativeParts: [],
         layers: [
-          L('station-attendant', 'garment-shirt', '#a3271f'),
-          L('station-attendant', 'garment-trousers', '#1c2438'),
-          L('cowboy-extra', 'garment-boots', '#2e1d12'),
+          // Under a coat only thin layers: a bulky tunic (pockets, collar) shows through it.
+          L('station-attendant', 'garment-shirt', '#b3261e'),
+          L('police-officer', 'garment-trousers', '#141b2e'),
+          L('lighthouse-keeper', 'garment-boots', '#5a3a22'),
           L('lighthouse-keeper', 'garment-coat', '#4a3424'),
           L('caroler', 'garment-scarf', '#a3271f'),
           L('caroler', 'garment-mittens', '#3a2a1e'),
@@ -264,14 +251,15 @@ export function resolveOutfit(
     return {
       label: label('NWMP Red Serge'),
       nativeParts: [],
+      // Red serge tunic buttoned to the collar, navy breeches, tall brown riding boots, brown
+      // Sam Browne belt, tan campaign (Stetson) hat.
       layers: [
-        L('station-attendant', 'garment-shirt', '#ece5d6'),
-        L('station-attendant', 'garment-tie', '#1c2438'),
-        L('station-attendant', 'garment-trousers', '#1c2438'),
-        L('cowboy-extra', 'garment-boots', '#2e1d12'),
-        L('station-attendant', 'garment-jacket', '#a3271f'),
-        L('cowboy-extra', 'garment-belt', '#5a3a22'),
-        HEAD('cowboy-extra', 'garment-hat', '#8a6842'),
+        L('studio-guard', 'garment-shirt', '#b3261e'),
+        L('police-officer', 'garment-trousers', '#141b2e'),
+        L('lighthouse-keeper', 'garment-boots', '#5a3a22'),
+        L('police-officer', 'garment-belt', '#6b4423'),
+        L('police-officer', 'garment-holster', '#6b4423'),
+        HEAD('cowboy-extra', 'garment-hat', '#b89c72'),
       ],
     };
   }
@@ -287,8 +275,8 @@ export function resolveOutfit(
         L('station-attendant', 'garment-tie'),
         L('station-attendant', 'garment-trousers', navy),
         L('station-attendant', 'garment-shoes'),
-        L('station-attendant', 'garment-jacket', navy),
-        ...(winter ? [L('shopper', 'garment-coat', '#1c2640'), L('caroler', 'garment-scarf', '#8f2c26')] : []),
+        // In winter the coat replaces the jacket (a jacket under a coat shows through it).
+        ...(winter ? [L('shopper', 'garment-coat', '#1c2640'), L('caroler', 'garment-scarf', '#8f2c26')] : [L('station-attendant', 'garment-jacket', navy)]),
         HEAD('station-attendant', 'garment-cap', navy),
       ],
     };
@@ -434,8 +422,9 @@ export function resolveOutfit(
       label: label('Townswoman'),
       nativeParts: [],
       layers: [
-        L('elderly-audience-member', 'garment-dress', dress),
+        { ...L('older-woman-with-a-basket', 'garment-stockings', '#2e2a2c'), underSkirt: 'garment-dress' },
         L('elderly-audience-member', 'garment-shoes', '#2c201b'),
+        L('elderly-audience-member', 'garment-dress', dress),
         ...(winter
           ? [
               L('caroler', 'garment-coat', '#612d38'),
@@ -449,33 +438,47 @@ export function resolveOutfit(
       ],
     };
   }
-  // Present
+  // Present: a dress with a short jacket (spring), a light dress (summer), hoodie and jeans
+  // (autumn), the long coat (winter). Legs always covered: the base woman has none under her trousers.
+  if (season === 'spring') {
+    return {
+      label: label('Resident'),
+      nativeParts: [],
+      layers: [
+        { ...L('older-woman-with-a-basket', 'garment-stockings', '#2a2a30'), underSkirt: 'garment-dress' },
+        L('teen-audience-member', 'garment-shoes'),
+        L('teen-audience-member', 'garment-dress', '#3f5a78'),
+        L('teen-audience-member', 'garment-jacket', '#d8cbb4'),
+      ],
+    };
+  }
   if (season === 'summer') {
     return {
       label: label('Resident'),
-      nativeParts: [
-        { part: 'garment-trousers', color: '#3a4a5c' },
-        { part: 'garment-shoes' },
+      nativeParts: [],
+      layers: [
+        { ...L('older-woman-with-a-basket', 'garment-stockings', SKIN), underSkirt: 'garment-dress' },
+        L('teen-audience-member', 'garment-shoes'),
+        L('elderly-audience-member', 'garment-dress', '#c98f86'),
       ],
-      layers: [L('makeup-artist', 'garment-smock', '#6fa88a')],
+    };
+  }
+  if (season === 'fall') {
+    return {
+      label: label('Resident'),
+      nativeParts: [],
+      layers: [L('kite-kid', 'garment-jeans', '#2f4a6e'), L('kite-kid', 'garment-shoes'), L('kite-kid', 'garment-hoodie', '#8a3e34')],
     };
   }
   return {
     label: label('Resident'),
-    nativeParts: [
-      { part: 'garment-shirt' },
-      { part: 'garment-trousers' },
-      ...(winter ? [] : [{ part: 'garment-shoes' }]),
-      { part: 'garment-coat', color: seasonPick(season, { spring: undefined, summer: undefined, fall: '#7a4a36', winter: '#2f3a4a' }) },
+    nativeParts: [{ part: 'garment-shirt' }, { part: 'garment-trousers' }, { part: 'garment-coat', color: '#2f3a4a' }],
+    layers: [
+      L('caroler', 'garment-boots', '#3a2a20'),
+      L('caroler', 'garment-scarf', '#b03a2e'),
+      L('caroler', 'garment-mittens', '#b03a2e'),
+      HEAD('warehouse-apprentice', 'garment-beanie', '#c8b89a'),
     ],
-    layers: winter
-      ? [
-          L('caroler', 'garment-boots', '#3a2a20'),
-          L('caroler', 'garment-scarf', '#b03a2e'),
-          L('caroler', 'garment-mittens', '#b03a2e'),
-          HEAD('warehouse-apprentice', 'garment-beanie', '#c8b89a'),
-        ]
-      : [],
   };
 }
 
@@ -493,6 +496,8 @@ interface LoadedModel {
   bodyCloud: RestCloud;
   /** Standing rest-pose bounds of body + garments (no hand props), metres. */
   restBox: THREE.Box3;
+  /** The body's main skin colour (linear RGB). */
+  skinRef: [number, number, number];
 }
 
 const modelCache = new Map<string, Promise<LoadedModel>>();
@@ -584,7 +589,16 @@ function loadModel(relPath: string): Promise<LoadedModel> {
         const c = restCloudOf(m, boneNames);
         for (let i = 0; i < c.pos.length; i += 3) restBox.expandByPoint(new THREE.Vector3(c.pos[i], c.pos[i + 1], c.pos[i + 2]));
       });
-      return { scene, clips: gltf.animations, rig: rigOf(scene), boneNames, body, bodyCloud: restCloudOf(body, boneNames), restBox };
+      return {
+        scene,
+        clips: gltf.animations,
+        rig: rigOf(scene),
+        boneNames,
+        body,
+        bodyCloud: restCloudOf(body, boneNames),
+        restBox,
+        skinRef: dominantColor(colorsOf(body)),
+      };
     });
     modelCache.set(relPath, p);
   }
@@ -945,6 +959,38 @@ export function retint(colors: Float32Array, hex: string, maxLift = 1.8): Float3
   return out;
 }
 
+/** Most common colour of a colour list. */
+function dominantColor(colors: Float32Array): [number, number, number] {
+  const counts = new Map<string, { n: number; c: [number, number, number] }>();
+  for (let i = 0; i < colors.length; i += 3) {
+    const k = `${Math.round(colors[i] * 200)},${Math.round(colors[i + 1] * 200)},${Math.round(colors[i + 2] * 200)}`;
+    const e = counts.get(k) ?? { n: 0, c: [colors[i], colors[i + 1], colors[i + 2]] };
+    e.n++;
+    counts.set(k, e);
+  }
+  let best = { n: 0, c: [0.8, 0.6, 0.45] as [number, number, number] };
+  for (const e of counts.values()) if (e.n > best.n) best = e;
+  return best.c;
+}
+
+/**
+ * Some garments carry a patch of their donor's skin (a neckline, a knee). Those vertices take the
+ * character's own skin tone, keeping their shading relative to the donor's skin.
+ */
+export function reskin(original: Float32Array, tinted: Float32Array, donorSkin: [number, number, number], skinHex: string): Float32Array {
+  const skin = new THREE.Color(skinHex);
+  const out = tinted.slice();
+  for (let i = 0; i < original.length; i += 3) {
+    const d =
+      Math.abs(original[i] - donorSkin[0]) + Math.abs(original[i + 1] - donorSkin[1]) + Math.abs(original[i + 2] - donorSkin[2]);
+    if (d > 0.12) continue;
+    out[i] = Math.min(1, (skin.r * original[i]) / donorSkin[0]);
+    out[i + 1] = Math.min(1, (skin.g * original[i + 1]) / donorSkin[1]);
+    out[i + 2] = Math.min(1, (skin.b * original[i + 2]) / donorSkin[2]);
+  }
+  return out;
+}
+
 function colorsOf(mesh: THREE.Mesh): Float32Array {
   const g = mesh.geometry;
   const n = g.attributes.position.count;
@@ -962,6 +1008,18 @@ function colorsOf(mesh: THREE.Mesh): Float32Array {
 
 function clothMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.85, metalness: 0 });
+}
+
+/** Index list without the triangles that reach above `height`. */
+export function trimAbove(geom: THREE.BufferGeometry, height: number): number[] {
+  const pos = geom.attributes.position;
+  const src = geom.index ? Array.from(geom.index.array) : Array.from({ length: pos.count }, (_, i) => i);
+  const out: number[] = [];
+  for (let t = 0; t < src.length; t += 3) {
+    if (pos.getY(src[t]) > height || pos.getY(src[t + 1]) > height || pos.getY(src[t + 2]) > height) continue;
+    out.push(src[t], src[t + 1], src[t + 2]);
+  }
+  return out;
 }
 
 // --- Public character -----------------------------------------------------------------------------
@@ -985,6 +1043,10 @@ const TARGET_HEIGHT: Record<CharacterGender, number> = { man: 1.1, woman: 1.06 }
 /** Clearance from the body and between layers (metres, before the character is scaled down). */
 const BODY_GAP = 0.004;
 const LAYER_GAP = 0.003;
+/** How far legwear reaches up inside a skirt (metres, before scaling). */
+const SKIRT_OVERLAP = 0.04;
+/** Re-tinted garments brighten their light details at most this much (coat linings turned white). */
+const GARMENT_LIFT = 1.25;
 /** How far hair stays under a hat (or under another hairstyle). */
 const TUCK_GAP = 0.005;
 
@@ -1046,6 +1108,8 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     return m;
   };
   for (const p of outfit.nativeParts) showNative(p.part, p.color);
+  // The farm worker's open collar is filled by a tiny `garment-tee` patch; without it the neck shows a hole.
+  if (outfit.nativeParts.some((p) => p.part === 'garment-shirt')) showNative('garment-tee');
 
   let jawBeard: THREE.SkinnedMesh | null = null;
   if (config.gender === 'man') {
@@ -1077,7 +1141,9 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     geom.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(fitted.idx, 4));
     geom.setAttribute('skinWeight', new THREE.BufferAttribute(fitted.wts, 4));
     const cols = colorsOf(src);
-    geom.setAttribute('color', new THREE.BufferAttribute(hex ? retint(cols, hex, opts.maxLift) : cols, 3));
+    const skinHex = ETHNICITY_PRESETS[config.ethnicity].skin;
+    const tinted = hex === SKIN ? retint(cols, skinHex) : hex ? retint(cols, hex, opts.maxLift ?? GARMENT_LIFT) : cols;
+    geom.setAttribute('color', new THREE.BufferAttribute(hex === SKIN ? tinted : reskin(cols, tinted, donor.skinRef, skinHex), 3));
     if (src.geometry.index) geom.setIndex(src.geometry.index.clone());
     geom.computeVertexNormals();
     const mat = clothMaterial();
@@ -1089,30 +1155,53 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     attachTo.add(mesh);
     created.push({ geometry: geom, material: mat });
     const cloud: RestCloud = { pos: fitted.pos, nrm: new Float32Array(geom.attributes.normal.array), idx: fitted.idx, wts: fitted.wts };
-    if (opts.collide) collision.push(cloud);
-    return cloud;
+    if (opts.collide) {
+      // Anything already worn that would show through this layer goes in under it.
+      for (const prev of worn) {
+        if (tuckInner({ pos: prev.cloud.pos, nrm: prev.cloud.nrm }, cloud, LAYER_GAP) === 0) continue;
+        prev.geom.attributes.position.needsUpdate = true;
+        prev.geom.computeVertexNormals();
+        prev.cloud.nrm.set(prev.geom.attributes.normal.array);
+      }
+      worn.push({ geom, cloud });
+      collision.push(cloud);
+    }
+    return { cloud, mesh };
   };
+  const worn: { geom: THREE.BufferGeometry; cloud: RestCloud }[] = [];
   // A point inside the skull, for telling a hat's outer faces from its lining.
   const headCenter = new THREE.Vector3().setFromMatrixPosition(base.rig.world.get('Head') ?? new THREE.Matrix4()).add(new THREE.Vector3(0, 0.1, 0));
 
   // Dress inside-out: clothes, then headwear (fitted to the head, not to the hair), then the hair,
   // which goes over collars but under any hat.
-  for (const layer of outfit.layers.filter((l) => !l.headwear)) addFitted(wardrobeUrl(layer.donor), layer.part, layer.color, { collide: true });
+  const fittedByPart = new Map<string, { mesh: THREE.SkinnedMesh; cloud: RestCloud }>();
+  for (const layer of outfit.layers.filter((l) => !l.headwear)) {
+    const fitted = addFitted(wardrobeUrl(layer.donor), layer.part, layer.color, { collide: true });
+    if (fitted) fittedByPart.set(layer.part, fitted);
+  }
+  for (const layer of outfit.layers) {
+    const inner = layer.underSkirt && fittedByPart.get(layer.part);
+    const skirt = layer.underSkirt && fittedByPart.get(layer.underSkirt);
+    if (!inner || !skirt) continue;
+    let hem = Infinity;
+    for (let i = 1; i < skirt.cloud.pos.length; i += 3) hem = Math.min(hem, skirt.cloud.pos[i]);
+    inner.mesh.geometry.setIndex(trimAbove(inner.mesh.geometry, hem + SKIRT_OVERLAP));
+  }
   const hats: RestCloud[] = [];
   for (const layer of outfit.layers.filter((l) => l.headwear)) {
     const hat = addFitted(wardrobeUrl(layer.donor), layer.part, layer.color, { collide: false });
-    if (hat) hats.push(hat);
+    if (hat) hats.push(hat.cloud);
   }
   // Hair is tinted without lightening: light bits inside some hair meshes would turn white.
   const hairHex = HAIR_COLORS[config.hairColor].hex;
   const covers = [...hats];
   if (showHair && hairSpec.donor) {
     const hair = addFitted(wardrobeUrl(hairSpec.donor), hairSpec.part, hairHex, { collide: false, tuck: hats, maxLift: 1 });
-    if (hair) covers.push(hair);
+    if (hair) covers.push(hair.cloud);
   }
-  // The base man has no scalp under his own hair, so it always stays on as a scalp cover, tucked
-  // under any other hairstyle or hat (the woman's scalp is painted on her body).
-  if ((showHair && !hairSpec.donor) || config.gender === 'man') {
+  // The base hair always stays on, tucked under any other hairstyle or hat: the man has no scalp
+  // under it, and without it the woman looks bald under a hat (only a thin painted scalp).
+  {
     if (covers.length === 0) showNative('garment-hair', hairHex, 1);
     else addFitted(basePath, 'garment-hair', hairHex, { collide: false, tuck: covers, maxLift: 1 });
   }

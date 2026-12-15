@@ -217,20 +217,22 @@ How a part is fitted (rest pose, base model's own space):
 4. Tight vertices take the body's skin weights; loose ones (skirts, coat tails) keep the donor's.
 5. Order: clothes → headwear → hair (tucked under hats; the base man's own hair always underneath).
 
-The base bodies have holes where their own clothes were: the man has no scalp (under his hair) and no
-shins or feet (under his boots); the woman has no belly under her coat. Every outfit must cover these.
 `characterRig.test.ts` checks that every recipe only names real parts; the screen check covers the rest.
 
 | Era | Man (citizen) | Woman (citizen) |
 |---|---|---|
-| Fort 1875 | base shirt, gilet, trousers, boots; autumn neckerchief; winter lighthouse-keeper coat + sweater, caroler scarf/mittens, red toque | basket-woman dress, apron, stockings, shoes; autumn scarf; winter caroler coat/scarf/mittens/boots over the dress, brown toque |
-| Railway 1883 | audience-gentleman suit + bow tie (summer: shirtsleeves, dark waistcoat); winter shopper coat, scarf, flat cap | elderly-audience-member long dress; winter caroler coat, scarf, mittens, beret |
-| Present | man-walking jacket, tee, jeans, shoes (summer: young-father shirt, chinos); winter shopper coat, scarf, toque | base coat, shirt, trousers, shoes (summer: makeup-artist smock); winter scarf, mittens, boots, toque |
-| Future | stuntman one-piece suit, boots, belt; winter food-delivery-rider padded jacket + toque | same |
+| Fort 1875 | base shirt (+ its collar patch), gilet, trousers, boots; autumn neckerchief; winter lighthouse-keeper coat + sweater, caroler scarf/mittens, red toque | basket-woman dress, apron, stockings, shoes; autumn scarf; winter caroler coat/scarf/mittens/boots over the dress, brown toque |
+| Railway 1883 | audience-gentleman suit + bow tie (summer: shirtsleeves, dark waistcoat); winter shopper coat, scarf, flat cap | elderly-audience-member long dress over dark stockings; winter caroler coat, scarf, mittens, beret |
+| Present | man-walking jacket, tee, jeans, shoes (summer: young-father shirt, chinos); winter shopper coat, scarf, toque | spring teen-audience dress + jacket over tights; summer light long dress (bare legs); autumn kite-kid hoodie + jeans; winter base coat, scarf, mittens, boots, toque |
 
-Roles: police = NWMP red serge (station-attendant jacket, cowboy campaign hat) in the past eras,
-buffalo coat + fur cap in winter; police-officer uniform today; navy suit + police cap in the future.
-Railway staff = station-attendant uniform (navy in the past).
+Roles: police = NWMP red serge in the past eras: red tunic buttoned to the collar, navy breeches, tall brown riding boots, brown Sam Browne belt, tan campaign hat.
+In winter it is a buffalo coat and fur cap. The present-day RCMP wear a long-sleeved navy shirt, a navy vest, trousers and the police cap with a gold band.
+Railway staff wear the station-attendant uniform (navy in the past; a coat replaces the jacket in winter). There is no future wardrobe (removed 2026-12-15).
+
+Holes in the base bodies, which every outfit must cover:
+- The man has no scalp, torso, legs or feet. His `garment-tee` collar patch fills the neck.
+- The woman has no torso, forearms or legs. She needs long sleeves and legwear; stockings under a skirt are cut just above the hem.
+- Both keep their own hair under any hat or hairstyle.
 
 Known gaps: long skirts crease at the hem mid-stride. The man's beard is a separate mesh, so the
 Happy and Laugh morphs can open a small gap behind it. Building one character takes about 65–135 ms
