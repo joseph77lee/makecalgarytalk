@@ -17,7 +17,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { fitGarment, makeFitContext, tuckInner, tuckUnder, type FitContext, type RestCloud, type RestRig } from './garmentFit';
+import {
+  fitGarment,
+  makeFitContext,
+  slimTorso,
+  tuckInner,
+  tuckUnder,
+  type FitContext,
+  type RestCloud,
+  type RestRig,
+  type SlimOptions,
+} from './garmentFit';
 
 export type CharacterGender = 'man' | 'woman';
 /** Past is split in two because the game's first two eras both need their own look. */
@@ -161,6 +171,8 @@ export interface GarmentLayer {
    * and would otherwise poke through the skirt's wide, sparse panels.
    */
   underSkirt?: string;
+  /** Take in the torso (a dress cut for a stouter donor); see `slimTorso`. */
+  slim?: SlimOptions;
 }
 
 export interface OutfitRecipe {
@@ -185,6 +197,13 @@ const L = (donor: WardrobeDonor, part: string, color?: string): GarmentLayer => 
 /** Colour token: the character's own skin tone (bare legs under a summer dress). */
 export const SKIN = 'skin';
 const HEAD = (donor: WardrobeDonor, part: string, color?: string): GarmentLayer => ({ donor, part, color, headwear: true });
+
+/**
+ * The long dresses come from stout elderly donors (the basket woman, the elderly audience member);
+ * on the slimmer base woman their bust and shoulders stood out like two balloons, so their torso is
+ * taken in and the collar pressed down onto the shoulders.
+ */
+const DRESS_SLIM: SlimOptions = { depth: 0.66, width: 0.86, rise: 0.45 };
 
 function seasonPick<T>(season: CharacterSeason, v: { spring: T; summer: T; fall: T; winter: T }): T {
   return v[season];
@@ -394,7 +413,7 @@ export function resolveOutfit(
         label: label('Settler'),
         nativeParts: [],
         layers: [
-          L('older-woman-with-a-basket', 'garment-dress', '#38322e'),
+          { ...L('older-woman-with-a-basket', 'garment-dress', '#38322e'), slim: DRESS_SLIM },
           L('older-woman-with-a-basket', 'garment-stockings', '#3b3430'),
           L('caroler', 'garment-boots', '#3c2618'),
           L('caroler', 'garment-coat', '#3e5344'),
@@ -408,7 +427,10 @@ export function resolveOutfit(
       label: label('Settler'),
       nativeParts: [],
       layers: [
-        L('older-woman-with-a-basket', 'garment-dress', seasonPick(season, { spring: '#5c7288', summer: '#4f6e5c', fall: '#7c4835', winter: '' })),
+        {
+          ...L('older-woman-with-a-basket', 'garment-dress', seasonPick(season, { spring: '#5c7288', summer: '#4f6e5c', fall: '#7c4835', winter: '' })),
+          slim: DRESS_SLIM,
+        },
         L('older-woman-with-a-basket', 'garment-stockings', '#3b3430'),
         L('older-woman-with-a-basket', 'garment-shoes', '#3b261a'),
         L('older-woman-with-a-basket', 'garment-apron', '#ede5d5'),
@@ -424,7 +446,7 @@ export function resolveOutfit(
       layers: [
         { ...L('older-woman-with-a-basket', 'garment-stockings', '#2e2a2c'), underSkirt: 'garment-dress' },
         L('elderly-audience-member', 'garment-shoes', '#2c201b'),
-        L('elderly-audience-member', 'garment-dress', dress),
+        { ...L('elderly-audience-member', 'garment-dress', dress), slim: DRESS_SLIM },
         ...(winter
           ? [
               L('caroler', 'garment-coat', '#612d38'),
@@ -459,7 +481,7 @@ export function resolveOutfit(
       layers: [
         { ...L('older-woman-with-a-basket', 'garment-stockings', SKIN), underSkirt: 'garment-dress' },
         L('teen-audience-member', 'garment-shoes'),
-        L('elderly-audience-member', 'garment-dress', '#c98f86'),
+        { ...L('elderly-audience-member', 'garment-dress', '#c98f86'), slim: DRESS_SLIM },
       ],
     };
   }
@@ -1128,13 +1150,30 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
     donorPath: string,
     part: string,
     hex: string | undefined,
-    opts: { collide: boolean; tuck?: RestCloud[]; maxLift?: number },
+    opts: { collide: boolean; tuck?: RestCloud[]; maxLift?: number; slim?: SlimOptions },
   ) => {
     const donor = models.get(donorPath);
     const src = donor?.scene.getObjectByName(part) as THREE.SkinnedMesh | undefined;
     if (!donor || !src?.isSkinnedMesh) return null;
     const ctx = fitContextFor(donorPath, donor, basePath, base);
     const fitted = fitGarment(ctx, restCloudOf(src, donor.boneNames), { gap: collision.length === 1 ? BODY_GAP : LAYER_GAP, collision });
+    if (opts.slim) {
+      const weightOf = (bones: string[]) => {
+        const set = new Set(bones.map((b) => base.boneNames.indexOf(b)).filter((k) => k >= 0));
+        const out = new Float32Array(fitted.pos.length / 3);
+        for (let v = 0; v < out.length; v++) for (let k = 0; k < 4; k++) if (set.has(fitted.idx[v * 4 + k])) out[v] += fitted.wts[v * 4 + k];
+        return out;
+      };
+      const torsoBones = ['Spine', 'Spine1', 'Spine2', 'LeftShoulder', 'RightShoulder'];
+      const y = (bone: string) => new THREE.Vector3().setFromMatrixPosition(base.rig.world.get(bone) ?? new THREE.Matrix4()).y;
+      slimTorso(
+        fitted.pos,
+        weightOf(torsoBones),
+        weightOf([...torsoBones, 'Neck']),
+        { waistY: y('Spine'), chestY: y('Spine2'), shoulderY: y('LeftArm') },
+        opts.slim,
+      );
+    }
     if (opts.tuck?.length) tuckUnder(fitted, opts.tuck, headCenter, TUCK_GAP);
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(fitted.pos, 3));
@@ -1176,7 +1215,7 @@ export async function buildModularCharacter(config: CharacterConfig): Promise<Mo
   // which goes over collars but under any hat.
   const fittedByPart = new Map<string, { mesh: THREE.SkinnedMesh; cloud: RestCloud }>();
   for (const layer of outfit.layers.filter((l) => !l.headwear)) {
-    const fitted = addFitted(wardrobeUrl(layer.donor), layer.part, layer.color, { collide: true });
+    const fitted = addFitted(wardrobeUrl(layer.donor), layer.part, layer.color, { collide: true, slim: layer.slim });
     if (fitted) fittedByPart.set(layer.part, fitted);
   }
   for (const layer of outfit.layers) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PointGrid, applyBoneTransfer, boneTransfer, fitGarment, makeFitContext, mapBoneName, tuckInner, tuckUnder, type RestCloud, type RestRig } from './garmentFit';
+import { PointGrid, applyBoneTransfer, boneTransfer, fitGarment, makeFitContext, mapBoneName, slimTorso, tuckInner, tuckUnder, type RestCloud, type RestRig } from './garmentFit';
 
 /** Two bones: Hips at the origin, Spine `height` above it (both models stand along +Y). */
 function rig(height: number, extra: Record<string, string> = {}): RestRig {
@@ -232,5 +232,54 @@ describe('tuckInner', () => {
     for (let i = 0; i < n; i++) expect(radial(both, i)).toBeLessThan(0.1175);
     expect([...both.pos.slice(n * 3, n * 3 + 3)]).toEqual([...both.pos.slice(0, 3)]);
     expect(radial(both, n + 1)).toBeCloseTo(0.2, 5);
+  });
+});
+
+describe('slimTorso', () => {
+  // A torso ring every 5 cm from the waist (0) to above the shoulders (0.5), 0.2 wide and 0.15 deep.
+  function torso() {
+    const pts: number[] = [];
+    for (let y = 0; y <= 0.5001; y += 0.05)
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        pts.push(Math.sin(a) * 0.2, y, Math.cos(a) * 0.15);
+      }
+    return new Float32Array(pts);
+  }
+  const heights = { waistY: 0, chestY: 0.3, shoulderY: 0.4 };
+  const opts = { depth: 0.6, width: 0.8, rise: 0.5 };
+  const extent = (pos: Float32Array, y: number, axis: 0 | 2) => {
+    let m = 0;
+    for (let i = 0; i < pos.length; i += 3) if (Math.abs(pos[i + 1] - y) < 1e-4) m = Math.max(m, Math.abs(pos[i + axis]));
+    return m;
+  };
+
+  it('takes in the chest fully and fades out towards the waist', () => {
+    const pos = torso();
+    const n = pos.length / 3;
+    slimTorso(pos, new Float32Array(n).fill(1), new Float32Array(n), heights, opts);
+    expect(extent(pos, 0.3, 2)).toBeCloseTo(0.15 * 0.6, 3);
+    expect(extent(pos, 0.3, 0)).toBeCloseTo(0.2 * 0.8, 3);
+    expect(extent(pos, 0, 2)).toBeCloseTo(0.15, 5);
+    const mid = extent(pos, 0.15, 2);
+    expect(mid).toBeGreaterThan(0.15 * 0.6);
+    expect(mid).toBeLessThan(0.15);
+  });
+
+  it('leaves points not weighted to the torso (sleeves, skirt) where they are', () => {
+    const pos = torso();
+    const before = pos.slice();
+    const n = pos.length / 3;
+    expect(slimTorso(pos, new Float32Array(n), new Float32Array(n), heights, opts)).toBe(0);
+    expect(pos).toEqual(before);
+  });
+
+  it('presses whatever rises above the shoulder line down towards it', () => {
+    const pos = torso();
+    const n = pos.length / 3;
+    slimTorso(pos, new Float32Array(n), new Float32Array(n).fill(1), heights, opts);
+    let top = 0;
+    for (let i = 1; i < pos.length; i += 3) top = Math.max(top, pos[i]);
+    expect(top).toBeCloseTo(0.4 + 0.1 * 0.5, 4);
   });
 });

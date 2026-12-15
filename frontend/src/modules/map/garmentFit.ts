@@ -516,3 +516,69 @@ export function tuckInner(
   }
   return moved;
 }
+
+export interface SlimOptions {
+  /** Scale of the torso's front-to-back depth (1 = unchanged). */
+  depth: number;
+  /** Scale of the torso's side-to-side width (1 = unchanged). */
+  width: number;
+  /** Scale of how far the collar and shoulders rise above the shoulder line (1 = unchanged). */
+  rise: number;
+}
+
+/**
+ * Takes in a garment's torso. A dress cut for a stout donor keeps her bust and shoulders on a
+ * slimmer body (the base woman has no torso skin for the fit to follow), which reads as two
+ * balloons. Each point is pulled towards the torso's centre line at its height as much as it is
+ * weighted to the torso bones (`torsoWeight`, 0–1, so sleeves and skirt stay put), fading in from the
+ * waist (`waistY`) to the chest (`chestY`); points above the shoulder line (`shoulderY`) are also
+ * pressed down towards it as much as they are weighted to the torso, shoulder or neck bones
+ * (`riseWeight`). Rest space, body facing +Z. Returns how many points moved.
+ */
+export function slimTorso(
+  pos: Float32Array,
+  torsoWeight: Float32Array,
+  riseWeight: Float32Array,
+  heights: { waistY: number; chestY: number; shoulderY: number },
+  opts: SlimOptions,
+): number {
+  const n = pos.length / 3;
+  const { waistY, chestY, shoulderY } = heights;
+  // Centre line per 2 cm band, from the points that belong to the torso.
+  const band = (y: number) => Math.floor(y / 0.02);
+  const sums = new Map<number, { x: number; zMin: number; zMax: number; n: number }>();
+  for (let i = 0; i < n; i++) {
+    if (torsoWeight[i] < 0.5) continue;
+    const b = band(pos[i * 3 + 1]);
+    const s = sums.get(b) ?? { x: 0, zMin: Infinity, zMax: -Infinity, n: 0 };
+    s.x += pos[i * 3];
+    s.zMin = Math.min(s.zMin, pos[i * 3 + 2]);
+    s.zMax = Math.max(s.zMax, pos[i * 3 + 2]);
+    s.n++;
+    sums.set(b, s);
+  }
+  let moved = 0;
+  for (let i = 0; i < n; i++) {
+    const y = pos[i * 3 + 1];
+    let changed = false;
+    const w = torsoWeight[i];
+    if (w > 0 && y > waistY) {
+      const t = Math.min(1, (y - waistY) / Math.max(chestY - waistY, 1e-6));
+      const k = w * t * t * (3 - 2 * t);
+      const s = sums.get(band(y)) ?? sums.get(band(y) - 1) ?? sums.get(band(y) + 1);
+      if (s && k > 0) {
+        const cx = s.x / s.n;
+        const cz = (s.zMin + s.zMax) / 2;
+        pos[i * 3] = cx + (pos[i * 3] - cx) * (1 - (1 - opts.width) * k);
+        pos[i * 3 + 2] = cz + (pos[i * 3 + 2] - cz) * (1 - (1 - opts.depth) * k);
+        changed = true;
+      }
+    }
+    if (riseWeight[i] > 0 && y > shoulderY) {
+      pos[i * 3 + 1] = shoulderY + (y - shoulderY) * (1 - (1 - opts.rise) * riseWeight[i]);
+      changed = true;
+    }
+    if (changed) moved++;
+  }
+  return moved;
+}

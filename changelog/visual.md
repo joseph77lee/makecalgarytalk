@@ -4,6 +4,30 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Base woman: dress torsos no longer look like heart-shaped balloons
+**Changed:**
+- The long dresses the base woman wears come from stout elderly donors:
+  - `older-woman-with-a-basket` (1875, all seasons);
+  - `elderly-audience-member` (1883, present summer).
+- On her slimmer figure, the bust and the collar over the shoulders stood out like two balloons.
+- New `slimTorso` (`garmentFit.ts`), applied through the layer option `slim` (`DRESS_SLIM` in `characterRig.ts`):
+  - Takes the torso in (depth ×0.66, width ×0.86). This applies only to points weighted to the spine and clavicle bones, so sleeves and skirt stay put. It fades in from the waist to the chest.
+  - Presses the collar and shoulders down towards the shoulder line (×0.45 above it, including points on the neck bone).
+- Nothing else changed: colours, apron, sleeves, skirt and the other outfits are as before.
+
+**Why:**
+- Operator request (2026-12-15): the woman's shoulders and chest looked like heart-shaped balloons. Compare with the Polyfork originals in tab 6.
+
+**Lesson:**
+- Two attempts did not work:
+  - Shrinking towards the base woman's own coat as a body stand-in pinched the waist into a point, because the coat has lapels and a belt.
+  - Taking in only the spine bones left the collar mound, which hangs on the neck bone.
+
+**Known gaps:**
+- The 1875 dress keeps its small standing collar points.
+- The woman's side profile was only checked while walking, behind the man (the camera orbits around him).
+- No phone check.
+
 ### 2026-12-15 — Curated 16-Model Polyfork `characters-v3` Cast Lineup (Showcase Tab 6)
 **Changed:**
 - Added `cast.elderly_woman_umbrella`, `cast.child`, `cast.winter_adult` (`parent-carrying-a-cut-tree-base`), and `cast.winter_kid` (`kid-in-a-puffy-coat-base`) with `preserveBody: true` and `simplify: 0.5` to `frontend/src/modules/map/showcaseModels.json` (dropped `black-smith-base` after visual inspection revealed fantasy giant proportions; replaced slot #4 with realistic `wardrobe.lighthouse-keeper`).

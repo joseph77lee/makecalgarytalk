@@ -127,6 +127,13 @@ describe('resolveOutfit', () => {
       }
   });
 
+  it('takes in the torso of every dress cut for a stout elderly donor', () => {
+    for (const { recipe, gender, era, season, role } of everyOutfit())
+      for (const l of recipe.layers)
+        if (l.part === 'garment-dress' && /older-woman-with-a-basket|elderly-audience-member/.test(l.donor))
+          expect(l.slim, `${gender} ${era} ${season} ${role}`).toBeDefined();
+  });
+
   it('never leaves the base bodies\' missing skin uncovered', () => {
     const covers = (recipe: ReturnType<typeof resolveOutfit>, re: RegExp) =>
       recipe.nativeParts.some((p) => re.test(p.part)) || recipe.layers.some((l) => re.test(l.part));
