@@ -128,7 +128,7 @@
     },
     "house.candidate.twostory": {
       "polyfork": "two-story-house-40f6dc",
-      "width": 3.4,
+      "width": 3.5,
       "simplify": 0.7
     },
     "house.candidate.thatched": {
@@ -143,28 +143,23 @@
     },
     "house.candidate.crossing_cottage": {
       "polyfork": "crossing-keeper-s-cottage-de49a4",
-      "width": 2.9,
+      "width": 3.0,
       "simplify": 0.7
     },
     "house.candidate.tavern": {
       "polyfork": "village-tavern-4e94e3",
-      "width": 3.6,
+      "width": 3.7,
       "simplify": 0.7
     },
     "house.candidate.chalet": {
       "polyfork": "alpine-chalet-47d59e",
-      "width": 3.9,
+      "width": 4.2,
       "simplify": 0.7
     },
     "house.candidate.victorian_house": {
       "polyfork": "haunted-victorian-house-886931",
-      "width": 4.2,
+      "width": 4.7,
       "simplify": 0.7
-    },
-    "house.candidate.victorian_dome": {
-      "polyfork": "victorian-gothic-domed-stone-d73e19",
-      "width": 4.6,
-      "simplify": 0.55
     },
     "person.v2.man": {
       "polyfork": "man-walking-base",
