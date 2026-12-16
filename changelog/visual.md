@@ -4,6 +4,13 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Model bench moved into the showcase (tab 8)
+**Changed:**
+- The model bench (`ModelBench.tsx`) is now showcase tab `8. Model Bench`. On that tab the bench's own scene and panel replace the showcase scene; the season, snow and HUD panels are hidden, because the bench has its own winter switch.
+- `?bench=1` opens the showcase on that tab. `loadModelBench` is gone from the map module's API, and the App no longer has a separate bench route.
+
+**Why:** Operator request (2026-12-15): one place for the test pages.
+
 ### 2026-12-15 — Period dress: long skirts for the town woman, young woman and elder woman
 **Changed:**
 - `lifeModels.ts` has a new `graft` option in `ModelSpec`. It puts a part of another base-family model on a person when the model loads (`graftPart`), before the parts are merged:

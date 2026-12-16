@@ -38,6 +38,7 @@ import { gaitSpeedOf, loadLifeModel, makeActor, seatAt, type LifeModel } from '.
 import { FortModel, NoticeBoardModel } from './models';
 import { prepareModel } from './modelPrep';
 import { ovalPose, type OvalTrack } from './showcaseWalk';
+import { ModelBench } from './ModelBench';
 import { ScaleCheckTab } from './ScaleCheckTab';
 import { SCALE_CHECK_VIEWS, type ScaleCheckView } from './scaleCheckShowcase';
 import { drivePose } from './personPose';
@@ -46,7 +47,7 @@ import { groundColours, LEAVES, type MapSeason } from './scene';
 import showcaseManifest from './showcaseModels.json';
 import { BridgeModelV2, FarTreeStandIn, FortModelV2, StationModelV2 } from './upgradedLandmarks';
 
-type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life' | 'cast16' | 'scale';
+type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life' | 'cast16' | 'scale' | 'bench';
 type CastFocusView = 'all' | 'row1' | 'row2';
 
 interface ShowcaseSpec {
@@ -73,6 +74,8 @@ const TABS: { id: TabId; label: string; cam: [number, number, number]; target: [
   { id: 'life', label: '5. Life & Vehicles', cam: [-5.18, 0.96, 5.15], target: [-5.18, 0.56, 2.2] },
   { id: 'cast16', label: '6. Polyfork Cast (16)', cam: [0, 2.55, 9.3], target: [0, 0.55, 0.35] },
   { id: 'scale', label: '7. Scale & Animals', cam: [4.6, 4.2, 13.5], target: [4.6, 0.4, 0] },
+  // The model bench has its own scene and panel (people and animals as the map draws them, poses, winter).
+  { id: 'bench', label: '8. Model Bench', cam: [0, 14, 26], target: [0, 0, 0] },
 ];
 
 interface PreparedShowcase {
@@ -1176,7 +1179,8 @@ function SceneRig({
 }
 
 export function VisualShowcase() {
-  const [tab, setTab] = useState<TabId>('nature');
+  // `?bench=1` opens the showcase on the model bench.
+  const [tab, setTab] = useState<TabId>(() => (new URLSearchParams(window.location.search).has('bench') ? 'bench' : 'nature'));
   const [season, setSeason] = useState<MapSeason>('summer');
   const [phase, setPhase] = useState<DayPhase>('day');
   const [snow, setSnow] = useState(0);
@@ -1228,6 +1232,9 @@ export function VisualShowcase() {
 
   return (
     <div className="fixed inset-0 select-none">
+      {tab === 'bench' ? (
+        <ModelBench />
+      ) : (
       <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 12, 22], fov: 42 }}>
         <color attach="background" args={[light.bg]} />
         <hemisphereLight args={['#bfe0ff', '#6d5a42', light.hemi]} />
@@ -1269,6 +1276,7 @@ export function VisualShowcase() {
         <PerfMonitor onSample={setPerf} />
         <MapControls makeDefault enableRotate />
       </Canvas>
+      )}
 
       {/* Top-left controls panel */}
       <div className="panel fixed left-3 top-3 z-10 flex max-w-[420px] flex-col gap-2 p-3 text-xs">
@@ -1296,8 +1304,8 @@ export function VisualShowcase() {
           ))}
         </div>
 
-        {/* Season & Time dials */}
-        <div className="flex flex-wrap items-center gap-1">
+        {/* Season & Time dials (the model bench has its own winter switch) */}
+        <div className={`flex flex-wrap items-center gap-1 ${tab === 'bench' ? 'hidden' : ''}`}>
           {(['spring', 'summer', 'autumn', 'winter'] as MapSeason[]).map((s) => (
             <button
               key={s}
@@ -1325,7 +1333,7 @@ export function VisualShowcase() {
         </div>
 
         {/* Snow slider + contextual toggles */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className={`flex flex-wrap items-center gap-3 ${tab === 'bench' ? 'hidden' : ''}`}>
           <label className="flex items-center gap-1.5">
             <span className="font-semibold">Snow</span>
             <input
@@ -1603,7 +1611,7 @@ export function VisualShowcase() {
       )}
 
       {/* Top-right live performance & optimization budget HUD */}
-      <div className="panel fixed right-3 top-3 z-10 w-[260px] space-y-1.5 p-3 text-[11.5px]">
+      <div className={`panel fixed right-3 top-3 z-10 w-[260px] space-y-1.5 p-3 text-[11.5px] ${tab === 'bench' ? 'hidden' : ''}`}>
         <div className="flex items-center justify-between font-bold">
           <span>Optimization HUD</span>
           <span className="tabular-nums text-accent">{perf.fps} FPS</span>

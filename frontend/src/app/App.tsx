@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
-import { isFestival, loadLookbook, loadMapView, loadModelBench, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
+import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
 import { declareAdult, MarketScreen, useMarket } from '../modules/market';
 import { SupportCard, usePayments } from '../modules/payments';
@@ -25,7 +25,6 @@ import { BottomNav, type Tab } from './BottomNav';
 const MapView = lazy(loadMapView);
 
 const Lookbook = import.meta.env.DEV ? lazy(loadLookbook) : null;
-const ModelBench = import.meta.env.DEV ? lazy(loadModelBench) : null;
 const VisualShowcase = import.meta.env.DEV ? lazy(loadVisualShowcase) : null;
 const DevPanel = import.meta.env.DEV ? lazy(() => import('./DevPanel').then((m) => ({ default: m.DevPanel }))) : null;
 
@@ -573,17 +572,11 @@ export function App() {
       </div>
     );
   }
-  if (VisualShowcase && new URLSearchParams(window.location.search).has('showcase')) {
+  // `?bench=1` is the showcase's model bench tab.
+  if (VisualShowcase && ['showcase', 'bench'].some((k) => new URLSearchParams(window.location.search).has(k))) {
     return (
       <Suspense fallback={null}>
         <VisualShowcase />
-      </Suspense>
-    );
-  }
-  if (ModelBench && new URLSearchParams(window.location.search).has('bench')) {
-    return (
-      <Suspense fallback={null}>
-        <ModelBench />
       </Suspense>
     );
   }
