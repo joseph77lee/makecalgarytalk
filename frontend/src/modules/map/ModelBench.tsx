@@ -262,7 +262,7 @@ export function ModelBench() {
         <p className="font-bold">Model bench (development)</p>
         <div className="flex gap-1">
           {(['idle', 'walk', 'run'] as const).map((m) => (
-            <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-full px-2.5 py-1 font-semibold ${mode === m ? 'bg-ink text-white' : 'bg-chip'}`}>
+            <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-full px-2.5 py-1 font-semibold ${mode === m ? 'bg-ink text-on-ink' : 'bg-chip'}`}>
               {m}
             </button>
           ))}
@@ -272,7 +272,7 @@ export function ModelBench() {
         </div>
         <div className="flex flex-wrap gap-1">
           {POSES.map((p) => (
-            <button key={p} type="button" onClick={() => setPose(p)} className={`rounded-full px-2 py-0.5 ${pose === p ? 'bg-ink text-white' : 'bg-chip'}`}>
+            <button key={p} type="button" onClick={() => setPose(p)} className={`rounded-full px-2 py-0.5 ${pose === p ? 'bg-ink text-on-ink' : 'bg-chip'}`}>
               {p === 'none' ? 'no pose' : p === 'stand' ? 'line up' : p}
             </button>
           ))}

@@ -850,18 +850,19 @@
       "recolor": {
         "garment-tee": "#ece6d6",
         "garment-jeans": "#2f2a28",
-        "garment-shoes": "#1e1a18"
+        "garment-shoes": "#1e1a18",
+        "garment-jacket": "#6b6256"
       },
-      "hide": [
-        "garment-jacket"
-      ],
+      "hide": [],
       "parts": {
         "top": [
-          "garment-tee"
+          "garment-jacket"
         ]
       },
       "winter": {
-        "hide": [],
+        "hide": [
+          "garment-jacket"
+        ],
         "graft": [
           {
             "from": "donor.shopper",

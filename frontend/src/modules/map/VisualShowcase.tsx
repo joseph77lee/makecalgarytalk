@@ -1314,7 +1314,7 @@ export function VisualShowcase() {
                 setSeason(s);
                 setSnow(s === 'winter' ? 0.9 : 0);
               }}
-              className={`rounded-md px-2 py-0.5 capitalize ${season === s ? 'bg-ink text-white' : 'bg-chip'}`}
+              className={`rounded-md px-2 py-0.5 capitalize ${season === s ? 'bg-ink text-on-ink' : 'bg-chip'}`}
             >
               {s}
             </button>
@@ -1325,7 +1325,7 @@ export function VisualShowcase() {
               key={p}
               type="button"
               onClick={() => setPhase(p)}
-              className={`rounded-md px-2 py-0.5 capitalize ${phase === p ? 'bg-ink text-white' : 'bg-chip'}`}
+              className={`rounded-md px-2 py-0.5 capitalize ${phase === p ? 'bg-ink text-on-ink' : 'bg-chip'}`}
             >
               {p}
             </button>
@@ -1408,7 +1408,7 @@ export function VisualShowcase() {
                     key={v}
                     type="button"
                     onClick={() => setScaleView(v)}
-                    className={`rounded-md px-2 py-0.5 font-semibold ${scaleView === v ? 'bg-ink text-white' : 'bg-chip'}`}
+                    className={`rounded-md px-2 py-0.5 font-semibold ${scaleView === v ? 'bg-ink text-on-ink' : 'bg-chip'}`}
                   >
                     {v === 'all' ? 'All' : v === 'people' ? 'People' : 'Animals'}
                   </button>
@@ -1441,7 +1441,7 @@ export function VisualShowcase() {
                     key={v}
                     type="button"
                     onClick={() => setCastView(v)}
-                    className={`rounded-md px-2 py-0.5 font-semibold ${castView === v ? 'bg-ink text-white' : 'bg-chip'}`}
+                    className={`rounded-md px-2 py-0.5 font-semibold ${castView === v ? 'bg-ink text-on-ink' : 'bg-chip'}`}
                   >
                     {v === 'all' ? 'All 16' : v === 'row1' ? 'Front Row (1–8)' : 'Back Row (9–16)'}
                   </button>
@@ -1496,7 +1496,7 @@ export function VisualShowcase() {
                 key={r}
                 type="button"
                 onClick={() => setCharState((c) => ({ ...c, role: r }))}
-                className={`rounded-md px-2 py-0.5 font-semibold ${charState.role === r ? 'bg-ink text-white' : 'bg-chip'}`}
+                className={`rounded-md px-2 py-0.5 font-semibold ${charState.role === r ? 'bg-ink text-on-ink' : 'bg-chip'}`}
               >
                 {r === 'citizen' ? 'Citizen' : r === 'rcmp' ? 'Police (NWMP)' : 'Railway Staff'}
               </button>
@@ -1514,7 +1514,7 @@ export function VisualShowcase() {
                   type="button"
                   onClick={() => setCharState((c) => ({ ...c, ethnicity: id, hairColor: p.defaultHairColor }))}
                   className={`flex items-center gap-1 rounded-md px-2 py-0.5 ${
-                    charState.ethnicity === id ? 'bg-ink font-semibold text-white' : 'bg-chip'
+                    charState.ethnicity === id ? 'bg-ink font-semibold text-on-ink' : 'bg-chip'
                   }`}
                 >
                   <span
@@ -1553,7 +1553,7 @@ export function VisualShowcase() {
                 type="button"
                 onClick={() => setCharState((c) => ({ ...c, hairColor: id }))}
                 className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 ${
-                  charState.hairColor === id ? 'bg-ink font-semibold text-white' : 'bg-chip'
+                  charState.hairColor === id ? 'bg-ink font-semibold text-on-ink' : 'bg-chip'
                 }`}
               >
                 <span
@@ -1583,7 +1583,7 @@ export function VisualShowcase() {
                 type="button"
                 onClick={() => setCharState((c) => ({ ...c, manHair: h.id as ManHairId }))}
                 className={`rounded-md px-2 py-0.5 ${
-                  charState.manHair === h.id ? 'bg-ink font-semibold text-white' : 'bg-chip'
+                  charState.manHair === h.id ? 'bg-ink font-semibold text-on-ink' : 'bg-chip'
                 }`}
               >
                 {h.label}
@@ -1600,7 +1600,7 @@ export function VisualShowcase() {
                 type="button"
                 onClick={() => setCharState((c) => ({ ...c, womanHair: h.id as WomanHairId }))}
                 className={`rounded-md px-2 py-0.5 ${
-                  charState.womanHair === h.id ? 'bg-ink font-semibold text-white' : 'bg-chip'
+                  charState.womanHair === h.id ? 'bg-ink font-semibold text-on-ink' : 'bg-chip'
                 }`}
               >
                 {h.label}

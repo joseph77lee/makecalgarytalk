@@ -4,6 +4,14 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Clerk's arms back; dev-page chips readable in dark mode
+**Changed:**
+- `person.railway.clerk` no longer hides his jacket: with it hidden, his arms were empty (the base body has no skin under its own clothes). The jacket is now grey-brown (`#6b6256`) to set him apart from the townsman. In winter it is hidden under his coat.
+- `index.css` has a new `--on-ink` token (white on the light theme's dark ink, dark on the dark theme's light ink), with the Tailwind colour `on-ink`. Selected chips on the dev pages (ModelBench, VisualShowcase, DevPanel) use `text-on-ink` instead of `text-white`, which was white on white in dark mode.
+- Not changed: app screens with the same `bg-ink text-white` pattern (`talk/PostCard.tsx`, `talk/BoardSheet.tsx`, `talk/WriteSheet.tsx`). They were reported to the operator first.
+
+**Why:** Operator report (2026-12-15, a dark-mode screenshot of tab 8): selected buttons unreadable, and the clerk with no arms.
+
 ### 2026-12-15 — Model bench: line-up view (tab 8 opens on it)
 **Changed:**
 - `ModelBench.tsx` has a new pose button, `line up` (`stand`): every person stands in one row facing the camera. It is now the default, so tab 8 and `?bench=1` open on the line-up.
