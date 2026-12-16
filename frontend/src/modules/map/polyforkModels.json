@@ -242,7 +242,9 @@
       "simplify": 0.3,
       "preserveBody": true,
       "recolor": {
-        "garment-trousers": "#3d3a36"
+        "garment-trousers": "#3d3a36",
+        "garment-coat": "#7a6a52",
+        "graft-skirt": "#4a3f36"
       },
       "hide": [
         "attach-lefthand-mesh"
@@ -251,7 +253,15 @@
         "top": [
           "garment-coat"
         ]
-      }
+      },
+      "graft": [
+        {
+          "from": "person.settler.f",
+          "part": "garment-dress",
+          "name": "graft-skirt",
+          "waist": 0.06
+        }
+      ]
     },
     "person.youngwoman": {
       "polyfork": "teen-audience-member-base",
@@ -262,6 +272,19 @@
         "top": [
           "garment-jacket"
         ]
+      },
+      "graft": [
+        {
+          "from": "person.settler.f",
+          "part": "garment-dress",
+          "name": "graft-skirt",
+          "waist": 0.02,
+          "taper": 0.72,
+          "flare": 1.3
+        }
+      ],
+      "recolor": {
+        "graft-skirt": "#3a4462"
       }
     },
     "person.elder.f": {
@@ -273,7 +296,8 @@
         "garment-cardigan": "#5a4a5a",
         "garment-top": "#d8d0c0",
         "garment-hat": "#4a3a2a",
-        "garment-trousers": "#3d3a36"
+        "garment-trousers": "#3d3a36",
+        "graft-skirt": "#3d3a36"
       },
       "hide": [
         "attach-lefthand-mesh",
@@ -286,7 +310,15 @@
         "hat": [
           "garment-hat"
         ]
-      }
+      },
+      "graft": [
+        {
+          "from": "person.settler.f",
+          "part": "garment-dress",
+          "name": "graft-skirt",
+          "waist": 0.06
+        }
+      ]
     },
     "person.child.f": {
       "polyfork": "kite-kid-base",

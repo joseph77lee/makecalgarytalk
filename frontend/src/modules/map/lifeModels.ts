@@ -26,6 +26,14 @@ interface ModelSpec {
   parts?: { top?: string[]; hat?: string[] };
   /** Parts left out (things the model carries that do not belong in 1875: a jar, a bag, a kite). */
   hide?: string[];
+  /**
+   * Parts put on from another base-family model (e.g. a long skirt over trousers), fitted to this
+   * model's bones. `waist`: keep only what lies below the donor's hips plus this many metres, and
+   * leave out the sleeves (a dress becomes a skirt). `taper` narrows the skirt's top to this share of
+   * its width, widening back to full by mid-thigh (for a slim wearer); `flare` widens the hem by this
+   * factor (for a wide stance). `name` is the new part's name (for `recolor`).
+   */
+  graft?: { from: string; part: string; name: string; waist?: number; taper?: number; flare?: number }[];
 }
 const MODELS = manifest.models as Record<string, ModelSpec>;
 
@@ -67,10 +75,14 @@ export function loadLifeModel(key: string): Promise<LifeModel | null> {
     p = spec
       ? loader
           .loadAsync(`${import.meta.env.BASE_URL}models/${key}.glb`)
-          .then((gltf) => {
+          .then(async (gltf) => {
             const inner = gltf.scene;
             if (spec.rotate) inner.rotation.y = (spec.rotate * Math.PI) / 180;
             inner.updateMatrixWorld(true);
+            for (const g of spec.graft ?? []) {
+              const donor = await loadRaw(g.from);
+              if (donor) graftPart(inner, donor, g);
+            }
             const box = new THREE.Box3().setFromObject(inner);
             const size = box.getSize(new THREE.Vector3());
             const s = spec.height ? spec.height / Math.max(size.y, 1e-4) : (spec.width ?? 1) / Math.max(size.x, size.z, 1e-4);
@@ -199,6 +211,134 @@ export function makeActor(model: LifeModel): Actor {
       play(useRun ? 'Run' : 'Walk', Math.min(3, Math.max(0.3, v / (useRun ? run : walk))));
     },
   };
+}
+
+/** How far above the ankle bone a grafted skirt's hem ends (metres, model scale). */
+const GRAFT_HEM_ABOVE_FOOT = 0.03;
+/** Least share of a vertex's weight on the hips and legs for it to stay in a skirt (sleeves go). */
+const GRAFT_SKIRT_SHARE = 0.6;
+const GRAFT_SKIRT_BONES = new Set(['Hips', 'Spine', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg']);
+
+/**
+ * Puts a part of another base-family model on this one (see ModelSpec.graft). Base-family bodies
+ * share bone names but not proportions, so each vertex is carried by its bones: its rest position
+ * in the donor, taken into each weighted bone's space and back out of the same bone in this model.
+ * The result is skinned to this model's skeleton, so the merge joins it like the model's own parts.
+ */
+function graftPart(root: THREE.Object3D, donor: THREE.Object3D, g: { part: string; name: string; waist?: number; taper?: number; flare?: number }): void {
+  let host: THREE.SkinnedMesh | undefined;
+  root.traverse((o) => {
+    if (!host && (o as THREE.SkinnedMesh).isSkinnedMesh) host = o as THREE.SkinnedMesh;
+  });
+  const src = donor.getObjectByName(g.part) as THREE.SkinnedMesh | undefined;
+  if (!host || !src?.isSkinnedMesh) return;
+  const hostBones = host.skeleton.bones;
+  const hostIndex = new Map(hostBones.map((b, i) => [b.name, i]));
+  const dBones = src.skeleton.bones;
+  const dInv = src.skeleton.boneInverses;
+  const geo = src.geometry.index ? src.geometry.toNonIndexed() : src.geometry;
+  const n = geo.attributes.position.count;
+  const si = geo.attributes.skinIndex;
+  const sw = geo.attributes.skinWeight;
+  // Host rest space: world = hips' world × its inverse bind × bind matrix × position.
+  const toHost = new THREE.Matrix4().multiplyMatrices(hostBones[0].matrixWorld, host.skeleton.boneInverses[0]).multiply(host.bindMatrix).invert();
+  const hipsY = (donor.getObjectByName('Hips') as THREE.Object3D | undefined)?.getWorldPosition(new THREE.Vector3()).y ?? 0;
+  const skirt = g.waist !== undefined;
+  const pos = new Float32Array(n * 3);
+  const idx = new Uint16Array(n * 4);
+  const wts = new Float32Array(n * 4);
+  const keepV = new Uint8Array(n);
+  const rest = new THREE.Vector3();
+  const world = new THREE.Vector3();
+  const one = new THREE.Vector3();
+  const out = new THREE.Vector3();
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) {
+    rest.fromBufferAttribute(geo.attributes.position, i).applyMatrix4(src.bindMatrix);
+    world.set(0, 0, 0);
+    out.set(0, 0, 0);
+    let total = 0;
+    let all = 0;
+    for (let k = 0; k < 4; k++) {
+      const w = sw.getComponent(i, k);
+      const b = dBones[Math.round(si.getComponent(i, k))];
+      const inv = dInv[Math.round(si.getComponent(i, k))];
+      const hi = b ? hostIndex.get(b.name) : undefined;
+      if (!w || !b || !inv || hi === undefined) continue;
+      m4.multiplyMatrices(b.matrixWorld, inv);
+      one.copy(rest).applyMatrix4(m4);
+      world.addScaledVector(one, w);
+      all += w;
+      // A skirt follows only the hips and legs (a little weight on the hands would stretch it up the arm).
+      if (skirt && !GRAFT_SKIRT_BONES.has(b.name)) continue;
+      // Into the donor bone's space, out of the host's bone of the same name.
+      one.applyMatrix4(m4.copy(b.matrixWorld).invert()).applyMatrix4(hostBones[hi].matrixWorld);
+      out.addScaledVector(one, w);
+      idx[i * 4 + k] = hi;
+      wts[i * 4 + k] = w;
+      total += w;
+    }
+    if (all > 0) world.multiplyScalar(1 / all);
+    if (total > 0) {
+      out.multiplyScalar(1 / total);
+      for (let k = 0; k < 4; k++) wts[i * 4 + k] /= total;
+    }
+    pos.set([out.x, out.y, out.z], i * 3);
+    keepV[i] = total > 0 && (!skirt || (world.y < hipsY + (g.waist ?? 0) && total >= GRAFT_SKIRT_SHARE * all)) ? 1 : 0;
+  }
+  const keep: number[] = [];
+  for (let t = 0; t < n; t += 3) if (keepV[t] && keepV[t + 1] && keepV[t + 2]) keep.push(t, t + 1, t + 2);
+  if (!keep.length) return;
+  // A skirt reaches the host's ankles (the donor's may end higher on longer legs): stretched down
+  // from the waist so its hem sits just above the feet.
+  if (g.waist !== undefined) {
+    const foot = hostBones[hostIndex.get('LeftFoot') ?? 0].getWorldPosition(new THREE.Vector3()).y;
+    let top = -Infinity;
+    let hem = Infinity;
+    for (const v of keep) {
+      top = Math.max(top, pos[v * 3 + 1]);
+      hem = Math.min(hem, pos[v * 3 + 1]);
+    }
+    const want = foot + GRAFT_HEM_ABOVE_FOOT;
+    if (hem > want && top > hem) {
+      const k = (top - want) / (top - hem);
+      for (let i = 0; i < n; i++) pos[i * 3 + 1] = top - (top - pos[i * 3 + 1]) * k;
+    }
+    if (g.taper !== undefined || g.flare !== undefined) {
+      const taper = g.taper ?? 1;
+      const flare = g.flare ?? 1;
+      const hips = hostBones[0].getWorldPosition(new THREE.Vector3());
+      const knee = hostBones[hostIndex.get('LeftLeg') ?? 0].getWorldPosition(new THREE.Vector3()).y;
+      const mid = Math.max((top - knee) * 0.5, 1e-4);
+      const rest = Math.max(top - Math.min(hem, want) - mid, 1e-4);
+      for (let i = 0; i < n; i++) {
+        const d = Math.max(0, top - pos[i * 3 + 1]);
+        const s = d < mid ? taper + (1 - taper) * (d / mid) : 1 + (flare - 1) * Math.min(1, (d - mid) / rest);
+        pos[i * 3] = hips.x + (pos[i * 3] - hips.x) * s;
+        pos[i * 3 + 2] = hips.z + (pos[i * 3 + 2] - hips.z) * s;
+      }
+    }
+  }
+  const p3 = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    p3.fromArray(pos, i * 3).applyMatrix4(toHost);
+    p3.toArray(pos, i * 3);
+  }
+  const out3 = new THREE.BufferGeometry();
+  const pick = (a: ArrayLike<number>, size: number, Ctor: Float32ArrayConstructor | Uint16ArrayConstructor) => {
+    const arr = new Ctor(keep.length * size);
+    keep.forEach((v, j) => {
+      for (let c = 0; c < size; c++) arr[j * size + c] = a[v * size + c];
+    });
+    return arr;
+  };
+  out3.setAttribute('position', new THREE.BufferAttribute(pick(pos, 3, Float32Array), 3));
+  out3.setAttribute('skinIndex', new THREE.BufferAttribute(pick(idx, 4, Uint16Array), 4));
+  out3.setAttribute('skinWeight', new THREE.BufferAttribute(pick(wts, 4, Float32Array), 4));
+  const mesh = new THREE.SkinnedMesh(out3, new THREE.MeshStandardMaterial({ color: '#555' }));
+  mesh.name = g.name;
+  mesh.bind(host.skeleton, host.bindMatrix);
+  host.parent?.add(mesh);
 }
 
 /**

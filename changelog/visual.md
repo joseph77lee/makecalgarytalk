@@ -4,6 +4,29 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Period dress: long skirts for the town woman, young woman and elder woman
+**Changed:**
+- `lifeModels.ts` has a new `graft` option in `ModelSpec`. It puts a part of another base-family model on a person when the model loads (`graftPart`), before the parts are merged:
+  - **Fitted bone by bone:** base-family bodies share bone names but not proportions (hips at 0.72–0.86 m). Each vertex is taken into its donor bone's space and out of the host's bone of the same name, and skinned to the host skeleton.
+  - **Skirt mode (`waist`):** keeps only what lies below the donor's hips + `waist` with at least 60% of its weight on the hip and leg bones, and drops any weight on arm bones. It then stretches the skirt down to 3 cm above the host's ankle bone.
+  - **`taper` / `flare`:** narrow the top (back to full width by mid-thigh) and widen the hem, for a slim wearer in a wide stance.
+- Manifest: a long skirt from the settler woman's dress (`person.settler.f` `garment-dress`) on:
+  - `person.townwoman` (dark brown; coat muted to `#7a6a52`);
+  - `person.youngwoman` (navy; waist 0.02, taper 0.72, flare 1.3);
+  - `person.elder.f` (dark grey).
+- The trousers stay underneath (removing them would open holes in the body).
+- Tried and dropped:
+  - the basket woman's dress as the donor: her basket arm folds the dress, which left a thin flap on the young woman;
+  - grafted stockings: thinner than the host's legs, so skin showed through;
+  - keeping a vertex only when no arm weight at all: most of the skirt went.
+
+**Why:** Operator request (2026-12-15): "simply match the period". At map size the silhouette (trousers, bare legs) dated them most.
+**Checked:**
+- ModelBench close-ups standing and the walking lanes;
+- 415 tests;
+- map console clean.
+- Not checked: a front view and a back view of each (the bench close-up is one side), and a phone.
+
 ### 2026-12-15 — Two more women on the map: town woman (coat) and young woman
 **Changed:**
 - `polyforkModels.json` has two new people, set up like the other women (`preserveBody`, simplify 0.3):
