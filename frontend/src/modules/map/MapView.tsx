@@ -12,6 +12,8 @@ import { buildingModelKey } from './buildingSpecs';
 import { HouseInstances, type HouseInstance } from './houseInstances';
 import { FortModelV2 } from './upgradedLandmarks';
 import { Trees } from './trees';
+import { GroundDressing } from './groundDressing';
+import { houseDressing, treeDressing } from './dressing';
 import {
   CommunityFlag,
   FavouriteStar,
@@ -593,6 +595,12 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         !(railway && (RAIL_CLEAR.clearance(t.x, t.z) < 1.4 || onRailwayLot(t.x, t.z, 1.5))),
     );
   }, [placed, layout, railway]);
+  // Ground dressing (showcase tab 1): rocks, grass and flowers at the foot of some trees, firewood or a barrel by houses.
+  const dressing = useMemo(() => {
+    const level = new Map(houses.map((h) => [h.id, h.level]));
+    const dressed = placed.map((p) => ({ id: p.id, x: p.x, z: p.z, rotation: p.rotation, width: houseWidth(houseKey(era, level.get(p.id) ?? 1, p.id)) }));
+    return [...treeDressing(trees), ...houseDressing(dressed)];
+  }, [trees, placed, houses, era]);
   // The life layer (§4a): people, animals, travellers, boats, smoke and the cat.
   const lifeHouses = useMemo<LifeHouse[]>(() => {
     const byId = new Map(houses.map((h) => [h.id, h]));
@@ -803,6 +811,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         <Plaza season={season} snow={snow} era={railway ? 'railway' : 'fort'} />
         {railway && <Boardwalks roads={eraRoads} />}
         <Trees season={season} snow={snow} spots={trees} />
+        <GroundDressing items={dressing} season={season} snow={snow} />
         <Life
           npcWorld={npcWorld}
           animalWorld={animalWorld}

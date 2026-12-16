@@ -4,6 +4,19 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-16 — Map ground dressing: rocks, grass, flowers, firewood, barrels (stage 5, part 2)
+**Changed:**
+- `dressing.ts`: a rock, grass tuft or wildflower at the foot of about 35% of the trees (0.9–1.7 out from the trunk), and firewood (half the houses) or a barrel (a quarter) beside a house's side wall toward its front. Both are fixed by the tree index or house id (tested).
+- `groundDressing.tsx` draws them only within the near-tree radius at house zoom, like the near trees, with the showcase's prop shader (season tint, snow).
+- The dressing pieces neither cast nor receive shadows, and the near Polyfork trees no longer receive them (the code-built trees never did); this cuts the shadow work.
+
+**Checked:**
+- map in summer and winter: firewood by the cabins, rocks by trees;
+- console clean;
+- 423 tests;
+- e2e passed (1.9 min). Two earlier timeouts were my own screen-check tab rendering the map alongside the run (Mistake Log).
+- Not checked: a phone.
+
 ### 2026-12-16 — Map trees and ground: the showcase tab 1 (stage 5, part 1)
 **Changed:**
 - `trees.tsx` (moved out of `MapView`):

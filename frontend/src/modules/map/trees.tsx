@@ -229,7 +229,6 @@ export function Trees({ season, snow, spots }: { season: MapSeason; snow: number
             }}
             args={[model.geometry, k < 2 ? CONIFER_MAT.material : BROAD_MAT.material, perKind[k]]}
             castShadow
-            receiveShadow
             onClick={tapPoly(k)}
           />
         ) : null,
