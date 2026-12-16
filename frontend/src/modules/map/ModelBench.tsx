@@ -59,11 +59,12 @@ type Mode = 'walk' | 'run' | 'idle';
 
 const WORKS: Work[] = ['hammer', 'chop', 'stir', 'carry', 'fish', 'feed', 'hang', 'teach'];
 const REACTIONS: Reaction[] = ['wave', 'jump', 'bow', 'tip', 'laugh'];
-type PoseName = 'none' | Work | Reaction | 'sit' | 'chat' | 'umbrella' | 'lantern';
-const POSES: PoseName[] = ['none', ...WORKS, 'sit', 'chat', ...REACTIONS, 'umbrella', 'lantern'];
+type PoseName = 'none' | 'stand' | Work | Reaction | 'sit' | 'chat' | 'umbrella' | 'lantern';
+/** `stand`: everyone in one row, standing and facing the camera (the line-up). */
+const POSES: PoseName[] = ['stand', 'none', ...WORKS, 'sit', 'chat', ...REACTIONS, 'umbrella', 'lantern'];
 
 function bodyFor(pose: PoseName, t: number): BodyPose {
-  if (pose === 'none') return idlePose(t, 0);
+  if (pose === 'none' || pose === 'stand') return idlePose(t, 0);
   if (pose === 'sit') return sitPose(t, 0);
   if (pose === 'chat') return chatPose(t, 0.3);
   if (pose === 'umbrella') return withUmbrella(REST);
@@ -88,6 +89,8 @@ interface Dress {
 /** Posed people stand side by side in a row in front of the lanes, facing the camera. */
 const POSE_ROW_Z = (LANES.length / 2) * LANE_GAP + 3;
 const PEOPLE = LANES.filter((l) => l.key.startsWith('person.'));
+/** Space between people in the posed row. */
+const POSE_GAP = 0.95;
 
 function Walker({ lane, model, z, mode, match, dress, world, rider, wagon }: { lane: Lane; model: LifeModel; z: number; mode: Mode; match: boolean; dress: Dress; world: { current: THREE.Group | null }; rider?: LifeModel | null; wagon?: LifeModel | null }) {
   const actor = useMemo<Actor>(() => makeActor(model), [model]);
@@ -118,7 +121,7 @@ function Walker({ lane, model, z, mode, match, dress, world, rider, wagon }: { l
       const wintered = dress.winter && hasWinterLook(lane.key);
       const toque = dress.winter && !officer && !wintered;
       const slot = PEOPLE.indexOf(lane);
-      actor.root.position.set((slot - (PEOPLE.length - 1) / 2) * 0.95, body.lift * PERSON_SCALE - (body.sit ? sitDrop(person) : 0), POSE_ROW_Z);
+      actor.root.position.set((slot - (PEOPLE.length - 1) / 2) * POSE_GAP, body.lift * PERSON_SCALE - (body.sit ? sitDrop(person) : 0), POSE_ROW_Z);
       actor.root.rotation.set(0, 0, 0);
       actor.play('Idle');
       actor.update(dt);
@@ -183,12 +186,21 @@ function Walker({ lane, model, z, mode, match, dress, world, rider, wagon }: { l
 }
 
 /** Moves the camera to one lane (side view) or back to the overview. */
-function Focus({ z, posing }: { z: number | null; posing: boolean }) {
+function Focus({ z, posing, lineup, slot }: { z: number | null; posing: boolean; lineup: boolean; slot: number | null }) {
   const { camera, controls } = useThree();
   useEffect(() => {
     const c = controls as unknown as { target: THREE.Vector3; update: () => void } | null;
     if (!c) return;
-    if (posing) {
+    if (lineup && slot !== null) {
+      // One person in the line-up, close and from the front.
+      const x = (slot - (PEOPLE.length - 1) / 2) * POSE_GAP;
+      camera.position.set(x + 0.5, 1.0, POSE_ROW_Z + 2.1);
+      c.target.set(x, 0.55, POSE_ROW_Z);
+    } else if (lineup) {
+      // The whole line-up, from the front (shifted so the row clears the panel on the right).
+      camera.position.set(3.2, 4.2, POSE_ROW_Z + 19);
+      c.target.set(3.2, 0.4, POSE_ROW_Z);
+    } else if (posing) {
       // The row of posed people, from the front.
       // Shifted so the row clears the panel on the right.
       camera.position.set(5.5, 1.7, POSE_ROW_Z + 6.5);
@@ -202,7 +214,7 @@ function Focus({ z, posing }: { z: number | null; posing: boolean }) {
       c.target.set(0, 0.55, z);
     }
     c.update();
-  }, [z, posing, camera, controls]);
+  }, [z, posing, lineup, slot, camera, controls]);
   return null;
 }
 
@@ -211,7 +223,7 @@ export function ModelBench() {
   const [mode, setMode] = useState<Mode>('walk');
   const [match, setMatch] = useState(true);
   const [focus, setFocus] = useState<number | null>(null);
-  const [pose, setPose] = useState<PoseName>('none');
+  const [pose, setPose] = useState<PoseName>('stand');
   const [winter, setWinter] = useState(false);
   const [chinook, setChinook] = useState(false);
   const dress = useMemo<Dress>(() => ({ pose, winter, chinook }), [pose, winter, chinook]);
@@ -232,7 +244,7 @@ export function ModelBench() {
         <hemisphereLight args={['#bfe0ff', '#6d5a42', 1.15]} />
         <directionalLight position={[10, 30, 20]} intensity={2.6} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-30} shadow-camera-right={30} shadow-camera-top={30} shadow-camera-bottom={-30} />
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[40, 70]} />
+          <planeGeometry args={[60, 110]} />
           <meshStandardMaterial color="#8db35a" />
         </mesh>
         {/* A grid so sliding feet are easy to see. */}
@@ -244,7 +256,7 @@ export function ModelBench() {
           return m ? <Walker key={`${l.key}-${match}`} lane={l} model={m} z={z} mode={mode} match={match} dress={dress} world={world} rider={l.key === 'animal.ridinghorse' ? models['person.officer'] : l.key === 'animal.drafthorse' ? models['person.man'] : undefined} wagon={l.key === 'animal.drafthorse' ? models['cart.fort'] : undefined} /> : null;
         })}
         <MapControls makeDefault target={[0, 0, 0]} />
-        <Focus z={focus === null ? null : laneZ(focus)} posing={pose !== 'none'} />
+        <Focus z={focus === null ? null : laneZ(focus)} posing={pose !== 'none'} lineup={pose === 'stand'} slot={focus === null || pose !== 'stand' ? null : PEOPLE.indexOf(LANES[focus]) >= 0 ? PEOPLE.indexOf(LANES[focus]) : null} />
       </Canvas>
       <div className="fixed right-2 top-2 max-w-[340px] space-y-2 rounded-xl bg-panel/95 p-2 text-xs">
         <p className="font-bold">Model bench (development)</p>
@@ -261,7 +273,7 @@ export function ModelBench() {
         <div className="flex flex-wrap gap-1">
           {POSES.map((p) => (
             <button key={p} type="button" onClick={() => setPose(p)} className={`rounded-full px-2 py-0.5 ${pose === p ? 'bg-ink text-white' : 'bg-chip'}`}>
-              {p === 'none' ? 'no pose' : p}
+              {p === 'none' ? 'no pose' : p === 'stand' ? 'line up' : p}
             </button>
           ))}
           <button type="button" onClick={() => setWinter(!winter)} className={`rounded-full px-2 py-0.5 ${winter ? 'bg-accent text-on-accent' : 'bg-chip'}`}>
@@ -286,7 +298,7 @@ export function ModelBench() {
             );
           })}
         </ol>
-        <p className="text-muted">Tap a name for a close side view; tap again for all lanes.</p>
+        <p className="text-muted">Line up: everyone in one row facing you; tap a name to look at that person up close. Walk, idle or run with “no pose” for the lanes.</p>
       </div>
     </div>
   );

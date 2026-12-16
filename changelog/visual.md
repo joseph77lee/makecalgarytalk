@@ -4,6 +4,16 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Model bench: line-up view (tab 8 opens on it)
+**Changed:**
+- `ModelBench.tsx` has a new pose button, `line up` (`stand`): every person stands in one row facing the camera. It is now the default, so tab 8 and `?bench=1` open on the line-up.
+- The camera frames the whole row; tapping a name moves in close to that person from the front.
+- The ground plane is bigger (60 × 110) so the row no longer stands at its edge.
+- The young woman's winter coat is now the caroler coat: the shopper coat's tall collar stuck out on both sides of her head.
+
+**Why:** Operator request (2026-12-15): see everyone in one row on tab 8.
+**Known:** small collar flaps on the shopper coat (farmer, young woman's left collar) show in close-up; not visible at map size.
+
 ### 2026-12-15 — Map people: per-model winter dress (coat, scarf, headwear)
 **Changed:**
 - `ModelSpec.winter` (`hide`, `graft`, `recolor`): a second look per person, loaded as its own model (`loadLifeModel(key, 'winter')`). The map (`lifeView`) and the model bench swap to it on winter days without a chinook. Models with a winter look no longer get the old winter coat colour or the shared red beanie.

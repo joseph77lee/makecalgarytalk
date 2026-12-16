@@ -584,10 +584,10 @@
         ],
         "graft": [
           {
-            "from": "donor.shopper",
+            "from": "donor.caroler",
             "part": "garment-coat",
             "name": "graft-coat",
-            "inflate": 0.015
+            "inflate": 0.02
           },
           {
             "from": "donor.caroler",
