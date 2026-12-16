@@ -28,7 +28,7 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 - `houseKey(era, level, id)`: Lv5–7 houses get model `a` or `b` from an FNV hash of the house id. The choice is the same on every load, device and era, and splits about half each (tested).
 - Lookbook (`?lookbook=1`) shows the `b` models in a row in front.
 
-**Checked:** Lookbook (all 11 models, fronts toward the arrows), map console clean, 417 tests.
+**Checked:** Lookbook (all 11 models, fronts toward the arrows), map console clean, 416 tests.
 **Not checked:** the new Lv4–8 on the real map (the local data has only Lv2–3 houses), and a phone.
 
 ### 2026-12-15 — Clerk's arms back; dev-page chips readable in dark mode
