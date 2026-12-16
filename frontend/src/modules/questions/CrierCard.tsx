@@ -13,6 +13,10 @@ interface Props {
   blockedText: string | null;
   /** Reload key: the signed-in user. */
   userKey: string;
+  /** Hidden on the map until restored (stored per user and server Calgary day). */
+  dismissed?: boolean;
+  /** Hide today's question card on the map. */
+  onDismiss?: () => void;
 }
 
 const inputClass =
@@ -48,7 +52,7 @@ function Picks({ client, code }: { client: SupabaseClient; code: string }) {
 }
 
 /** The Town Crier card (requirement.md v2.1 §6.2 step 4, §7.1, §8.1) and its answer sheet. */
-export function CrierCard({ client, canAnswer, blockedText, userKey }: Props) {
+export function CrierCard({ client, canAnswer, blockedText, userKey, dismissed = false, onDismiss }: Props) {
   const { today, load } = useToday();
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const [open, setOpen] = useState(false);
@@ -84,24 +88,41 @@ export function CrierCard({ client, canAnswer, blockedText, userKey }: Props) {
 
   return (
     <>
-      <section className="panel flex items-center gap-2.5 px-3 py-2.5" aria-label="Today's question">
-        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" className="flex-none">
-          <circle cx="17" cy="17" r="17" fill="#c23b2c" />
-          <path d="M9 15h5l7-5v14l-7-5H9z" fill="#fff" />
-          <path d="M24 13c1.6 1.2 1.6 6.8 0 8" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-        </svg>
-        <div className="min-w-0 flex-1">
-          <small className="block text-[12.5px] text-muted">{crierCaption(today)}</small>
-          <strong className="block text-[14.5px] leading-snug font-semibold">{today.prompt}</strong>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="min-h-10 flex-none rounded-xl bg-accent px-3 font-semibold text-on-accent"
-        >
-          {today.answered ? 'Answers' : 'Answer'}
-        </button>
-      </section>
+      {!dismissed && (
+        <section className="panel relative flex items-center gap-2.5 px-3 py-2.5" aria-label="Today's question">
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true" className="flex-none">
+            <circle cx="17" cy="17" r="17" fill="#c23b2c" />
+            <path d="M9 15h5l7-5v14l-7-5H9z" fill="#fff" />
+            <path d="M24 13c1.6 1.2 1.6 6.8 0 8" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          </svg>
+          <div className="min-w-0 flex-1">
+            <small className="block text-[12.5px] text-muted">{crierCaption(today)}</small>
+            <strong className="block text-[14.5px] leading-snug font-semibold">{today.prompt}</strong>
+          </div>
+          <div className="flex flex-none items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="min-h-10 flex-none rounded-xl bg-accent px-3 font-semibold text-on-accent"
+            >
+              {today.answered ? 'Answers' : 'Answer'}
+            </button>
+            {onDismiss && (
+              <button
+                type="button"
+                aria-label="Hide today's question"
+                title="Hide for today"
+                onClick={onDismiss}
+                className="grid size-8 flex-none place-items-center rounded-full text-muted hover:bg-chip hover:text-ink"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {open && justAnswered && (
         <BottomSheet

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
-import { BottomSheet, dayPhase, getSupabaseClient, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
+import { BottomSheet, dayPhase, getSupabaseClient, MapLoadingOverlay, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
@@ -10,10 +10,10 @@ import { SupportCard, usePayments } from '../modules/payments';
 import { NotifySettings } from '../modules/notify';
 import { OperatorCard, trackVisit } from '../modules/ops';
 import { InstallPrompt, InviteCard, InviteWelcome, useGrowth, useInviteClaim } from '../modules/growth';
-import { ArrivalOverlay, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
+import { ArrivalOverlay, EraAboutSheet, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
-import { CrierCard } from '../modules/questions';
+import { CrierCard, isCrierDismissed, setCrierDismissed, useToday } from '../modules/questions';
 import { BuildSection } from '../modules/construction';
 import { PollsStrip } from '../modules/polls';
 import { HouseSocial, MySocialCard, ReturnSummary, useFavourites } from '../modules/social';
@@ -99,14 +99,23 @@ function linkedHouse(): string | null {
 }
 
 const PROLOGUE_KEY = 'mct.prologueSeen';
+const HEADER_COLLAPSED_KEY = 'mct.headerCollapsed';
 /** How often the weather is read again (the server syncs ECCC every 30 minutes). */
 const WEATHER_REFRESH_MS = 10 * 60_000;
+
+function readHeaderCollapsed(): boolean {
+  try {
+    return localStorage.getItem(HEADER_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Prologue: Mohkinstsis (requirement.md v2.1 §5.1, §5.2): a short, respectful introduction of the
  * land on the first visit, then the Fort Era. Facts to be checked against official sources (M15).
  */
-function Prologue() {
+function Prologue({ forceOpen = false, onCloseForce }: { forceOpen?: boolean; onCloseForce?: () => void }) {
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(PROLOGUE_KEY) === null;
@@ -114,7 +123,7 @@ function Prologue() {
       return false;
     }
   });
-  if (!open) return null;
+  if (!open && !forceOpen) return null;
   const close = () => {
     try {
       localStorage.setItem(PROLOGUE_KEY, '1');
@@ -122,6 +131,7 @@ function Prologue() {
       // Private mode: shown again next time.
     }
     setOpen(false);
+    onCloseForce?.();
   };
   return (
     <BottomSheet title="Mohkinstsis" onClose={close}>
@@ -155,9 +165,18 @@ function useFlyHome(tab: Tab) {
   }, [tab, flyTo, known]);
 }
 
-function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onOpen: (p: OpenPlace) => void }) {
+function Screen({ tab, client, onOpen, calgaryDay }: { tab: Tab; client: SupabaseClient; onOpen: (p: OpenPlace) => void; calgaryDay: string | null }) {
   const viewer = useViewer();
   const userId = useAccount((s) => s.profile?.userId ?? null);
+  const userKey = userId ?? 'visitor';
+  const today = useToday((s) => s.today);
+  const [dismissOverrides, setDismissOverrides] = useState<Record<string, boolean>>({});
+  const dismissKey = calgaryDay ? `${userKey}:${calgaryDay}` : null;
+  const crierDismissed = dismissKey ? (dismissOverrides[dismissKey] ?? isCrierDismissed(userKey, calgaryDay)) : false;
+  const setDismissed = (hidden: boolean) => {
+    setCrierDismissed(userKey, calgaryDay, hidden);
+    if (dismissKey) setDismissOverrides((prev) => ({ ...prev, [dismissKey]: hidden }));
+  };
   const myLevel = useMapData((s) => s.houses.find((h) => h.mine)?.level ?? 1);
   // Yard slots by level (requirement.md v2.1 §9): Lv4 one, Lv6 three; the server checks again.
   const yardSlots = myLevel >= 6 ? 3 : myLevel >= 4 ? 1 : 0;
@@ -172,7 +191,7 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
   const suggested = invite?.communityCode && invite.communityName ? { code: invite.communityCode, name: invite.communityName, by: invite.inviterName } : null;
   switch (tab) {
     case 'map':
-      // The map is behind; the crier card and a Places button float over it.
+      // The map is behind; the crier card and compact map controls float over it.
       return (
         <>
           {viewer !== 'ready' && <InviteWelcome />}
@@ -180,11 +199,30 @@ function Screen({ tab, client, onOpen }: { tab: Tab; client: SupabaseClient; onO
             client={client}
             canAnswer={viewer === 'ready'}
             blockedText={viewer === 'signedOut' ? 'Sign in on Home to answer.' : 'Choose your name and community on Home to answer.'}
-            userKey={userId ?? 'visitor'}
+            userKey={userKey}
+            dismissed={crierDismissed}
+            onDismiss={() => setDismissed(true)}
           />
-          <button type="button" onClick={() => onOpen({ place: 'list' })} className="panel self-start px-3 py-1.5 text-[13px] font-semibold">
-            Places list
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button type="button" onClick={() => onOpen({ place: 'list' })} className="panel self-start px-3 py-1.5 text-[13px] font-semibold">
+              Places list
+            </button>
+            {crierDismissed && today && (
+              <button
+                type="button"
+                onClick={() => setDismissed(false)}
+                aria-label="Show today's question"
+                className="panel inline-flex items-center gap-1.5 self-start px-2.5 py-1.5 text-[13px] font-semibold"
+              >
+                <svg width="16" height="16" viewBox="0 0 34 34" aria-hidden="true" className="flex-none">
+                  <circle cx="17" cy="17" r="17" fill="#c23b2c" />
+                  <path d="M9 15h5l7-5v14l-7-5H9z" fill="#fff" />
+                </svg>
+                <span>Today’s question</span>
+                {!today.answered && <i className="size-2 rounded-full bg-accent" aria-hidden="true" />}
+              </button>
+            )}
+          </div>
         </>
       );
     case 'market':
@@ -251,16 +289,20 @@ function Sheets({
   client,
   open,
   writing,
+  marketOpen,
   onOpen,
   onWriting,
   onPosted,
+  onTab,
 }: {
   client: SupabaseClient;
   open: OpenPlace | null;
   writing: boolean;
+  marketOpen: boolean;
   onOpen: (p: OpenPlace | null) => void;
   onWriting: (on: boolean) => void;
   onPosted: (postId: string) => void;
+  onTab: (tab: Tab) => void;
 }) {
   const viewer = useViewer();
   const profile = useAccount((s) => s.profile);
@@ -269,11 +311,27 @@ function Sheets({
   const hallPlaces = useMemo(() => hallsFrom(stages), [stages]);
   const favouriteKeys = useFavourites((s) => s.keys);
   const myCommunity = profile?.communityCode && profile.communityName ? { code: profile.communityCode, name: profile.communityName } : null;
+  const hasMyHouse = viewer === 'ready' && houses.some((h) => h.mine);
   return (
     <>
       {open?.place === 'list' && (
         <BottomSheet title="Places" onClose={() => onOpen(null)}>
-          <PlacesList onOpen={(place) => onOpen({ place })} halls={hallPlaces} onOpenHall={(codes, name) => onOpen({ place: 'hall', codes, name })} />
+          <PlacesList
+            onOpen={(place) => onOpen({ place })}
+            halls={hallPlaces}
+            onOpenHall={(codes, name) => onOpen({ place: 'hall', codes, name })}
+            myCommunityCode={myCommunity?.code ?? null}
+            marketOpen={marketOpen}
+            onOpenMarket={() => {
+              onOpen(null);
+              onTab('market');
+            }}
+            hasMyHouse={hasMyHouse}
+            onOpenMyHouse={() => {
+              onOpen(null);
+              onTab('home');
+            }}
+          />
         </BottomSheet>
       )}
       {open?.place === 'house' && (
@@ -353,6 +411,20 @@ function Shell({ client }: { client: SupabaseClient }) {
     return house ? { place: 'house', houseId: house } : null;
   });
   const [writing, setWriting] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [prologueOpen, setPrologueOpen] = useState(false);
+  const [headerCollapsed, setHeaderCollapsed] = useState(readHeaderCollapsed);
+  const toggleHeader = () => {
+    setHeaderCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(HEADER_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {
+        // Private mode: keep in-memory state only.
+      }
+      return next;
+    });
+  };
   useAccountSession(client);
   useServerTimeRefresh(client);
   useAccountChanges(client);
@@ -483,7 +555,7 @@ function Shell({ client }: { client: SupabaseClient }) {
 
   return (
     <div className="flex h-full flex-col">
-      <Suspense fallback={null}>
+      <Suspense fallback={<MapLoadingOverlay pct={18} label="Loading Calgary map…" />}>
         <MapView
         season={shownSeason}
         phase={phase}
@@ -496,7 +568,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         festival={festival}
         onMeetNpc={meetNpc}
         onFindCat={findCat}
-        paused={(open !== null || writing) && cutscenePlaying === null}
+        paused={(open !== null || writing || aboutOpen || prologueOpen) && cutscenePlaying === null}
         era={shownEra}
         eraTeaser={eraTeaser}
         cutscene={cutscenePlaying}
@@ -511,15 +583,51 @@ function Shell({ client }: { client: SupabaseClient }) {
       <ArrivalOverlay client={client} />
       <MuseumBanner client={client} />
       <header className={`pointer-events-none relative w-full max-w-[440px] px-3 pt-[max(12px,env(safe-area-inset-top))] ${inCutscene ? 'invisible' : ''}`}>
-        <div className="panel px-3 py-[9px]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[19px] font-bold tracking-[-0.01em]">
-              MakeCalgary<b className="text-accent">Talk</b>
-            </span>
-            <EraChip />
+        <div className={`panel px-3 ${headerCollapsed ? 'py-1.5' : 'py-[9px]'}`}>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAboutOpen(true)}
+              aria-label="About MakeCalgaryTalk and era progression"
+              className="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <span className="flex min-w-0 items-center gap-1">
+                <span className={`${headerCollapsed ? 'text-[14.5px] sm:text-[16px]' : 'text-[15.5px] sm:text-[19px]'} truncate font-bold tracking-[-0.02em]`}>
+                  MakeCalgary<b className="text-accent">Talk</b>
+                </span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-muted">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M12 16v-4M12 8h.01" />
+                </svg>
+              </span>
+              <EraChip />
+            </button>
+            <button
+              type="button"
+              onClick={toggleHeader}
+              aria-expanded={!headerCollapsed}
+              aria-label={headerCollapsed ? 'Expand era banner' : 'Collapse era banner'}
+              title={headerCollapsed ? 'Expand banner' : 'Collapse banner'}
+              className="grid size-7 flex-none place-items-center rounded-full text-muted hover:bg-chip hover:text-ink"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className={`transition-transform ${headerCollapsed ? 'rotate-180' : ''}`}
+              >
+                <path d="M18 15l-6-6-6 6" />
+              </svg>
+            </button>
           </div>
-          <EraProgress residents={residents} />
-          <WeatherTicker weather={weather} />
+          <EraProgress residents={residents} compact={headerCollapsed} />
+          {!headerCollapsed && <WeatherTicker weather={weather} />}
         </div>
       </header>
       <main className={`pointer-events-none relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2 ${inCutscene ? 'invisible' : ''}`}>
@@ -531,7 +639,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
         {userId && <StandingNotice client={client} userKey={userId} />}
         <InstallPrompt ready={shellViewer === 'ready'} />
-        <Screen tab={activeTab} client={client} onOpen={openPlace} />
+        <Screen tab={activeTab} client={client} onOpen={openPlace} calgaryDay={calgaryDay} />
       </main>
       <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>
         <BottomNav active={activeTab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={marketOpen} />
@@ -540,8 +648,10 @@ function Shell({ client }: { client: SupabaseClient }) {
         client={client}
         open={open}
         writing={writing}
+        marketOpen={marketOpen}
         onOpen={openPlace}
         onWriting={setWriting}
+        onTab={setTab}
         onPosted={(postId) => {
           setWriting(false);
           setTab('map');
@@ -549,7 +659,16 @@ function Shell({ client }: { client: SupabaseClient }) {
           setOpen({ place: 'fort', highlightId: postId });
         }}
       />
-      <Prologue />
+      {aboutOpen && (
+        <EraAboutSheet
+          residents={residents}
+          onReplay={(n) => useEras.getState().play(n)}
+          onMuseum={(key) => useEras.getState().openMuseum(key)}
+          onPrologue={() => setPrologueOpen(true)}
+          onClose={() => setAboutOpen(false)}
+        />
+      )}
+      <Prologue forceOpen={prologueOpen} onCloseForce={() => setPrologueOpen(false)} />
       {shellViewer === 'ready' && userId && <ReturnSummary key={userId} client={client} userKey={userId} />}
       <Toaster />
       {DevPanel && (

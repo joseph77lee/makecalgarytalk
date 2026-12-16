@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from '../common';
+import { BottomSheet, errorMessage, newActionId, showToast, SkeletonLines, useServerTime } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { useBoards } from './boardStore';
 import { PostCard } from './PostCard';
@@ -93,7 +93,7 @@ export function PostSheet({ client, postId, viewer, onClose }: Props) {
           {error}
         </p>
       )}
-      {!shown && !error && <p className="text-muted">Loading…</p>}
+      {!shown && !error && <SkeletonLines rows={2} label="Loading post…" />}
       {shown && (
         <div className="space-y-3">
           <PostCard client={client} post={shown} viewer={viewer} full />

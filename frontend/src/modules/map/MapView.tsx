@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
-import { MapControls } from '@react-three/drei';
+import { MapControls, useProgress } from '@react-three/drei';
 import * as THREE from 'three';
-import type { DayPhase } from '../common';
+import { MapLoadingOverlay, mapLoadStage, type DayPhase } from '../common';
 import { BuildingModel, ScaffoldModel } from './buildings';
 import { Compass, CompassRig } from './compass';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
@@ -124,6 +124,48 @@ const DETAIL_DISTANCE = 140;
 
 const pill = 'whitespace-nowrap rounded-full border border-line bg-panel px-2.5 py-0.5 text-[12px] font-semibold text-ink shadow';
 const waterText = 'whitespace-nowrap text-[13px] font-semibold italic text-white [text-shadow:0_1px_3px_rgba(0,30,60,.7)]';
+
+/** Reports once the first WebGL frame renders (ref-guarded, zero extra work per frame). */
+function FirstFrameReporter({ onReady }: { onReady: () => void }) {
+  const fired = useRef(false);
+  useFrame(() => {
+    if (fired.current) return;
+    fired.current = true;
+    onReady();
+  });
+  return null;
+}
+
+/** Tracks initial 3D asset + first-frame loading once per session, then unmounts cleanly. */
+function InitialMapLoader({ sceneReady }: { sceneReady: boolean }) {
+  const { active, progress } = useProgress();
+  const [settled, setSettled] = useState(false);
+  const [unmounted, setUnmounted] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+
+  useEffect(() => {
+    if (!sceneReady || settled) return;
+    const t = window.setTimeout(() => setTimedOut(true), 4500);
+    return () => window.clearTimeout(t);
+  }, [sceneReady, settled]);
+
+  const rawStage = mapLoadStage(true, sceneReady, progress, active && !timedOut);
+
+  useEffect(() => {
+    if (!rawStage.done || settled) return;
+    const fade = window.setTimeout(() => setSettled(true), 120);
+    return () => window.clearTimeout(fade);
+  }, [rawStage.done, settled]);
+
+  useEffect(() => {
+    if (!settled) return;
+    const done = window.setTimeout(() => setUnmounted(true), 340);
+    return () => window.clearTimeout(done);
+  }, [settled]);
+
+  if (unmounted) return null;
+  return <MapLoadingOverlay pct={rawStage.pct} label={rawStage.label} fading={settled} />;
+}
 
 /** The ground: one mesh over the whole map from Calgary's real elevation (terrainMesh.ts). */
 function Terrain({ season, snow }: { season: MapSeason; snow: number }) {
@@ -646,99 +688,104 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
   }, [houses, placed, layout, setSpots]);
 
   const [lifeBubble, setLifeBubble] = useState<LifeBubble | null>(null);
+  const [sceneReady, setSceneReady] = useState(false);
+  const showLabels = useMapData((s) => s.showLabels);
   // A stable anchor the life layer moves every frame (the label layer reads it each frame too).
   const bubbleAt = useMemo<{ current: [number, number, number] }>(() => ({ current: [0, 0, 0] }), []);
   const labels = useMemo<MapLabel[]>(() => {
-    const out: MapLabel[] = [
-      {
-        id: 'fort',
-        at: [0, 8, 0],
-        interactive: true,
-        content: (
-          <button type="button" onClick={onOpenFort} className="flex max-w-[220px] items-center gap-1.5 rounded-2xl border border-line bg-panel px-2.5 py-1 text-left text-xs shadow-md">
-            {newCount > 0 && (
-              <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent" aria-label={`${newCount} new posts`}>
-                {newCount > 99 ? '99+' : newCount}
+    const out: MapLabel[] = [];
+    if (showLabels) {
+      out.push(
+        {
+          id: 'fort',
+          at: [0, 8, 0],
+          interactive: true,
+          content: (
+            <button type="button" onClick={onOpenFort} className="flex max-w-[220px] items-center gap-1.5 rounded-2xl border border-line bg-panel px-2.5 py-1 text-left text-xs shadow-md">
+              {newCount > 0 && (
+                <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent" aria-label={`${newCount} new posts`}>
+                  {newCount > 99 ? '99+' : newCount}
+                </span>
+              )}
+              <span className="min-w-0">
+                <b className="block">Fort Calgary</b>
+                {latest && <span className="block truncate text-muted">“{bubbleLine(latest.body, 30)}”</span>}
               </span>
-            )}
-            <span className="min-w-0">
-              <b className="block">Fort Calgary</b>
-              {latest && <span className="block truncate text-muted">“{bubbleLine(latest.body, 30)}”</span>}
+            </button>
+          ),
+        },
+        { id: 'notice', at: [NOTICE_BOARD[0], 3.3, NOTICE_BOARD[1]], maxDistance: DETAIL_DISTANCE, content: <span className={pill}>Notice board</span> },
+        {
+          id: 'market',
+          at: [MARKET_LOT[0], 3.4, MARKET_LOT[1]],
+          maxDistance: DETAIL_DISTANCE,
+          content: market.open ? (
+            <button type="button" onClick={onOpenMarket} className={pill}>
+              Market
+            </button>
+          ) : (
+            <span className={`${pill} font-normal text-muted`}>{railway ? 'Market · opening soon' : 'Market · opens with the railway'}</span>
+          ),
+        },
+        { id: 'bow', at: riverLabelSpot('Bow River'), content: <span className={waterText}>Bow River</span> },
+        { id: 'elbow', at: riverLabelSpot('Elbow River'), content: <span className={waterText}>Elbow River</span> },
+      );
+      const mine = houses.find((h) => h.mine);
+      const minePlaced = mine && placed.find((p) => p.id === mine.id);
+      if (minePlaced) {
+        out.push({
+          id: 'me',
+          at: [minePlaced.x, terrainHeight(minePlaced.x, minePlaced.z) + houseTop(mine.level) + 0.6, minePlaced.z],
+          content: <span className="whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-on-accent shadow">You</span>,
+        });
+      }
+      for (const s of spots) {
+        out.push({
+          id: `sign-${s.communityCode}-${s.placeName}`,
+          maxDistance: DETAIL_DISTANCE,
+          at: [s.x, terrainHeight(s.x, s.z) + 1.5, s.z],
+          content: <span className="whitespace-nowrap rounded bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-ink shadow">{s.placeName}</span>,
+        });
+      }
+      for (const h of layout.halls) {
+        out.push({
+          id: `hall-${h.code}`,
+          maxDistance: DETAIL_DISTANCE * 1.6,
+          at: [h.x, terrainHeight(h.x, h.z) + 4.6, h.z],
+          interactive: true,
+          content: (
+            <button type="button" onClick={() => onOpenHall([h.code], h.name)} className={pill}>
+              {h.name} hall
+            </button>
+          ),
+        });
+      }
+      for (const p of placedBuildings) {
+        if (p.building.done) continue;
+        out.push({
+          id: `build-${p.building.id}`,
+          at: [p.x, terrainHeight(p.x, p.z) + 3.4, p.z],
+          maxDistance: DETAIL_DISTANCE,
+          content: (
+            <span className={`${pill} font-normal`}>
+              Building: {p.building.name} · {Math.min(100, Math.round((p.building.earned / Math.max(1, p.building.goal)) * 100))}%
             </span>
-          </button>
-        ),
-      },
-      { id: 'notice', at: [NOTICE_BOARD[0], 3.3, NOTICE_BOARD[1]], maxDistance: DETAIL_DISTANCE, content: <span className={pill}>Notice board</span> },
-      {
-        id: 'market',
-        at: [MARKET_LOT[0], 3.4, MARKET_LOT[1]],
-        maxDistance: DETAIL_DISTANCE,
-        content: market.open ? (
-          <button type="button" onClick={onOpenMarket} className={pill}>
-            Market
-          </button>
-        ) : (
-          <span className={`${pill} font-normal text-muted`}>{railway ? 'Market · opening soon' : 'Market · opens with the railway'}</span>
-        ),
-      },
-      { id: 'bow', at: riverLabelSpot('Bow River'), content: <span className={waterText}>Bow River</span> },
-      { id: 'elbow', at: riverLabelSpot('Elbow River'), content: <span className={waterText}>Elbow River</span> },
-    ];
-    const mine = houses.find((h) => h.mine);
-    const minePlaced = mine && placed.find((p) => p.id === mine.id);
-    if (minePlaced) {
-      out.push({
-        id: 'me',
-        at: [minePlaced.x, terrainHeight(minePlaced.x, minePlaced.z) + houseTop(mine.level) + 0.6, minePlaced.z],
-        content: <span className="whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-on-accent shadow">You</span>,
-      });
-    }
-    for (const s of spots) {
-      out.push({
-        id: `sign-${s.communityCode}-${s.placeName}`,
-        maxDistance: DETAIL_DISTANCE,
-        at: [s.x, terrainHeight(s.x, s.z) + 1.5, s.z],
-        content: <span className="whitespace-nowrap rounded bg-panel px-1.5 py-0.5 text-[11px] font-semibold text-ink shadow">{s.placeName}</span>,
-      });
-    }
-    for (const h of layout.halls) {
-      out.push({
-        id: `hall-${h.code}`,
-        maxDistance: DETAIL_DISTANCE * 1.6,
-        at: [h.x, terrainHeight(h.x, h.z) + 4.6, h.z],
-        interactive: true,
-        content: (
-          <button type="button" onClick={() => onOpenHall([h.code], h.name)} className={pill}>
-            {h.name} hall
-          </button>
-        ),
-      });
-    }
-    for (const p of placedBuildings) {
-      if (p.building.done) continue;
-      out.push({
-        id: `build-${p.building.id}`,
-        at: [p.x, terrainHeight(p.x, p.z) + 3.4, p.z],
-        maxDistance: DETAIL_DISTANCE,
-        content: (
-          <span className={`${pill} font-normal`}>
-            Building: {p.building.name} · {Math.min(100, Math.round((p.building.earned / Math.max(1, p.building.goal)) * 100))}%
-          </span>
-        ),
-      });
-    }
-    for (const v of layout.villages) {
-      out.push({
-        id: `village-${v.id}`,
-        at: [v.x, terrainHeight(v.x, v.z) + 7.5, v.z],
-        interactive: true,
-        content: (
-          <button type="button" onClick={() => onOpenHall(v.codes, v.name)} className={`${pill} flex items-center gap-1.5`}>
-            <i className="inline-block h-2.5 w-3.5 rounded-[2px]" style={{ background: flagColour(v.id) }} aria-hidden="true" />
-            {v.name}
-          </button>
-        ),
-      });
+          ),
+        });
+      }
+      for (const v of layout.villages) {
+        out.push({
+          id: `village-${v.id}`,
+          at: [v.x, terrainHeight(v.x, v.z) + 7.5, v.z],
+          interactive: true,
+          content: (
+            <button type="button" onClick={() => onOpenHall(v.codes, v.name)} className={`${pill} flex items-center gap-1.5`}>
+              <i className="inline-block h-2.5 w-3.5 rounded-[2px]" style={{ background: flagColour(v.id) }} aria-hidden="true" />
+              {v.name}
+            </button>
+          ),
+        });
+      }
     }
     // A tapped NPC's (or animal's) speech bubble; the life layer moves its anchor every frame.
     if (lifeBubble) {
@@ -764,7 +811,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
       });
     }
     return out;
-  }, [houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings, lifeBubble, festival, phase, bubbleAt, railway, market.open, onOpenMarket]);
+  }, [showLabels, houses, placed, spots, latest, newCount, onOpenFort, onOpenHall, layout, placedBuildings, lifeBubble, festival, phase, bubbleAt, railway, market.open, onOpenMarket]);
 
   useEffect(() => {
     document.body.style.background = `linear-gradient(${sky[0]}, ${sky[1]})`;
@@ -781,7 +828,11 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         dpr={[1, 2]}
         camera={{ fov: portrait ? 50 : 38, near: 0.5, far: 2600, position: [CAMERA_OFFSET.x * k, CAMERA_OFFSET.y * k, 4 + CAMERA_OFFSET.z * k] }}
         gl={{ antialias: true, alpha: true }}
+        onCreated={() => {
+          window.requestAnimationFrame(() => setSceneReady(true));
+        }}
       >
+        <FirstFrameReporter onReady={() => setSceneReady(true)} />
         <fog attach="fog" args={[sky[1], 120, 340]} />
         <FogRig colour={sky[1]} factor={look.fog} />
         <MapControls
@@ -864,6 +915,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
       </Canvas>
       <LabelLayer labels={labels} refs={labelRefs} />
       <Compass />
+      <InitialMapLoader sceneReady={sceneReady} />
     </div>
   );
 }

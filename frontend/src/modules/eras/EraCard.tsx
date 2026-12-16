@@ -10,25 +10,27 @@ import { chapterLabel, progressLine, progressPercent } from './status';
 export function EraChip() {
   const era = useEras((s) => s.status?.era);
   return (
-    <span className="whitespace-nowrap rounded-full bg-accent px-2.5 py-1 text-[12.5px] font-semibold text-on-accent">
+    <span className="shrink-0 whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-[11.5px] font-semibold text-on-accent sm:px-2.5 sm:py-1 sm:text-[12.5px]">
       {era ? chapterLabel(era) : 'Ch. 1 · Fort Era 1875'}
     </span>
   );
 }
 
-/** Residents and the way to the next era, under the brand. */
-export function EraProgress({ residents }: { residents: number }) {
+/** Residents and the way to the next era, under the brand. Set `compact` for the collapsed drawer bar. */
+export function EraProgress({ residents, compact = false }: { residents: number; compact?: boolean }) {
   const status = useEras((s) => s.status);
   const line = status ? progressLine(status) : `${residents} resident${residents === 1 ? '' : 's'} · ${Math.max(0, 50 - residents)} more until the railway arrives`;
   const pct = status ? progressPercent(status) : Math.min(100, Math.round((residents / 50) * 100));
   const next = status?.next;
   return (
-    <div className="mt-1.5">
-      <p className="mb-1 text-[13px]">
-        <b>{line.split(' · ')[0]}</b>
-        {line.includes(' · ') ? ` · ${line.split(' · ').slice(1).join(' · ')}` : ''}
-      </p>
-      <div className="h-1.5 overflow-hidden rounded-full bg-chip" role="progressbar" aria-label={next ? `Residents until ${next.name}` : 'Residents'} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+    <div className={compact ? 'mt-1' : 'mt-1.5'}>
+      {!compact && (
+        <p className="mb-1 text-[13px]">
+          <b>{line.split(' · ')[0]}</b>
+          {line.includes(' · ') ? ` · ${line.split(' · ').slice(1).join(' · ')}` : ''}
+        </p>
+      )}
+      <div className={`${compact ? 'h-1' : 'h-1.5'} overflow-hidden rounded-full bg-chip`} role="progressbar" aria-label={next ? `Residents until ${next.name}` : 'Residents'} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <i className="block h-full rounded-full bg-gradient-to-r from-gold to-accent" style={{ width: `${pct}%` }} />
       </div>
     </div>

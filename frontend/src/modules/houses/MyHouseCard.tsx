@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { errorMessage, showToast } from '../common';
+import { errorMessage, showToast, SkeletonLines } from '../common';
 import { HouseIcon } from './HouseIcon';
 import {
   COLOUR_HEX,
@@ -75,7 +75,13 @@ export function MyHouseCard({ client, skins = [] }: { client: SupabaseClient; sk
       </p>
     );
   }
-  if (!house) return <p className="panel px-3 py-2.5 text-muted">Loading your house…</p>;
+  if (!house) {
+    return (
+      <section className="panel px-3 py-2.5" aria-label="My house">
+        <SkeletonLines rows={2} label="Loading your house…" />
+      </section>
+    );
+  }
 
   const p = progress(house);
   const saveStatusForm = (e: FormEvent) => {

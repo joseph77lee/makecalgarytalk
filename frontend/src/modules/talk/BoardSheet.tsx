@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet } from '../common';
+import { BottomSheet, SkeletonLines } from '../common';
 import { EMPTY_BOARD, useBoards } from './boardStore';
 import { PostCard } from './PostCard';
 import { PostSheet } from './PostSheet';
@@ -163,7 +163,7 @@ export function BoardSheet({ client, viewer, community, title, subtitle, myCommu
         {!state.loading && state.done && state.posts.length === 0 && (
           <p className="text-muted">No posts here yet. Be the first to say hello.</p>
         )}
-        {state.loading && <p className="text-sm text-muted">Loading…</p>}
+        {state.loading && <SkeletonLines rows={3} label="Loading posts…" />}
         {!state.loading && !state.done && state.posts.length > 0 && (
           <button type="button" onClick={() => void load(client, query)} className="min-h-11 w-full rounded-xl border border-line bg-chip text-[13.5px] font-semibold">
             Show more

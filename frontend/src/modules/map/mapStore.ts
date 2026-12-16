@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchStages, parseStages, type CommunityStage } from '../communities';
 import { fetchMapBuildings, parseMapBuildings, type MapBuilding } from '../construction';
+import { readShowLabels, writeShowLabels } from './labelPrefs';
 
 export interface MapHouse {
   id: string;
@@ -135,6 +136,10 @@ interface MapState {
   /** Opening the Fort Calgary board marks the newest post as seen (the badge resets). */
   markFortSeen: () => void;
   flyTo: (x: number, z: number, distance?: number) => void;
+  /** Floating building/place labels on the map (toggled beside the compass). */
+  showLabels: boolean;
+  setShowLabels: (on: boolean) => void;
+  toggleLabels: () => void;
 }
 
 /** Everything the map shows, loaded together; reloaded after posting and on tab changes. */
@@ -211,4 +216,14 @@ export const useMapData = create<MapState>((set, get) => ({
     set({ newCount: 0 });
   },
   flyTo: (x, z, distance) => set((s) => ({ focus: { x, z, n: (s.focus?.n ?? 0) + 1, distance } })),
+  showLabels: readShowLabels(),
+  setShowLabels: (on) => {
+    writeShowLabels(on);
+    set({ showLabels: on });
+  },
+  toggleLabels: () => {
+    const next = !get().showLabels;
+    writeShowLabels(next);
+    set({ showLabels: next });
+  },
 }));

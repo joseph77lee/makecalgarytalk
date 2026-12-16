@@ -7,6 +7,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { compassLink, headingOf, turnStep, turnTarget } from './compassLink';
+import { useMapData } from './mapStore';
 
 type Controls = { target: THREE.Vector3 };
 const UP = new THREE.Vector3(0, 1, 0);
@@ -44,8 +45,10 @@ const turn = (direction: 'left' | 'right') => {
 
 const turnButton = 'pointer-events-auto grid size-10 place-items-center rounded-full border border-ink/25 bg-panel text-ink shadow-md';
 
-/** The compass button (tap to face north) with turn-left / turn-right buttons under it. */
+/** The compass button (tap to face north) with turn-left / turn-right and label toggle buttons under it. */
 export function Compass() {
+  const showLabels = useMapData((s) => s.showLabels);
+  const toggleLabels = useMapData((s) => s.toggleLabels);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -98,6 +101,23 @@ export function Compass() {
           </svg>
         </button>
       </div>
+      <button
+        type="button"
+        aria-label={showLabels ? 'Hide map labels' : 'Show map labels'}
+        aria-pressed={showLabels}
+        title={showLabels ? 'Hide building labels' : 'Show building labels'}
+        onClick={toggleLabels}
+        className={`pointer-events-auto flex min-h-9 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-semibold shadow-md ${
+          showLabels ? 'border-accent/50 bg-panel text-ink' : 'border-ink/20 bg-panel/80 text-muted'
+        }`}
+      >
+        <svg viewBox="0 0 24 24" className="size-3.5" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+          <circle cx="7" cy="7" r="1.2" fill="currentColor" />
+          {!showLabels && <path d="M3 21L21 3" />}
+        </svg>
+        Labels
+      </button>
     </div>
   );
 }

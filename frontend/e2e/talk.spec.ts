@@ -154,7 +154,7 @@ test('the town crier asks, a resident answers and sees the Resident picks', asyn
   await expect(page.getByText('Dev · Ben')).toBeVisible({ timeout: 30_000 });
   const card = page.getByRole('region', { name: "Today's question" });
   await expect(card).toBeVisible();
-  await card.getByRole('button').click();
+  await card.getByRole('button', { name: /^Answer/ }).click();
   const answer = `The beach by the lake (${Date.now()})`;
   const form = page.getByLabel('Your answer');
   if (await form.isVisible()) {

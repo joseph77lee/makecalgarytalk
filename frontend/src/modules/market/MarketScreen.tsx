@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { errorMessage, showToast } from '../common';
+import { errorMessage, showToast, SkeletonLines } from '../common';
 import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, priceLabel, type Listing } from './market';
 import { useMarket } from './store';
 import { VerifyCard } from './VerifyCard';
@@ -111,7 +111,7 @@ export function MarketScreen({ client, signedIn }: { client: SupabaseClient; sig
           ))}
         </div>
         {s.error && <p className="text-[13px] text-accent">{s.error}</p>}
-        {s.listings === null && !s.error && <p className="text-[13px] text-muted">Loading…</p>}
+        {s.listings === null && !s.error && <SkeletonLines rows={3} label="Loading listings…" />}
         {s.listings?.length === 0 && (
           <p className="text-[13px] text-muted">{s.scope === 'near' ? 'Nothing near you yet. Try All Calgary, or post the first listing.' : 'No listings yet.'}</p>
         )}
