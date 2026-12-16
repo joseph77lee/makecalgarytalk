@@ -4,6 +4,37 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Voxel citizens in the v1 style (tab 7, replaces the low-poly pilot)
+**Changed:**
+- Removed the code-built low-poly citizens (`simpleCitizen*`, `SimpleCitizensTab`). The operator did not like them.
+- New `voxelCitizen.ts` brings the v1 voxel person (tag `v1-final`, `island-view/assets/voxel/samples.ts` + `rigs.ts` + `gaits.ts`) into v2:
+  - chunky box people about ten voxels tall with a big square head;
+  - v1 hair styles plus a side part and braids; children drawn at 0.7, elders at 0.95.
+- **What v1 did not have:**
+  - a face (white eyes with pupils, brows, nose, a three-part mouth) with morphs for happy, sad, surprised, angry and blink;
+  - knees, so people stride and sit with their shins down;
+  - an elder stoop;
+  - glasses with light lenses;
+  - the 1875 clothes: rolled sleeves, a buttoned V waistcoat, a long coat, an ankle skirt, apron, suspenders, collar, belt, knickers with stockings, boots, and the NWMP's yellow trouser stripe;
+  - hats: NWMP campaign hat, straw, bowler, flat cap, toque, bonnet;
+  - tools in the right hand: spade, hammer, cane, basket.
+- One skinned mesh per person (one draw call), about 520 triangles, nine bones.
+- **Actions:**
+  - walk and run, at a pace matched to the stride;
+  - sit on a seat;
+  - wave (left hand, v1's cheer with one arm);
+  - look up (left hand at the brow);
+  - idle.
+- Tab `7. Voxel Citizens` shows the Fort Era summer sheet and the NWMP, the farmer and the blacksmith, with Action, Face and View controls (near, mid, map size).
+
+**Why:**
+- Operator direction (2026-12-15): voxel citizens in the style of v1.
+
+**Known gaps:**
+- When running, the legs show behind the skirt box.
+- Not yet placed next to the low-poly map's houses to judge how the two styles sit together.
+- Not checked on a phone.
+
 ### 2026-12-15 — Pilot: simple citizens built in code (tab 7)
 **Changed:**
 - New `simpleCitizen.ts` builds a person entirely in code. Each one is a single skinned mesh: one draw call, about 900 triangles against about 4,000 for a Polyfork person.

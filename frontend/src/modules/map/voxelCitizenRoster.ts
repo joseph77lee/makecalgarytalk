@@ -1,17 +1,17 @@
 /**
- * The first simple citizens: the Fort Era (1875) everyday / summer sheet of the 2D concepts
- * (adult man and woman, elder man and woman, boy and girl) and three jobs from the occupation
- * sheets (North-West Mounted Police, farmer, blacksmith).
+ * The first voxel citizens: the Fort Era (1875) everyday / summer sheet of the 2D concepts (adult
+ * man and woman, elder man and woman, boy and girl) and three jobs from the occupation sheets
+ * (North-West Mounted Police, farmer, blacksmith).
  */
-import type { CitizenSpec } from './simpleCitizen';
+import type { VoxelCitizenSpec } from './voxelCitizen';
 
-export const FORT_SUMMER_CITIZENS: CitizenSpec[] = [
+export const FORT_SUMMER_VOXELS: VoxelCitizenSpec[] = [
   {
     id: 'adult-man',
     label: 'Adult Man',
-    body: 'man',
-    skin: '#d9a982',
-    hair: '#3e2a1e',
+    age: 'adult',
+    skin: '#dcaa82',
+    hair: '#3a2a20',
     hairStyle: 'sidePart',
     beard: 'full',
     outfit: {
@@ -25,8 +25,8 @@ export const FORT_SUMMER_CITIZENS: CitizenSpec[] = [
   {
     id: 'adult-woman',
     label: 'Adult Woman',
-    body: 'woman',
-    skin: '#e3b796',
+    age: 'adult',
+    skin: '#efc7a4',
     hair: '#8a4a2a',
     hairStyle: 'bun',
     outfit: {
@@ -42,16 +42,16 @@ export const FORT_SUMMER_CITIZENS: CitizenSpec[] = [
   {
     id: 'elder-man',
     label: 'Elder Man',
-    body: 'elder_man',
-    skin: '#d6a585',
-    hair: '#c9c4bd',
-    hairStyle: 'short',
+    age: 'elder',
+    skin: '#dcaa82',
+    hair: '#cfcac2',
+    hairStyle: 'balding',
     beard: 'full',
+    glasses: true,
     outfit: {
       top: '#e2d8c4',
       sleeves: 'long',
-      vest: '#8c7a52',
-      coat: { color: '#7a5d42', length: 'hip' },
+      coat: '#7a5d42',
       bottom: { kind: 'trousers', color: '#3f3a34' },
       shoes: { kind: 'shoes', color: '#3a2a20' },
       prop: 'cane',
@@ -60,9 +60,9 @@ export const FORT_SUMMER_CITIZENS: CitizenSpec[] = [
   {
     id: 'elder-woman',
     label: 'Elder Woman',
-    body: 'elder_woman',
-    skin: '#8d5f45',
-    hair: '#c9c4bd',
+    age: 'elder',
+    skin: '#91603f',
+    hair: '#cfcac2',
     hairStyle: 'bun',
     outfit: {
       top: '#7a5468',
@@ -77,9 +77,9 @@ export const FORT_SUMMER_CITIZENS: CitizenSpec[] = [
   {
     id: 'boy',
     label: 'Boy',
-    body: 'boy',
-    skin: '#e3b392',
-    hair: '#6a4426',
+    age: 'child',
+    skin: '#efc7a4',
+    hair: '#7a4b2a',
     hairStyle: 'short',
     outfit: {
       top: '#ebe3d2',
@@ -93,9 +93,9 @@ export const FORT_SUMMER_CITIZENS: CitizenSpec[] = [
   {
     id: 'girl',
     label: 'Girl',
-    body: 'girl',
-    skin: '#dcae8c',
-    hair: '#4a2e1e',
+    age: 'child',
+    skin: '#dcaa82',
+    hair: '#5a3a22',
     hairStyle: 'braids',
     outfit: {
       top: '#8fa8c8',
@@ -109,13 +109,13 @@ export const FORT_SUMMER_CITIZENS: CitizenSpec[] = [
   },
 ];
 
-export const FORT_JOB_CITIZENS: CitizenSpec[] = [
+export const FORT_JOB_VOXELS: VoxelCitizenSpec[] = [
   {
     id: 'nwmp',
     label: 'NWMP Officer',
-    body: 'man',
-    skin: '#d8a780',
-    hair: '#2e2018',
+    age: 'adult',
+    skin: '#dcaa82',
+    hair: '#2a211c',
     hairStyle: 'short',
     beard: 'moustache',
     outfit: {
@@ -131,9 +131,9 @@ export const FORT_JOB_CITIZENS: CitizenSpec[] = [
   {
     id: 'farmer',
     label: 'Farmer',
-    body: 'man',
-    skin: '#c9946c',
-    hair: '#5a3a24',
+    age: 'adult',
+    skin: '#c08a60',
+    hair: '#5a3a22',
     hairStyle: 'short',
     outfit: {
       top: '#a85a44',
@@ -148,9 +148,9 @@ export const FORT_JOB_CITIZENS: CitizenSpec[] = [
   {
     id: 'blacksmith',
     label: 'Blacksmith',
-    body: 'man',
-    skin: '#d2a07c',
-    hair: '#24201c',
+    age: 'adult',
+    skin: '#dcaa82',
+    hair: '#2a211c',
     hairStyle: 'short',
     beard: 'full',
     outfit: {

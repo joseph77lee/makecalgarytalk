@@ -1,37 +1,30 @@
 /**
- * Showcase tab: the simple citizens (code-built, real proportions, small faces) in a row, with
- * actions, expressions and three viewing distances, to judge them near and as they read on the map.
+ * Showcase tab: voxel citizens (the v1 style, with faces and 1875 clothes) in a row, with actions,
+ * expressions and three viewing distances.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import {
-  buildSimpleCitizen,
-  gaitOf,
-  poseSimpleCitizen,
-  setCitizenExpression,
-  type CitizenAction,
-  type CitizenExpression,
-} from './simpleCitizen';
-import { FORT_JOB_CITIZENS, FORT_SUMMER_CITIZENS } from './simpleCitizenRoster';
+import { buildVoxelCitizen, poseVoxelCitizen, setVoxelExpression, voxelGait, type VoxelAction, type VoxelExpression } from './voxelCitizen';
+import { FORT_JOB_VOXELS, FORT_SUMMER_VOXELS } from './voxelCitizenRoster';
 
-const SPACING = 0.78;
+const SPACING = 0.72;
 /** Walkers cross the stage and come round again from the other side. */
-const LANE_HALF = 4.2;
+const LANE_HALF = 4.0;
 
-export function SimpleCitizensTab({
+export function VoxelCitizensTab({
   action,
   expression,
   onStats,
 }: {
-  action: CitizenAction;
-  expression: CitizenExpression;
+  action: VoxelAction;
+  expression: VoxelExpression;
   onStats: (k: string, tris: number) => void;
 }) {
   const people = useMemo(() => {
-    const specs = [...FORT_SUMMER_CITIZENS, ...FORT_JOB_CITIZENS];
+    const specs = [...FORT_SUMMER_VOXELS, ...FORT_JOB_VOXELS];
     return specs.map((spec, i) => {
-      const c = buildSimpleCitizen(spec);
+      const c = buildVoxelCitizen(spec);
       const home = new THREE.Vector3((i - (specs.length - 1) / 2) * SPACING, 0, 0);
       c.root.position.copy(home);
       return { spec, c, home, phase: i * 0.37 };
@@ -46,10 +39,9 @@ export function SimpleCitizensTab({
   useEffect(() => {
     state.current.expression = expression;
   }, [expression]);
-
   useEffect(() => {
     const total = people.reduce((s, p) => s + p.c.triangles, 0);
-    onStats('simple.citizen (avg)', Math.round(total / people.length));
+    onStats('voxel.citizen (avg)', Math.round(total / people.length));
     return () => people.forEach((p) => p.c.dispose());
   }, [people, onStats]);
 
@@ -60,14 +52,12 @@ export function SimpleCitizensTab({
     state.current.walked += dt;
     for (const p of people) {
       const c = p.c;
-      poseSimpleCitizen(c, act, t + p.phase);
-      // Blink every few seconds, each person on their own beat.
+      poseVoxelCitizen(c, act, t + p.phase);
       const cycle = (t + p.phase * 3) % 4.2;
-      setCitizenExpression(c, expr, cycle < 0.13 ? Math.sin((cycle / 0.13) * Math.PI) : 0);
+      setVoxelExpression(c, expr, cycle < 0.13 ? Math.sin((cycle / 0.13) * Math.PI) : 0);
       if (act === 'walk' || act === 'run') {
-        // Walk across to +X at the gait's own speed (no foot slide), wrapping round the lane.
-        const { speed } = gaitOf(c.dims, act);
-        const x = p.home.x + state.current.walked * speed * c.scale;
+        // Across to +X at the gait's own pace (the feet keep up), wrapping round the lane.
+        const x = p.home.x + state.current.walked * voxelGait(act).speed * c.voxel;
         const span = LANE_HALF * 2;
         c.root.position.set((((x + LANE_HALF) % span) + span) % span - LANE_HALF, 0, p.home.z);
         c.root.rotation.set(0, Math.PI / 2, 0);
@@ -83,19 +73,18 @@ export function SimpleCitizensTab({
       {people.map((p) => (
         <primitive key={p.spec.id} object={p.c.root} />
       ))}
-      {/* Seats for the Sit action. */}
       {action === 'sit' &&
         people.map((p) => {
-          const seat = (p.c.dims.ankle + p.c.dims.shin) * p.c.scale;
+          const seat = 1.75 * p.c.voxel;
           return (
-            <mesh key={`seat-${p.spec.id}`} position={[p.home.x, seat / 2, -0.06]} castShadow receiveShadow>
-              <boxGeometry args={[0.32, seat, 0.24]} />
+            <mesh key={`seat-${p.spec.id}`} position={[p.home.x, seat / 2, -0.5 * p.c.voxel]} castShadow receiveShadow>
+              <boxGeometry args={[3.6 * p.c.voxel, seat, 2.4 * p.c.voxel]} />
               <meshStandardMaterial color="#8a6a48" roughness={0.9} flatShading />
             </mesh>
           );
         })}
       <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[4.4, 40]} />
+        <circleGeometry args={[4.2, 40]} />
         <meshStandardMaterial color="#d9d2c4" roughness={0.95} />
       </mesh>
     </group>
