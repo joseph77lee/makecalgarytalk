@@ -11,6 +11,19 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-16 — v3.14
+**Changed:** Based on `requirement.md` v2.8. Added three focused pre-launch UX & polish modules between M14 and M15 (each on its own dedicated branch) following the three-persona mobile playtest (Ann, Ben, Visitor): **M14A Map HUD, Controls & Loading** (🟦 In progress), **M14B Talk Boards, Safety & Votes UX** (⬜), and **M14C Visitor, Home & Market Flows** (⬜). Updated module overview, build order, header (`v3.14`, `2026-12-16`, `requirement.md` v2.8, current module M14A).
+
+**Why:** Operator mobile playtest (2026-12-16) identified concrete phone-viewport UX gaps across map HUD crowding, loading feedback, Talk reading/commenting/search, Safety category, re-voting/hiding votes, Visitor sign-in CTAs, Near-me clarity, verification alerts, and Home guestbook/My Talk discoverability. Splitting into M14A–M14C keeps each branch small, reviewable, and playtestable before M15 Launch Readiness.
+
+**Previous (verbatim):**
+- `| Plan version | v3.13 |`
+- `| Last updated | 2026-12-14 |`
+- `` | Based on | `requirement.md` v2.7 | ``
+- `| Current module | M15 Launch Readiness (⬜ next; M0–M14 ✅ merged to main 2026-12-14) |`
+- `| 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).`
+
 ### 2026-12-14 — v3.13
 **Changed:** M2–M14 marked ✅ and merged to `main` (the whole stacked chain at once). Header: current module M15, plan version.
 

@@ -11,6 +11,25 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-16 — v2.8
+**Changed:**
+- §6.1: Email sign-in supports both sign-in link and 6-digit OTP code alongside Google (with Apple Sign-In optional when configured for production).
+- §7.1: Top era card is collapsible (drawer) and opens an About & Era Roadmap/Museum sheet on tap; the daily-question card can be dismissed for the day with a mini restore button; the Places list includes search and collapsible community-hall sections; a map toggle hides/shows building labels.
+- §7.2, §7.3, §23 Glossary: Added the **Safety** post category (road hazards, wildlife, outages, neighbourhood alerts) alongside General, Question, and Event; boards also support search.
+- §12.2: Residents may change their vote while a building vote or one-line poll is still open (still one vote per account per vote).
+
+**Why:** Operator mobile playtest across Ann (verified), Ben (unverified), and Visitor personas on 2026-12-16: too much HUD chrome covered the phone map, Safety alerts are essential for a neighbourhood board, search and non-nested reading/commenting are core to Talk, and voters should be able to adjust a vote before closing.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.7 |`, `| Last updated | 2026-12-14 |`
+- §6.1: `- Sign-in: the existing **email link** flow and **Google** (Supabase Auth). Reading the map and its boards needs no account; writing, reacting and owning a house need one.`
+- §7.1: `- **The first screen is the map** (settlement, or my village once independent) with one compact top card: era progress, today's Town Crier question and the ticker (§14).`
+- §7.1: `- **Places list** (accessibility and fallback): every place with a board as a plain list, for screen readers and when 3D is slow or fails. It opens the same boards; it is not a feed.`
+- §7.2: `- **Category** (one per post): **General** (default: news, information, chat, greetings), **Question** (asking and recommendations), **Event** (something with a date). Market posts are written only in the market (§13).`
+- §7.3: `| **Fort Calgary** (the central building; the city hall from Sandstone City) | Every post. Category chips (All / General / Question / Event) and scope chips (All Calgary / My community); Popular posts first | From the start | [v1.0] |`
+- §12.2: `- One vote per account per vote; validated on the server.`
+- §23 Glossary: `| Category | General (default), Question or Event; market posts live in the market |`
+
 ### 2026-12-14 — v2.7
 **Changed:** §12.1 — comments and guestbook entries can be reported too (same auto-hide rule as posts); the operator can lift a suspension or ban; a banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back); a suspension shows no public mark (the usual dormant vines appear on their own when someone stops writing).
 

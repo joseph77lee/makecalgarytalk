@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.13 |
+| Plan version | v3.14 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-14 |
-| Based on | `requirement.md` v2.7 |
-| Current module | M15 Launch Readiness (⬜ next; M0–M14 ✅ merged to main 2026-12-14) |
+| Last updated | 2026-12-16 |
+| Based on | `requirement.md` v2.8 |
+| Current module | M14A Map HUD, Controls & Loading (🟨 Ready for playtest; M0–M14 ✅ merged to main; next M14B → M14C → M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -68,10 +68,13 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M12 | Operations | BE + FE | M11 | ✅ |
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | ✅ |
 | 4 | M14 | Payments & Legal | BE + FE | M12 | ✅ |
-| 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |
+| 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | 🟨 |
+| 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | ⬜ |
+| 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ⬜ |
+| 4 | M15 | Launch Readiness | all | M10–M14C | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
-Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).
+Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M15 → (playtest, opening).
 
 ---
 
@@ -564,6 +567,59 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Legal pages:** `/terms`, `/privacy`, `/credits` (static `frontend/public/*.html` + `legal.css`; excluded from the service worker's app-shell fallback). Rewritten for v2 from `docs/legal-drafts` (v1). CASL: no commercial email is sent; notification emails now identify the sender with a contact address and say how to turn them off.
 - **Checked (2026-12-14):** webhook end to end locally with the real Stripe SDK — bad signature 400, first event recorded (purchase, Pioneer badge), the same event again reported duplicate; checkout function locally up to the Stripe call (prepare row created, amount < $3 refused; Stripe refused the dummy key → 502 message); support card, data panel and privacy page on a phone. Unit 370, pgTAP 791 (`payments` 42), e2e 2.
 - **Not done / not tested / for the operator:** no real Stripe test-mode run (needs the operator's test keys and webhook endpoint — launch.md §2c lists the steps); Stripe Tax registration and the tax code need an accountant's check; the legal pages are plain-language drafts for professional review (§18); refunds of monthly invoices are not matched on newer Stripe API versions (no payment intent on the invoice) — recorded only for one-time payments; "within 30 days from backups" in the Privacy Policy depends on the Supabase plan's backup retention (check); account deletion was tested in pgTAP, not clicked through in the browser; the 18+ wording shared with the market mentions trades.
+
+### M14A — Map HUD, Controls & Loading 🟨
+**Goal:** declutter the phone map screen so the 3D city breathes, give residents control over map overlays, explain the site & era ladder on tap, and show clear loading progress.
+
+**Branch:** `module/m14a-hud-loading`
+
+**Scope**
+- [x] Top `MakeCalgaryTalk` banner collapsible drawer (`▴/▾`) that keeps a slim progress bar visible when collapsed
+- [x] Tapping the top banner opens an **About & Era Roadmap** sheet (what the site does, Talk → Materials → house/community/era progression, full era unlock table, Prologue replay, and Era Museum / arrival replay links)
+- [x] Dismissible `CrierCard` (`×` hides for the current Calgary day per user, collapses to a tiny megaphone restore button on the map)
+- [x] `PlacesList` Find search bar + collapsible sections (`▾` for Community Halls; main places & my hall pinned at top)
+- [x] Map building-label On/Off toggle beside the Compass (`localStorage`-persisted; keeps tapped NPC dialogue bubbles visible)
+- [x] Initial 3D map loading progress bar overlay (Suspense + asset progress manager) and clean skeleton loaders for loading states
+
+**Out of scope:** Talk board layout/categories/votes (M14B), Visitor/Home/Market flows (M14C).
+**Done when:** on a phone viewport, the top banner collapses/expands and opens the About & Era Roadmap sheet, the Crier card dismisses and restores cleanly (isolated per user), Places search/collapse works, building labels toggle on/off without hiding NPC tap bubbles, and the initial 3D loading progress bar renders smoothly before fade-out.
+
+**Handoff**
+- **UI & modules:** `eras` gained `roadmap.ts` (8-era table + `milestoneState`/`milestoneThresholdLabel`), `EraAboutSheet.tsx` (site intro, 3 growth layers, current era progress, Prologue/Arrival/Museum actions, era roadmap), and `EraProgress compact` mode. `questions` gained `dismiss.ts` (per-user & server-`calgaryDay` `localStorage` key so one resident hiding the card never hides it for another in the same browser) and a dismiss `×` button on `CrierCard`, restoring from a compact megaphone pill beside `Places list`. `talk` gained `placesFilter.ts` and a searchable, collapsible `PlacesList` (pinned main places + your community hall + auto-collapsing Community Halls when > 4 halls or manually toggled). `map` gained `labelPrefs.ts`, `showLabels`/`toggleLabels` on `useMapData`, a `Labels` toggle button below the compass turn buttons (filtering out static building/place/house labels while preserving tapped NPC bubbles and festival carols), and `InitialMapLoader` (`@react-three/drei` `useProgress` + first-frame reporter + 4.5s safety fallback). `common` gained `Loading.tsx` (`MapLoadingOverlay`, `SkeletonLines`) and `loadStage.ts` (`mapLoadStage`).
+- **Fixes during M14A:** 390px phone screen check caught `EraChip` shrinking inside flex and truncating the brand name → added `shrink-0` and responsive sizing on `EraChip` + top brand row; added `id`/`name` to Places search input to clear DevTools form-field warning. Updated `e2e/talk.spec.ts` crier click locator to match `/^Answer/` now that `CrierCard` also has a dismiss button.
+- **Tested:** 43/43 Vitest files (430/430 tests, including new tests for era roadmap, per-user/server-day Crier dismiss, Places search/auto-collapse, label prefs, and map load stages), `tsc -b`, `oxlint --deny-warnings` (0 warnings), production `vite build` + PWA. Browser screen-checked at `390×844` (phone) and `1280×800` (desktop) across Ann (`?devuser=1`) and Ben (`?devuser=2`) in the same browser context: loading bar 18%→100% fade-out, header collapse/expand, About & Era Roadmap sheet, Crier dismiss/per-user isolation/restore, Places search & hall accordion, Labels On/Off toggle; 0 console errors, 0 DevTools issues.
+- **Not tested:** Playwright e2e locally (runs in GitHub CI on branch push), real phone touch/FPS (operator playtest on `dev:phone`), dark-mode visual check of the new About sheet & loader.
+- **Follow-ups:** M14B removes `EraCountdown` duplication from Fort Calgary board top (now accessible from `EraAboutSheet`), adds `Safety` category, server search, in-sheet List↔Detail navigation, sticky comment composer, and re-voting/hiding on votes.
+
+### M14B — Talk Boards, Safety & Votes UX ⬜
+**Goal:** make reading, searching, commenting, and voting effortless on a phone — removing nested modals and visual clutter from Fort Calgary and community halls.
+
+**Branch:** `module/m14b-boards-votes`
+
+**Scope**
+- [ ] Add `Safety` post category (DB migration, pgTAP tests, `talk` module, distinct badge styling and write hint)
+- [ ] Server-side search in `talk_board` (DB migration, pgTAP tests, toggleable `🔍` Find bar in `BoardSheet`)
+- [ ] Full-height board sheet (`~94vh`) with clear `×` close, in-sheet List ↔ Detail navigation (no nested modal-over-modal), and sticky bottom comment composer bar
+- [ ] Fort Calgary internal tabs (`Talk` | `Votes & Polls`) so posts appear immediately; relocate `EraCountdown` (`Watch the arrival` / `Era Museum`) to the Era Roadmap sheet with a compact link
+- [ ] Building votes (`Choose our persona building`, weekly vote) & Quick Polls: show vote counts + `%`, allow changing vote before closing (DB migration + pgTAP tests), and add collapse/hide controls per vote/poll
+
+**Out of scope:** Visitor/Home/Market flows (M14C).
+**Done when:** on a phone viewport, Ann/Ben/Visitor can browse, search, filter (including Safety), read, and comment without nested popups, Fort Calgary leads with Talk, and residents can vote, see live `%` tallies, change votes before close, and hide/collapse votes.
+
+### M14C — Visitor, Home & Market Flows ⬜
+**Goal:** polish sign-in conversion, Market locality clarity, verification visibility, and Home navigation across Ann, Ben, and Visitor journeys.
+
+**Branch:** `module/m14c-home-market-ux`
+
+**Scope**
+- [ ] Visitor `Sign in / Join` primary CTA buttons inside `CrierCard` and `MarketScreen` / `ListingSheet` (opening sign-in directly)
+- [ ] Sign-in polish: prominent Google button when configured, email 6-digit OTP code alongside magic link, clearer passwordless explanation copy (plus optional Apple button hook via env flag for M15)
+- [ ] Market `Near me` vs `All Calgary`: clear `Near <My Community>` label + subtext for signed-in residents; default `All Calgary` for visitors with explicit sign-in prompt for local filtering
+- [ ] `VerifyCard`: high-visibility warning/success alert styling naming the resident's community, dismiss/collapse `×`; verified residents (Ann) see a compact green `✓ Verified` badge in the Market header; unverified residents (Ben) see a compact collapsible top banner so listings never bury it
+- [ ] Home & Market `×` close button returning to Map; Home sub-tabs (`House` | `Guestbook & Talk` | `Badges & Yard` | `Account`) with clickable `My Talk` posts and immediately reachable `Guestbook`
+
+**Out of scope:** production deployment, OAuth/Stripe/Sentry keys (M15).
+**Done when:** Ann, Ben, and Visitor flows on a phone viewport all have clear close/navigation paths, prominent sign-in CTAs, obvious verification feedback/badges, unambiguous Market scopes, and one-tap access to My Talk and Guestbook on Home.
 
 ### M15 — Launch Readiness ⬜
 **Goal:** open the finished v1.0 to the public.

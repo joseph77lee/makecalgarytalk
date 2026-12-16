@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.7 |
+| Document version | v2.8 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-14 |
+| Last updated | 2026-12-16 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
 
 **How this document changes:** follow `CLAUDE.md` (changelog entry at the top of `changelog/requirement.md` first, with the previous text, then edit the body and bump the version). The full v1 text (v1.65) is kept verbatim in `changelog/requirement-v1.65.md` and at git tag `v1-final`.
@@ -156,7 +156,7 @@ In v1.0, eras 3+ exist only as the next-era silhouette and progress bar ("Sandst
 ## 6. Accounts and user journey
 
 ### 6.1 Accounts [v1.0]
-- Sign-in: the existing **email link** flow and **Google** (Supabase Auth). Reading the map and its boards needs no account; writing, reacting and owning a house need one.
+- Sign-in: the existing **email** flow (sign-in link and 6-digit OTP code) and **Google** (Supabase Auth; **Apple** optional when configured for production). Reading the map and its boards needs no account; writing, reacting and owning a house need one.
 - Ages **13+** to join. **18+** (self-declared checkbox, recorded) for the marketplace and for payments.
 - Account settings: display name, community, notification toggles, linked sign-in methods, delete account (§18).
 
@@ -177,18 +177,18 @@ Community change: allowed once per 90 days; house level carries over. [v1.0]
 All posts form **one stream**. Buildings on the map are **windows** onto it: tapping a building opens its board as a sheet over the map. Writing never requires choosing a place, so nothing is posted in the wrong place and early activity is not split.
 
 ### 7.1 First screen and navigation [v1.0]
-- **The first screen is the map** (settlement, or my village once independent) with one compact top card: era progress, today's Town Crier question and the ticker (§14).
+- **The first screen is the map** (settlement, or my village once independent) with one compact, collapsible top card (drawer): era progress, the ticker (§14), and on tap an About & Era Roadmap/Museum sheet explaining what the site does and how eras advance. Today's Town Crier question can be dismissed for the day and restored from a small map icon. A map switch toggles building labels on and off.
 - Buildings with new posts show a **badge** (number of new posts since my last visit) and a short **speech bubble** with the latest post's first line, so looking at the map shows what is new.
 - Bottom navigation:
   - **Map**: the whole map with the main places marked (Fort Calgary, my hall, the notice board, the market once it exists, my house); tapping one flies the map there.
   - **Write (+)**: the write sheet (§7.4).
   - **Market**: shown only once the marketplace exists (§13).
   - **Home**: flies the map to my house; tapping the house opens my house (profile, Materials, settings).
-- **Places list** (accessibility and fallback): every place with a board as a plain list, for screen readers and when 3D is slow or fails. It opens the same boards; it is not a feed.
+- **Places list** (accessibility and fallback): every place with a board as a searchable plain list with collapsible community-hall sections, for screen readers and when 3D is slow or fails. It opens the same boards; it is not a feed.
 - **Links** (shared posts, notifications) open the map at the post's place with its board and the post open.
 
 ### 7.2 Posts [v1.0]
-- **Category** (one per post): **General** (default: news, information, chat, greetings), **Question** (asking and recommendations), **Event** (something with a date). Market posts are written only in the market (§13).
+- **Category** (one per post): **General** (default: news, information, chat, greetings), **Question** (asking and recommendations), **Event** (something with a date), **Safety** (road hazards, wildlife, outages, neighbourhood alerts). Market posts are written only in the market (§13).
 - Each post carries the author's community automatically (shown as a tag).
 - **Popular**: a post with 5 or more Helpful is marked Popular and Popular posts of the last days lead the Fort Calgary board.
 - Reactions in v1.0: **Helpful**, comments, report.
@@ -198,7 +198,7 @@ All posts form **one stream**. Buildings on the map are **windows** onto it: tap
 
 | Place on the map | Board shows | Appears | Tag |
 | --- | --- | --- | --- |
-| **Fort Calgary** (the central building; the city hall from Sandstone City) | Every post. Category chips (All / General / Question / Event) and scope chips (All Calgary / My community); Popular posts first | From the start | [v1.0] |
+| **Fort Calgary** (the central building; the city hall from Sandstone City) | Every post. Category chips (All / General / Question / Event / Safety), search, and scope chips (All Calgary / My community); Popular posts first | From the start | [v1.0] |
 | **Small hall** (in the community's area of the settlement) | Posts by residents of that community | Automatically at the alley stage (5 active residents) | [v1.0] |
 | **Village hall** (independent village) | The same window, moved with the village | At independence (the small hall becomes the village hall) | [v1.0] |
 | **Market** | Market posts (§13) | When the marketplace opens | [v1.0] |
@@ -348,7 +348,7 @@ Show **personal contribution** next to the era bar: "This era: 12 Talks, 2 resid
 - **Weekly building vote:** settlement-wide for the next fort building while my community is not independent; per village once independent. Options come only from a **pre-made catalogue**. Closes Sunday night (Calgary), construction starts Monday.
 - **Live tally** with closing time, refreshed from snapshots (no WebSockets).
 - **One-line polls:** quick questions on the Fort Calgary board; no rewards.
-- One vote per account per vote; validated on the server.
+- One vote per account per vote; validated on the server. Residents may change their vote while a building vote or one-line poll is still open.
 
 ### 12.3 Roles [Update, from era 3]
 Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decorations only, never the power to delete others' posts).
@@ -611,7 +611,7 @@ Era 3+ models and features (role elections, events calendar, league, help board)
 | Stream | All posts together; boards are windows onto it |
 | Board | What a building shows when tapped (a window onto the stream, or the notice board) |
 | Fort Calgary board | The central building's board: every post, with category and scope chips (the city hall takes it over from Sandstone City) |
-| Category | General (default), Question or Event; market posts live in the market |
+| Category | General (default), Question, Event or Safety; market posts live in the market |
 | Popular | A post with 5+ Helpful; leads the Fort Calgary board |
 | Small hall | A community's building in the settlement, appearing at the alley stage; shows that community's posts |
 | Village hall | The small hall after independence |
