@@ -21,6 +21,8 @@ export const SCALE_CHECK_PEOPLE = [
   'person.woman',
   'person.farmer.f',
   'person.settler.f',
+  'person.townwoman',
+  'person.youngwoman',
   'person.elder.f',
   'person.child.f',
 ];

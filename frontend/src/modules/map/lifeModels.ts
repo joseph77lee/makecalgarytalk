@@ -421,14 +421,20 @@ function fortKey(spec: NpcSpec): string {
     case 'elder':
       return woman ? 'person.elder.f' : 'person.elder';
     case 'trader':
-      return woman ? 'person.settler.f' : 'person.settler';
+      return woman ? townWomanKey(spec) : 'person.settler';
     case 'teacher':
       return woman ? 'person.woman' : 'person.man';
     default:
-      return woman ? 'person.settler.f' : spec.seed < 0.5 ? 'person.man' : 'person.settler';
+      return woman ? townWomanKey(spec) : spec.seed < 0.5 ? 'person.man' : 'person.settler';
   }
 }
-export const PERSON_KEYS = ['person.child', 'person.child.f', 'person.officer', 'person.farmer', 'person.farmer.f', 'person.woman', 'person.elder', 'person.elder.f', 'person.settler', 'person.settler.f', 'person.man'];
+
+/** The town's women in three looks (settler dress, coat, young woman), by a third draw from the seed. */
+function townWomanKey(spec: NpcSpec): string {
+  const r = (spec.seed * 104729) % 1;
+  return r < 1 / 3 ? 'person.settler.f' : r < 2 / 3 ? 'person.townwoman' : 'person.youngwoman';
+}
+export const PERSON_KEYS = ['person.child', 'person.child.f', 'person.officer', 'person.farmer', 'person.farmer.f', 'person.woman', 'person.elder', 'person.elder.f', 'person.settler', 'person.settler.f', 'person.townwoman', 'person.youngwoman', 'person.man'];
 /** Extra character models of the Railway Era. */
 export const RAILWAY_PERSON_KEYS = ['person.railway.man', 'person.railway.official', 'person.railway.clerk', 'person.railway.woman', 'person.railway.shopkeeper'];
 

@@ -37,6 +37,8 @@ const LANES: Lane[] = [
   { key: 'person.farmer.f', label: 'Farmer (woman)', walk: 0.85, run: 2.4 },
   { key: 'person.settler', label: 'Settler (cowboy)', walk: 0.85, run: 2.4 },
   { key: 'person.settler.f', label: 'Settler (woman)', walk: 0.85, run: 2.4 },
+  { key: 'person.townwoman', label: 'Town woman (coat)', walk: 0.85, run: 2.4 },
+  { key: 'person.youngwoman', label: 'Young woman', walk: 0.85, run: 2.4 },
   { key: 'person.man', label: 'Man', walk: 0.85, run: 2.4 },
   { key: 'person.woman', label: 'Woman (basket)', walk: 0.85, run: 2.4 },
   { key: 'person.elder', label: 'Elder with stick', walk: 0.5, run: 1.2 },

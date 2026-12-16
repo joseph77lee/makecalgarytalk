@@ -4,6 +4,17 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Two more women on the map: town woman (coat) and young woman
+**Changed:**
+- `polyforkModels.json` has two new people, set up like the other women (`preserveBody`, simplify 0.3):
+  - `person.townwoman` ← `woman-with-shopping-bag-base` (showcase tab 6 no. 9): the shopping bag is hidden, the trousers are darkened, and the coat is the `top` part;
+  - `person.youngwoman` ← `teen-audience-member-base` (tab 6 no. 10): the jacket is the `top` part.
+- `personKey`: the women in the trader job and the default case had been one look (`person.settler.f`). They now share three looks (settler dress, coat, young woman) by a third draw from the seed (`townWomanKey`). In the Railway Era only the settler dress changes, into `person.railway.woman`.
+- Both are added to `PERSON_KEYS`, the ModelBench lanes and the Scale & Animals tab.
+- New test: across many seeds, the trader women use all three looks, each more than a fifth of the time.
+
+**Why:** Operator review (2026-12-15): the map's women lacked variety; the operator picked tab 6's no. 9 and no. 10.
+
 ### 2026-12-15 — Voxel citizens removed
 **Changed:**
 - Removed the voxel citizen code and tests:

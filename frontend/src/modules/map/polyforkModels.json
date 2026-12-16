@@ -236,6 +236,34 @@
         ]
       }
     },
+    "person.townwoman": {
+      "polyfork": "woman-with-shopping-bag-base",
+      "height": 1.06,
+      "simplify": 0.3,
+      "preserveBody": true,
+      "recolor": {
+        "garment-trousers": "#3d3a36"
+      },
+      "hide": [
+        "attach-lefthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-coat"
+        ]
+      }
+    },
+    "person.youngwoman": {
+      "polyfork": "teen-audience-member-base",
+      "height": 1.04,
+      "simplify": 0.3,
+      "preserveBody": true,
+      "parts": {
+        "top": [
+          "garment-jacket"
+        ]
+      }
+    },
     "person.elder.f": {
       "polyfork": "elderly-woman-with-an-umbrella-base",
       "height": 1.0,
