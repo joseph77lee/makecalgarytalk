@@ -4,6 +4,20 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Dev preview: the map's NPCs as voxel citizens (`?people=voxel`)
+**Changed:**
+- Development builds only: `?people=voxel` draws the map's NPCs as voxel citizens instead of the Polyfork models.
+- The NPC simulation (who goes where, work, chats, taps) is unchanged; only the drawing changes.
+- `voxelPeople.ts`:
+  - `voxelSpecForNpc` turns each NPC into a voxel look: job, age, skin and hair; women (the same seed choice as the map models) in skirts; children in knickers or skirts; the NPC's own summer and winter colours and hats; the NWMP's stripe; the blacksmith's apron and hammer; the farmer's spade; an elder's cane.
+  - `VoxelPeople` builds a figure the first time an NPC is shown and hides it when off screen. Walking follows the NPC's own stride phase.
+- Without the flag, nothing changes.
+- Riders, horses and other animals stay models.
+- Combine with `?phase=day&season=summer&festival=0&era=fort` to compare in daylight.
+
+**Why:**
+- Operator request (2026-12-15): see the voxel citizens on the real map, next to the low-poly houses.
+
 ### 2026-12-15 — Voxel citizens in the v1 style (tab 7, replaces the low-poly pilot)
 **Changed:**
 - Removed the code-built low-poly citizens (`simpleCitizen*`, `SimpleCitizensTab`). The operator did not like them.
