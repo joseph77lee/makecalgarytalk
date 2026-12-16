@@ -4,6 +4,33 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-16 — Map houses: the showcase tab 4 line-up (stage 1 of applying the showcase)
+**Plan agreed with the operator (2026-12-16):** apply the showcase's front rows to the map, one stage at a time:
+1. houses (tab 4);
+2. community buildings (tab 3; the stable mixes the red barn and the livery stable, and the bakery gets a model other than the gabled farmhouse);
+3. landmarks (tab 2; Polyfork country station);
+4. the wagon hitch and reins (tab 5);
+5. nature (tab 1, with tree LOD);
+6. people and animals, as tab 8 already shows them.
+
+**Changed (stage 1):**
+- `polyforkModels.json`, both eras:
+  - Lv4: crossing keeper's cottage;
+  - Lv6: two-story house;
+  - Lv7: alpine chalet;
+  - Lv8: Victorian house.
+- Second models (`….b`):
+  - Lv5: gabled farmhouse;
+  - Lv6: village tavern;
+  - Lv7: stone farmhouse (the old Lv7).
+- Lv1–3 and the main Lv5 are unchanged.
+- Map widths are 3.0–3.9 (lots are 3.6 apart along a lane). The showcase's 4.2–4.7 would overlap the next house; a test caps them at 3.9.
+- `houseKey(era, level, id)`: Lv5–7 houses get model `a` or `b` from an FNV hash of the house id. The choice is the same on every load, device and era, and splits about half each (tested).
+- Lookbook (`?lookbook=1`) shows the `b` models in a row in front.
+
+**Checked:** Lookbook (all 11 models, fronts toward the arrows), map console clean, 417 tests.
+**Not checked:** the new Lv4–8 on the real map (the local data has only Lv2–3 houses), and a phone.
+
 ### 2026-12-15 — Clerk's arms back; dev-page chips readable in dark mode
 **Changed:**
 - `person.railway.clerk` no longer hides his jacket: with it hidden, his arms were empty (the base body has no skin under its own clothes). The jacket is now grey-brown (`#6b6256`) to set him apart from the townsman. In winter it is hidden under his coat.

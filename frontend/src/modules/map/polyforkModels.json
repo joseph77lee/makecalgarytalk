@@ -14,24 +14,42 @@
       "width": 2.9
     },
     "house.fort.lv4": {
-      "polyfork": "western-street-false-front-5af8e0",
-      "width": 2.8
+      "polyfork": "crossing-keeper-s-cottage-de49a4",
+      "width": 3.0,
+      "simplify": 0.7
     },
     "house.fort.lv5": {
       "polyfork": "two-storey-family-house-c63c4a",
       "width": 3.0
     },
+    "house.fort.lv5.b": {
+      "polyfork": "gabled-farmhouse-c7534f",
+      "width": 3.1,
+      "simplify": 0.75
+    },
     "house.fort.lv6": {
-      "polyfork": "farmhouse-0c3d8a",
-      "width": 3.8
+      "polyfork": "two-story-house-40f6dc",
+      "width": 3.5,
+      "simplify": 0.7
+    },
+    "house.fort.lv6.b": {
+      "polyfork": "village-tavern-4e94e3",
+      "width": 3.6,
+      "simplify": 0.7
     },
     "house.fort.lv7": {
+      "polyfork": "alpine-chalet-47d59e",
+      "width": 3.8,
+      "simplify": 0.7
+    },
+    "house.fort.lv7.b": {
       "polyfork": "stone-farmhouse-billet-2dbbf2",
       "width": 3.4
     },
     "house.fort.lv8": {
-      "polyfork": "hotel-b43f66",
-      "width": 3.8
+      "polyfork": "haunted-victorian-house-886931",
+      "width": 3.9,
+      "simplify": 0.7
     },
     "animal.horse": {
       "polyfork": "horse-base",
@@ -719,24 +737,42 @@
       "width": 2.9
     },
     "house.railway.lv4": {
-      "polyfork": "western-street-false-front-5af8e0",
-      "width": 2.8
+      "polyfork": "crossing-keeper-s-cottage-de49a4",
+      "width": 3.0,
+      "simplify": 0.7
     },
     "house.railway.lv5": {
       "polyfork": "two-storey-family-house-c63c4a",
       "width": 3.0
     },
+    "house.railway.lv5.b": {
+      "polyfork": "gabled-farmhouse-c7534f",
+      "width": 3.1,
+      "simplify": 0.75
+    },
     "house.railway.lv6": {
-      "polyfork": "farmhouse-0c3d8a",
-      "width": 3.8
+      "polyfork": "two-story-house-40f6dc",
+      "width": 3.5,
+      "simplify": 0.7
+    },
+    "house.railway.lv6.b": {
+      "polyfork": "village-tavern-4e94e3",
+      "width": 3.6,
+      "simplify": 0.7
     },
     "house.railway.lv7": {
+      "polyfork": "alpine-chalet-47d59e",
+      "width": 3.8,
+      "simplify": 0.7
+    },
+    "house.railway.lv7.b": {
       "polyfork": "stone-farmhouse-billet-2dbbf2",
       "width": 3.4
     },
     "house.railway.lv8": {
-      "polyfork": "hotel-b43f66",
-      "width": 3.8
+      "polyfork": "haunted-victorian-house-886931",
+      "width": 3.9,
+      "simplify": 0.7
     },
     "building.general_store": {
       "polyfork": "general-store-a2187a",

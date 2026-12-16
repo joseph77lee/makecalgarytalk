@@ -341,7 +341,7 @@ function Houses({
         return [{
           id: h.id,
           // Houses follow the city's era (the Railway Era's Lv3 is a frame cottage, §9).
-          key: houseKey(era, h.level),
+          key: houseKey(era, h.level, h.id),
           x: p.x,
           y: terrainHeight(p.x, p.z) - 0.05,
           z: p.z,
