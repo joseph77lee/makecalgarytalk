@@ -1091,6 +1091,66 @@
       "width": 5.6,
       "simplify": 0.65,
       "rotate": 90
+    },
+    "tree.tall_pine": {
+      "polyfork": "tall-pine-tree-ab4108",
+      "height": 4.4,
+      "simplify": 0.55
+    },
+    "tree.young_pine": {
+      "polyfork": "young-pine-0d7695",
+      "height": 3.1,
+      "simplify": 0.6
+    },
+    "tree.maple": {
+      "polyfork": "maple-tree-65fa12",
+      "height": 3.8,
+      "simplify": 0.5
+    },
+    "tree.oak": {
+      "polyfork": "broadleaf-oak-997c22",
+      "height": 4.1,
+      "simplify": 0.5
+    },
+    "tree.birch": {
+      "polyfork": "birch-tree-181b33",
+      "height": 3.9,
+      "simplify": 0.4
+    },
+    "rock.large": {
+      "polyfork": "large-boulder-a29b99",
+      "width": 1.6,
+      "simplify": 0.4
+    },
+    "rock.medium": {
+      "polyfork": "medium-rock-e08405",
+      "width": 1.0,
+      "simplify": 0.45
+    },
+    "rock.small": {
+      "polyfork": "small-rock-db33a7",
+      "width": 0.55,
+      "simplify": 0.6
+    },
+    "plant.grass": {
+      "polyfork": "grass-tuft-a40a08",
+      "width": 0.55,
+      "simplify": 0.45
+    },
+    "plant.wildflower": {
+      "polyfork": "wildflower-68d3a1",
+      "width": 0.5,
+      "simplify": 0.45
+    },
+    "prop.firewood": {
+      "polyfork": "firewood-stack-8a2899",
+      "width": 0.9,
+      "simplify": 0.5
+    },
+    "prop.barrel": {
+      "polyfork": "wooden-barrel-ab50ca",
+      "width": 0.55,
+      "simplify": 0.5
     }
   }
 }

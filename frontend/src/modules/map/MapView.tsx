@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
 import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -11,6 +11,7 @@ import { houseKey, houseVariant, houseWidth, modelSink } from './houseAssets';
 import { buildingModelKey } from './buildingSpecs';
 import { HouseInstances, type HouseInstance } from './houseInstances';
 import { FortModelV2 } from './upgradedLandmarks';
+import { Trees } from './trees';
 import {
   CommunityFlag,
   FavouriteStar,
@@ -51,7 +52,6 @@ import {
   CITY_HALF,
   COMMUNITY_PLACES,
   groundColours,
-  LEAVES,
   LOT_HALF,
   MARKET_LOT,
   NOTICE_BOARD,
@@ -62,7 +62,6 @@ import {
   terrainHeight,
   treeSpots,
   cityTreeSpots,
-  type TreeSpot,
   WATER,
   type MapSeason,
 } from './scene';
@@ -195,105 +194,6 @@ function Water({ season, wet, frozen }: { season: MapSeason; wet: WetTest | null
     lifeLink.waterTapped(e.point.x, e.point.y, e.point.z);
   };
   return <mesh geometry={geometry} material={material} receiveShadow onClick={onTap} />;
-}
-
-function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots: TreeSpot[] }) {
-  const broad = useMemo(() => spots.filter((s) => !s.conifer), [spots]);
-  const conifers = useMemo(() => spots.filter((s) => s.conifer), [spots]);
-  const trunks = useRef<THREE.InstancedMesh>(null);
-  const crowns = useRef<THREE.InstancedMesh>(null);
-  const cones = useRef<THREE.InstancedMesh>(null);
-
-  useLayoutEffect(() => {
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    const v = new THREE.Vector3();
-    const sc = new THREE.Vector3();
-    broad.forEach((t, i) => {
-      const y = terrainHeight(t.x, t.z);
-      m.compose(v.set(t.x, y + 0.75 * t.scale, t.z), q.identity(), sc.setScalar(t.scale));
-      trunks.current?.setMatrixAt(i, m);
-      m.compose(v.set(t.x, y + 2.4 * t.scale, t.z), q.setFromAxisAngle(up, t.shade * 6), sc.set(1.05 * t.scale, 1.35 * t.scale, 1.05 * t.scale));
-      crowns.current?.setMatrixAt(i, m);
-    });
-    conifers.forEach((t, i) => {
-      const y = terrainHeight(t.x, t.z);
-      m.compose(v.set(t.x, y + 1.7 * t.scale, t.z), q.identity(), sc.set(1.1 * t.scale, 2 * t.scale, 1.1 * t.scale));
-      cones.current?.setMatrixAt(i, m);
-    });
-    for (const r of [trunks, crowns, cones]) if (r.current) r.current.instanceMatrix.needsUpdate = true;
-  }, [broad, conifers]);
-
-  useLayoutEffect(() => {
-    const leaves = LEAVES[season];
-    const white = new THREE.Color('#eef3f7');
-    const c = new THREE.Color();
-    broad.forEach((t, i) => {
-      c.set(leaves[Math.floor(t.shade * leaves.length)]);
-      // Winter: snow-laden crowns (requirement v2.6), whiter the more snow lies; a little of the
-      // bark colour shows through so they never read as grey blobs or floating snowballs.
-      if (season === 'winter') c.lerp(white, 0.72 + 0.2 * Math.min(1, Math.max(0, snow)) - t.shade * 0.06);
-      crowns.current?.setColorAt(i, c);
-    });
-    conifers.forEach((t, i) => {
-      c.set(['#2f5d3a', '#3a6b44', '#2a5233'][Math.floor(t.shade * 3)]);
-      c.lerp(white, 0.5 * snow);
-      cones.current?.setColorAt(i, c);
-    });
-    for (const r of [crowns, cones]) if (r.current?.instanceColor) r.current.instanceColor.needsUpdate = true;
-  }, [broad, conifers, season, snow]);
-
-  // A tapped tree shakes (§4a); in winter snow falls off it (life layer).
-  const shake = useRef<{ conifer: boolean; i: number; t: number } | null>(null);
-  useFrame((_, dt) => {
-    const s = shake.current;
-    if (!s) return;
-    s.t += Math.min(dt, 0.1);
-    const t = s.conifer ? conifers[s.i] : broad[s.i];
-    if (!t) return;
-    const done = s.t > 0.9;
-    const wobble = done ? 0 : Math.sin(s.t * 28) * 0.12 * (1 - s.t / 0.9);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(wobble, t.shade * 6, wobble * 0.7));
-    const y = terrainHeight(t.x, t.z);
-    if (s.conifer) {
-      m.compose(new THREE.Vector3(t.x, y + 1.7 * t.scale, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(wobble, 0, wobble * 0.7)), new THREE.Vector3(1.1 * t.scale, 2 * t.scale, 1.1 * t.scale));
-      cones.current?.setMatrixAt(s.i, m);
-      if (cones.current) cones.current.instanceMatrix.needsUpdate = true;
-    } else {
-      m.compose(new THREE.Vector3(t.x, y + 2.4 * t.scale, t.z), q, new THREE.Vector3(1.05 * t.scale, 1.35 * t.scale, 1.05 * t.scale));
-      crowns.current?.setMatrixAt(s.i, m);
-      if (crowns.current) crowns.current.instanceMatrix.needsUpdate = true;
-    }
-    if (done) shake.current = null;
-  });
-  const tapTree = (conifer: boolean) => (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6 || e.instanceId === undefined) return;
-    e.stopPropagation();
-    const t = conifer ? conifers[e.instanceId] : broad[e.instanceId];
-    if (!t) return;
-    shake.current = { conifer, i: e.instanceId, t: 0 };
-    lifeLink.treeTapped(t.x, terrainHeight(t.x, t.z) + (conifer ? 2.6 : 2.4) * t.scale, t.z, snow > 0.3);
-  };
-
-  return (
-    <group>
-      <instancedMesh ref={trunks} args={[undefined, undefined, broad.length]} castShadow>
-        <cylinderGeometry args={[0.11, 0.16, 1.5, 5]} />
-        <meshStandardMaterial color="#6e5038" flatShading />
-      </instancedMesh>
-      {/* In winter broadleaf crowns are snow-covered (requirement v2.6 §19.7). */}
-      <instancedMesh ref={crowns} args={[undefined, undefined, broad.length]} castShadow onClick={tapTree(false)}>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial flatShading roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh ref={cones} args={[undefined, undefined, conifers.length]} castShadow onClick={tapTree(true)}>
-        <coneGeometry args={[1, 1.7, 7]} />
-        <meshStandardMaterial flatShading roughness={0.9} />
-      </instancedMesh>
-    </group>
-  );
 }
 
 /** Height of a house's roof ridge (labels and the favourite star sit just above it). */

@@ -4,6 +4,25 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-16 — Map trees and ground: the showcase tab 1 (stage 5, part 1)
+**Changed:**
+- `trees.tsx` (moved out of `MapView`):
+  - Trees within `NEAR_TREE_RADIUS` (46) of the camera's target, at house zoom (`LOD_DISTANCE`), are Polyfork trees: tall pine or young pine for conifers, maple, oak or birch for broadleaf, picked by the spot's shade (`treePick.ts`).
+  - They are tinted by season and laden with snow in the GPU (the showcase's tree shader).
+  - Every other tree stays the light code-built cone or trunk and crown. The near set is picked again when the target moves 4 units.
+  - Tapping still shakes either kind of tree.
+- `natureAssets.ts`: the showcase's `prepareNatureGeometry` and `makeTreeMaterial` were moved here unchanged, so the showcase and the map share them, plus `loadNature()` for the map.
+- Twelve nature models were added to `polyforkModels.json`: five trees, plus rocks, grass, wildflower, firewood and barrel for the dressing that follows.
+- Ground (`terrainMesh.ts`): per-face colour jitter is now ±2% (was ±8%), the showcase's "subtle turf"; the old jitter read as a checkerboard.
+
+**Checked:**
+- map in summer, autumn and winter (near trees are Polyfork, far ones code-built);
+- ground;
+- console clean;
+- tests: the busiest 46-unit circle on the map holds under 480 trees, about 120k triangles at most.
+- e2e: passed. One earlier run failed once (home stuck on "Loading your account…"); a rerun passed. The first test took 2.7 min, against 2.2 min before this change.
+- Not checked: a phone (frame rate with the near trees).
+
 ### 2026-12-16 — Map carts: wider hitch and reins (stage 4, showcase tab 5)
 **Changed:**
 - `WAGON_HITCH = 1.98` (`lifeModels.ts`) replaces the 1.55 used in three places: the draft horse ahead of its wagon on the map (`lifeActors`), the space people keep from it (`lifeView` keepApart), and the bench.
