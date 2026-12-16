@@ -4,6 +4,20 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Map women and elder women: eyes kept (`preserveBody`)
+**Changed:**
+- `polyforkModels.json`: `preserveBody: true` on the seven female people:
+  - `person.woman`, `person.farmer.f`, `person.settler.f`;
+  - `person.elder.f`, `person.child.f`;
+  - `person.railway.woman`, `person.railway.shopkeeper`.
+- Their `body` mesh (face, eyes) is no longer simplified. Only garments are simplified, with borders locked.
+- **Cause:** fetch-time simplification of the whole model collapsed the small dark eye triangles. For example, the basket woman kept 3 of her 144 dark eye vertices, so she showed no eyes; the man kept 20.
+- **Cost:** a woman is now about 3,000–4,600 triangles, up from 1,600–2,200; the girl is 1,700, up from 1,150.
+- The men's models are unchanged.
+
+**Why:** Operator review (2026-12-15): the grandmother's and the women's eyes could not be seen.
+**Note:** after pulling, run `npm run fetch-models -- --force` (or delete these seven `.glb` files) to fetch them again; existing files are skipped.
+
 ### 2026-12-15 — Showcase tab 8: Scale & Animals
 **Changed:**
 - New tab `8. Scale & Animals` (`ScaleCheckTab.tsx`, `scaleCheckShowcase.ts`). Everything stands at the size it is drawn on the map:

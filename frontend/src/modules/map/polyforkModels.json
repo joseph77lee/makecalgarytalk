@@ -130,6 +130,7 @@
       "polyfork": "older-woman-with-a-basket-base",
       "height": 1.06,
       "simplify": 0.35,
+      "preserveBody": true,
       "parts": {
         "top": [
           "garment-dress"
@@ -199,6 +200,7 @@
       "polyfork": "village-woman-with-water-jar-base",
       "height": 1.06,
       "simplify": 0.3,
+      "preserveBody": true,
       "recolor": {
         "garment-dress": "#55658a",
         "garment-headband": "#c9b98a"
@@ -218,6 +220,7 @@
       "polyfork": "village-woman-with-water-jar-base",
       "height": 1.06,
       "simplify": 0.3,
+      "preserveBody": true,
       "recolor": {
         "garment-dress": "#5e4636",
         "garment-headband": "#2f2a28"
@@ -237,6 +240,7 @@
       "polyfork": "elderly-woman-with-an-umbrella-base",
       "height": 1.0,
       "simplify": 0.3,
+      "preserveBody": true,
       "recolor": {
         "garment-cardigan": "#5a4a5a",
         "garment-top": "#d8d0c0",
@@ -260,6 +264,7 @@
       "polyfork": "kite-kid-base",
       "height": 0.75,
       "simplify": 0.35,
+      "preserveBody": true,
       "recolor": {
         "garment-hoodie": "#7a4a52",
         "garment-jeans": "#3d3a36",
@@ -380,6 +385,7 @@
       "polyfork": "village-woman-with-water-jar-base",
       "height": 1.06,
       "simplify": 0.3,
+      "preserveBody": true,
       "recolor": {
         "garment-dress": "#5a3a4a",
         "garment-headband": "#3a2a2a"
@@ -399,6 +405,7 @@
       "polyfork": "older-woman-with-a-basket-base",
       "height": 1.06,
       "simplify": 0.35,
+      "preserveBody": true,
       "recolor": {
         "garment-dress": "#2f4a3a",
         "garment-apron": "#efe8da"
