@@ -981,3 +981,35 @@ export function seatAt(horse: Actor, rider: Actor, body: BodyPose, dt: number): 
   posePerson(rider, body);
   return true;
 }
+
+/** How far a cart's draft horse walks ahead of its wagon (scene units; showcase tab 5, room for the reins). */
+export const WAGON_HITCH = 1.98;
+
+/**
+ * Leather reins from the wagon seat to the horse's collar (showcase tab 5), added to a wagon actor:
+ * two thin straps in the wagon's own space (it faces +z), drawn with it wherever it goes.
+ */
+export function addReins(wagon: Actor): void {
+  if (wagon.root.getObjectByName('reins')) return;
+  const reins = new THREE.Group();
+  reins.name = 'reins';
+  const mat = new THREE.MeshStandardMaterial({ color: '#3d2718', flatShading: true });
+  // From the driver's hands, over the horse's rump, along its back to the collar (wagon space, +z ahead).
+  const path: [number, number][] = [
+    [0.47, 0.72],
+    [1.85, 0.95],
+    [3.1, 1.02],
+  ];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  for (const x of [-0.14, 0.14])
+    for (let i = 0; i + 1 < path.length; i++) {
+      a.set(x, path[i][1], path[i][0]);
+      b.set(x * (i === 0 ? 1 : 0.8), path[i + 1][1], path[i + 1][0]);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, a.distanceTo(b)), mat);
+      strap.position.copy(a).add(b).multiplyScalar(0.5);
+      strap.lookAt(strap.position.clone().add(b.clone().sub(a)));
+      reins.add(strap);
+    }
+  wagon.root.add(reins);
+}

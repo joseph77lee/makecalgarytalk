@@ -10,7 +10,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Animal, AnimalKind, Boat, Traveller } from './lifeSim';
 import { nearest, travellerAt } from './lifeSim';
-import { groundSpeed, loadLifeModel, makeActor, seatAt, type Actor, type LifeModel } from './lifeModels';
+import { addReins, groundSpeed, loadLifeModel, makeActor, seatAt, WAGON_HITCH, type Actor, type LifeModel } from './lifeModels';
 import { drivePose, ridePose } from './personPose';
 import { terrainHeight, waterLevel, type Vec2 } from './scene';
 import { ALLEY_DISTANCE } from './zoom';
@@ -56,7 +56,11 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
     return {
       animals: herd.map((a) => make(KIND_KEY[a.kind])),
       riders: riders.map((r) => (r.kind === 'rider' ? make('animal.ridinghorse') : null)),
-      wagons: riders.map((r) => (r.kind === 'cart' ? make('cart.fort') : null)),
+      wagons: riders.map((r) => {
+        const w = r.kind === 'cart' ? make('cart.fort') : null;
+        if (w) addReins(w);
+        return w;
+      }),
       teams: riders.map((r) => (r.kind === 'cart' ? make('animal.drafthorse') : null)),
       people: riders.map((r) => make(riderKey(r))),
       canoes: fleet.map((b) => (b.kind === 'canoe' ? make('boat.canoe') : null)),
@@ -107,7 +111,7 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
         horse.root.visible = close;
         if (close) {
           // A cart's horse walks ahead of its wagon.
-          const ahead = actors.teams[i] ? 1.55 : 0;
+          const ahead = actors.teams[i] ? WAGON_HITCH : 0;
           const hx = p.x + Math.sin(p.heading) * ahead;
           const hz = p.z + Math.cos(p.heading) * ahead;
           horse.root.position.set(hx, y, hz);

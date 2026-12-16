@@ -13,7 +13,7 @@ import { separate, type Body } from './obstacles';
 import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
 import { LifeActors, type Modelled } from './lifeActors';
-import { groundSpeed, hasWinterLook, loadLifeModel, makeActor, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
+import { groundSpeed, hasWinterLook, loadLifeModel, makeActor, WAGON_HITCH, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
 import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
 import { dropProps, hideProps, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
 import { EMOTES, npcLine } from './npcLines';
@@ -1216,7 +1216,7 @@ function keepApart(specs: NpcSpec[], states: NpcState[], herd: Animal[], riders:
     bodies.push({ x: p.x, z: p.z, r: r.kind === 'cart' ? 0.75 : 0.5, fixed: true });
     owners.push(null);
     if (r.kind === 'cart') {
-      bodies.push({ x: p.x + Math.sin(p.heading) * 1.55, z: p.z + Math.cos(p.heading) * 1.55, r: 0.5, fixed: true });
+      bodies.push({ x: p.x + Math.sin(p.heading) * WAGON_HITCH, z: p.z + Math.cos(p.heading) * WAGON_HITCH, r: 0.5, fixed: true });
       owners.push(null);
     }
   }

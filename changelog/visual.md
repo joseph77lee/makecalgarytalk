@@ -4,6 +4,18 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-16 — Map carts: wider hitch and reins (stage 4, showcase tab 5)
+**Changed:**
+- `WAGON_HITCH = 1.98` (`lifeModels.ts`) replaces the 1.55 used in three places: the draft horse ahead of its wagon on the map (`lifeActors`), the space people keep from it (`lifeView` keepApart), and the bench.
+- `addReins(wagon)`: two leather straps on every cart's wagon (map and bench), from the driver's hands over the horse's back to its head, in the wagon's own space.
+- The showcase's 1.45 straight strap ended at the horse's rump, so the path was lengthened. A first, too-high path passed over the horse's head and was lowered.
+- The train already had its tender on the map (tab 5's other upgrade); no change there.
+
+**Checked:**
+- bench side close-up of the draft horse, wagon and driver;
+- tests, lint.
+- Not checked: carts walking on the map up close (the reins are rigid; they do not follow the horse's head bob), and a phone.
+
 ### 2026-12-16 — Map landmarks: the showcase tab 2 front row (stage 3)
 **Changed:**
 - **Fort:** `FortModelV2` (`upgradedLandmarks.tsx`, from the showcase) replaces `FortModel` on the map. It is built from y = 0, so it is raised to the fort ground (1.15, where the old model was built). Its blockhouses are at the same corners (±4.5), so the walking obstacles are unchanged.

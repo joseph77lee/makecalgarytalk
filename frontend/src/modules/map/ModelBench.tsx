@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MapControls } from '@react-three/drei';
-import { contactPoint, footContacts, hasWinterLook, loadLifeModel, makeActor, posePerson, seatAt, sitDrop, type Actor, type LifeModel } from './lifeModels';
+import { addReins, contactPoint, footContacts, hasWinterLook, loadLifeModel, WAGON_HITCH, makeActor, posePerson, seatAt, sitDrop, type Actor, type LifeModel } from './lifeModels';
 import { chatPose, drivePose, idlePose, reactionPose, REST, ridePose, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
 import { newPersonProps, PERSON_SCALE, placeProps, workTool } from './personProps';
 import type { Reaction, Work } from './npcSim';
@@ -95,7 +95,12 @@ const POSE_GAP = 0.95;
 function Walker({ lane, model, z, mode, match, dress, world, rider, wagon }: { lane: Lane; model: LifeModel; z: number; mode: Mode; match: boolean; dress: Dress; world: { current: THREE.Group | null }; rider?: LifeModel | null; wagon?: LifeModel | null }) {
   const actor = useMemo<Actor>(() => makeActor(model), [model]);
   const riderActor = useMemo<Actor | null>(() => (rider ? makeActor(rider) : null), [rider]);
-  const wagonActor = useMemo<Actor | null>(() => (wagon ? makeActor(wagon) : null), [wagon]);
+  const wagonActor = useMemo<Actor | null>(() => {
+    if (!wagon) return null;
+    const w = makeActor(wagon);
+    addReins(w);
+    return w;
+  }, [wagon]);
   const props = useMemo(() => newPersonProps(), []);
   // For checks from the browser console: bone rotations per lane (`__benchActors['person.man'].bones`).
   useEffect(() => {
@@ -154,7 +159,7 @@ function Walker({ lane, model, z, mode, match, dress, world, rider, wagon }: { l
     actor.update(dt);
     // A rider in the saddle, or a wagon behind the horse with its driver (the same code as the map).
     if (wagonActor) {
-      const back = s.dir > 0 ? -1.55 : 1.55;
+      const back = s.dir > 0 ? -WAGON_HITCH : WAGON_HITCH;
       wagonActor.root.position.set(s.x + back, 0, z);
       wagonActor.root.rotation.copy(actor.root.rotation);
       if (riderActor?.model.person) seatAt(wagonActor, riderActor, drivePose(clock.current, 0.4), dt);
