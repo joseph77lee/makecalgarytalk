@@ -13,7 +13,6 @@ import { separate, type Body } from './obstacles';
 import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
 import { LifeActors, type Modelled } from './lifeActors';
-import { VoxelPeople, voxelPeopleOn } from './voxelPeople';
 import { groundSpeed, loadLifeModel, makeActor, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
 import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
 import { dropProps, hideProps, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
@@ -201,10 +200,6 @@ export function Life(props: LifeProps) {
   /** One animated model per person, made the first time they are shown. */
   const personActors = useRef(new Map<number, Actor>());
   const modelGroup = useRef<THREE.Group>(null);
-  /** Dev preview (`?people=voxel`): the people drawn as voxel citizens instead of the models. */
-  const voxelMode = useMemo(() => voxelPeopleOn(), []);
-  const voxelPeople = useRef<VoxelPeople | null>(null);
-  useEffect(() => () => voxelPeople.current?.dispose(), [specs, era]);
   /** Each shown person's tools, umbrella, lantern, beanie and hair. */
   const personProps = useRef(new Map<number, PersonProps>());
   useEffect(() => {
@@ -294,14 +289,6 @@ export function Life(props: LifeProps) {
     shown.current.forEach((id, i) => {
       const other = talkTo.get(id);
       const face = other === undefined ? null : Math.atan2(states[other].x - states[id].x, states[other].z - states[id].z);
-      if (voxelMode) {
-        const vpose = drawPerson(p, i, specs[id], states[id], c, face, true);
-        if (!vpose || !modelGroup.current) return;
-        voxelPeople.current ??= new VoxelPeople(modelGroup.current);
-        onScreen.add(id);
-        voxelPeople.current.show(specs[id], states[id], { ...vpose, sit: !!vpose.body.sit }, { era, season: c.season, weather: c.weather }, time);
-        return;
-      }
       const model = personModels[personKey(specs[id], era)];
       const pose = drawPerson(p, i, specs[id], states[id], c, face, !!model);
       if (!model?.person || !pose || !modelGroup.current) return;
@@ -319,7 +306,6 @@ export function Life(props: LifeProps) {
       }
       dressModel(actor, model.person, specs[id], states[id], c, pose, dt, props, modelGroup.current);
     });
-    voxelPeople.current?.hideExcept(onScreen);
     for (const [id, actor] of personActors.current) {
       if (onScreen.has(id)) continue;
       hideActor(actor);

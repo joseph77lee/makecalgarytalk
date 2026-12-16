@@ -4,6 +4,17 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Voxel citizens removed
+**Changed:**
+- Removed the voxel citizen code and tests:
+  - `voxelCitizen.ts`, `voxelCitizenRoster.ts`, `voxelCitizenShowcase.ts`;
+  - `voxelPeople.ts`, `VoxelCitizensTab.tsx`.
+- Removed showcase tab `7. Voxel Citizens`.
+- Removed the map's dev preview `?people=voxel` and its branch in `lifeView.tsx`.
+- The Scale & Animals tab is now tab `7` and shows only the map's people models, the ruler and the animals.
+
+**Why:** Operator decision (2026-12-15): after comparing them side by side, keep the existing Polyfork people (with their eyes fixed) and drop the voxel style.
+
 ### 2026-12-15 — Map women and elder women: eyes kept (`preserveBody`)
 **Changed:**
 - `polyforkModels.json`: `preserveBody: true` on the seven female people:

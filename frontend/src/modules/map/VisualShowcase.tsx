@@ -38,18 +38,15 @@ import { gaitSpeedOf, loadLifeModel, makeActor, seatAt, type LifeModel } from '.
 import { FortModel, NoticeBoardModel } from './models';
 import { prepareModel } from './modelPrep';
 import { ovalPose, type OvalTrack } from './showcaseWalk';
-import { VoxelCitizensTab } from './VoxelCitizensTab';
 import { ScaleCheckTab } from './ScaleCheckTab';
 import { SCALE_CHECK_VIEWS, type ScaleCheckView } from './scaleCheckShowcase';
-import { VOXEL_CITIZEN_ACTIONS, VOXEL_CITIZEN_EXPRESSIONS, VOXEL_CITIZEN_VIEWS, type VoxelCitizenView } from './voxelCitizenShowcase';
-import type { VoxelAction, VoxelExpression } from './voxelCitizen';
 import { drivePose } from './personPose';
 import { StationModel } from './railway';
 import { groundColours, LEAVES, type MapSeason } from './scene';
 import showcaseManifest from './showcaseModels.json';
 import { BridgeModelV2, FarTreeStandIn, FortModelV2, StationModelV2 } from './upgradedLandmarks';
 
-type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life' | 'cast16' | 'voxel' | 'scale';
+type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life' | 'cast16' | 'scale';
 type CastFocusView = 'all' | 'row1' | 'row2';
 
 interface ShowcaseSpec {
@@ -75,8 +72,7 @@ const TABS: { id: TabId; label: string; cam: [number, number, number]; target: [
   { id: 'houses', label: '4. Houses & Eras', cam: [0, 17, 32], target: [0, 1.0, 0.8] },
   { id: 'life', label: '5. Life & Vehicles', cam: [-5.18, 0.96, 5.15], target: [-5.18, 0.56, 2.2] },
   { id: 'cast16', label: '6. Polyfork Cast (16)', cam: [0, 2.55, 9.3], target: [0, 0.55, 0.35] },
-  { id: 'voxel', label: '7. Voxel Citizens', cam: [0, 1.6, 6.8], target: [0, 0.55, 0] },
-  { id: 'scale', label: '8. Scale & Animals', cam: [4.6, 4.2, 13.5], target: [4.6, 0.4, 0] },
+  { id: 'scale', label: '7. Scale & Animals', cam: [4.6, 4.2, 13.5], target: [4.6, 0.4, 0] },
 ];
 
 interface PreparedShowcase {
@@ -1119,7 +1115,6 @@ function SceneRig({
   tab,
   faceCloseUp,
   castView,
-  voxelView,
   scaleView,
   glow,
   snow,
@@ -1127,7 +1122,6 @@ function SceneRig({
   tab: TabId;
   faceCloseUp: boolean;
   castView: CastFocusView;
-  voxelView: VoxelCitizenView;
   scaleView: ScaleCheckView;
   glow: number;
   snow: number;
@@ -1160,15 +1154,6 @@ function SceneRig({
       }
       return;
     }
-    if (tab === 'voxel') {
-      const v = VOXEL_CITIZEN_VIEWS[voxelView];
-      camera.position.set(...v.cam);
-      if (c?.target) {
-        c.target.set(...v.target);
-        c.update?.();
-      }
-      return;
-    }
     if (tab === 'life' && faceCloseUp) {
       camera.position.set(-5.11, 0.98, 3.62);
       if (c?.target) {
@@ -1182,7 +1167,7 @@ function SceneRig({
       c.target.set(...spec.target);
       c.update?.();
     }
-  }, [tab, faceCloseUp, castView, voxelView, scaleView, camera, controls]);
+  }, [tab, faceCloseUp, castView, scaleView, camera, controls]);
   useFrame(() => {
     SHARED_BUILDING_MAT.uniforms.uGlow.value = glow;
     SHARED_BUILDING_MAT.uniforms.uSnow.value = snow;
@@ -1202,9 +1187,6 @@ export function VisualShowcase() {
   const [faceCloseUp, setFaceCloseUp] = useState(false);
   const [castClip, setCastClip] = useState<'Idle' | 'Walk' | 'Run'>('Idle');
   const [castView, setCastView] = useState<CastFocusView>('all');
-  const [voxelAction, setVoxelAction] = useState<VoxelAction>('idle');
-  const [voxelExpr, setVoxelExpr] = useState<VoxelExpression>('neutral');
-  const [voxelView, setVoxelView] = useState<VoxelCitizenView>('mid');
   const [scaleView, setScaleView] = useState<ScaleCheckView>('all');
   const [charState, setCharState] = useState<CharacterControlState>({
     ethnicity: 'east_asian',
@@ -1281,10 +1263,9 @@ export function VisualShowcase() {
           <LifeTab season={season} snow={snow} walkMode={winterHat} charState={charState} onStats={recordStats} />
         )}
         {tab === 'cast16' && <Cast16Tab clipName={castClip} onStats={recordStats} />}
-        {tab === 'scale' && <ScaleCheckTab onStats={recordStats} />}
-        {tab === 'voxel' && <VoxelCitizensTab action={voxelAction} expression={voxelExpr} onStats={recordStats} />}
+        {tab === 'scale' && <ScaleCheckTab />}
 
-        <SceneRig tab={tab} faceCloseUp={faceCloseUp} castView={castView} voxelView={voxelView} scaleView={scaleView} glow={light.glow} snow={snow} />
+        <SceneRig tab={tab} faceCloseUp={faceCloseUp} castView={castView} scaleView={scaleView} glow={light.glow} snow={snow} />
         <PerfMonitor onSample={setPerf} />
         <MapControls makeDefault enableRotate />
       </Canvas>
@@ -1426,44 +1407,7 @@ export function VisualShowcase() {
                 ))}
               </div>
               <div className="text-[10.5px] text-muted">
-                People: voxel citizens in front, the map's models behind · Animals on the right · Ruler bands 0.25 units, red tick at 1.0
-              </div>
-            </div>
-          )}
-          {tab === 'voxel' && (
-            <div className="flex w-full flex-col gap-1.5 pt-1">
-              {(
-                [
-                  ['Action', VOXEL_CITIZEN_ACTIONS, voxelAction, setVoxelAction],
-                  ['Face', VOXEL_CITIZEN_EXPRESSIONS, voxelExpr, setVoxelExpr],
-                ] as const
-              ).map(([name, items, value, set]) => (
-                <div key={name} className="flex flex-wrap items-center gap-1">
-                  <span className="w-12 font-semibold text-muted">{name}</span>
-                  {items.map((it) => (
-                    <button
-                      key={it.id}
-                      type="button"
-                      onClick={() => (set as (v: string) => void)(it.id)}
-                      className={`rounded-md px-2 py-0.5 font-semibold ${value === it.id ? 'bg-accent text-on-accent' : 'bg-chip'}`}
-                    >
-                      {it.label}
-                    </button>
-                  ))}
-                </div>
-              ))}
-              <div className="flex flex-wrap items-center gap-1">
-                <span className="w-12 font-semibold text-muted">View</span>
-                {(['near', 'mid', 'far'] as VoxelCitizenView[]).map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setVoxelView(v)}
-                    className={`rounded-md px-2 py-0.5 font-semibold ${voxelView === v ? 'bg-ink text-white' : 'bg-chip'}`}
-                  >
-                    {v === 'near' ? 'Near (faces)' : v === 'mid' ? 'Mid (row)' : 'Far (map size)'}
-                  </button>
-                ))}
+                People: the map's models · Animals on the right · Ruler bands 0.25 units, red tick at 1.0
               </div>
             </div>
           )}
