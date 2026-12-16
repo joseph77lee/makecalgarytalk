@@ -12,7 +12,7 @@ import { buildHouse } from './houseKit';
 import manifest from './polyforkModels.json';
 import { prepareModel, type PreparedModel } from './modelPrep';
 
-const MODELS = manifest.models as Record<string, { polyfork: string; width?: number; height?: number; rotate?: number }>;
+const MODELS = manifest.models as Record<string, { polyfork: string; width?: number; height?: number; rotate?: number; sink?: number }>;
 
 /** Levels with two house models; each house gets one of the two, fixed by its id (§9 variety). */
 export const VARIANT_LEVELS = new Set([5, 6, 7]);
@@ -33,6 +33,11 @@ export const houseKey = (era: string, level: number, id?: string) => {
   return `house.${era}.lv${lv}${id !== undefined && VARIANT_LEVELS.has(lv) && houseVariant(id) === 1 ? '.b' : ''}`;
 };
 const levelOf = (key: string) => Number(/lv(\d)/.exec(key)?.[1] ?? 1);
+
+/** How far a model is set into the ground (scene units), e.g. a dock whose posts are made to stand in water. */
+export function modelSink(key: string): number {
+  return MODELS[key]?.sink ?? 0;
+}
 
 /** Footprint width of a house key (scene units). */
 export function houseWidth(key: string): number {

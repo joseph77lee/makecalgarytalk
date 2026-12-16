@@ -1039,6 +1039,47 @@
     "stall.t3": {
       "polyfork": "market-stall-9d0b29",
       "width": 1.5
+    },
+    "building.well": {
+      "polyfork": "stone-well-2b4717",
+      "width": 1.8,
+      "simplify": 0.65
+    },
+    "building.blacksmith": {
+      "polyfork": "blacksmith-forge-09fa85",
+      "width": 3.2,
+      "simplify": 0.65
+    },
+    "building.stable": {
+      "polyfork": "red-barn-d41683",
+      "width": 4.0,
+      "simplify": 0.75
+    },
+    "building.stable.b": {
+      "polyfork": "livery-stable-c01ee0",
+      "width": 4.0,
+      "simplify": 0.65
+    },
+    "building.schoolhouse": {
+      "polyfork": "one-room-schoolhouse-107ec9",
+      "width": 3.6,
+      "simplify": 0.7
+    },
+    "building.ferry_landing": {
+      "polyfork": "lake-dock-run-f5380e",
+      "width": 3.4,
+      "simplify": 0.7,
+      "sink": 1.7
+    },
+    "building.lookout": {
+      "polyfork": "fire-lookout-tower-75a129",
+      "width": 2.0,
+      "simplify": 0.65
+    },
+    "building.bakery": {
+      "polyfork": "village-shopfront-d3088e",
+      "width": 2.8,
+      "simplify": 0.7
     }
   }
 }

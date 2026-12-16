@@ -4,6 +4,27 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-16 — Map community buildings: the showcase tab 3 models (stage 2)
+**Changed:**
+- `polyforkModels.json`:
+  - `building.well`, `building.blacksmith`, `building.schoolhouse`, `building.lookout`, `building.ferry_landing`;
+  - the stable: `building.stable` (red barn) and `building.stable.b` (livery stable);
+  - `building.bakery` (Village Shopfront).
+- Map widths match the code-built shapes they replace.
+- `buildingModelKey()` (`buildingSpecs.ts`):
+  - maps catalogue keys to these models (the village school and village bakery use the school and bakery models);
+  - the stable mixes its two models by building id (same hash as houses).
+- Other catalogue keys keep their code-built shapes.
+- `MapView` draws finished buildings that have a model through `HouseInstances` (instanced, same snow and window-glow shader as houses and the showcase). The tap target and the scaffold are unchanged.
+- New manifest field `sink` (`modelSink()`): the ferry landing is a lake-dock section whose posts are made to stand in water. On a land lot its deck stood about 1.9 up like a table, so it is set 1.7 into the ground.
+
+**Why:** Operator decisions (2026-12-16): mix both stables; the bakery gets its own model (chosen from Polyfork options: Village Shopfront), not the gabled farmhouse also used for the Lv5 house.
+**Checked:**
+- map (the stable/blacksmith and the ferry landing on the local data look right; the ferry landing was sunk after the first look);
+- console clean;
+- tests.
+- Not checked: the well, school, lookout and bakery on the map (not in the local data), and a phone.
+
 ### 2026-12-16 — Map houses: the showcase tab 4 line-up (stage 1 of applying the showcase)
 **Plan agreed with the operator (2026-12-16):** apply the showcase's front rows to the map, one stage at a time:
 1. houses (tab 4);

@@ -58,3 +58,29 @@ export const SPECS: Record<BuildingKey, Spec> = {
 
 export const isBuildingKey = (k: string): k is BuildingKey => k in SPECS;
 
+
+/**
+ * Community buildings drawn with a Polyfork model (polyforkModels.json `building.<model>`), as
+ * chosen in the showcase (tab 3). Village versions of a building use the same model. The rest keep
+ * the code-built shapes above.
+ */
+const POLY_MODEL: Partial<Record<BuildingKey, string>> = {
+  well: 'building.well',
+  blacksmith: 'building.blacksmith',
+  stable: 'building.stable',
+  schoolhouse: 'building.schoolhouse',
+  village_school: 'building.schoolhouse',
+  ferry_landing: 'building.ferry_landing',
+  lookout: 'building.lookout',
+  bakery: 'building.bakery',
+  village_bakery: 'building.bakery',
+};
+/** Buildings with two models (one of the two per building, fixed by its id). */
+const TWO_MODELS = new Set(['building.stable']);
+
+/** The model asset key of a finished building, or null for a code-built one. */
+export function buildingModelKey(key: string, id: string, variant: (id: string) => 0 | 1): string | null {
+  const m = isBuildingKey(key) ? POLY_MODEL[key] : undefined;
+  if (!m) return null;
+  return TWO_MODELS.has(m) && variant(id) === 1 ? `${m}.b` : m;
+}

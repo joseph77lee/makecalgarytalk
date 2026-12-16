@@ -7,7 +7,8 @@ import { BuildingModel, ScaffoldModel } from './buildings';
 import { Compass, CompassRig } from './compass';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
 import { flagColour, HOUSE_COLOURS, houseSize, tapOnly } from './modelKit';
-import { houseKey, houseWidth } from './houseAssets';
+import { houseKey, houseVariant, houseWidth, modelSink } from './houseAssets';
+import { buildingModelKey } from './buildingSpecs';
 import { HouseInstances, type HouseInstance } from './houseInstances';
 import {
   CommunityFlag,
@@ -465,12 +466,23 @@ function placeBuildings(spots: ReturnType<typeof buildingSpots>, onOpenFort: () 
 }
 
 function Buildings({ placed, glow, snow }: { placed: PlacedBuilding[]; glow: number; snow: number }) {
+  // Finished buildings with a Polyfork model are drawn like houses (instanced, same snow and window glow).
+  const modelOf = useMemo(() => new Map(placed.map((p) => [p.building.id, p.building.done ? buildingModelKey(p.building.key, p.building.id, houseVariant) : null])), [placed]);
+  const items = useMemo<HouseInstance[]>(
+    () =>
+      placed.flatMap((p) => {
+        const key = modelOf.get(p.building.id);
+        return key ? [{ id: p.building.id, key, x: p.x, y: terrainHeight(p.x, p.z) - 0.05 - modelSink(key), z: p.z, rotation: p.rotation, colour: null }] : [];
+      }),
+    [placed, modelOf],
+  );
   return (
     <group>
+      <HouseInstances items={items} glow={glow} snow={snow} />
       {placed.map((p) => (
         <group key={p.building.id} position={[p.x, terrainHeight(p.x, p.z) - 0.05, p.z]} rotation={[0, p.rotation, 0]} onClick={tapOnly(p.open)}>
           {p.building.done ? (
-            <BuildingModel buildingKey={p.building.key} glow={glow} snow={snow} />
+            modelOf.get(p.building.id) ? null : <BuildingModel buildingKey={p.building.key} glow={glow} snow={snow} />
           ) : (
             <ScaffoldModel progress={p.building.earned / Math.max(1, p.building.goal)} />
           )}
