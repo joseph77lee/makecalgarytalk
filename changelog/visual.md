@@ -4,6 +4,10 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Voxel map preview: people a quarter smaller
+**Changed:** `VOXEL_MAP_HEIGHT` (`voxelPeople.ts`) is now 0.78 (was 1.02): an adult's head is 0.78 units up. The voxel figure is much stockier than the Polyfork people, so at the same height it looked too big beside the houses and the fort.
+**Why:** Operator review (2026-12-15): the voxel people looked too big on the map.
+
 ### 2026-12-15 — Dev preview: the map's NPCs as voxel citizens (`?people=voxel`)
 **Changed:**
 - Development builds only: `?people=voxel` draws the map's NPCs as voxel citizens instead of the Polyfork models.

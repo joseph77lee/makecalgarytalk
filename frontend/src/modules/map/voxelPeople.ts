@@ -26,8 +26,12 @@ export function voxelPeopleOn(): boolean {
   return import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('people') === 'voxel';
 }
 
-/** An adult's height to the top of the head on the map (the Polyfork people are about 1.1 with hair). */
-const MAP_HEIGHT = 1.02;
+/**
+ * An adult's height to the top of the head on the map. The voxel figure is much stockier than the
+ * Polyfork people (about 1.1 with hair), so at the same height it read as too big beside the houses
+ * (operator review 2026-12-15): drawn about a quarter smaller.
+ */
+export const VOXEL_MAP_HEIGHT = 0.78;
 
 const HAT: Record<string, VoxelHat | undefined> = { campaign: 'campaign', bonnet: 'bonnet', toque: 'toque', cap: 'flatCap' };
 
@@ -102,7 +106,7 @@ export class VoxelPeople {
     if (!f || f.look !== lookKey) {
       if (f) this.drop(spec.id);
       // The NPC's own scale already makes children small; undo the figure's age scale so it is not applied twice.
-      const c = buildVoxelCitizen(vspec, (MAP_HEIGHT * spec.scale) / VOXEL_AGE_SCALE[vspec.age]);
+      const c = buildVoxelCitizen(vspec, (VOXEL_MAP_HEIGHT * spec.scale) / VOXEL_AGE_SCALE[vspec.age]);
       this.parent.add(c.root);
       f = { c, look: lookKey };
       this.figures.set(spec.id, f);
