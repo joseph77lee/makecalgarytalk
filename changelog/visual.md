@@ -4,6 +4,20 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-16 — Map landmarks: the showcase tab 2 front row (stage 3)
+**Changed:**
+- **Fort:** `FortModelV2` (`upgradedLandmarks.tsx`, from the showcase) replaces `FortModel` on the map. It is built from y = 0, so it is raised to the fort ground (1.15, where the old model was built). Its blockhouses are at the same corners (±4.5), so the walking obstacles are unchanged.
+- **Notice board:** the Polyfork camp notice board (`prop.notice_board`) replaces the code-built board, drawn through `HouseInstances`. The tap target is unchanged.
+- **Station:** the Polyfork country station (`landmark.station`, rotated 90°; operator's choice over the custom station V2) is drawn once the railway has arrived. Before that, the teaser still shows the old station as a ghost.
+- **Bridges:** the Railway Era road bridges use `BridgeModelV2` (planked deck, rails, piers), with the deck top where the old flat deck's was.
+- Not applied: the campfire and lantern post accents of tab 2 (the map had no place for them; the fort V2 has its own courtyard fire).
+
+**Checked:**
+- map in both eras: fort V2, notice board, station beside the track, the road bridge over the Elbow;
+- console clean;
+- tests.
+- Not checked: the station during the arrival cutscene, and a phone.
+
 ### 2026-12-16 — Map community buildings: the showcase tab 3 models (stage 2)
 **Changed:**
 - `polyforkModels.json`:

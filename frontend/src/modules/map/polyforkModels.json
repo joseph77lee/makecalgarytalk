@@ -1080,6 +1080,17 @@
       "polyfork": "village-shopfront-d3088e",
       "width": 2.8,
       "simplify": 0.7
+    },
+    "prop.notice_board": {
+      "polyfork": "camp-notice-board-c0be42",
+      "width": 1.9,
+      "simplify": 0.6
+    },
+    "landmark.station": {
+      "polyfork": "country-station-building-2d8f5e",
+      "width": 5.6,
+      "simplify": 0.65,
+      "rotate": 90
     }
   }
 }

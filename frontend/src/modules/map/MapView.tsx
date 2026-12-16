@@ -10,12 +10,11 @@ import { flagColour, HOUSE_COLOURS, houseSize, tapOnly } from './modelKit';
 import { houseKey, houseVariant, houseWidth, modelSink } from './houseAssets';
 import { buildingModelKey } from './buildingSpecs';
 import { HouseInstances, type HouseInstance } from './houseInstances';
+import { FortModelV2 } from './upgradedLandmarks';
 import {
   CommunityFlag,
   FavouriteStar,
-  FortModel,
   HouseExtras,
-  NoticeBoardModel,
   SignpostModel,
   SmallHallModel,
   VillageHallModel,
@@ -442,6 +441,11 @@ interface PlacedBuilding {
   /** Opens this polity's board. */
   open: () => void;
 }
+
+/** The fort ground's height at the fort (the old fort model was built on it). */
+const FORT_GROUND = 1.15;
+/** The notice board (Polyfork, showcase tab 2) in its group's space. */
+const NOTICE_BOARD_ITEM: HouseInstance[] = [{ id: 'notice-board', key: 'prop.notice_board', x: 0, y: 0, z: 0, rotation: 0, colour: null }];
 
 /** Where each community building stands: settlement lots around the fort, village lots around its square. */
 /** Where each building stands: on its settlement lot facing the fort, or on its village lot facing the square. */
@@ -895,7 +899,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         <Water season={season} wet={waterMask} frozen={frozen} />
         <VillageLand plans={plans} season={season} snow={snow} />
         <RoadNetwork roads={eraRoads} season={season} snow={snow} />
-        <Crossings roads={eraRoads} wet={waterMask ?? undefined} bridges={railway} />
+        <Crossings roads={eraRoads} wet={waterMask ?? undefined} bridges={railway} snow={snow} />
         <Plaza season={season} snow={snow} era={railway ? 'railway' : 'fort'} />
         {railway && <Boardwalks roads={eraRoads} />}
         <Trees season={season} snow={snow} spots={trees} />
@@ -920,13 +924,16 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
           era={railway ? 'railway' : 'fort'}
         />
         <group onClick={tapOnly(onOpenFort)}>
-          <FortModel snow={snow} glow={l.glow} />
+          {/* The fort (showcase tab 2), built from y = 0: raised to the fort ground (the old model was built on it). */}
+          <group position={[0, FORT_GROUND, 0]}>
+            <FortModelV2 snow={snow} glow={l.glow} />
+          </group>
           <mesh position={[0, 2.5, 0]} visible={false}>
             <boxGeometry args={[10, 5, 10]} />
           </mesh>
         </group>
         <group position={[NOTICE_BOARD[0], terrainHeight(NOTICE_BOARD[0], NOTICE_BOARD[1]), NOTICE_BOARD[1]]} onClick={tapOnly(onOpenNotices)}>
-          <NoticeBoardModel />
+          <HouseInstances items={NOTICE_BOARD_ITEM} glow={l.glow} snow={snow} />
           <mesh position={[0, 1, 0]} visible={false}>
             <boxGeometry args={[2.4, 2.2, 1.6]} />
           </mesh>
