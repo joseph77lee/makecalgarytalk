@@ -39,6 +39,8 @@ import { FortModel, NoticeBoardModel } from './models';
 import { prepareModel } from './modelPrep';
 import { ovalPose, type OvalTrack } from './showcaseWalk';
 import { VoxelCitizensTab } from './VoxelCitizensTab';
+import { ScaleCheckTab } from './ScaleCheckTab';
+import { SCALE_CHECK_VIEWS, type ScaleCheckView } from './scaleCheckShowcase';
 import { VOXEL_CITIZEN_ACTIONS, VOXEL_CITIZEN_EXPRESSIONS, VOXEL_CITIZEN_VIEWS, type VoxelCitizenView } from './voxelCitizenShowcase';
 import type { VoxelAction, VoxelExpression } from './voxelCitizen';
 import { drivePose } from './personPose';
@@ -47,7 +49,7 @@ import { groundColours, LEAVES, type MapSeason } from './scene';
 import showcaseManifest from './showcaseModels.json';
 import { BridgeModelV2, FarTreeStandIn, FortModelV2, StationModelV2 } from './upgradedLandmarks';
 
-type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life' | 'cast16' | 'voxel';
+type TabId = 'nature' | 'landmarks' | 'buildings' | 'houses' | 'life' | 'cast16' | 'voxel' | 'scale';
 type CastFocusView = 'all' | 'row1' | 'row2';
 
 interface ShowcaseSpec {
@@ -74,6 +76,7 @@ const TABS: { id: TabId; label: string; cam: [number, number, number]; target: [
   { id: 'life', label: '5. Life & Vehicles', cam: [-5.18, 0.96, 5.15], target: [-5.18, 0.56, 2.2] },
   { id: 'cast16', label: '6. Polyfork Cast (16)', cam: [0, 2.55, 9.3], target: [0, 0.55, 0.35] },
   { id: 'voxel', label: '7. Voxel Citizens', cam: [0, 1.6, 6.8], target: [0, 0.55, 0] },
+  { id: 'scale', label: '8. Scale & Animals', cam: [4.6, 4.2, 13.5], target: [4.6, 0.4, 0] },
 ];
 
 interface PreparedShowcase {
@@ -1117,6 +1120,7 @@ function SceneRig({
   faceCloseUp,
   castView,
   voxelView,
+  scaleView,
   glow,
   snow,
 }: {
@@ -1124,6 +1128,7 @@ function SceneRig({
   faceCloseUp: boolean;
   castView: CastFocusView;
   voxelView: VoxelCitizenView;
+  scaleView: ScaleCheckView;
   glow: number;
   snow: number;
 }) {
@@ -1139,6 +1144,15 @@ function SceneRig({
         row2: { cam: [0, 2.15, 5.1], target: [0, 0.58, -0.65] },
       };
       const v = views[castView];
+      camera.position.set(...v.cam);
+      if (c?.target) {
+        c.target.set(...v.target);
+        c.update?.();
+      }
+      return;
+    }
+    if (tab === 'scale') {
+      const v = SCALE_CHECK_VIEWS[scaleView];
       camera.position.set(...v.cam);
       if (c?.target) {
         c.target.set(...v.target);
@@ -1168,7 +1182,7 @@ function SceneRig({
       c.target.set(...spec.target);
       c.update?.();
     }
-  }, [tab, faceCloseUp, castView, voxelView, camera, controls]);
+  }, [tab, faceCloseUp, castView, voxelView, scaleView, camera, controls]);
   useFrame(() => {
     SHARED_BUILDING_MAT.uniforms.uGlow.value = glow;
     SHARED_BUILDING_MAT.uniforms.uSnow.value = snow;
@@ -1191,6 +1205,7 @@ export function VisualShowcase() {
   const [voxelAction, setVoxelAction] = useState<VoxelAction>('idle');
   const [voxelExpr, setVoxelExpr] = useState<VoxelExpression>('neutral');
   const [voxelView, setVoxelView] = useState<VoxelCitizenView>('mid');
+  const [scaleView, setScaleView] = useState<ScaleCheckView>('all');
   const [charState, setCharState] = useState<CharacterControlState>({
     ethnicity: 'east_asian',
     manHair: 'side_part',
@@ -1266,9 +1281,10 @@ export function VisualShowcase() {
           <LifeTab season={season} snow={snow} walkMode={winterHat} charState={charState} onStats={recordStats} />
         )}
         {tab === 'cast16' && <Cast16Tab clipName={castClip} onStats={recordStats} />}
+        {tab === 'scale' && <ScaleCheckTab onStats={recordStats} />}
         {tab === 'voxel' && <VoxelCitizensTab action={voxelAction} expression={voxelExpr} onStats={recordStats} />}
 
-        <SceneRig tab={tab} faceCloseUp={faceCloseUp} castView={castView} voxelView={voxelView} glow={light.glow} snow={snow} />
+        <SceneRig tab={tab} faceCloseUp={faceCloseUp} castView={castView} voxelView={voxelView} scaleView={scaleView} glow={light.glow} snow={snow} />
         <PerfMonitor onSample={setPerf} />
         <MapControls makeDefault enableRotate />
       </Canvas>
@@ -1393,6 +1409,26 @@ export function VisualShowcase() {
                 Blink: {charState.autoBlink ? 'ON' : 'OFF'}
               </button>
             </>
+          )}
+          {tab === 'scale' && (
+            <div className="flex w-full flex-col gap-1.5 pt-1">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="w-12 font-semibold text-muted">View</span>
+                {(['all', 'people', 'animals'] as ScaleCheckView[]).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setScaleView(v)}
+                    className={`rounded-md px-2 py-0.5 font-semibold ${scaleView === v ? 'bg-ink text-white' : 'bg-chip'}`}
+                  >
+                    {v === 'all' ? 'All' : v === 'people' ? 'People' : 'Animals'}
+                  </button>
+                ))}
+              </div>
+              <div className="text-[10.5px] text-muted">
+                People: voxel citizens in front, the map's models behind · Animals on the right · Ruler bands 0.25 units, red tick at 1.0
+              </div>
+            </div>
           )}
           {tab === 'voxel' && (
             <div className="flex w-full flex-col gap-1.5 pt-1">

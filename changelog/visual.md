@@ -4,6 +4,18 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Showcase tab 8: Scale & Animals
+**Changed:**
+- New tab `8. Scale & Animals` (`ScaleCheckTab.tsx`, `scaleCheckShowcase.ts`). Everything stands at the size it is drawn on the map:
+  - in front, the voxel citizens (adults and elders at `VOXEL_MAP_HEIGHT`, children at the map's child scale 0.66), half a gap off the row behind;
+  - behind them, the map's Fort Era people models (`person.*`);
+  - in their own area on the right, the map's animals with the wagon and canoe;
+  - a ruler (bands every 0.25 units, a red tick at 1.0).
+- Views: All, People, Animals.
+
+**Why:**
+- Operator request (2026-12-15): check the proportions of the existing and voxel people side by side, and see the animal models in one place.
+
 ### 2026-12-15 — Voxel map preview: people a quarter smaller
 **Changed:** `VOXEL_MAP_HEIGHT` (`voxelPeople.ts`) is now 0.78 (was 1.02): an adult's head is 0.78 units up. The voxel figure is much stockier than the Polyfork people, so at the same height it looked too big beside the houses and the fort.
 **Why:** Operator review (2026-12-15): the voxel people looked too big on the map.
