@@ -4,6 +4,36 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Pilot: simple citizens built in code (tab 7)
+**Changed:**
+- New `simpleCitizen.ts` builds a person entirely in code. Each one is a single skinned mesh: one draw call, about 900 triangles against about 4,000 for a Polyfork person.
+- **Body:** real proportions (an adult is about 7.5 heads, a child about 6). Bodies for man, woman, elder man, elder woman, boy and girl.
+- **Skeleton:** 17 bones named like the Polyfork `-base` rigs (Hips, Spine, Spine1, Neck, Head, LeftArm…). The rest pose has no rotations.
+- **Face:** eyes, brows, nose and mouth, with morphs for happy, sad, surprised, angry and blink.
+- **Clothes:** made from the same body, so they always fit:
+  - top with long or rolled sleeves, waistcoat (V-neck, buttons), coat (hip or knee), skirt that follows the legs, apron, suspenders, collar, belt;
+  - trousers (optionally striped) or knickers with stockings; boots or shoes.
+- **Hair, hats and props:**
+  - hair: short, side part, bun, long, braids, balding; beard or moustache;
+  - hats: bowler, campaign, flat cap, straw, toque, bonnet;
+  - props: spade, hammer, cane, basket.
+- **Actions** (`poseSimpleCitizen`, pure bone rotations): idle, walk and run (across the stage at the stride's own pace), sit (on a seat), wave and look up (with the free left hand).
+- `simpleCitizenRoster.ts` holds the Fort Era summer sheet (adult man and woman, elder man and woman, boy, girl) and three jobs (NWMP with a striped trouser seam, farmer, blacksmith).
+- Showcase tab `7. Simple Citizens`:
+  - controls for Action, Face and View;
+  - three views: Near shows faces, Mid shows the row, Far shows the people at map size.
+- Nothing else changed. Tab 5 (the modular Polyfork people) and the map's NPCs are as they were.
+
+**Why:**
+- Operator direction (2026-12-15): rather than fitting Polyfork clothes onto other bodies, try simpler citizens that read as people from far away. They should show jobs at a glance and do clear actions (walk, run, sit, wave, look up), in real proportions with a face that can show an expression. Later they become avatars moving round the town.
+
+**Known gaps:**
+- Faces are simple; the elder woman's bun only shows from the side.
+- The look-up hand rests beside the brow rather than in front of it.
+- Walking pace is an unhurried 0.8 m/s.
+- Not checked on a phone.
+- Not yet used on the map.
+
 ### 2026-12-15 — 1883 woman: covered calves, natural neck
 **Changed:**
 - **Calves:**
