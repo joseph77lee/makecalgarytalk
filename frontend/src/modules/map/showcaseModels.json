@@ -1,0 +1,260 @@
+{
+  "about": "Candidate Polyfork free models for the Visual Showcase (`?showcase=1`, dev only). Fetched with `npm run fetch-models -- --showcase` into the git-ignored `public/models/showcase/` folder. Only approved picks get promoted into `polyforkModels.json`.",
+  "models": {
+    "tree.tall_pine": {
+      "polyfork": "tall-pine-tree-ab4108",
+      "height": 4.4,
+      "simplify": 0.55
+    },
+    "tree.young_pine": {
+      "polyfork": "young-pine-0d7695",
+      "height": 3.1,
+      "simplify": 0.6
+    },
+    "tree.maple": {
+      "polyfork": "maple-tree-65fa12",
+      "height": 3.8,
+      "simplify": 0.5
+    },
+    "tree.oak": {
+      "polyfork": "broadleaf-oak-997c22",
+      "height": 4.1,
+      "simplify": 0.5
+    },
+    "tree.birch": {
+      "polyfork": "birch-tree-181b33",
+      "height": 3.9,
+      "simplify": 0.4
+    },
+    "rock.large": {
+      "polyfork": "large-boulder-a29b99",
+      "width": 1.6,
+      "simplify": 0.4
+    },
+    "rock.medium": {
+      "polyfork": "medium-rock-e08405",
+      "width": 1.0,
+      "simplify": 0.45
+    },
+    "rock.small": {
+      "polyfork": "small-rock-db33a7",
+      "width": 0.55,
+      "simplify": 0.6
+    },
+    "plant.grass": {
+      "polyfork": "grass-tuft-a40a08",
+      "width": 0.55,
+      "simplify": 0.45
+    },
+    "plant.wildflower": {
+      "polyfork": "wildflower-68d3a1",
+      "width": 0.5,
+      "simplify": 0.45
+    },
+    "landmark.station": {
+      "polyfork": "country-station-building-2d8f5e",
+      "width": 5.6,
+      "simplify": 0.65
+    },
+    "prop.notice_board": {
+      "polyfork": "camp-notice-board-c0be42",
+      "width": 1.9,
+      "simplify": 0.6
+    },
+    "prop.campfire": {
+      "polyfork": "stone-ring-campfire-8a0c6f",
+      "width": 1.4,
+      "simplify": 0.55
+    },
+    "prop.barrel": {
+      "polyfork": "wooden-barrel-ab50ca",
+      "width": 0.55,
+      "simplify": 0.5
+    },
+    "prop.firewood": {
+      "polyfork": "firewood-stack-8a2899",
+      "width": 0.9,
+      "simplify": 0.5
+    },
+    "prop.lantern_post": {
+      "polyfork": "lantern-post-f47665",
+      "height": 1.8,
+      "simplify": 0.6
+    },
+    "building.well": {
+      "polyfork": "stone-well-2b4717",
+      "width": 1.8,
+      "simplify": 0.65
+    },
+    "building.blacksmith": {
+      "polyfork": "blacksmith-forge-09fa85",
+      "width": 3.4,
+      "simplify": 0.65
+    },
+    "building.stable": {
+      "polyfork": "red-barn-d41683",
+      "width": 4.0,
+      "simplify": 0.75
+    },
+    "building.livery_stable": {
+      "polyfork": "livery-stable-c01ee0",
+      "width": 4.2,
+      "simplify": 0.65
+    },
+    "building.schoolhouse": {
+      "polyfork": "one-room-schoolhouse-107ec9",
+      "width": 3.6,
+      "simplify": 0.7
+    },
+    "building.ferry_landing": {
+      "polyfork": "lake-dock-run-f5380e",
+      "width": 3.4,
+      "simplify": 0.7
+    },
+    "building.lookout": {
+      "polyfork": "fire-lookout-tower-75a129",
+      "width": 2.2,
+      "simplify": 0.65
+    },
+    "building.bakery": {
+      "polyfork": "gabled-farmhouse-c7534f",
+      "width": 3.0,
+      "simplify": 0.75
+    },
+    "house.candidate.gabled": {
+      "polyfork": "gabled-farmhouse-c7534f",
+      "width": 3.2,
+      "simplify": 0.75
+    },
+    "house.candidate.twostory": {
+      "polyfork": "two-story-house-40f6dc",
+      "width": 3.5,
+      "simplify": 0.7
+    },
+    "house.candidate.thatched": {
+      "polyfork": "thatched-cottage-0e63f5",
+      "width": 2.8,
+      "simplify": 0.65
+    },
+    "house.candidate.stage_office": {
+      "polyfork": "stage-and-freight-office-c5a38a",
+      "width": 3.5,
+      "simplify": 0.7
+    },
+    "house.candidate.crossing_cottage": {
+      "polyfork": "crossing-keeper-s-cottage-de49a4",
+      "width": 3.0,
+      "simplify": 0.7
+    },
+    "house.candidate.tavern": {
+      "polyfork": "village-tavern-4e94e3",
+      "width": 3.7,
+      "simplify": 0.7
+    },
+    "house.candidate.chalet": {
+      "polyfork": "alpine-chalet-47d59e",
+      "width": 4.2,
+      "simplify": 0.7
+    },
+    "house.candidate.victorian_house": {
+      "polyfork": "haunted-victorian-house-886931",
+      "width": 4.7,
+      "simplify": 0.7
+    },
+    "base.man": {
+      "polyfork": "farm-worker-with-spade-base",
+      "height": 1.1
+    },
+    "base.woman": {
+      "polyfork": "woman-with-shopping-bag-base",
+      "height": 1.06
+    },
+    "wardrobe.older-woman-with-a-basket": {
+      "polyfork": "older-woman-with-a-basket-base"
+    },
+    "wardrobe.caroler": {
+      "polyfork": "caroler-base"
+    },
+    "wardrobe.elderly-audience-member": {
+      "polyfork": "elderly-audience-member-base"
+    },
+    "wardrobe.warehouse-apprentice": {
+      "polyfork": "warehouse-apprentice-base"
+    },
+    "wardrobe.cowboy-extra": {
+      "polyfork": "cowboy-extra-base"
+    },
+    "wardrobe.lighthouse-keeper": {
+      "polyfork": "lighthouse-keeper-base"
+    },
+    "wardrobe.audience-gentleman": {
+      "polyfork": "audience-gentleman-base"
+    },
+    "wardrobe.conductor": {
+      "polyfork": "conductor-base"
+    },
+    "wardrobe.shopper": {
+      "polyfork": "shopper-base"
+    },
+    "wardrobe.older-person-with-stick": {
+      "polyfork": "older-person-with-stick-base"
+    },
+    "wardrobe.man-walking": {
+      "polyfork": "man-walking-base"
+    },
+    "wardrobe.young-father": {
+      "polyfork": "young-father-base"
+    },
+    "wardrobe.station-attendant": {
+      "polyfork": "station-attendant-base"
+    },
+    "wardrobe.police-officer": {
+      "polyfork": "police-officer-base"
+    },
+    "wardrobe.opera-soprano": {
+      "polyfork": "opera-soprano-base"
+    },
+    "wardrobe.office-worker": {
+      "polyfork": "office-worker-base"
+    },
+    "wardrobe.makeup-artist": {
+      "polyfork": "makeup-artist-base"
+    },
+    "wardrobe.leading-lady": {
+      "polyfork": "leading-lady-base"
+    },
+    "wardrobe.teen-audience-member": {
+      "polyfork": "teen-audience-member-base"
+    },
+    "wardrobe.kite-kid": {
+      "polyfork": "kite-kid-base"
+    },
+    "wardrobe.studio-guard": {
+      "polyfork": "studio-guard-base"
+    },
+    "cast.elderly_woman_umbrella": {
+      "polyfork": "elderly-woman-with-an-umbrella-base",
+      "height": 1.0,
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "cast.child": {
+      "polyfork": "child-base",
+      "height": 0.76,
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "cast.winter_adult": {
+      "polyfork": "parent-carrying-a-cut-tree-base",
+      "height": 1.1,
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "cast.winter_kid": {
+      "polyfork": "kid-in-a-puffy-coat-base",
+      "height": 0.76,
+      "simplify": 0.5,
+      "preserveBody": true
+    }
+  }
+}

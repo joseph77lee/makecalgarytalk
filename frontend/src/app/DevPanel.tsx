@@ -39,7 +39,7 @@ export function DevPanel({ client }: { client: SupabaseClient }) {
                 type="button"
                 onClick={() => void switchDevUser(client, u.choice)}
                 aria-pressed={who === u.label}
-                className={`rounded-full border px-2.5 py-1 font-semibold ${who === u.label ? 'border-transparent bg-ink text-white dark:text-black' : 'border-line bg-chip'}`}
+                className={`rounded-full border px-2.5 py-1 font-semibold ${who === u.label ? 'border-transparent bg-ink text-on-ink dark:text-black' : 'border-line bg-chip'}`}
               >
                 {u.label}
               </button>

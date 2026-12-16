@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
 import { MapControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -7,14 +7,17 @@ import { BuildingModel, ScaffoldModel } from './buildings';
 import { Compass, CompassRig } from './compass';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
 import { flagColour, HOUSE_COLOURS, houseSize, tapOnly } from './modelKit';
-import { houseKey, houseWidth } from './houseAssets';
+import { houseKey, houseVariant, houseWidth, modelSink } from './houseAssets';
+import { buildingModelKey } from './buildingSpecs';
 import { HouseInstances, type HouseInstance } from './houseInstances';
+import { FortModelV2 } from './upgradedLandmarks';
+import { Trees } from './trees';
+import { GroundDressing } from './groundDressing';
+import { houseDressing, treeDressing } from './dressing';
 import {
   CommunityFlag,
   FavouriteStar,
-  FortModel,
   HouseExtras,
-  NoticeBoardModel,
   SignpostModel,
   SmallHallModel,
   VillageHallModel,
@@ -51,7 +54,6 @@ import {
   CITY_HALF,
   COMMUNITY_PLACES,
   groundColours,
-  LEAVES,
   LOT_HALF,
   MARKET_LOT,
   NOTICE_BOARD,
@@ -62,7 +64,6 @@ import {
   terrainHeight,
   treeSpots,
   cityTreeSpots,
-  type TreeSpot,
   WATER,
   type MapSeason,
 } from './scene';
@@ -197,105 +198,6 @@ function Water({ season, wet, frozen }: { season: MapSeason; wet: WetTest | null
   return <mesh geometry={geometry} material={material} receiveShadow onClick={onTap} />;
 }
 
-function Trees({ season, snow, spots }: { season: MapSeason; snow: number; spots: TreeSpot[] }) {
-  const broad = useMemo(() => spots.filter((s) => !s.conifer), [spots]);
-  const conifers = useMemo(() => spots.filter((s) => s.conifer), [spots]);
-  const trunks = useRef<THREE.InstancedMesh>(null);
-  const crowns = useRef<THREE.InstancedMesh>(null);
-  const cones = useRef<THREE.InstancedMesh>(null);
-
-  useLayoutEffect(() => {
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const up = new THREE.Vector3(0, 1, 0);
-    const v = new THREE.Vector3();
-    const sc = new THREE.Vector3();
-    broad.forEach((t, i) => {
-      const y = terrainHeight(t.x, t.z);
-      m.compose(v.set(t.x, y + 0.75 * t.scale, t.z), q.identity(), sc.setScalar(t.scale));
-      trunks.current?.setMatrixAt(i, m);
-      m.compose(v.set(t.x, y + 2.4 * t.scale, t.z), q.setFromAxisAngle(up, t.shade * 6), sc.set(1.05 * t.scale, 1.35 * t.scale, 1.05 * t.scale));
-      crowns.current?.setMatrixAt(i, m);
-    });
-    conifers.forEach((t, i) => {
-      const y = terrainHeight(t.x, t.z);
-      m.compose(v.set(t.x, y + 1.7 * t.scale, t.z), q.identity(), sc.set(1.1 * t.scale, 2 * t.scale, 1.1 * t.scale));
-      cones.current?.setMatrixAt(i, m);
-    });
-    for (const r of [trunks, crowns, cones]) if (r.current) r.current.instanceMatrix.needsUpdate = true;
-  }, [broad, conifers]);
-
-  useLayoutEffect(() => {
-    const leaves = LEAVES[season];
-    const white = new THREE.Color('#eef3f7');
-    const c = new THREE.Color();
-    broad.forEach((t, i) => {
-      c.set(leaves[Math.floor(t.shade * leaves.length)]);
-      // Winter: snow-laden crowns (requirement v2.6), whiter the more snow lies; a little of the
-      // bark colour shows through so they never read as grey blobs or floating snowballs.
-      if (season === 'winter') c.lerp(white, 0.72 + 0.2 * Math.min(1, Math.max(0, snow)) - t.shade * 0.06);
-      crowns.current?.setColorAt(i, c);
-    });
-    conifers.forEach((t, i) => {
-      c.set(['#2f5d3a', '#3a6b44', '#2a5233'][Math.floor(t.shade * 3)]);
-      c.lerp(white, 0.5 * snow);
-      cones.current?.setColorAt(i, c);
-    });
-    for (const r of [crowns, cones]) if (r.current?.instanceColor) r.current.instanceColor.needsUpdate = true;
-  }, [broad, conifers, season, snow]);
-
-  // A tapped tree shakes (§4a); in winter snow falls off it (life layer).
-  const shake = useRef<{ conifer: boolean; i: number; t: number } | null>(null);
-  useFrame((_, dt) => {
-    const s = shake.current;
-    if (!s) return;
-    s.t += Math.min(dt, 0.1);
-    const t = s.conifer ? conifers[s.i] : broad[s.i];
-    if (!t) return;
-    const done = s.t > 0.9;
-    const wobble = done ? 0 : Math.sin(s.t * 28) * 0.12 * (1 - s.t / 0.9);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(wobble, t.shade * 6, wobble * 0.7));
-    const y = terrainHeight(t.x, t.z);
-    if (s.conifer) {
-      m.compose(new THREE.Vector3(t.x, y + 1.7 * t.scale, t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(wobble, 0, wobble * 0.7)), new THREE.Vector3(1.1 * t.scale, 2 * t.scale, 1.1 * t.scale));
-      cones.current?.setMatrixAt(s.i, m);
-      if (cones.current) cones.current.instanceMatrix.needsUpdate = true;
-    } else {
-      m.compose(new THREE.Vector3(t.x, y + 2.4 * t.scale, t.z), q, new THREE.Vector3(1.05 * t.scale, 1.35 * t.scale, 1.05 * t.scale));
-      crowns.current?.setMatrixAt(s.i, m);
-      if (crowns.current) crowns.current.instanceMatrix.needsUpdate = true;
-    }
-    if (done) shake.current = null;
-  });
-  const tapTree = (conifer: boolean) => (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6 || e.instanceId === undefined) return;
-    e.stopPropagation();
-    const t = conifer ? conifers[e.instanceId] : broad[e.instanceId];
-    if (!t) return;
-    shake.current = { conifer, i: e.instanceId, t: 0 };
-    lifeLink.treeTapped(t.x, terrainHeight(t.x, t.z) + (conifer ? 2.6 : 2.4) * t.scale, t.z, snow > 0.3);
-  };
-
-  return (
-    <group>
-      <instancedMesh ref={trunks} args={[undefined, undefined, broad.length]} castShadow>
-        <cylinderGeometry args={[0.11, 0.16, 1.5, 5]} />
-        <meshStandardMaterial color="#6e5038" flatShading />
-      </instancedMesh>
-      {/* In winter broadleaf crowns are snow-covered (requirement v2.6 §19.7). */}
-      <instancedMesh ref={crowns} args={[undefined, undefined, broad.length]} castShadow onClick={tapTree(false)}>
-        <icosahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial flatShading roughness={0.9} />
-      </instancedMesh>
-      <instancedMesh ref={cones} args={[undefined, undefined, conifers.length]} castShadow onClick={tapTree(true)}>
-        <coneGeometry args={[1, 1.7, 7]} />
-        <meshStandardMaterial flatShading roughness={0.9} />
-      </instancedMesh>
-    </group>
-  );
-}
-
 /** Height of a house's roof ridge (labels and the favourite star sit just above it). */
 function houseTop(level: number): number {
   const size = houseSize(level);
@@ -341,7 +243,7 @@ function Houses({
         return [{
           id: h.id,
           // Houses follow the city's era (the Railway Era's Lv3 is a frame cottage, §9).
-          key: houseKey(era, h.level),
+          key: houseKey(era, h.level, h.id),
           x: p.x,
           y: terrainHeight(p.x, p.z) - 0.05,
           z: p.z,
@@ -442,6 +344,11 @@ interface PlacedBuilding {
   open: () => void;
 }
 
+/** The fort ground's height at the fort (the old fort model was built on it). */
+const FORT_GROUND = 1.15;
+/** The notice board (Polyfork, showcase tab 2) in its group's space. */
+const NOTICE_BOARD_ITEM: HouseInstance[] = [{ id: 'notice-board', key: 'prop.notice_board', x: 0, y: 0, z: 0, rotation: 0, colour: null }];
+
 /** Where each community building stands: settlement lots around the fort, village lots around its square. */
 /** Where each building stands: on its settlement lot facing the fort, or on its village lot facing the square. */
 function buildingSpots(buildings: MapBuilding[], villages: Village[]): { building: MapBuilding; x: number; z: number; rotation: number; village: Village | null }[] {
@@ -465,12 +372,23 @@ function placeBuildings(spots: ReturnType<typeof buildingSpots>, onOpenFort: () 
 }
 
 function Buildings({ placed, glow, snow }: { placed: PlacedBuilding[]; glow: number; snow: number }) {
+  // Finished buildings with a Polyfork model are drawn like houses (instanced, same snow and window glow).
+  const modelOf = useMemo(() => new Map(placed.map((p) => [p.building.id, p.building.done ? buildingModelKey(p.building.key, p.building.id, houseVariant) : null])), [placed]);
+  const items = useMemo<HouseInstance[]>(
+    () =>
+      placed.flatMap((p) => {
+        const key = modelOf.get(p.building.id);
+        return key ? [{ id: p.building.id, key, x: p.x, y: terrainHeight(p.x, p.z) - 0.05 - modelSink(key), z: p.z, rotation: p.rotation, colour: null }] : [];
+      }),
+    [placed, modelOf],
+  );
   return (
     <group>
+      <HouseInstances items={items} glow={glow} snow={snow} />
       {placed.map((p) => (
         <group key={p.building.id} position={[p.x, terrainHeight(p.x, p.z) - 0.05, p.z]} rotation={[0, p.rotation, 0]} onClick={tapOnly(p.open)}>
           {p.building.done ? (
-            <BuildingModel buildingKey={p.building.key} glow={glow} snow={snow} />
+            modelOf.get(p.building.id) ? null : <BuildingModel buildingKey={p.building.key} glow={glow} snow={snow} />
           ) : (
             <ScaffoldModel progress={p.building.earned / Math.max(1, p.building.goal)} />
           )}
@@ -677,6 +595,12 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         !(railway && (RAIL_CLEAR.clearance(t.x, t.z) < 1.4 || onRailwayLot(t.x, t.z, 1.5))),
     );
   }, [placed, layout, railway]);
+  // Ground dressing (showcase tab 1): rocks, grass and flowers at the foot of some trees, firewood or a barrel by houses.
+  const dressing = useMemo(() => {
+    const level = new Map(houses.map((h) => [h.id, h.level]));
+    const dressed = placed.map((p) => ({ id: p.id, x: p.x, z: p.z, rotation: p.rotation, width: houseWidth(houseKey(era, level.get(p.id) ?? 1, p.id)) }));
+    return [...treeDressing(trees), ...houseDressing(dressed)];
+  }, [trees, placed, houses, era]);
   // The life layer (§4a): people, animals, travellers, boats, smoke and the cat.
   const lifeHouses = useMemo<LifeHouse[]>(() => {
     const byId = new Map(houses.map((h) => [h.id, h]));
@@ -883,10 +807,11 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         <Water season={season} wet={waterMask} frozen={frozen} />
         <VillageLand plans={plans} season={season} snow={snow} />
         <RoadNetwork roads={eraRoads} season={season} snow={snow} />
-        <Crossings roads={eraRoads} wet={waterMask ?? undefined} bridges={railway} />
+        <Crossings roads={eraRoads} wet={waterMask ?? undefined} bridges={railway} snow={snow} />
         <Plaza season={season} snow={snow} era={railway ? 'railway' : 'fort'} />
         {railway && <Boardwalks roads={eraRoads} />}
         <Trees season={season} snow={snow} spots={trees} />
+        <GroundDressing items={dressing} season={season} snow={snow} />
         <Life
           npcWorld={npcWorld}
           animalWorld={animalWorld}
@@ -908,13 +833,16 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
           era={railway ? 'railway' : 'fort'}
         />
         <group onClick={tapOnly(onOpenFort)}>
-          <FortModel snow={snow} glow={l.glow} />
+          {/* The fort (showcase tab 2), built from y = 0: raised to the fort ground (the old model was built on it). */}
+          <group position={[0, FORT_GROUND, 0]}>
+            <FortModelV2 snow={snow} glow={l.glow} />
+          </group>
           <mesh position={[0, 2.5, 0]} visible={false}>
             <boxGeometry args={[10, 5, 10]} />
           </mesh>
         </group>
         <group position={[NOTICE_BOARD[0], terrainHeight(NOTICE_BOARD[0], NOTICE_BOARD[1]), NOTICE_BOARD[1]]} onClick={tapOnly(onOpenNotices)}>
-          <NoticeBoardModel />
+          <HouseInstances items={NOTICE_BOARD_ITEM} glow={l.glow} snow={snow} />
           <mesh position={[0, 1, 0]} visible={false}>
             <boxGeometry args={[2.4, 2.2, 1.6]} />
           </mesh>

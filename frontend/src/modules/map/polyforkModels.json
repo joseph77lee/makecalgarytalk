@@ -14,24 +14,42 @@
       "width": 2.9
     },
     "house.fort.lv4": {
-      "polyfork": "western-street-false-front-5af8e0",
-      "width": 2.8
+      "polyfork": "crossing-keeper-s-cottage-de49a4",
+      "width": 3.0,
+      "simplify": 0.7
     },
     "house.fort.lv5": {
       "polyfork": "two-storey-family-house-c63c4a",
       "width": 3.0
     },
+    "house.fort.lv5.b": {
+      "polyfork": "gabled-farmhouse-c7534f",
+      "width": 3.1,
+      "simplify": 0.75
+    },
     "house.fort.lv6": {
-      "polyfork": "farmhouse-0c3d8a",
-      "width": 3.8
+      "polyfork": "two-story-house-40f6dc",
+      "width": 3.5,
+      "simplify": 0.7
+    },
+    "house.fort.lv6.b": {
+      "polyfork": "village-tavern-4e94e3",
+      "width": 3.6,
+      "simplify": 0.7
     },
     "house.fort.lv7": {
+      "polyfork": "alpine-chalet-47d59e",
+      "width": 3.8,
+      "simplify": 0.7
+    },
+    "house.fort.lv7.b": {
       "polyfork": "stone-farmhouse-billet-2dbbf2",
       "width": 3.4
     },
     "house.fort.lv8": {
-      "polyfork": "hotel-b43f66",
-      "width": 3.8
+      "polyfork": "haunted-victorian-house-886931",
+      "width": 3.9,
+      "simplify": 0.7
     },
     "animal.horse": {
       "polyfork": "horse-base",
@@ -88,6 +106,37 @@
           "garment-shirt",
           "garment-gilet"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-gilet",
+          "garment-shirt"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.015
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#5a4030",
+          "graft-scarf": "#8c2f27",
+          "graft-hat": "#9c3226"
+        }
       }
     },
     "person.elder": {
@@ -101,6 +150,29 @@
         "hat": [
           "garment-cap"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-cardigan"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3a3a3e",
+          "graft-scarf": "#5a4a3a"
+        }
       }
     },
     "person.settler": {
@@ -114,6 +186,31 @@
         "hat": [
           "garment-hat"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-neckerchief",
+          "garment-gunbelt",
+          "garment-shirt"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.015
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#4a3a2c",
+          "graft-scarf": "#7a2b2b"
+        }
       }
     },
     "person.man": {
@@ -124,12 +221,43 @@
         "top": [
           "garment-jacket"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-jacket"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "person.elder",
+            "part": "garment-cap",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#283142",
+          "graft-scarf": "#7a2b2b",
+          "graft-hat": "#34302c"
+        }
       }
     },
     "person.woman": {
       "polyfork": "older-woman-with-a-basket-base",
       "height": 1.06,
       "simplify": 0.35,
+      "preserveBody": true,
       "parts": {
         "top": [
           "garment-dress"
@@ -137,6 +265,29 @@
         "hat": [
           "garment-headscarf"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-apron"
+        ],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3e5344",
+          "graft-scarf": "#9c342b"
+        }
       }
     },
     "person.child": {
@@ -153,6 +304,28 @@
         "top": [
           "garment-hoodie"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "garment-hoodie": "#5a3a2a",
+          "graft-scarf": "#b03a2e",
+          "graft-hat": "#2f3a4a"
+        }
       }
     },
     "person.officer": {
@@ -172,6 +345,39 @@
         "hat": [
           "garment-hat"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-neckerchief",
+          "garment-gunbelt",
+          "garment-hat",
+          "garment-shirt"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.015
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3a2a1e",
+          "graft-scarf": "#a3271f",
+          "graft-hat": "#3a2a1e"
+        }
       }
     },
     "donor.beanie": {
@@ -179,6 +385,21 @@
     },
     "donor.umbrella": {
       "polyfork": "elderly-woman-with-an-umbrella-base"
+    },
+    "donor.caroler": {
+      "polyfork": "caroler-base",
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "donor.shopper": {
+      "polyfork": "shopper-base",
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "donor.lighthouse": {
+      "polyfork": "lighthouse-keeper-base",
+      "simplify": 0.5,
+      "preserveBody": true
     },
     "prop.axe": {
       "polyfork": "axe-b545d6"
@@ -199,6 +420,7 @@
       "polyfork": "village-woman-with-water-jar-base",
       "height": 1.06,
       "simplify": 0.3,
+      "preserveBody": true,
       "recolor": {
         "garment-dress": "#55658a",
         "garment-headband": "#c9b98a"
@@ -212,12 +434,47 @@
         "top": [
           "garment-dress"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-boots",
+            "name": "graft-boots"
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#5a4632",
+          "graft-scarf": "#c8b48a",
+          "graft-hat": "#7a5a3e",
+          "graft-boots": "#3c2618"
+        }
       }
     },
     "person.settler.f": {
       "polyfork": "village-woman-with-water-jar-base",
       "height": 1.06,
       "simplify": 0.3,
+      "preserveBody": true,
       "recolor": {
         "garment-dress": "#5e4636",
         "garment-headband": "#2f2a28"
@@ -231,17 +488,156 @@
         "top": [
           "garment-dress"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-beret",
+            "name": "graft-hat",
+            "head": true
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-boots",
+            "name": "graft-boots"
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3e5344",
+          "graft-scarf": "#9c342b",
+          "graft-hat": "#3c252b",
+          "graft-boots": "#3c2618"
+        }
+      }
+    },
+    "person.townwoman": {
+      "polyfork": "woman-with-shopping-bag-base",
+      "height": 1.06,
+      "simplify": 0.3,
+      "preserveBody": true,
+      "recolor": {
+        "garment-trousers": "#3d3a36",
+        "garment-coat": "#7a6a52",
+        "graft-skirt": "#4a3f36"
+      },
+      "hide": [
+        "attach-lefthand-mesh"
+      ],
+      "parts": {
+        "top": [
+          "garment-coat"
+        ]
+      },
+      "graft": [
+        {
+          "from": "person.settler.f",
+          "part": "garment-dress",
+          "name": "graft-skirt",
+          "waist": 0.06
+        }
+      ],
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-beret",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "garment-coat": "#3f3a34",
+          "graft-scarf": "#b03a2e",
+          "graft-hat": "#2f3a4a"
+        }
+      }
+    },
+    "person.youngwoman": {
+      "polyfork": "teen-audience-member-base",
+      "height": 1.04,
+      "simplify": 0.3,
+      "preserveBody": true,
+      "parts": {
+        "top": [
+          "garment-jacket"
+        ]
+      },
+      "graft": [
+        {
+          "from": "person.settler.f",
+          "part": "garment-dress",
+          "name": "graft-skirt",
+          "waist": 0.02,
+          "taper": 0.72,
+          "flare": 1.3
+        }
+      ],
+      "recolor": {
+        "graft-skirt": "#3a4462"
+      },
+      "winter": {
+        "hide": [
+          "garment-jacket"
+        ],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#2f3a4a",
+          "graft-scarf": "#d8ccb4",
+          "graft-hat": "#c8b89a"
+        }
       }
     },
     "person.elder.f": {
       "polyfork": "elderly-woman-with-an-umbrella-base",
       "height": 1.0,
       "simplify": 0.3,
+      "preserveBody": true,
       "recolor": {
         "garment-cardigan": "#5a4a5a",
         "garment-top": "#d8d0c0",
         "garment-hat": "#4a3a2a",
-        "garment-trousers": "#3d3a36"
+        "garment-trousers": "#3d3a36",
+        "graft-skirt": "#3d3a36"
       },
       "hide": [
         "attach-lefthand-mesh",
@@ -254,12 +650,44 @@
         "hat": [
           "garment-hat"
         ]
+      },
+      "graft": [
+        {
+          "from": "person.settler.f",
+          "part": "garment-dress",
+          "name": "graft-skirt",
+          "waist": 0.06
+        }
+      ],
+      "winter": {
+        "hide": [
+          "garment-cardigan"
+        ],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3c3438",
+          "graft-scarf": "#9c342b"
+        }
       }
     },
     "person.child.f": {
       "polyfork": "kite-kid-base",
       "height": 0.75,
       "simplify": 0.35,
+      "preserveBody": true,
       "recolor": {
         "garment-hoodie": "#7a4a52",
         "garment-jeans": "#3d3a36",
@@ -272,6 +700,28 @@
         "top": [
           "garment-hoodie"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "garment-hoodie": "#3e5344",
+          "graft-scarf": "#d8ccb4",
+          "graft-hat": "#a8322c"
+        }
       }
     },
     "house.railway.lv1": {
@@ -287,24 +737,42 @@
       "width": 2.9
     },
     "house.railway.lv4": {
-      "polyfork": "western-street-false-front-5af8e0",
-      "width": 2.8
+      "polyfork": "crossing-keeper-s-cottage-de49a4",
+      "width": 3.0,
+      "simplify": 0.7
     },
     "house.railway.lv5": {
       "polyfork": "two-storey-family-house-c63c4a",
       "width": 3.0
     },
+    "house.railway.lv5.b": {
+      "polyfork": "gabled-farmhouse-c7534f",
+      "width": 3.1,
+      "simplify": 0.75
+    },
     "house.railway.lv6": {
-      "polyfork": "farmhouse-0c3d8a",
-      "width": 3.8
+      "polyfork": "two-story-house-40f6dc",
+      "width": 3.5,
+      "simplify": 0.7
+    },
+    "house.railway.lv6.b": {
+      "polyfork": "village-tavern-4e94e3",
+      "width": 3.6,
+      "simplify": 0.7
     },
     "house.railway.lv7": {
+      "polyfork": "alpine-chalet-47d59e",
+      "width": 3.8,
+      "simplify": 0.7
+    },
+    "house.railway.lv7.b": {
       "polyfork": "stone-farmhouse-billet-2dbbf2",
       "width": 3.4
     },
     "house.railway.lv8": {
-      "polyfork": "hotel-b43f66",
-      "width": 3.8
+      "polyfork": "haunted-victorian-house-886931",
+      "width": 3.9,
+      "simplify": 0.7
     },
     "building.general_store": {
       "polyfork": "general-store-a2187a",
@@ -340,6 +808,36 @@
         "top": [
           "garment-jacket"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-jacket"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "person.elder",
+            "part": "garment-cap",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#2b2d34",
+          "graft-scarf": "#7a2b2b",
+          "graft-hat": "#34302c"
+        }
       }
     },
     "person.railway.official": {
@@ -356,6 +854,29 @@
         "top": [
           "garment-jacket"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-jacket"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#1c2640",
+          "graft-scarf": "#8f2c26"
+        }
       }
     },
     "person.railway.clerk": {
@@ -365,21 +886,51 @@
       "recolor": {
         "garment-tee": "#ece6d6",
         "garment-jeans": "#2f2a28",
-        "garment-shoes": "#1e1a18"
+        "garment-shoes": "#1e1a18",
+        "garment-jacket": "#6b6256"
       },
-      "hide": [
-        "garment-jacket"
-      ],
+      "hide": [],
       "parts": {
         "top": [
-          "garment-tee"
+          "garment-jacket"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-jacket"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3a3f48",
+          "graft-scarf": "#b03a2e",
+          "graft-hat": "#2f3a4a"
+        }
       }
     },
     "person.railway.woman": {
       "polyfork": "village-woman-with-water-jar-base",
       "height": 1.06,
       "simplify": 0.3,
+      "preserveBody": true,
       "recolor": {
         "garment-dress": "#5a3a4a",
         "garment-headband": "#3a2a2a"
@@ -393,12 +944,47 @@
         "top": [
           "garment-dress"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-beret",
+            "name": "graft-hat",
+            "head": true
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-boots",
+            "name": "graft-boots"
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#612d38",
+          "graft-scarf": "#d8ccb4",
+          "graft-hat": "#3c252b",
+          "graft-boots": "#3c2618"
+        }
       }
     },
     "person.railway.shopkeeper": {
       "polyfork": "older-woman-with-a-basket-base",
       "height": 1.06,
       "simplify": 0.35,
+      "preserveBody": true,
       "recolor": {
         "garment-dress": "#2f4a3a",
         "garment-apron": "#efe8da"
@@ -413,6 +999,29 @@
         "hat": [
           "garment-headscarf"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-apron"
+        ],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#5a3d2e",
+          "graft-scarf": "#9c342b"
+        }
       }
     },
     "building.market_hall": {
@@ -430,6 +1039,118 @@
     "stall.t3": {
       "polyfork": "market-stall-9d0b29",
       "width": 1.5
+    },
+    "building.well": {
+      "polyfork": "stone-well-2b4717",
+      "width": 1.8,
+      "simplify": 0.65
+    },
+    "building.blacksmith": {
+      "polyfork": "blacksmith-forge-09fa85",
+      "width": 3.2,
+      "simplify": 0.65
+    },
+    "building.stable": {
+      "polyfork": "red-barn-d41683",
+      "width": 4.0,
+      "simplify": 0.75
+    },
+    "building.stable.b": {
+      "polyfork": "livery-stable-c01ee0",
+      "width": 4.0,
+      "simplify": 0.65
+    },
+    "building.schoolhouse": {
+      "polyfork": "one-room-schoolhouse-107ec9",
+      "width": 3.6,
+      "simplify": 0.7
+    },
+    "building.ferry_landing": {
+      "polyfork": "lake-dock-run-f5380e",
+      "width": 3.4,
+      "simplify": 0.7,
+      "sink": 1.7
+    },
+    "building.lookout": {
+      "polyfork": "fire-lookout-tower-75a129",
+      "width": 2.0,
+      "simplify": 0.65
+    },
+    "building.bakery": {
+      "polyfork": "village-shopfront-d3088e",
+      "width": 2.8,
+      "simplify": 0.7
+    },
+    "prop.notice_board": {
+      "polyfork": "camp-notice-board-c0be42",
+      "width": 1.9,
+      "simplify": 0.6
+    },
+    "landmark.station": {
+      "polyfork": "country-station-building-2d8f5e",
+      "width": 5.6,
+      "simplify": 0.65,
+      "rotate": 90
+    },
+    "tree.tall_pine": {
+      "polyfork": "tall-pine-tree-ab4108",
+      "height": 4.4,
+      "simplify": 0.55
+    },
+    "tree.young_pine": {
+      "polyfork": "young-pine-0d7695",
+      "height": 3.1,
+      "simplify": 0.6
+    },
+    "tree.maple": {
+      "polyfork": "maple-tree-65fa12",
+      "height": 3.8,
+      "simplify": 0.5
+    },
+    "tree.oak": {
+      "polyfork": "broadleaf-oak-997c22",
+      "height": 4.1,
+      "simplify": 0.5
+    },
+    "tree.birch": {
+      "polyfork": "birch-tree-181b33",
+      "height": 3.9,
+      "simplify": 0.4
+    },
+    "rock.large": {
+      "polyfork": "large-boulder-a29b99",
+      "width": 1.6,
+      "simplify": 0.4
+    },
+    "rock.medium": {
+      "polyfork": "medium-rock-e08405",
+      "width": 1.0,
+      "simplify": 0.45
+    },
+    "rock.small": {
+      "polyfork": "small-rock-db33a7",
+      "width": 0.55,
+      "simplify": 0.6
+    },
+    "plant.grass": {
+      "polyfork": "grass-tuft-a40a08",
+      "width": 0.55,
+      "simplify": 0.45
+    },
+    "plant.wildflower": {
+      "polyfork": "wildflower-68d3a1",
+      "width": 0.5,
+      "simplify": 0.45
+    },
+    "prop.firewood": {
+      "polyfork": "firewood-stack-8a2899",
+      "width": 0.9,
+      "simplify": 0.5
+    },
+    "prop.barrel": {
+      "polyfork": "wooden-barrel-ab50ca",
+      "width": 0.55,
+      "simplify": 0.5
     }
   }
 }

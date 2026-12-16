@@ -13,7 +13,7 @@ import { separate, type Body } from './obstacles';
 import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
 import { LifeActors, type Modelled } from './lifeActors';
-import { groundSpeed, loadLifeModel, makeActor, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
+import { groundSpeed, hasWinterLook, loadLifeModel, makeActor, WAGON_HITCH, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
 import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
 import { dropProps, hideProps, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
 import { EMOTES, npcLine } from './npcLines';
@@ -197,6 +197,18 @@ export function Life(props: LifeProps) {
       alive = false;
     };
   }, [era]);
+  // Winter looks (coat, scarf, headwear: ModelSpec.winter), loaded once winter comes.
+  const [winterModels, setWinterModels] = useState<Record<string, LifeModel | null>>({});
+  const winterNow = season === 'winter';
+  useEffect(() => {
+    if (!winterNow) return;
+    let alive = true;
+    for (const k of era === 'fort' ? PERSON_KEYS : [...PERSON_KEYS, ...RAILWAY_PERSON_KEYS])
+      if (hasWinterLook(k)) void loadLifeModel(k, 'winter').then((m) => alive && setWinterModels((prev) => ({ ...prev, [k]: m })));
+    return () => {
+      alive = false;
+    };
+  }, [era, winterNow]);
   /** One animated model per person, made the first time they are shown. */
   const personActors = useRef(new Map<number, Actor>());
   const modelGroup = useRef<THREE.Group>(null);
@@ -289,10 +301,18 @@ export function Life(props: LifeProps) {
     shown.current.forEach((id, i) => {
       const other = talkTo.get(id);
       const face = other === undefined ? null : Math.atan2(states[other].x - states[id].x, states[other].z - states[id].z);
-      const model = personModels[personKey(specs[id], era)];
+      const key = personKey(specs[id], era);
+      const cold = c.season === 'winter' && c.weather !== 'chinook';
+      const winterModel = cold ? winterModels[key] : undefined;
+      const model = winterModel ?? personModels[key];
       const pose = drawPerson(p, i, specs[id], states[id], c, face, !!model);
       if (!model?.person || !pose || !modelGroup.current) return;
       let actor = personActors.current.get(id);
+      if (actor && actor.model !== model) {
+        // The season changed the look: a new copy of the other model.
+        actor.root.removeFromParent();
+        actor = undefined;
+      }
       if (!actor) {
         actor = makeActor(model);
         personActors.current.set(id, actor);
@@ -304,7 +324,7 @@ export function Life(props: LifeProps) {
         props = newPersonProps();
         personProps.current.set(id, props);
       }
-      dressModel(actor, model.person, specs[id], states[id], c, pose, dt, props, modelGroup.current);
+      dressModel(actor, model.person, specs[id], states[id], c, pose, dt, props, modelGroup.current, !!winterModel);
     });
     for (const [id, actor] of personActors.current) {
       if (onScreen.has(id)) continue;
@@ -616,7 +636,7 @@ const hideActor = (a: Actor) => {
  * a beanie instead of its own hat; while a chinook has the hat, the hat is hidden and hair shows) and
  * puts its tool, umbrella and lantern in its hands (personProps.ts).
  */
-function dressModel(actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState, ctx: NpcContext, pose: Pose, dt: number, props: PersonProps, world: THREE.Object3D) {
+function dressModel(actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState, ctx: NpcContext, pose: Pose, dt: number, props: PersonProps, world: THREE.Object3D, wintered = false) {
   const body = pose.body;
   actor.root.visible = true;
   actor.root.position.set(pose.x, pose.y + body.lift * PERSON_SCALE - (body.sit ? sitDrop(person) : 0), pose.z);
@@ -627,9 +647,10 @@ function dressModel(actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState
   posePerson(actor, body);
   const dress = dressFor(spec, ctx.season, ctx.weather);
   const cold = ctx.season === 'winter' && ctx.weather !== 'chinook';
-  const beanie = dress.hat === 'toque';
+  // A model with its own winter look is already dressed (coat, scarf, headwear); others get the winter coat colour and a beanie.
+  const beanie = dress.hat === 'toque' && !wintered;
   const gust = s.hatOff !== null && person.hasHat;
-  actor.dress(cold ? dress.top : null, gust || (beanie && person.hasHat), 0);
+  actor.dress(cold && !wintered ? dress.top : null, gust || (beanie && person.hasHat), 0);
   const tool = s.mode === 'work' ? workTool(JOB_LOOK[spec.job].work) : null;
   placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie, cap: UNIFORM_CAP.has(spec.job) && !person.hasHat && !beanie }, props, world);
 }
@@ -1195,7 +1216,7 @@ function keepApart(specs: NpcSpec[], states: NpcState[], herd: Animal[], riders:
     bodies.push({ x: p.x, z: p.z, r: r.kind === 'cart' ? 0.75 : 0.5, fixed: true });
     owners.push(null);
     if (r.kind === 'cart') {
-      bodies.push({ x: p.x + Math.sin(p.heading) * 1.55, z: p.z + Math.cos(p.heading) * 1.55, r: 0.5, fixed: true });
+      bodies.push({ x: p.x + Math.sin(p.heading) * WAGON_HITCH, z: p.z + Math.cos(p.heading) * WAGON_HITCH, r: 0.5, fixed: true });
       owners.push(null);
     }
   }

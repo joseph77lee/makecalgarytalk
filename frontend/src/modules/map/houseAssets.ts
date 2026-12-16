@@ -12,10 +12,32 @@ import { buildHouse } from './houseKit';
 import manifest from './polyforkModels.json';
 import { prepareModel, type PreparedModel } from './modelPrep';
 
-const MODELS = manifest.models as Record<string, { polyfork: string; width?: number; height?: number; rotate?: number }>;
+const MODELS = manifest.models as Record<string, { polyfork: string; width?: number; height?: number; rotate?: number; sink?: number }>;
 
-export const houseKey = (era: string, level: number) => `house.${era}.lv${Math.min(8, Math.max(1, level))}`;
-const levelOf = (key: string) => Number(/lv(\d)$/.exec(key)?.[1] ?? 1);
+/** Levels with two house models; each house gets one of the two, fixed by its id (§9 variety). */
+export const VARIANT_LEVELS = new Set([5, 6, 7]);
+
+/** A stable 0/1 from a house id (FNV-1a), so a house keeps its variant on every load and device. */
+export function houseVariant(id: string): 0 | 1 {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return ((h >>> 0) & 1) as 0 | 1;
+}
+
+/** The asset key of a house: `house.<era>.lv<level>`, or `….b` for the second model of Lv5–7 (by house id). */
+export const houseKey = (era: string, level: number, id?: string) => {
+  const lv = Math.min(8, Math.max(1, level));
+  return `house.${era}.lv${lv}${id !== undefined && VARIANT_LEVELS.has(lv) && houseVariant(id) === 1 ? '.b' : ''}`;
+};
+const levelOf = (key: string) => Number(/lv(\d)/.exec(key)?.[1] ?? 1);
+
+/** How far a model is set into the ground (scene units), e.g. a dock whose posts are made to stand in water. */
+export function modelSink(key: string): number {
+  return MODELS[key]?.sink ?? 0;
+}
 
 /** Footprint width of a house key (scene units). */
 export function houseWidth(key: string): number {

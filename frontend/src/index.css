@@ -12,6 +12,8 @@
   --sky-bottom: #d8ecf7;
   --panel: rgba(255, 253, 248, 0.86);
   --ink: #1d2529;
+  /* Text on an ink background (selected chips): light on dark ink, dark on light ink. */
+  --on-ink: #ffffff;
   --muted: #5b666b;
   --line: rgba(29, 37, 41, 0.12);
   --chip: rgba(29, 37, 41, 0.06);
@@ -28,6 +30,7 @@
     --sky-bottom: #24365a;
     --panel: rgba(22, 26, 31, 0.82);
     --ink: #eef1f2;
+    --on-ink: #1d2529;
     --muted: #a9b3b7;
     --line: rgba(255, 255, 255, 0.14);
     --chip: rgba(255, 255, 255, 0.08);
@@ -38,6 +41,7 @@
   --font-sans: Outfit, system-ui, sans-serif;
   --color-panel: var(--panel);
   --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-chip: var(--chip);

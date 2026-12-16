@@ -138,6 +138,15 @@ base-family people; no Mountie, no bison, no Red River cart in the catalogue.
 
 - The farmer and settler women share one model (different dress colours); no other base-family woman wears a long skirt.
 - The girl model has 24 bones, so its parts are not merged (more draw calls, no winter coat colour).
+- `simplify: 0.3` in `polyforkModels.json` crushed the `body` mesh too, erasing facial features (eyes/mouth) up close — use `preserveBody: true` in `fetch-models.mjs` so only garments are simplified while face geometry stays intact.
+- `donor.beanie` (`warehouse-apprentice-base`) clipped through `garment-hair` on models whose hair stayed visible (looking like a headband/bandana) — hide `garment-hair` (and any native `hat`) whenever a winter toque is worn, and scale/place the toque to cover the crown cleanly.
+  (Modular showcase characters, 2026-12-15: long hair is still hidden under headwear; short hair and the base man's own hair stay on and are *tucked under* the hat by `tuckUnder`, because hiding them leaves a hole where the man's body has no scalp. Nothing pokes through either way — see §8.)
+
+## 6a. Era & winter consistency rules (learned 2026-12-14)
+
+- **Never substitute out-of-era models to work around a prop or face bug.** Fix the pipeline bug (`preserveBody: true`, hide `garment-hair` under toques) on the existing Fort Era (1875) / Railway Era (1883) cast instead of bringing in modern parkas, puffy coats, or modern uniforms.
+- **Same cast across weather/season toggles.** Toggling winter/cold must keep the exact same people (including children and elders) and change only their winter coat tones and winter headwear — never swap in a different cast or make a character vanish.
+- **Keep everyone bundled in winter.** Every non-uniform resident (including elders and children) shifts to heavier/darker winter coat tones and a fitted toque when cold; the NWMP officer keeps the campaign hat (`dressFor`).
 
 - Work and reaction movements are code poses over the Idle clip, not hand-made animations: good at
   map zoom, plain up close.
@@ -190,3 +199,47 @@ How to do it with this pipeline:
   (not built). The Railway cast is recolours of base models for now. Square-faced railway models in
   the catalogue (Station Master, Porter, Guard…) were **not** used: they are a different art family
   (2026-12-13 rule).
+
+## 8. Modular base characters (showcase Life tab, 2026-12-15)
+
+`characterRig.ts` + `garmentFit.ts` build one person from `base.man` (farm-worker-with-spade-base)
+or `base.woman` (woman-with-shopping-bag-base) plus parts from other `-base` people
+(`showcaseModels.json` → `wardrobe.*`, fetched unsimplified). Only `-base` donors are used, so one art family
+is kept (2026-12-13 rule); the faceted characters-v3 people (City Commuter, Civic Security, …) were
+tried and dropped: their hats and coats came out blocky and oversized on the smooth body.
+
+How a part is fitted (rest pose, base model's own space):
+1. Bone transfer by name (`Face_*` and other unknown bones fall back to their nearest known ancestor).
+   Stretch only between a bone's two ends; only bones ≥ 10 cm turn (neck and head do not).
+2. Surface transfer: the gap a garment had to its donor's body is kept on the new body. Where the
+   target has no skin nearby (missing scalp, shins), the bones alone place it.
+3. Clearance against the body and earlier layers, only against surfaces facing the same way.
+4. Tight vertices take the body's skin weights; loose ones (skirts, coat tails) keep the donor's.
+5. Order: clothes → headwear → hair (tucked under hats; the base man's own hair always underneath).
+
+`characterRig.test.ts` checks that every recipe only names real parts; the screen check covers the rest.
+
+| Era | Man (citizen) | Woman (citizen) |
+|---|---|---|
+| Fort 1875 | base shirt (+ its collar patch), gilet, trousers, boots; autumn neckerchief; winter lighthouse-keeper coat + sweater, caroler scarf/mittens, red toque | basket-woman dress, apron, stockings, shoes; autumn scarf; winter caroler coat/scarf/mittens/boots over the dress, brown toque |
+| Railway 1883 | audience-gentleman suit + bow tie (summer: shirtsleeves, dark waistcoat); winter shopper coat, scarf, flat cap | elderly-audience-member long dress over dark stockings; winter caroler coat, scarf, mittens, beret |
+| Present | man-walking jacket, tee, jeans, shoes (summer: young-father shirt, chinos); winter shopper coat, scarf, toque | spring teen-audience dress + jacket over tights; summer light long dress (bare legs); autumn kite-kid hoodie + jeans; winter base coat, scarf, mittens, boots, toque |
+
+Roles: police = NWMP red serge in the past eras: red tunic buttoned to the collar, navy breeches, tall brown riding boots, brown Sam Browne belt, tan campaign hat.
+In winter it is a buffalo coat and fur cap. The present-day RCMP wear a long-sleeved navy shirt, a navy vest, trousers and the police cap with a gold band.
+Railway staff wear the station-attendant uniform (navy in the past; a coat replaces the jacket in winter). There is no future wardrobe (removed 2026-12-15).
+
+Holes in the base bodies, which every outfit must cover:
+- The man has no scalp, torso, legs or feet. His `garment-tee` collar patch fills the neck.
+- The woman has no torso, forearms or legs. She needs long sleeves and legwear; stockings under a skirt are cut just above the hem.
+- Both keep their own hair under any hat or hairstyle.
+
+Known gaps: long skirts crease at the hem mid-stride. The man's beard is a separate mesh, so the
+Happy and Laugh morphs can open a small gap behind it. Building one character takes about 65–135 ms
+on a desktop, so the map should cache built people rather than build one per NPC.
+
+### 8.1 2D concept sheets (tried and dropped, 2026-12-15)
+
+The Fort Era Adult Man from the 2D concept sheets was built twice: sculpted in code, and on the base rig
+(the farm worker's clothes, with the gilet closed into a buttoned waistcoat). The operator preferred
+the modular characters above, and both were removed. People come from this modular customiser.

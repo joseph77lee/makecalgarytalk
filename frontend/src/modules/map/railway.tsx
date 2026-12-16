@@ -11,6 +11,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { loadLifeModel, makeActor, type Actor, type LifeModel } from './lifeModels';
+import { HouseInstances, type HouseInstance } from './houseInstances';
+
+/** The station in its group's space. */
+const STATION_ITEM: HouseInstance[] = [{ id: 'station', key: 'landmark.station', x: 0, y: 0, z: 0, rotation: 0, colour: null }];
 import { sampleTrack, stationSpot, trackAt, trainFront, type TrackPoint } from './railwayLine';
 import { cutsceneAt } from './cutscene';
 import { groundHeight, RAILWAY_LOTS, bankDistance, type Vec2 } from './scene';
@@ -374,7 +378,8 @@ export function Railway({ arrived, teaser, snow, glow, sceneRef }: { arrived: bo
       {arrived ? <Track track={track} snow={snow} sceneRef={sceneRef} stationS={station.s} /> : <Stakes track={track} />}
       <group position={[station.x, groundHeight(station.x, station.z) - 0.02, station.z]} rotation={[0, station.rotation, 0]}>
         <Rising sceneRef={sceneRef} part="station">
-          <StationModel ghost={ghost} glow={glow} />
+          {/* The station (Polyfork country station, showcase tab 2); before the railway comes, the old one as a ghost. */}
+          {ghost ? <StationModel ghost glow={glow} /> : <HouseInstances items={STATION_ITEM} glow={glow} snow={snow} />}
         </Rising>
       </group>
       {RAILWAY_LOTS.map((l, i) => (

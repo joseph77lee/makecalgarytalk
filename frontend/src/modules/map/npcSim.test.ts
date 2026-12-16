@@ -345,6 +345,23 @@ describe('character models for people', async () => {
     // A mix of people, not one model for everyone.
     expect(new Set(specs.map((s) => personKey(s))).size).toBeGreaterThanOrEqual(5);
   });
+
+  it('dresses the town women in three looks, each in use', () => {
+    // One trader with many seeds: the women among them share the three looks about evenly.
+    const trader = population(world(), FORT_JOB_KEYS).find((s) => s.job === 'trader')!;
+    const specs = Array.from({ length: 300 }, (_, i) => ({ ...trader, seed: (i + 0.5) / 300 }));
+    const looks = ['person.settler.f', 'person.townwoman', 'person.youngwoman'];
+    const keys = specs.map((s) => personKey(s)).filter((k) => k !== 'person.settler');
+    expect(keys.length).toBeGreaterThan(100);
+    for (const k of keys) expect(looks).toContain(k);
+    for (const k of looks) expect(keys.filter((x) => x === k).length).toBeGreaterThan(keys.length / 5);
+    // Their Railway Era look: the settler dress changes, the coat and the young woman stay.
+    for (const s of specs) {
+      const k = personKey(s);
+      if (k === 'person.settler.f') expect(personKey(s, 'railway')).toBe('person.railway.woman');
+      if (k === 'person.townwoman' || k === 'person.youngwoman') expect(personKey(s, 'railway')).toBe(k);
+    }
+  });
 });
 
 describe('children playing tag', () => {

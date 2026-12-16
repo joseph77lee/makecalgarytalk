@@ -2,6 +2,7 @@
  * Roads, crossings and village land on the map (requirement.md v2.3 §4.5, §10.2): each asset key
  * is one merged mesh, so the whole network is a few draw calls however many streets there are.
  */
+import { BridgeModelV2 } from './upgradedLandmarks';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { DrawnRoad, VillagePlan } from './layout';
@@ -93,17 +94,17 @@ function FerryLanding({ c }: { c: Crossing }) {
 }
 
 /** Stepping stones where drawn roads ford a river, and the ferry landing beside the Bow ford by the fort. */
-export function Crossings({ roads, wet, bridges = false }: { roads: DrawnRoad[]; wet?: WetTest; bridges?: boolean }) {
+export function Crossings({ roads, wet, bridges = false, snow = 0 }: { roads: DrawnRoad[]; wet?: WetTest; bridges?: boolean; snow?: number }) {
   const list = useMemo(
     () => crossings(roads.filter((r) => !r.key.endsWith('.path')).map((r, i) => ({ id: `road-${i}`, points: r.points })), wet),
     [roads, wet],
   );
-  if (bridges) return <RoadBridges list={list} />;
+  if (bridges) return <RoadBridges list={list} snow={snow} />;
   return <Fords list={list} />;
 }
 
-/** Railway Era: timber road bridges on piers where the fords were (requirement §4.5). */
-function RoadBridges({ list }: { list: Crossing[] }) {
+/** Railway Era: timber road bridges where the fords were (requirement §4.5), the showcase's bridge (tab 2). */
+function RoadBridges({ list, snow }: { list: Crossing[]; snow: number }) {
   return (
     <group>
       {list.map((c) => {
@@ -111,26 +112,11 @@ function RoadBridges({ list }: { list: Crossing[] }) {
         const dz = c.to[1] - c.from[1];
         const len = Math.hypot(dx, dz) + 1.2;
         const rot = Math.atan2(dx, dz);
-        const mid: [number, number, number] = [(c.from[0] + c.to[0]) / 2, c.y + 0.5, (c.from[1] + c.to[1]) / 2];
-        const piers = Math.max(1, Math.floor(len / 2.2));
+        // The deck's top where the old flat deck's was (its centre was 0.5 above the water; the model's deck is 0.32 up).
+        const mid: [number, number, number] = [(c.from[0] + c.to[0]) / 2, c.y + 0.5 - 0.32, (c.from[1] + c.to[1]) / 2];
         return (
           <group key={c.lineId + c.from.join(',')} position={mid} rotation={[0, rot, 0]}>
-            <mesh castShadow receiveShadow>
-              <boxGeometry args={[1.5, 0.12, len]} />
-              <meshStandardMaterial color="#7a5a3a" flatShading />
-            </mesh>
-            {[-0.72, 0.72].map((x) => (
-              <mesh key={x} position={[x, 0.22, 0]} castShadow>
-                <boxGeometry args={[0.06, 0.06, len]} />
-                <meshStandardMaterial color="#5a4230" flatShading />
-              </mesh>
-            ))}
-            {Array.from({ length: piers }, (_, i) => -len / 2 + ((i + 1) * len) / (piers + 1)).map((z) => (
-              <mesh key={z} position={[0, -0.45, z]} castShadow>
-                <boxGeometry args={[1.3, 0.9, 0.16]} />
-                <meshStandardMaterial color="#5a4230" flatShading />
-              </mesh>
-            ))}
+            <BridgeModelV2 length={len} width={1.5} snow={snow} />
           </group>
         );
       })}
