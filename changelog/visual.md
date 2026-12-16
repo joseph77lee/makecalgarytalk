@@ -4,6 +4,46 @@ History of visual/3D showcase decisions and corrective lessons (companion to `CL
 
 > New entries go at the **top**.
 
+### 2026-12-15 — Map people: per-model winter dress (coat, scarf, headwear)
+**Changed:**
+- `ModelSpec.winter` (`hide`, `graft`, `recolor`): a second look per person, loaded as its own model (`loadLifeModel(key, 'winter')`). The map (`lifeView`) and the model bench swap to it on winter days without a chinook. Models with a winter look no longer get the old winter coat colour or the shared red beanie.
+- New grafting options:
+  - `head`: headwear is scaled and placed on the wearer's head-and-hair box (`headBox`, `fitToHead`), because heads and hair differ between models;
+  - `inflate`: clothes are pushed out along their normals so the wearer's own clothes stay inside.
+  - Clothes other than headwear no longer follow the Head bone, which would pull a collar out on a stooped wearer.
+- New donors (fetched, not committed):
+  - `donor.caroler`: coat, scarf, beret, boots;
+  - `donor.shopper`: coat;
+  - `donor.lighthouse`: fetched, but its coat let the shirts show through, so it is not used.
+- Outfits (coat / headwear):
+
+| Model | Coat | Headwear |
+|---|---|---|
+| Farmer | shopper, brown | red beanie |
+| Cowboy | shopper, brown | own hat |
+| RCMP | dark buffalo-brown coat | dark beanie |
+| Man, railway townsman | shopper, navy | flat cap |
+| Railway official | navy coat | own uniform cap |
+| Clerk | grey coat | navy beanie |
+| Elder man | grey coat | own cap |
+| Basket woman, shopkeeper | caroler, green or brown | own headscarf |
+| Farmer woman | caroler | beanie |
+| Settler woman, railway woman | caroler | beret |
+| Town woman | own coat, darker | beret |
+| Young woman | shopper, navy | beanie |
+| Grandma | caroler | own hat |
+| Children | no coat | scarf and beanie |
+
+- The farmer, settler and railway women also get boots.
+- Every model has a scarf. Parts the coat replaces (jacket, cardigan, gilet, shirt, apron) are hidden.
+
+**Why:** Operator request (2026-12-15): winter dress like showcase tab 5 (scarf, coat, beanie, hat), a different coat style per model, and hats checked on the head.
+**Checked:**
+- ModelBench close-ups of all 18 people in winter, standing; back views of all of them; closer front and back views of the RCMP, cowboy, grandma and young woman;
+- map in winter (console clean);
+- 415 tests.
+- Not checked: walking close-ups, a phone, and the extra download (the winter models load only in winter).
+
 ### 2026-12-15 — Model bench moved into the showcase (tab 8)
 **Changed:**
 - The model bench (`ModelBench.tsx`) is now showcase tab `8. Model Bench`. On that tab the bench's own scene and panel replace the showcase scene; the season, snow and HUD panels are hidden, because the bench has its own winter switch.

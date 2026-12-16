@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MapControls } from '@react-three/drei';
-import { contactPoint, footContacts, loadLifeModel, makeActor, posePerson, seatAt, sitDrop, type Actor, type LifeModel } from './lifeModels';
+import { contactPoint, footContacts, hasWinterLook, loadLifeModel, makeActor, posePerson, seatAt, sitDrop, type Actor, type LifeModel } from './lifeModels';
 import { chatPose, drivePose, idlePose, reactionPose, REST, ridePose, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
 import { newPersonProps, PERSON_SCALE, placeProps, workTool } from './personProps';
 import type { Reaction, Work } from './npcSim';
@@ -114,18 +114,20 @@ function Walker({ lane, model, z, mode, match, dress, world, rider, wagon }: { l
       const t = clock.current;
       const body = bodyFor(dress.pose, t);
       const officer = lane.key === 'person.officer';
-      const toque = dress.winter && !officer;
+      // A model with its own winter look comes dressed; others get the coat colour and a beanie.
+      const wintered = dress.winter && hasWinterLook(lane.key);
+      const toque = dress.winter && !officer && !wintered;
       const slot = PEOPLE.indexOf(lane);
       actor.root.position.set((slot - (PEOPLE.length - 1) / 2) * 0.95, body.lift * PERSON_SCALE - (body.sit ? sitDrop(person) : 0), POSE_ROW_Z);
       actor.root.rotation.set(0, 0, 0);
       actor.play('Idle');
       actor.update(dt);
       posePerson(actor, body);
-      actor.dress(dress.winter && !officer ? '#5a3a2a' : null, (dress.chinook || toque) && person.hasHat, 0);
+      actor.dress(dress.winter && !officer && !wintered ? '#5a3a2a' : null, (dress.chinook || toque) && person.hasHat, 0);
       if (world.current)
         placeProps(
           actor,
-          { heading: 0, scale: lane.key.startsWith('person.child') ? 0.7 : 1, tool: (WORKS as string[]).includes(dress.pose) ? workTool(dress.pose as Work) : null, umbrella: dress.pose === 'umbrella', lantern: dress.pose === 'lantern', beanie: toque, hair: dress.chinook && !toque && person.hasHat, cap: lane.key === 'person.railway.official' && !toque },
+          { heading: 0, scale: lane.key.startsWith('person.child') ? 0.7 : 1, tool: (WORKS as string[]).includes(dress.pose) ? workTool(dress.pose as Work) : null, umbrella: dress.pose === 'umbrella', lantern: dress.pose === 'lantern', beanie: toque, hair: dress.chinook && !toque && person.hasHat, cap: lane.key === 'person.railway.official' && !toque && !(dress.winter && !wintered) },
           props,
           world.current,
         );
@@ -218,6 +220,7 @@ export function ModelBench() {
   useEffect(() => {
     let alive = true;
     for (const k of [...LANES.map((l) => l.key), 'cart.fort']) void loadLifeModel(k).then((m) => alive && setModels((p) => ({ ...p, [k]: m })));
+    for (const l of LANES) if (hasWinterLook(l.key)) void loadLifeModel(l.key, 'winter').then((m) => alive && setModels((p) => ({ ...p, [`${l.key}|winter`]: m })));
     document.body.style.background = '#d8ecf7';
     return () => {
       alive = false;
@@ -236,7 +239,7 @@ export function ModelBench() {
         <gridHelper args={[40, 80, '#6f9446', '#7ea552']} position={[0, 0.01, 0]} />
         <group ref={world} />
         {LANES.map((l, i) => {
-          const m = models[l.key];
+          const m = (winter ? models[`${l.key}|winter`] : undefined) ?? models[l.key];
           const z = laneZ(i);
           return m ? <Walker key={`${l.key}-${match}`} lane={l} model={m} z={z} mode={mode} match={match} dress={dress} world={world} rider={l.key === 'animal.ridinghorse' ? models['person.officer'] : l.key === 'animal.drafthorse' ? models['person.man'] : undefined} wagon={l.key === 'animal.drafthorse' ? models['cart.fort'] : undefined} /> : null;
         })}

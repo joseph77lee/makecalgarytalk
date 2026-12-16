@@ -33,7 +33,24 @@ interface ModelSpec {
    * its width, widening back to full by mid-thigh (for a slim wearer); `flare` widens the hem by this
    * factor (for a wide stance). `name` is the new part's name (for `recolor`).
    */
-  graft?: { from: string; part: string; name: string; waist?: number; taper?: number; flare?: number }[];
+  graft?: Graft[];
+  /**
+   * The winter look (loaded as its own model, `loadLifeModel(key, 'winter')`): a coat, scarf and
+   * headwear put on (`graft`), what the coat replaces left out (`hide`), and colours. Grafted parts
+   * named `graft-hat` take the hat role (raised when tipping).
+   */
+  winter?: { hide?: string[]; graft?: Graft[]; recolor?: Record<string, string> };
+}
+/** See ModelSpec.graft. `head`: headwear, fitted to the wearer's head and hair. `inflate`: pushed out along its normals (metres), so the wearer's own clothes stay inside. */
+interface Graft {
+  from: string;
+  part: string;
+  name: string;
+  waist?: number;
+  taper?: number;
+  flare?: number;
+  head?: boolean;
+  inflate?: number;
 }
 const MODELS = manifest.models as Record<string, ModelSpec>;
 
@@ -68,10 +85,27 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<LifeModel | null>>();
 
 /** Loads a life model once (null if it is not there: the caller draws its stand-in). */
-export function loadLifeModel(key: string): Promise<LifeModel | null> {
-  let p = cache.get(key);
+export function loadLifeModel(key: string, look: 'base' | 'winter' = 'base'): Promise<LifeModel | null> {
+  const id = look === 'winter' ? `${key}|winter` : key;
+  let p = cache.get(id);
   if (!p) {
-    const spec = MODELS[key];
+    const base = MODELS[key];
+    const w = look === 'winter' ? base?.winter : undefined;
+    const spec: ModelSpec | undefined =
+      base && w
+        ? {
+            ...base,
+            hide: [...(base.hide ?? []), ...(w.hide ?? [])],
+            graft: [...(base.graft ?? []), ...(w.graft ?? [])],
+            recolor: { ...base.recolor, ...w.recolor },
+            parts: {
+              top: [],
+              hat: [...(base.parts?.hat ?? []).filter((h) => !(w.hide ?? []).includes(h)), ...((w.graft ?? []).some((g) => g.name === 'graft-hat') ? ['graft-hat'] : [])],
+            },
+          }
+        : look === 'winter'
+          ? undefined
+          : base;
     p = spec
       ? loader
           .loadAsync(`${import.meta.env.BASE_URL}models/${key}.glb`)
@@ -121,9 +155,14 @@ export function loadLifeModel(key: string): Promise<LifeModel | null> {
           })
           .catch(() => null)
       : Promise.resolve(null);
-    cache.set(key, p);
+    cache.set(id, p);
   }
   return p;
+}
+
+/** Whether a model has its own winter look (ModelSpec.winter). */
+export function hasWinterLook(key: string): boolean {
+  return !!MODELS[key]?.winter;
 }
 
 /** One animated copy of a model. */
@@ -213,6 +252,76 @@ export function makeActor(model: LifeModel): Actor {
   };
 }
 
+/** Rest-pose world position of a skinned mesh's vertex. */
+function restPosition(mesh: THREE.SkinnedMesh, i: number, out: THREE.Vector3, m4: THREE.Matrix4, tmp: THREE.Vector3): THREE.Vector3 {
+  const g = mesh.geometry;
+  const si = g.attributes.skinIndex;
+  const sw = g.attributes.skinWeight;
+  tmp.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mesh.bindMatrix);
+  const rest = tmp.clone();
+  out.set(0, 0, 0);
+  let total = 0;
+  for (let k = 0; k < 4; k++) {
+    const w = sw.getComponent(i, k);
+    const bi = Math.round(si.getComponent(i, k));
+    const b = mesh.skeleton.bones[bi];
+    const inv = mesh.skeleton.boneInverses[bi];
+    if (!w || !b || !inv) continue;
+    out.addScaledVector(tmp.copy(rest).applyMatrix4(m4.multiplyMatrices(b.matrixWorld, inv)), w);
+    total += w;
+  }
+  return total > 0 ? out.multiplyScalar(1 / total) : out.copy(rest).applyMatrix4(mesh.matrixWorld);
+}
+
+/** The box round a model's head and hair (rest pose): vertices of the body and hair carried mostly by the Head bone. */
+function headBox(root: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  const m4 = new THREE.Matrix4();
+  const tmp = new THREE.Vector3();
+  root.traverse((o) => {
+    const m = o as THREE.SkinnedMesh;
+    if (!m.isSkinnedMesh || !(m.name === 'body' || /hair/.test(m.name))) return;
+    const head = m.skeleton.bones.findIndex((b) => b.name === 'Head');
+    const g = m.geometry;
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      let hw = 0;
+      for (let k = 0; k < 4; k++) if (Math.round(g.attributes.skinIndex.getComponent(i, k)) === head) hw += g.attributes.skinWeight.getComponent(i, k);
+      if (hw > 0.6) box.expandByPoint(restPosition(m, i, v, m4, tmp));
+    }
+  });
+  return box;
+}
+
+/**
+ * Fits grafted headwear (world positions in `pos`, already carried to the wearer's Head bone) to the
+ * wearer: heads and hair differ in size between models, so it is scaled by the ratio of the two
+ * head-and-hair boxes (width and depth) about the head's centre, and its height kept relative to the top of the head.
+ */
+function fitToHead(root: THREE.Object3D, donor: THREE.Object3D, hostBones: THREE.Bone[], hostIndex: Map<string, number>, pos: Float32Array, n: number): void {
+  const hb = headBox(root);
+  const db = headBox(donor);
+  const dHead = donor.getObjectByName('Head');
+  const hHead = hostBones[hostIndex.get('Head') ?? -1];
+  if (hb.isEmpty() || db.isEmpty() || !dHead || !hHead) return;
+  const hs = hb.getSize(new THREE.Vector3());
+  const ds = db.getSize(new THREE.Vector3());
+  const s = (hs.x / ds.x + hs.z / ds.z) / 2;
+  // The donor's head box carried to the wearer's Head bone (where the headwear now sits).
+  const carry = new THREE.Matrix4().multiplyMatrices(hHead.matrixWorld, dHead.matrixWorld.clone().invert());
+  const dCentre = db.getCenter(new THREE.Vector3()).applyMatrix4(carry);
+  const dTop = new THREE.Vector3(0, db.max.y, 0).add(new THREE.Vector3(db.getCenter(new THREE.Vector3()).x, 0, db.getCenter(new THREE.Vector3()).z)).applyMatrix4(carry).y;
+  const hCentre = hb.getCenter(new THREE.Vector3());
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3];
+    const y = pos[i * 3 + 1];
+    const z = pos[i * 3 + 2];
+    pos[i * 3] = hCentre.x + (x - dCentre.x) * s;
+    pos[i * 3 + 2] = hCentre.z + (z - dCentre.z) * s;
+    pos[i * 3 + 1] = hb.max.y + (y - dTop) * s;
+  }
+}
+
 /** How far above the ankle bone a grafted skirt's hem ends (metres, model scale). */
 const GRAFT_HEM_ABOVE_FOOT = 0.03;
 /** Least share of a vertex's weight on the hips and legs for it to stay in a skirt (sleeves go). */
@@ -225,7 +334,7 @@ const GRAFT_SKIRT_BONES = new Set(['Hips', 'Spine', 'LeftUpLeg', 'LeftLeg', 'Rig
  * in the donor, taken into each weighted bone's space and back out of the same bone in this model.
  * The result is skinned to this model's skeleton, so the merge joins it like the model's own parts.
  */
-function graftPart(root: THREE.Object3D, donor: THREE.Object3D, g: { part: string; name: string; waist?: number; taper?: number; flare?: number }): void {
+function graftPart(root: THREE.Object3D, donor: THREE.Object3D, g: Graft): void {
   let host: THREE.SkinnedMesh | undefined;
   root.traverse((o) => {
     if (!host && (o as THREE.SkinnedMesh).isSkinnedMesh) host = o as THREE.SkinnedMesh;
@@ -236,8 +345,12 @@ function graftPart(root: THREE.Object3D, donor: THREE.Object3D, g: { part: strin
   const hostIndex = new Map(hostBones.map((b, i) => [b.name, i]));
   const dBones = src.skeleton.bones;
   const dInv = src.skeleton.boneInverses;
-  const geo = src.geometry.index ? src.geometry.toNonIndexed() : src.geometry;
+  const shape = src.geometry.clone();
+  if (g.inflate && !shape.attributes.normal) shape.computeVertexNormals();
+  const geo = shape.index ? shape.toNonIndexed() : shape;
   const n = geo.attributes.position.count;
+  const nrm = new THREE.Vector3();
+  const nm = new THREE.Matrix3();
   const si = geo.attributes.skinIndex;
   const sw = geo.attributes.skinWeight;
   // Host rest space: world = hips' world × its inverse bind × bind matrix × position.
@@ -269,8 +382,10 @@ function graftPart(root: THREE.Object3D, donor: THREE.Object3D, g: { part: strin
       one.copy(rest).applyMatrix4(m4);
       world.addScaledVector(one, w);
       all += w;
-      // A skirt follows only the hips and legs (a little weight on the hands would stretch it up the arm).
+      // A skirt follows only the hips and legs (a little weight on the hands would stretch it up the arm);
+      // clothes other than headwear do not follow the head (a collar would be pulled out where heads differ).
       if (skirt && !GRAFT_SKIRT_BONES.has(b.name)) continue;
+      if (!g.head && b.name === 'Head' && w < 0.999) continue;
       // Into the donor bone's space, out of the host's bone of the same name.
       one.applyMatrix4(m4.copy(b.matrixWorld).invert()).applyMatrix4(hostBones[hi].matrixWorld);
       out.addScaledVector(one, w);
@@ -282,6 +397,15 @@ function graftPart(root: THREE.Object3D, donor: THREE.Object3D, g: { part: strin
     if (total > 0) {
       out.multiplyScalar(1 / total);
       for (let k = 0; k < 4; k++) wts[i * 4 + k] /= total;
+    }
+    if (g.inflate && geo.attributes.normal) {
+      // The normal turned as the vertex's first bone turns it (rest pose), then pushed out.
+      const b0 = Math.round(si.getComponent(i, 0));
+      if (dBones[b0] && dInv[b0]) {
+        nm.getNormalMatrix(m4.multiplyMatrices(dBones[b0].matrixWorld, dInv[b0]).multiply(src.bindMatrix));
+        nrm.fromBufferAttribute(geo.attributes.normal, i).applyMatrix3(nm).normalize();
+        out.addScaledVector(nrm, g.inflate);
+      }
     }
     pos.set([out.x, out.y, out.z], i * 3);
     keepV[i] = total > 0 && (!skirt || (world.y < hipsY + (g.waist ?? 0) && total >= GRAFT_SKIRT_SHARE * all)) ? 1 : 0;
@@ -319,6 +443,7 @@ function graftPart(root: THREE.Object3D, donor: THREE.Object3D, g: { part: strin
       }
     }
   }
+  if (g.head) fitToHead(root, donor, hostBones, hostIndex, pos, n);
   const p3 = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     p3.fromArray(pos, i * 3).applyMatrix4(toHost);

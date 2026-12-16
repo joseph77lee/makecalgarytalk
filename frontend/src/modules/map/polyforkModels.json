@@ -88,6 +88,37 @@
           "garment-shirt",
           "garment-gilet"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-gilet",
+          "garment-shirt"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.015
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#5a4030",
+          "graft-scarf": "#8c2f27",
+          "graft-hat": "#9c3226"
+        }
       }
     },
     "person.elder": {
@@ -101,6 +132,29 @@
         "hat": [
           "garment-cap"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-cardigan"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3a3a3e",
+          "graft-scarf": "#5a4a3a"
+        }
       }
     },
     "person.settler": {
@@ -114,6 +168,31 @@
         "hat": [
           "garment-hat"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-neckerchief",
+          "garment-gunbelt",
+          "garment-shirt"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.015
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#4a3a2c",
+          "graft-scarf": "#7a2b2b"
+        }
       }
     },
     "person.man": {
@@ -124,6 +203,36 @@
         "top": [
           "garment-jacket"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-jacket"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "person.elder",
+            "part": "garment-cap",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#283142",
+          "graft-scarf": "#7a2b2b",
+          "graft-hat": "#34302c"
+        }
       }
     },
     "person.woman": {
@@ -138,6 +247,29 @@
         "hat": [
           "garment-headscarf"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-apron"
+        ],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3e5344",
+          "graft-scarf": "#9c342b"
+        }
       }
     },
     "person.child": {
@@ -154,6 +286,28 @@
         "top": [
           "garment-hoodie"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "garment-hoodie": "#5a3a2a",
+          "graft-scarf": "#b03a2e",
+          "graft-hat": "#2f3a4a"
+        }
       }
     },
     "person.officer": {
@@ -173,6 +327,39 @@
         "hat": [
           "garment-hat"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-neckerchief",
+          "garment-gunbelt",
+          "garment-hat",
+          "garment-shirt"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.015
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3a2a1e",
+          "graft-scarf": "#a3271f",
+          "graft-hat": "#3a2a1e"
+        }
       }
     },
     "donor.beanie": {
@@ -180,6 +367,21 @@
     },
     "donor.umbrella": {
       "polyfork": "elderly-woman-with-an-umbrella-base"
+    },
+    "donor.caroler": {
+      "polyfork": "caroler-base",
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "donor.shopper": {
+      "polyfork": "shopper-base",
+      "simplify": 0.5,
+      "preserveBody": true
+    },
+    "donor.lighthouse": {
+      "polyfork": "lighthouse-keeper-base",
+      "simplify": 0.5,
+      "preserveBody": true
     },
     "prop.axe": {
       "polyfork": "axe-b545d6"
@@ -214,6 +416,40 @@
         "top": [
           "garment-dress"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-boots",
+            "name": "graft-boots"
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#5a4632",
+          "graft-scarf": "#c8b48a",
+          "graft-hat": "#7a5a3e",
+          "graft-boots": "#3c2618"
+        }
       }
     },
     "person.settler.f": {
@@ -234,6 +470,40 @@
         "top": [
           "garment-dress"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-beret",
+            "name": "graft-hat",
+            "head": true
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-boots",
+            "name": "graft-boots"
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3e5344",
+          "graft-scarf": "#9c342b",
+          "graft-hat": "#3c252b",
+          "graft-boots": "#3c2618"
+        }
       }
     },
     "person.townwoman": {
@@ -261,7 +531,29 @@
           "name": "graft-skirt",
           "waist": 0.06
         }
-      ]
+      ],
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-beret",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "garment-coat": "#3f3a34",
+          "graft-scarf": "#b03a2e",
+          "graft-hat": "#2f3a4a"
+        }
+      }
     },
     "person.youngwoman": {
       "polyfork": "teen-audience-member-base",
@@ -285,6 +577,36 @@
       ],
       "recolor": {
         "graft-skirt": "#3a4462"
+      },
+      "winter": {
+        "hide": [
+          "garment-jacket"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.015
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#2f3a4a",
+          "graft-scarf": "#d8ccb4",
+          "graft-hat": "#c8b89a"
+        }
       }
     },
     "person.elder.f": {
@@ -318,7 +640,30 @@
           "name": "graft-skirt",
           "waist": 0.06
         }
-      ]
+      ],
+      "winter": {
+        "hide": [
+          "garment-cardigan"
+        ],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3c3438",
+          "graft-scarf": "#9c342b"
+        }
+      }
     },
     "person.child.f": {
       "polyfork": "kite-kid-base",
@@ -337,6 +682,28 @@
         "top": [
           "garment-hoodie"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "garment-hoodie": "#3e5344",
+          "graft-scarf": "#d8ccb4",
+          "graft-hat": "#a8322c"
+        }
       }
     },
     "house.railway.lv1": {
@@ -405,6 +772,36 @@
         "top": [
           "garment-jacket"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-jacket"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "person.elder",
+            "part": "garment-cap",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#2b2d34",
+          "graft-scarf": "#7a2b2b",
+          "graft-hat": "#34302c"
+        }
       }
     },
     "person.railway.official": {
@@ -421,6 +818,29 @@
         "top": [
           "garment-jacket"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-jacket"
+        ],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#1c2640",
+          "graft-scarf": "#8f2c26"
+        }
       }
     },
     "person.railway.clerk": {
@@ -439,6 +859,34 @@
         "top": [
           "garment-tee"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.shopper",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.012
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.beanie",
+            "part": "garment-beanie",
+            "name": "graft-hat",
+            "head": true
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#3a3f48",
+          "graft-scarf": "#b03a2e",
+          "graft-hat": "#2f3a4a"
+        }
       }
     },
     "person.railway.woman": {
@@ -459,6 +907,40 @@
         "top": [
           "garment-dress"
         ]
+      },
+      "winter": {
+        "hide": [],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-beret",
+            "name": "graft-hat",
+            "head": true
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-boots",
+            "name": "graft-boots"
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#612d38",
+          "graft-scarf": "#d8ccb4",
+          "graft-hat": "#3c252b",
+          "graft-boots": "#3c2618"
+        }
       }
     },
     "person.railway.shopkeeper": {
@@ -480,6 +962,29 @@
         "hat": [
           "garment-headscarf"
         ]
+      },
+      "winter": {
+        "hide": [
+          "garment-apron"
+        ],
+        "graft": [
+          {
+            "from": "donor.caroler",
+            "part": "garment-coat",
+            "name": "graft-coat",
+            "inflate": 0.02
+          },
+          {
+            "from": "donor.caroler",
+            "part": "garment-scarf",
+            "name": "graft-scarf",
+            "inflate": 0.004
+          }
+        ],
+        "recolor": {
+          "graft-coat": "#5a3d2e",
+          "graft-scarf": "#9c342b"
+        }
       }
     },
     "building.market_hall": {
