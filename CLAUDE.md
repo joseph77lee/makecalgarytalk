@@ -105,8 +105,8 @@ These rules apply to every task in this repository. Read this file and `requirem
 |---|---|---|
 | A `PLAN.md` module | `module/m<number>-<name>` | `module/m0-foundation` |
 | Bug in a ✅ Done module (🔁 Reopened) | `fix/m<number>-<topic>` | `fix/m3-daily-cap-reset` |
-| Visual / 3D / UI work (Google Antigravity) | `visual/<topic>` | `visual/polyfork-trees-fort` |
-| QA / UI-UX / security review fixes (Google Antigravity) | `review/<topic>` | `review/security-hardening` |
+| Visual / 3D / UI work | `visual/<topic>` | `visual/polyfork-trees-fort` |
+| QA / UI-UX / security review fixes | `review/<topic>` | `review/security-hardening` |
 | Docs/rules change not tied to a module | `docs/<topic>` | `docs/v2-redesign` |
 
 - Requirement or plan changes made during a module go on that module's branch.
@@ -119,18 +119,17 @@ These rules apply to every task in this repository. Read this file and `requirem
 
 ### Multi-agent collaboration (Claude Code & Google Antigravity)
 Both **Claude Code** and **Google Antigravity (AGY)** work on this repository turn-by-turn (never simultaneously). Both agents follow all rules in this file.
-- **Roles:**
-  - **Claude Code:** primary owner of `PLAN.md` module progression, backend (Supabase migrations, RPCs, Edge Functions, pgTAP), core game logic, and feature tests.
-  - **Google Antigravity (AGY):** visual, 3D, UI/UX, and **project review/QA** owner — covering 3D models, Polyfork asset selection and pipeline, shaders, lighting, terrain/building/NPC/animal visuals, map aesthetics, UI/UX polish, and end-to-end project audits from UI/UX to security vulnerabilities and privacy/compliance checks.
+- **Full-stack turn-by-turn roles:**
+  - Both **Claude Code** and **Google Antigravity (AGY)** may work across **any part of the repository** as directed by the user — including `PLAN.md` modules, backend (Supabase migrations, RPCs, Edge Functions, pgTAP), core game logic, frontend features, bug fixes, tests, visual/3D/UI design, and QA/security reviews.
+  - Either agent may pick up, continue, verify, and finish an active branch started by the other agent (for example, during handoffs or usage limits).
+  - AGY remains a primary partner for visual/3D/UI design and project QA/security audits, without being restricted to presentation-only files.
 - **Conflict prevention:**
-  - Always work on a dedicated branch created from an up-to-date `main` (`visual/<topic>` for AGY visual/UI work, `review/<topic>` for QA/security audit fixes) and merge to `main` only after user review and green CI.
-  - For visual/UI tasks, keep changes in the rendering and presentation layer (`frontend/src/modules/map/*`, asset manifests, `frontend/src/index.css`, presentation components) without silently changing server RPC contracts or game logic.
-  - For QA/security review tasks, propose any backend, RPC, or logic fixes with a clear plan and get user approval first (Rule 1).
-  - Leave a clean working tree before finishing a turn so the next agent can inspect `git status` and switch branches cleanly.
+  - Always work on a dedicated branch created from an up-to-date `main` (matching the branch table above) or continue the active task branch, and merge to `main` only after user review and green CI.
+  - Follow Rule 1 (propose plan, files, and verification and get user approval before non-trivial code, backend/RPC, or logic changes).
+  - Leave a clean working tree before finishing a turn so the next agent can inspect `git status`, read the latest commits/changelogs, and continue cleanly.
 - **Protecting merged work (do not delete or overwrite):**
-  - Once Google Antigravity's changes (visual/3D/UI improvements, QA fixes, or security hardening) have been reviewed by the user and merged into `main`, **Claude Code must not delete, revert, overwrite, weaken, or silently redesign those merged changes** without the user's explicit approval.
-  - Likewise, **Google Antigravity must not silently delete, bypass, or alter Claude Code's game logic, backend contracts/RPCs, security/privacy rules, or tests** without the user's explicit approval.
-  - If a task requires changing files or design decisions owned or recently merged by the other agent, stop and ask the user first (Rule 1). During merges or rebases, preserve the other agent's merged commits and report any conflict to the user rather than dropping their changes.
+  - Once either agent's changes (features, backend/RPCs, game logic, tests, visual/3D/UI improvements, QA fixes, or security hardening) have been reviewed by the user and merged into `main`, **the other agent must not silently delete, revert, overwrite, weaken, or redesign those merged changes** without the user's explicit approval.
+  - If a task requires changing files or design decisions recently merged by the other agent, stop and ask the user first (Rule 1). During merges or rebases, preserve the other agent's merged commits and report any conflict to the user rather than dropping their changes.
 
 ### Modular code (modular monolith)
 Each `PLAN.md` module maps to a code module with clear boundaries, so a problem can be fixed in one place.
