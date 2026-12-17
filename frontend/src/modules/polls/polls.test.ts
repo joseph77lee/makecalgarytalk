@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanOptions, draftProblem, parsePoll } from './polls';
+import { isPollHidden, setPollHidden } from './pollPrefs';
 
 const raw = {
   id: 'p1', question: 'Best rink?', author_name: 'Ann', community_name: 'Mahogany', mine: false, day: '2026-12-10', days_ago: 0,
@@ -23,5 +24,23 @@ describe('drafts', () => {
     expect(draftProblem('Best rink in town?', ['Only', ' '])).toMatch(/two answers/);
     expect(draftProblem('Best rink in town?', ['Same', 'same'])).toMatch(/differ/);
     expect(draftProblem('Best rink in town?', ['Bonavista', 'Mahogany'])).toBeNull();
+  });
+});
+
+describe('poll hidden prefs', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('isolates hidden polls per user', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    });
+    setPollHidden('ann', 'p1', true);
+    expect(isPollHidden('ann', 'p1')).toBe(true);
+    expect(isPollHidden('ben', 'p1')).toBe(false);
+    setPollHidden('ann', 'p1', false);
+    expect(isPollHidden('ann', 'p1')).toBe(false);
   });
 });

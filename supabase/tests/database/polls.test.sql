@@ -1,7 +1,7 @@
 -- Module: polls — asking (writers, limits, one a day, idempotent), voting once while open,
 -- results hidden until I vote, closing after 7 Calgary days, removal, no Materials.
 begin;
-select plan(17);
+select plan(19);
 
 delete from polls.votes; delete from polls.polls; delete from materials.entries; delete from accounts.profiles;
 insert into auth.users (id, aud, role, email, created_at, updated_at) values
@@ -28,7 +28,9 @@ select set_config('request.jwt.claims', '{"sub": "b0000000-0000-4000-8000-000000
 select ok((public.polls_list() -> 0 -> 'options' -> 0 -> 'votes') = 'null'::jsonb, 'others see no results before voting');
 select throws_ok(format($$ select public.polls_vote(%L, 3) $$, current_setting('t.poll')), '22023', 'not an answer of this poll', 'out of range');
 select is((public.polls_vote(current_setting('t.poll')::uuid, 1) -> 'options' -> 1 ->> 'votes'), '1', 'after voting the results show');
-select throws_ok(format($$ select public.polls_vote(%L, 0) $$, current_setting('t.poll')), '22023', 'you voted already', 'one vote per account');
+select is((public.polls_vote(current_setting('t.poll')::uuid, 0) ->> 'my_vote'), '0', 'voters can change their vote while the poll is open');
+select is((public.polls_list() -> 0 ->> 'total'), '1', 'changing a poll vote keeps one vote per account');
+select is((public.polls_list() -> 0 -> 'options' -> 1 ->> 'votes'), '0', 'previous option count drops when changing vote');
 select throws_ok(format($$ select public.polls_remove(%L) $$, current_setting('t.poll')), '42501', 'only the author can remove this poll', 'only the author removes it');
 reset role;
 select is((select count(*)::int from materials.entries), 0, 'polls give no Materials');

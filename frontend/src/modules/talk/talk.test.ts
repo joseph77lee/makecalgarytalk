@@ -28,6 +28,9 @@ describe('parsePost', () => {
     const p = parsePost(raw);
     expect(p).toMatchObject({ id: 'p1', authorName: 'Ann', communityName: 'Mahogany', daysAgo: 0, helpfulCount: 2, iHelpful: true });
   });
+  it('parses a safety post', () => {
+    expect(parsePost({ ...raw, category: 'safety' }).category).toBe('safety');
+  });
   it('accepts a missing author name (deleted account)', () => expect(parsePost({ ...raw, author_name: null }).authorName).toBeNull());
   it('reads Calgary Today by the Town Crier with its https source only', () => {
     expect(parsePost({ ...raw, crier: true, source_url: 'https://newsroom.calgary.ca/x' })).toMatchObject({ crier: true, sourceUrl: 'https://newsroom.calgary.ca/x' });
@@ -61,9 +64,11 @@ describe('parseNotice', () => {
 });
 
 describe('boardKey', () => {
-  it('names each window', () => {
+  it('names each window including search queries', () => {
     expect(boardKey({ community: null, category: null })).toBe('all|all');
     expect(boardKey({ community: 'MAH', category: 'event' })).toBe('MAH|event');
+    expect(boardKey({ community: 'MAH', category: 'safety', search: '  Ice ' })).toBe('MAH|safety|ice');
+    expect(boardKey({ community: null, category: null, search: '   ' })).toBe('all|all');
   });
 });
 

@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-16 |
 | Based on | `requirement.md` v2.8 |
-| Current module | M14A Map HUD, Controls & Loading (🟨 Ready for playtest; M0–M14 ✅ merged to main; next M14B → M14C → M15) |
+| Current module | M14B Talk Boards, Safety & Votes UX (🟨 Ready for playtest; M14A 🟨; next M14C → M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -69,7 +69,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | ✅ |
 | 4 | M14 | Payments & Legal | BE + FE | M12 | ✅ |
 | 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | 🟨 |
-| 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | ⬜ |
+| 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | 🟨 |
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ⬜ |
 | 4 | M15 | Launch Readiness | all | M10–M14C | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
@@ -591,20 +591,27 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** Playwright e2e locally (runs in GitHub CI on branch push), real phone touch/FPS (operator playtest on `dev:phone`), dark-mode visual check of the new About sheet & loader.
 - **Follow-ups:** M14B removes `EraCountdown` duplication from Fort Calgary board top (now accessible from `EraAboutSheet`), adds `Safety` category, server search, in-sheet List↔Detail navigation, sticky comment composer, and re-voting/hiding on votes.
 
-### M14B — Talk Boards, Safety & Votes UX ⬜
+### M14B — Talk Boards, Safety & Votes UX 🟨
 **Goal:** make reading, searching, commenting, and voting effortless on a phone — removing nested modals and visual clutter from Fort Calgary and community halls.
 
 **Branch:** `module/m14b-boards-votes`
 
 **Scope**
-- [ ] Add `Safety` post category (DB migration, pgTAP tests, `talk` module, distinct badge styling and write hint)
-- [ ] Server-side search in `talk_board` (DB migration, pgTAP tests, toggleable `🔍` Find bar in `BoardSheet`)
-- [ ] Full-height board sheet (`~94vh`) with clear `×` close, in-sheet List ↔ Detail navigation (no nested modal-over-modal), and sticky bottom comment composer bar
-- [ ] Fort Calgary internal tabs (`Talk` | `Votes & Polls`) so posts appear immediately; relocate `EraCountdown` (`Watch the arrival` / `Era Museum`) to the Era Roadmap sheet with a compact link
-- [ ] Building votes (`Choose our persona building`, weekly vote) & Quick Polls: show vote counts + `%`, allow changing vote before closing (DB migration + pgTAP tests), and add collapse/hide controls per vote/poll
+- [x] Add `Safety` post category (DB migration, pgTAP tests, `talk` module, distinct badge styling and write hint)
+- [x] Server-side search in `talk_board` (DB migration, pgTAP tests, toggleable `🔍` Find bar in `BoardSheet`)
+- [x] Full-height board sheet (`~94vh`) with clear `×` close, in-sheet List ↔ Detail navigation (no nested modal-over-modal), and sticky bottom comment composer bar
+- [x] Fort Calgary internal tabs (`Talk` | `Votes & Polls`) so posts appear immediately; relocate `EraCountdown` (`Watch the arrival` / `Era Museum`) to the Era Roadmap sheet with a compact link
+- [x] Building votes (`Choose our persona building`, weekly vote) & Quick Polls: show vote counts + `%`, allow changing vote before closing (DB migration + pgTAP tests), and add collapse/hide controls per vote/poll
 
 **Out of scope:** Visitor/Home/Market flows (M14C).
 **Done when:** on a phone viewport, Ann/Ben/Visitor can browse, search, filter (including Safety), read, and comment without nested popups, Fort Calgary leads with Talk, and residents can vote, see live `%` tallies, change votes before close, and hide/collapse votes.
+
+**Handoff**
+- **Backend migrations:** `20261218100000_talk_safety_search.sql` adds `'safety'` to `talk.posts` CHECK constraint, `public.talk_create_post`, and `public.talk_board` (replaces 4-arg signature with 5-arg `search text default null`, escaping `%`/`_`/`\` literals and matching `body`, `place_name`, and `prompt` case-insensitively). `20261218100100_votes_allow_change.sql` updates `public.construction_vote` and `public.polls_vote` to upsert on `ballots_pkey` / `votes_pkey` while open (still strictly one vote per account, still refused after closing).
+- **Frontend:** `BottomSheet` gained `size="tall"` (`92vh`), `headerLeft` (`← Back`), `headerRight` (`🔍` search toggle), `×` close icon button (`aria-label="Close"`), and sticky `footer`. `BoardSheet` switches directly to `PostSheet` in-place (zero nested modals), adds debounced server search, amber `⚠ Safety` chip/badge, and `Talk` | `Votes & Polls` (Fort Calgary) / `Talk` | `Village Build` (independent villages) tabs. `BuildSection` and `PollsStrip` show `votes · pct%`, allow changing votes until close (`Vote updated` toast), and support per-user hiding (`votePrefs.ts`, `pollPrefs.ts`) with restore strips.
+- **Tested:** 25/25 pgTAP test files (801/801 DB tests, incl. Safety posting/filtering, literal `%` search, community+category+search combos, construction & poll vote changing and closed refusal); 43/43 Vitest files (433/433 tests); `tsc -b`, `oxlint --deny-warnings` (0 warnings), `vite build`. Phone screen-checked at `390×844` as Ann: Safety post creation/badge/filter, server search, single-sheet List↔Detail with `← Back` + sticky bottom composer, comment submission, building vote & quick poll `%` tally + vote change + hide/show; 0 uncaught errors, 0 interaction console errors.
+- **Not tested:** Playwright e2e locally (runs in CI on branch push), real phone touch/keyboard behavior (operator playtest on `dev:phone`).
+- **Follow-ups:** M14C tackles Visitor CTAs, sign-in OTP/social UX, Market `Near <community>` clarity & Verified header badge, VerifyCard alert styling & dismiss, and Home `×` close + sub-tabs (`My Talk` & `Guestbook`).
 
 ### M14C — Visitor, Home & Market Flows ⬜
 **Goal:** polish sign-in conversion, Market locality clarity, verification visibility, and Home navigation across Ann, Ben, and Visitor journeys.

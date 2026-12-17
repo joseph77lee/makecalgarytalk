@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseMapBuildings, parseState, percent, timeLeft } from './construction';
+import { isVoteHidden, setVoteHidden } from './votePrefs';
 
 const vote = {
   id: 'v1', kind: 'building', closes_at: '2026-12-14T06:00:00Z', closed: false, winner: null, total: 3, my_vote: 'bakery',
@@ -37,5 +38,23 @@ describe('helpers', () => {
   it('caps progress at 100%', () => {
     expect(percent({ earned: 75, goal: 150 })).toBe(50);
     expect(percent({ earned: 200, goal: 150 })).toBe(100);
+  });
+});
+
+describe('vote hidden prefs', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('isolates hidden building votes per user', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    });
+    setVoteHidden('ann', 'v1', true);
+    expect(isVoteHidden('ann', 'v1')).toBe(true);
+    expect(isVoteHidden('ben', 'v1')).toBe(false);
+    setVoteHidden('ann', 'v1', false);
+    expect(isVoteHidden('ann', 'v1')).toBe(false);
   });
 });

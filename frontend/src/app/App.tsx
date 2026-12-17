@@ -10,7 +10,7 @@ import { SupportCard, usePayments } from '../modules/payments';
 import { NotifySettings } from '../modules/notify';
 import { OperatorCard, trackVisit } from '../modules/ops';
 import { InstallPrompt, InviteCard, InviteWelcome, useGrowth, useInviteClaim } from '../modules/growth';
-import { ArrivalOverlay, EraAboutSheet, EraChip, EraCountdown, EraProgress, MuseumBanner, useEras } from '../modules/eras';
+import { ArrivalOverlay, EraAboutSheet, EraChip, EraProgress, MuseumBanner, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
 import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard, isCrierDismissed, setCrierDismissed, useToday } from '../modules/questions';
@@ -294,6 +294,7 @@ function Sheets({
   onWriting,
   onPosted,
   onTab,
+  onOpenAbout,
 }: {
   client: SupabaseClient;
   open: OpenPlace | null;
@@ -303,15 +304,18 @@ function Sheets({
   onWriting: (on: boolean) => void;
   onPosted: (postId: string) => void;
   onTab: (tab: Tab) => void;
+  onOpenAbout: () => void;
 }) {
   const viewer = useViewer();
   const profile = useAccount((s) => s.profile);
+  const userKey = profile?.userId ?? 'visitor';
   const houses = useMapData((s) => s.houses);
   const stages = useMapData((s) => s.stages);
   const hallPlaces = useMemo(() => hallsFrom(stages), [stages]);
   const favouriteKeys = useFavourites((s) => s.keys);
   const myCommunity = profile?.communityCode && profile.communityName ? { code: profile.communityCode, name: profile.communityName } : null;
   const hasMyHouse = viewer === 'ready' && houses.some((h) => h.mine);
+  const openHallPolity = open?.place === 'hall' ? hallPolity(stages, open.codes) : null;
   return (
     <>
       {open?.place === 'list' && (
@@ -353,22 +357,28 @@ function Sheets({
           highlightId={'highlightId' in open ? open.highlightId : undefined}
           openPostId={'postId' in open ? open.postId : undefined}
           favouriteKeys={favouriteKeys}
-          header={
-            <>
-              <EraCountdown
-                onReplay={(n) => {
-                  onOpen(null);
-                  useEras.getState().play(n);
-                }}
-                onMuseum={(key) => {
-                  onOpen(null);
-                  useEras.getState().openMuseum(key);
-                }}
-              />
-              <BuildSection client={client} polity="settlement" canVote={viewer === 'ready'} />
-              <PollsStrip client={client} canVote={viewer === 'ready'} />
-            </>
-          }
+          secondaryTab={{
+            label: 'Votes & Polls',
+            content: (
+              <>
+                <BuildSection client={client} polity="settlement" canVote={viewer === 'ready'} userKey={userKey} />
+                <PollsStrip client={client} canVote={viewer === 'ready'} userKey={userKey} />
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-chip/70 px-3 py-2 text-xs">
+                  <span className="text-muted">Looking for era arrival replay or the Era Museum?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpen(null);
+                      onOpenAbout();
+                    }}
+                    className="shrink-0 font-semibold text-accent underline"
+                  >
+                    Era Roadmap
+                  </button>
+                </div>
+              </>
+            ),
+          }}
           onWrite={() => onWriting(true)}
           onClose={() => onOpen(null)}
         />
@@ -381,7 +391,14 @@ function Sheets({
           members={open.codes.length > 1 ? open.codes.map((c) => ({ code: c, name: stages.find((s) => s.code === c)?.name ?? c })) : undefined}
           title={open.codes.length > 1 ? `${open.name} village hall` : `${open.name} hall`}
           subtitle={hallSubtitle(stages, open.codes)}
-          header={hallPolity(stages, open.codes) && <BuildSection client={client} polity={hallPolity(stages, open.codes)!} canVote={viewer === 'ready'} />}
+          secondaryTab={
+            openHallPolity
+              ? {
+                  label: 'Village Build',
+                  content: <BuildSection client={client} polity={openHallPolity} canVote={viewer === 'ready'} userKey={userKey} />,
+                }
+              : undefined
+          }
           myCommunity={myCommunity}
           favouriteKeys={favouriteKeys}
           onWrite={() => onWriting(true)}
@@ -652,6 +669,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         onOpen={openPlace}
         onWriting={setWriting}
         onTab={setTab}
+        onOpenAbout={() => setAboutOpen(true)}
         onPosted={(postId) => {
           setWriting(false);
           setTab('map');

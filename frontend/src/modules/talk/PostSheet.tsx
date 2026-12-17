@@ -8,14 +8,21 @@ import { viewerBlockedText, type Viewer } from './viewer';
 import { addComment, COMMENT_MAX, dayLabel, earningHint, fetchPost, REPORT_REASONS, reportComment, reportPost, type Comment, type Post, type ReportReason } from './talk';
 import { ReportLink } from './ReportLink';
 
-interface Props {
+interface DetailProps {
   client: SupabaseClient;
   postId: string;
   viewer: Viewer;
+  /** Back to the board list (when rendered inside BoardSheet without a nested modal). */
+  onBack?: () => void;
+  /** Close the entire sheet. */
   onClose: () => void;
 }
 
-export function PostSheet({ client, postId, viewer, onClose }: Props) {
+/**
+ * Full-height single-sheet post detail + sticky bottom comment composer (requirement.md v2.8).
+ * Replaces the old nested modal-over-modal so reading and commenting feel comfortable on a phone.
+ */
+export function PostSheet({ client, postId, viewer, onBack, onClose }: DetailProps) {
   const patch = useBoards((s) => s.patch);
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const today = useServerTime((s) => s.value?.calgaryDay);
@@ -86,8 +93,52 @@ export function PostSheet({ client, postId, viewer, onClose }: Props) {
     }
   };
 
+  const composer = shown ? (
+    <form onSubmit={send} className="space-y-1">
+      <div className="flex items-end gap-2">
+        <textarea
+          rows={1}
+          className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border border-line bg-chip px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
+          placeholder={viewer === 'ready' ? 'Add a comment…' : (viewerBlockedText(viewer) ?? '')}
+          aria-label="Comment"
+          maxLength={COMMENT_MAX}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button
+          type="submit"
+          disabled={sending || !text.trim()}
+          className="min-h-10 shrink-0 rounded-xl bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
+        >
+          {sending ? 'Sending…' : 'Comment'}
+        </button>
+      </div>
+      {text.trim() && <p className="text-[11.5px] text-muted">{earningHint(text)}</p>}
+    </form>
+  ) : undefined;
+
   return (
-    <BottomSheet title="Post" onClose={onClose}>
+    <BottomSheet
+      title="Post"
+      size="tall"
+      onClose={onClose}
+      headerLeft={
+        onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Back to board"
+            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line bg-chip px-2.5 text-[13px] font-semibold hover:border-accent/40"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            Back
+          </button>
+        )
+      }
+      footer={composer}
+    >
       {error && (
         <p className="text-accent" role="alert">
           {error}
@@ -101,6 +152,7 @@ export function PostSheet({ client, postId, viewer, onClose }: Props) {
             <h3 className="text-sm font-semibold text-muted">
               {comments.length} comment{comments.length === 1 ? '' : 's'}
             </h3>
+            {comments.length === 0 && <p className="text-sm text-muted">No comments yet. Start the conversation below.</p>}
             {comments.map((c) => (
               <div key={c.id} className="rounded-xl bg-chip px-3 py-2">
                 <p className="text-[12.5px] text-muted">
@@ -119,26 +171,6 @@ export function PostSheet({ client, postId, viewer, onClose }: Props) {
               </div>
             ))}
           </section>
-          <form onSubmit={send} className="space-y-1.5">
-            <textarea
-              className="min-h-20 w-full resize-y rounded-xl border border-line bg-chip px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
-              placeholder={viewer === 'ready' ? 'Add a comment' : (viewerBlockedText(viewer) ?? '')}
-              aria-label="Comment"
-              maxLength={COMMENT_MAX}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted">{text.trim() ? earningHint(text) : ''}</span>
-              <button
-                type="submit"
-                disabled={sending || !text.trim()}
-                className="min-h-10 rounded-xl bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
-              >
-                {sending ? 'Sending…' : 'Comment'}
-              </button>
-            </div>
-          </form>
           {!shown.mine && (
             <div className="border-t border-line pt-2">
               {!reporting ? (

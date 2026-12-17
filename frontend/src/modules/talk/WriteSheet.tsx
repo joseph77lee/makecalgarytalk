@@ -17,11 +17,18 @@ const PLACEHOLDER: Record<Category, string> = {
   general: 'What is new in the neighbourhood?',
   question: 'Ask your neighbours…',
   event: 'What, where and when?',
+  safety: 'Road hazards, wildlife, outages, or neighbourhood safety alerts…',
 };
 
-const chip = (on: boolean) =>
+const chip = (on: boolean, isSafety = false) =>
   `min-h-9 rounded-full border px-3 text-[13.5px] font-semibold ${
-    on ? 'border-transparent bg-ink text-white dark:text-black' : 'border-line bg-chip'
+    on
+      ? isSafety
+        ? 'border-transparent bg-amber-600 text-white'
+        : 'border-transparent bg-ink text-on-ink'
+      : isSafety
+        ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+        : 'border-line bg-chip'
   }`;
 
 /** The write sheet (requirement.md v2.1 §7.4): no place to choose; it says who reads the post. */
@@ -61,8 +68,8 @@ export function WriteSheet({ client, hallName, onPosted, onClose }: Props) {
         </p>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
           {CATEGORIES.map((c) => (
-            <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c)}>
-              {CATEGORY_LABEL[c]}
+            <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c, c === 'safety')}>
+              {c === 'safety' ? `⚠ ${CATEGORY_LABEL[c]}` : CATEGORY_LABEL[c]}
             </button>
           ))}
         </div>

@@ -1,6 +1,6 @@
 -- Module: talk — writing posts into the one stream and reading boards (requirement.md v2.1 §7).
 begin;
-select plan(39);
+select plan(45);
 
 delete from talk.posts;
 delete from talk.notices;
@@ -67,9 +67,16 @@ select throws_ok($$ select public.talk_create_post(gen_random_uuid(), 'general',
 
 -- Boards
 select set_config('request.jwt.claims', '{"sub": "b0000000-0000-4000-8000-0000000000b1", "role": "authenticated"}', true);
+select set_config('t.ben_safety', public.talk_create_post(gen_random_uuid(), 'safety', 'Black ice on 52 St SE bridge — 100% slippery tonight!') -> 'post' ->> 'id', true);
+select is((public.talk_board(null, 'safety', null, 50) -> 0 ->> 'id'), current_setting('t.ben_safety'), 'safety posts can be created and filtered');
+select is(jsonb_array_length(public.talk_board(null, null, null, 50, 'BRIDGE')), 1, 'board search matches body text case-insensitively');
+select is(jsonb_array_length(public.talk_board(null, null, null, 50, '100%')), 1, 'board search treats % literally');
+select is(jsonb_array_length(public.talk_board(null, 'question', null, 50, 'bridge')), 0, 'board search combines with category filter');
+select is(jsonb_array_length(public.talk_board('MAH', null, null, 50, 'bridge')), 0, 'board search combines with community filter');
+select is(jsonb_array_length(public.talk_board('AUB', 'safety', null, 50, 'black ice')), 1, 'board search combines community, category, and text');
 select set_config('t.ben_post', public.talk_create_post(gen_random_uuid(), 'question', 'Ben from Auburn Bay asks: best pizza?') -> 'post' ->> 'id', true);
 
-select is(jsonb_array_length(public.talk_board(null, null, null, 50)), 21, 'Fort Calgary shows every post of the stream');
+select is(jsonb_array_length(public.talk_board(null, null, null, 50)), 22, 'Fort Calgary shows every post of the stream');
 select is(jsonb_array_length(public.talk_board('MAH', null, null, 50)), 20, 'a community window shows only that community''s posts');
 select is(public.talk_board('AUB') -> 0 ->> 'id', current_setting('t.ben_post'), 'Auburn Bay''s window shows Ben''s post');
 select is(jsonb_array_length(public.talk_board(null, 'question', null, 50)), 2, 'the category chip filters (two questions)');
@@ -78,7 +85,7 @@ select throws_ok($$ select public.talk_board(null, 'news') $$, '22023', 'unknown
 select throws_ok($$ select public.talk_board('XXX') $$, '22023', 'unknown community', 'an unknown community is refused');
 select is(public.talk_board() -> 0 ->> 'id', current_setting('t.ben_post'), 'boards are newest first');
 select is(jsonb_array_length(public.talk_board(null, null, null, 2)), 2, 'page size is respected');
-select is((public.talk_board(null, null, current_setting('t.ben_post')::uuid, 1) -> 0 ->> 'community_code'), 'MAH',
+select is((public.talk_board(null, null, current_setting('t.ben_post')::uuid, 1) -> 0 ->> 'id'), current_setting('t.ben_safety'),
   'the cursor continues after the last post of the previous page');
 
 -- Public data: days only, never clock times
