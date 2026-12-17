@@ -17,6 +17,10 @@ interface Props {
   dismissed?: boolean;
   /** Hide today's question card on the map. */
   onDismiss?: () => void;
+  /** Open sign-in or setup when a visitor / unfinished resident wants to answer. */
+  onSignIn?: () => void;
+  /** CTA label when blocked (e.g. "Sign in / Join" or "Finish setup"). */
+  signInLabel?: string;
 }
 
 const inputClass =
@@ -52,7 +56,7 @@ function Picks({ client, code }: { client: SupabaseClient; code: string }) {
 }
 
 /** The Town Crier card (requirement.md v2.1 §6.2 step 4, §7.1, §8.1) and its answer sheet. */
-export function CrierCard({ client, canAnswer, blockedText, userKey, dismissed = false, onDismiss }: Props) {
+export function CrierCard({ client, canAnswer, blockedText, userKey, dismissed = false, onDismiss, onSignIn, signInLabel = 'Sign in / Join' }: Props) {
   const { today, load } = useToday();
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const [open, setOpen] = useState(false);
@@ -192,7 +196,21 @@ export function CrierCard({ client, canAnswer, blockedText, userKey, dismissed =
                   </div>
                 </form>
               ) : (
-                <p className="text-sm text-muted">{blockedText}</p>
+                <div className="space-y-2 rounded-xl border border-line bg-chip p-3">
+                  <p className="text-sm text-muted">{blockedText}</p>
+                  {onSignIn && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        onSignIn();
+                      }}
+                      className="min-h-11 w-full rounded-xl bg-accent px-4 font-semibold text-on-accent"
+                    >
+                      {signInLabel}
+                    </button>
+                  )}
+                </div>
               ))}
             {today.answered && today.lanterns > 0 && (
               <p className="text-sm">

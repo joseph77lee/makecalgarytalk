@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-16 |
 | Based on | `requirement.md` v2.8 |
-| Current module | M14B Talk Boards, Safety & Votes UX (🟨 Ready for playtest; M14A 🟨; next M14C → M15) |
+| Current module | M14C Visitor, Home & Market Flows (🟨 Ready for playtest; M14A–M14C 🟨 waiting for operator playtest; next M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -70,7 +70,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14 | Payments & Legal | BE + FE | M12 | ✅ |
 | 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | 🟨 |
 | 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | 🟨 |
-| 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ⬜ |
+| 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | 🟨 |
 | 4 | M15 | Launch Readiness | all | M10–M14C | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -613,20 +613,27 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** Playwright e2e locally (runs in CI on branch push), real phone touch/keyboard behavior (operator playtest on `dev:phone`).
 - **Follow-ups:** M14C tackles Visitor CTAs, sign-in OTP/social UX, Market `Near <community>` clarity & Verified header badge, VerifyCard alert styling & dismiss, and Home `×` close + sub-tabs (`My Talk` & `Guestbook`).
 
-### M14C — Visitor, Home & Market Flows ⬜
+### M14C — Visitor, Home & Market Flows 🟨
 **Goal:** polish sign-in conversion, Market locality clarity, verification visibility, and Home navigation across Ann, Ben, and Visitor journeys.
 
 **Branch:** `module/m14c-home-market-ux`
 
 **Scope**
-- [ ] Visitor `Sign in / Join` primary CTA buttons inside `CrierCard` and `MarketScreen` / `ListingSheet` (opening sign-in directly)
-- [ ] Sign-in polish: prominent Google button when configured, email 6-digit OTP code alongside magic link, clearer passwordless explanation copy (plus optional Apple button hook via env flag for M15)
-- [ ] Market `Near me` vs `All Calgary`: clear `Near <My Community>` label + subtext for signed-in residents; default `All Calgary` for visitors with explicit sign-in prompt for local filtering
-- [ ] `VerifyCard`: high-visibility warning/success alert styling naming the resident's community, dismiss/collapse `×`; verified residents (Ann) see a compact green `✓ Verified` badge in the Market header; unverified residents (Ben) see a compact collapsible top banner so listings never bury it
-- [ ] Home & Market `×` close button returning to Map; Home sub-tabs (`House` | `Guestbook & Talk` | `Badges & Yard` | `Account`) with clickable `My Talk` posts and immediately reachable `Guestbook`
+- [x] Visitor `Sign in / Join` primary CTA buttons inside `CrierCard` and `MarketScreen` / `ListingSheet` (opening sign-in directly)
+- [x] Sign-in polish: prominent Google button when configured, email 6-digit OTP code alongside magic link, clearer passwordless explanation copy (plus optional Apple button hook via env flag for M15)
+- [x] Market `Near me` vs `All Calgary`: clear `Near <My Community>` label + subtext for signed-in residents; default `All Calgary` for visitors with explicit sign-in prompt for local filtering
+- [x] `VerifyCard`: high-visibility warning/success alert styling naming the resident's community, dismiss/collapse `×`; verified residents (Ann) see a compact green `✓ Verified` badge in the Market header; unverified residents (Ben) see a compact collapsible top banner so listings never bury it
+- [x] Home & Market `×` close button returning to Map; Home sub-tabs (`House & Talk` | `Badges & Yard` | `Account`) with clickable `My Talk` posts and immediately reachable `Guestbook`
 
 **Out of scope:** production deployment, OAuth/Stripe/Sentry keys (M15).
 **Done when:** Ann, Ben, and Visitor flows on a phone viewport all have clear close/navigation paths, prominent sign-in CTAs, obvious verification feedback/badges, unambiguous Market scopes, and one-tap access to My Talk and Guestbook on Home.
+
+**Handoff**
+- **Backend fix:** `20261218100200_eras_market_switch_where.sql` adds `where id = true` to `eras.set_market` — caught during the M14C phone check when toggling **"Open now"** in Operator tools failed with Postgres `pg_safeupdate` (`UPDATE requires a WHERE clause`).
+- **Frontend (`accounts`, `questions`, `market`, `houses`, `social`, `App`):** `accounts/api.ts` gained `verifyEmailOtp` (6-digit code) and `signInWithApple` (`VITE_APPLE_SIGNIN=true`); `AccountPanel` promotes configured social buttons, adds inline 6-digit OTP entry after email send, clearer passwordless copy, and exports `CommunityLine`. `CrierCard`, `MarketScreen`, and `ListingSheet` show primary `Sign in / Join` CTAs for visitors. `MarketScreen` defaults visitors honestly to `All Calgary` + `Near my community (Sign in)`, labels residents' local chip `Near <community>` with `"Showing <community> & neighbouring communities"`, places unverified `VerifyCard` at the top (dismissible to a 1-line bar, high-visibility `⚠`/`✓` alerts naming the community), and replaces the bottom card with a tappable green `✓ Verified` header badge for verified residents. Home & Market gained `×` (`Back to map`) buttons; Home is split into `House & Talk` (clickable `My Talk` opening the post detail + `Guestbook` directly below), `Badges & Yard`, and `Account`.
+- **Tested:** 25/25 pgTAP test files (801/801 DB tests); 43/43 Vitest files (433/433 tests); `tsc -b`, `oxlint --deny-warnings` (0 warnings), `vite build`. Phone screen-checked at `390×844` across Visitor (`?devuser=visitor`), Ben (`?devuser=2`), and Ann (`?devuser=1`): operator `Open now` switch (HTTP 200), Visitor Crier & Market CTAs, Ben top `VerifyCard` + collapse/restore + `Near Auburn Bay` + Home sub-tabs & `Guestbook`, Ann clickable `My Talk` → Post detail + `×` close; 0 uncaught page errors.
+- **Not tested:** live verified-resident `✓ Verified` badge in browser (local reset starts Ann unverified; verified conditional rendering is unit/type-checked), real email OTP delivery through Mailpit, Google/Apple OAuth (keys configured in M15), Playwright e2e locally (runs in CI on branch push).
+- **Follow-ups:** After operator playtest and merge of M14A–M14C, proceed to M15 Launch Readiness (including production OAuth/Stripe/Sentry setup and QA/security audit).
 
 ### M15 — Launch Readiness ⬜
 **Goal:** open the finished v1.0 to the public.

@@ -3,7 +3,7 @@ import { MyData } from './MyData';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, msUntil, useNow } from '../common';
 import { CommunityPicker } from '../communities';
-import { sendEmailLink, signInWithGoogle, signOut } from './api';
+import { sendEmailLink, signInWithApple, signInWithGoogle, signOut, verifyEmailOtp } from './api';
 import { checkDisplayName, looksLikeEmail, NAME_MAX } from './displayName';
 import { useAccount } from './store';
 import { getTurnstileToken } from './turnstile';
@@ -28,9 +28,12 @@ function errorText(e: unknown): string {
 
 function SignInForm({ client, reason }: Props) {
   const [email, setEmail] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [otp, setOtp] = useState('');
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'verifying'>('idle');
   const [error, setError] = useState<string | null>(null);
   const google = import.meta.env.VITE_GOOGLE_SIGNIN === 'true';
+  const apple = import.meta.env.VITE_APPLE_SIGNIN === 'true';
+  const hasSocial = google || apple;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -51,14 +54,60 @@ function SignInForm({ client, reason }: Props) {
     }
   };
 
-  if (state === 'sent') {
+  const verifyCode = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleaned = otp.replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(cleaned)) {
+      setError('Enter the 6-digit code from your email.');
+      return;
+    }
+    setError(null);
+    setState('verifying');
+    try {
+      await verifyEmailOtp(client, email, cleaned);
+    } catch (err) {
+      setError(errorText(err));
+      setState('sent');
+    }
+  };
+
+  if (state === 'sent' || state === 'verifying') {
     return (
-      <div className="space-y-2" role="status">
+      <div className="space-y-3" role="status">
         <h2 className="text-[17px] font-bold">Check your email</h2>
-        <p className="text-muted">
-          We sent a sign-in link to <b className="text-ink">{email.trim()}</b>. Open it on this device to continue.
+        <p className="text-sm text-muted">
+          We sent a sign-in link and 6-digit code to <b className="text-ink">{email.trim()}</b>. Open the link on this device, or enter the code below:
         </p>
-        <button type="button" className={secondaryClass} onClick={() => setState('idle')}>
+        <form onSubmit={verifyCode} className="space-y-2" noValidate>
+          <input
+            className={`${inputClass} text-center font-mono text-lg tracking-[0.25em]`}
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="000000"
+            aria-label="6-digit sign-in code"
+            maxLength={6}
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          />
+          {error && (
+            <p className="text-sm text-accent" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit" className={primaryClass} disabled={state === 'verifying' || otp.length < 6}>
+            {state === 'verifying' ? 'Verifying…' : 'Verify 6-digit code'}
+          </button>
+        </form>
+        <button
+          type="button"
+          className={secondaryClass}
+          onClick={() => {
+            setError(null);
+            setOtp('');
+            setState('idle');
+          }}
+        >
           Use another email
         </button>
       </div>
@@ -69,6 +118,33 @@ function SignInForm({ client, reason }: Props) {
     <form className="space-y-3" onSubmit={submit} noValidate>
       <h2 className="text-[17px] font-bold">Join your neighbours</h2>
       {reason && <p className="text-muted">{reason}</p>}
+      {hasSocial && (
+        <div className="space-y-2">
+          {google && (
+            <button
+              type="button"
+              className={primaryClass}
+              onClick={() => signInWithGoogle(client).catch((err: unknown) => setError(errorText(err)))}
+            >
+              Continue with Google
+            </button>
+          )}
+          {apple && (
+            <button
+              type="button"
+              className={secondaryClass}
+              onClick={() => signInWithApple(client).catch((err: unknown) => setError(errorText(err)))}
+            >
+              Continue with Apple
+            </button>
+          )}
+          <div className="flex items-center gap-2 py-0.5 text-xs text-muted">
+            <i className="h-px flex-1 bg-line" aria-hidden="true" />
+            <span>or sign in with email</span>
+            <i className="h-px flex-1 bg-line" aria-hidden="true" />
+          </div>
+        </div>
+      )}
       <label className="block space-y-1">
         <span className="text-sm font-semibold text-muted">Email</span>
         <input
@@ -86,19 +162,10 @@ function SignInForm({ client, reason }: Props) {
           {error}
         </p>
       )}
-      <button type="submit" className={primaryClass} disabled={state === 'sending'}>
-        {state === 'sending' ? 'Sending…' : 'Email me a sign-in link'}
+      <button type="submit" className={hasSocial ? secondaryClass : primaryClass} disabled={state === 'sending'}>
+        {state === 'sending' ? 'Sending…' : 'Email me a sign-in link & code'}
       </button>
-      {google && (
-        <button
-          type="button"
-          className={secondaryClass}
-          onClick={() => signInWithGoogle(client).catch((err: unknown) => setError(errorText(err)))}
-        >
-          Continue with Google
-        </button>
-      )}
-      <p className="text-xs text-muted">No password needed. We use your email only to sign you in.</p>
+      <p className="text-xs text-muted">No password to remember — we send a one-time link or 6-digit code and use your email only to sign you in.</p>
     </form>
   );
 }
@@ -228,6 +295,21 @@ function ChangeCommunity({ client, current, changeFrom }: { client: SupabaseClie
         </BottomSheet>
       )}
     </>
+  );
+}
+
+/** Compact community line + Change community button for the Home header bar. */
+export function CommunityLine({ client }: { client: SupabaseClient }) {
+  const profile = useAccount((s) => s.profile);
+  if (!profile?.communityCode || !profile.communityName) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <p>
+        <span className="text-muted">Community </span>
+        <b>{profile.communityName}</b>
+      </p>
+      <ChangeCommunity client={client} current={profile.communityCode} changeFrom={profile.communityChangeFrom} />
+    </div>
   );
 }
 

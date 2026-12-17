@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { AccountPanel, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
+import { AccountPanel, CommunityLine, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, MapLoadingOverlay, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
@@ -165,11 +165,25 @@ function useFlyHome(tab: Tab) {
   }, [tab, flyTo, known]);
 }
 
-function Screen({ tab, client, onOpen, calgaryDay }: { tab: Tab; client: SupabaseClient; onOpen: (p: OpenPlace) => void; calgaryDay: string | null }) {
+function Screen({
+  tab,
+  client,
+  onOpen,
+  onTab,
+  calgaryDay,
+}: {
+  tab: Tab;
+  client: SupabaseClient;
+  onOpen: (p: OpenPlace) => void;
+  onTab: (tab: Tab) => void;
+  calgaryDay: string | null;
+}) {
   const viewer = useViewer();
-  const userId = useAccount((s) => s.profile?.userId ?? null);
+  const profile = useAccount((s) => s.profile);
+  const userId = profile?.userId ?? null;
   const userKey = userId ?? 'visitor';
   const today = useToday((s) => s.today);
+  const [homeTab, setHomeTab] = useState<'house' | 'badges' | 'account'>('house');
   const [dismissOverrides, setDismissOverrides] = useState<Record<string, boolean>>({});
   const dismissKey = calgaryDay ? `${userKey}:${calgaryDay}` : null;
   const crierDismissed = dismissKey ? (dismissOverrides[dismissKey] ?? isCrierDismissed(userKey, calgaryDay)) : false;
@@ -198,10 +212,12 @@ function Screen({ tab, client, onOpen, calgaryDay }: { tab: Tab; client: Supabas
           <CrierCard
             client={client}
             canAnswer={viewer === 'ready'}
-            blockedText={viewer === 'signedOut' ? 'Sign in on Home to answer.' : 'Choose your name and community on Home to answer.'}
+            blockedText={viewer === 'signedOut' ? 'Sign in or join to answer today’s question and build your house.' : 'Choose your name and community to answer.'}
             userKey={userKey}
             dismissed={crierDismissed}
             onDismiss={() => setDismissed(true)}
+            onSignIn={() => onTab('home')}
+            signInLabel={viewer === 'signedOut' ? 'Sign in / Join' : 'Finish setup'}
           />
           <div className="flex flex-wrap items-center gap-1.5">
             <button type="button" onClick={() => onOpen({ place: 'list' })} className="panel self-start px-3 py-1.5 text-[13px] font-semibold">
@@ -226,29 +242,110 @@ function Screen({ tab, client, onOpen, calgaryDay }: { tab: Tab; client: Supabas
         </>
       );
     case 'market':
-      return <MarketScreen client={client} signedIn={viewer === 'ready'} />;
+      return (
+        <MarketScreen
+          client={client}
+          signedIn={viewer === 'ready'}
+          communityName={profile?.communityName ?? null}
+          userKey={userKey}
+          onSignIn={() => onTab('home')}
+          onClose={() => onTab('map')}
+        />
+      );
     case 'home':
-      // Home: my house first, then my account (requirement.md v2.1 §7.1; the map flies here in M4).
+      // Home: close button back to map + sub-tabs so My House, clickable My Talk, and Guestbook are one tap away.
       return viewer === 'ready' ? (
         <>
-          {/* Keyed by user: a different signed-in user always loads their own house. */}
-          <MyHouseCard key={userId ?? 'none'} client={client} skins={paymentsMe?.skins ?? []} />
-          <MySocialCard key={`social-${userId ?? 'none'}`} client={client} yardSlots={yardSlots} />
-          <JournalCard key={`journal-${userId ?? 'none'}`} client={client} />
-          <InviteCard client={client} userKey={userId ?? 'none'} />
-          <SupportCard client={client} onDeclareAdult={() => declareAdult(client).then(() => undefined)} />
-          <NotifySettings key={`notify-${userId ?? 'none'}`} client={client} />
-          <OperatorCard client={client} userKey={userId ?? 'none'} />
-          <Card title="Account">
-            <AccountPanel client={client} />
-          </Card>
+          <section className="panel space-y-2 px-3 py-2.5" aria-label="Home header">
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-[17px] font-bold">Home</h1>
+              <button
+                type="button"
+                onClick={() => onTab('map')}
+                aria-label="Back to map"
+                title="Back to map"
+                className="grid size-9 place-items-center rounded-full border border-line bg-chip text-ink hover:border-accent/40"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+            <CommunityLine client={client} />
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-chip p-1" role="tablist" aria-label="Home sections">
+              {(
+                [
+                  ['house', 'House & Talk'],
+                  ['badges', 'Badges & Yard'],
+                  ['account', 'Account'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={homeTab === id}
+                  onClick={() => setHomeTab(id)}
+                  className={`min-h-9 rounded-lg px-2 text-[12.5px] font-semibold transition-colors ${
+                    homeTab === id ? 'bg-panel text-ink shadow-sm' : 'text-muted'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {homeTab === 'house' && (
+            <>
+              {/* Keyed by user: a different signed-in user always loads their own house. */}
+              <MyHouseCard
+                key={userId ?? 'none'}
+                client={client}
+                skins={paymentsMe?.skins ?? []}
+                onOpenPost={(postId) => onOpen({ place: 'fort', postId })}
+              />
+              <MySocialCard key={`guestbook-${userId ?? 'none'}`} client={client} yardSlots={yardSlots} section="guestbook" />
+            </>
+          )}
+          {homeTab === 'badges' && (
+            <>
+              <MySocialCard key={`badges-${userId ?? 'none'}`} client={client} yardSlots={yardSlots} section="badges" />
+              <JournalCard key={`journal-${userId ?? 'none'}`} client={client} />
+            </>
+          )}
+          {homeTab === 'account' && (
+            <>
+              <InviteCard client={client} userKey={userId ?? 'none'} />
+              <SupportCard client={client} onDeclareAdult={() => declareAdult(client).then(() => undefined)} />
+              <NotifySettings key={`notify-${userId ?? 'none'}`} client={client} />
+              <OperatorCard client={client} userKey={userId ?? 'none'} />
+              <Card title="Account">
+                <AccountPanel client={client} />
+              </Card>
+            </>
+          )}
         </>
       ) : (
         <>
           <InviteWelcome />
-          <Card title="Home">
+          <section className="panel space-y-2.5 px-3 py-2.5" aria-label="Home">
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-[17px] font-bold">Home</h1>
+              <button
+                type="button"
+                onClick={() => onTab('map')}
+                aria-label="Back to map"
+                title="Back to map"
+                className="grid size-9 place-items-center rounded-full border border-line bg-chip text-ink hover:border-accent/40"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
             <AccountPanel client={client} suggested={suggested} />
-          </Card>
+          </section>
         </>
       );
   }
@@ -656,7 +753,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
         {userId && <StandingNotice client={client} userKey={userId} />}
         <InstallPrompt ready={shellViewer === 'ready'} />
-        <Screen tab={activeTab} client={client} onOpen={openPlace} calgaryDay={calgaryDay} />
+        <Screen tab={activeTab} client={client} onOpen={openPlace} onTab={setTab} calgaryDay={calgaryDay} />
       </main>
       <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>
         <BottomNav active={activeTab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={marketOpen} />

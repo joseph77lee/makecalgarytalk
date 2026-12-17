@@ -34,8 +34,16 @@ function dayText(daysAgo: number, day: string): string {
   return day;
 }
 
-/** My house on Home (requirement.md v2.1 §9): level, progress, settings by unlock, my posts. */
-export function MyHouseCard({ client, skins = [] }: { client: SupabaseClient; skins?: string[] }) {
+/** My house on Home (requirement.md v2.8 §9): level, progress, settings by unlock, clickable my posts. */
+export function MyHouseCard({
+  client,
+  skins = [],
+  onOpenPost,
+}: {
+  client: SupabaseClient;
+  skins?: string[];
+  onOpenPost?: (postId: string) => void;
+}) {
   const [house, setHouse] = useState<MyHouse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
@@ -184,14 +192,28 @@ export function MyHouseCard({ client, skins = [] }: { client: SupabaseClient; sk
       <div className="space-y-1.5">
         <h2 className="text-sm font-semibold text-muted">My Talk</h2>
         {house.posts.length === 0 && <p className="text-sm text-muted">Nothing yet. Tap + to write your first post.</p>}
-        {house.posts.map((post) => (
-          <p key={post.id} className="rounded-xl bg-chip px-3 py-2 text-sm">
-            <span className="line-clamp-2">{post.body}</span>
-            <span className="text-xs text-muted">
-              {dayText(post.daysAgo, post.day)} · Helpful {post.helpfulCount}
-            </span>
-          </p>
-        ))}
+        {house.posts.map((post) =>
+          onOpenPost ? (
+            <button
+              key={post.id}
+              type="button"
+              onClick={() => onOpenPost(post.id)}
+              className="block w-full rounded-xl border border-transparent bg-chip px-3 py-2 text-left text-sm hover:border-accent/40"
+            >
+              <span className="line-clamp-2 block">{post.body}</span>
+              <span className="text-xs text-muted">
+                {dayText(post.daysAgo, post.day)} · Helpful {post.helpfulCount} · Open →
+              </span>
+            </button>
+          ) : (
+            <p key={post.id} className="rounded-xl bg-chip px-3 py-2 text-sm">
+              <span className="line-clamp-2">{post.body}</span>
+              <span className="text-xs text-muted">
+                {dayText(post.daysAgo, post.day)} · Helpful {post.helpfulCount}
+              </span>
+            </p>
+          ),
+        )}
       </div>
     </section>
   );

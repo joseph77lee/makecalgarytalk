@@ -1,4 +1,4 @@
-export { AccountPanel } from './AccountPanel';
+export { AccountPanel, CommunityLine } from './AccountPanel';
 export { useAccountSession } from './useAccountSession';
 export { useAccount } from './store';
 export { switchDevUser, useDevUser } from './useDevUser';

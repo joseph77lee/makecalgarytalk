@@ -111,7 +111,7 @@ export function TradeCard({ client, trade, onChange }: { client: SupabaseClient;
 }
 
 /** A listing: what it is, who offers it, scam warnings, the safe spots, and the trade. */
-export function ListingSheet({ client, id, onClose }: { client: SupabaseClient; id: string; onClose: () => void }) {
+export function ListingSheet({ client, id, onSignIn, onClose }: { client: SupabaseClient; id: string; onSignIn?: () => void; onClose: () => void }) {
   const me = useMarket((s) => s.me);
   const reloadList = useMarket((s) => s.loadListings);
   const reloadTrades = useMarket((s) => s.loadTrades);
@@ -220,7 +220,23 @@ export function ListingSheet({ client, id, onClose }: { client: SupabaseClient; 
             </section>
           )}
           {!l.mine && me?.signedIn && !me.adult && <p className="text-muted">Confirm you are 18+ on the Market tab to trade.</p>}
-          {!me?.signedIn && <p className="text-muted">Sign in on Home to trade.</p>}
+          {!me?.signedIn && (
+            <div className="space-y-2 rounded-xl border border-line bg-chip p-3">
+              <p className="text-sm text-muted">Sign in to propose a safe exchange time and place.</p>
+              {onSignIn && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onSignIn();
+                  }}
+                  className="min-h-11 w-full rounded-xl bg-accent px-4 font-semibold text-on-accent"
+                >
+                  Sign in / Join to trade
+                </button>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap gap-1.5 pt-1">
             {l.mine && l.status === 'open' && (
               <button
