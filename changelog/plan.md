@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-18 — v3.17
+**Changed:** Based on `requirement.md` v2.11. Added 1-tap quick-reply & offer templates, 1-hour-before-pickup porch address auto-reveal, and automatic multi-buyer `Pending` state + `All / Selling / Buying` trade inbox filters to M14D.
+
+**Why:** Operator UX review on 2026-12-18 for effortless mobile negotiation, tighter porch-address privacy, and clean multi-buyer concurrency.
+
+**Previous (verbatim):**
+- `| Plan version | v3.16 |`
+- `` | Based on | `requirement.md` v2.10 | ``
+
 ### 2026-12-18 — v3.16
 **Changed:** Based on `requirement.md` v2.10. Expanded M14D scope to include the two-sided marketplace confirmation flow (deal request/accept → pickup propose/confirm/re-request → post-mutual-confirm one-time porch address → 48h auto-complete after meeting time) and coarse seller response-time buckets (3+ samples). Set M14D back to `🟦 In progress` during implementation.
 

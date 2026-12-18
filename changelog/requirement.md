@@ -11,6 +11,16 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-18 — v2.11
+**Changed:**
+- §13.3: Added 1-tap quick-reply & price offer/counter-offer templates in marketplace listing inquiry and trade chat (alongside free text); added seller choice of **immediate** vs **auto-reveal 1 hour before pickup** for one-time porch pickup addresses (server hides address from buyer until 1 hour before `meet_at`); added automatic **Pending** listing state when one buyer confirms a deal (prevents overlapping bookings, auto-reopens if cancelled/no-show, auto-closes listing & remaining inquiries on completion) and `All / Selling / Buying` inbox filters.
+
+**Why:** Operator UX review on 2026-12-18: most neighbour trades don't need long typing on mobile, delaying porch address reveal until 1 hour before pickup prevents day-before no-show address exposure, and concurrent multi-buyer inquiries need clear Pending/Sold handling.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.10 |`
+- §13.3: `Flow: (1) chat freely → (2) seller sends deal confirmation & buyer accepts → (3) seller proposes a **public safe spot** or **front-door / porch pickup** (no address yet) + time, and buyer confirms or requests another place/time → (4) only after both confirm the meeting may the seller share a one-time porch pickup address (never saved to profiles, auto-erased 24 hours after the trade ends) → (5) after the meeting time, both sides see a completion prompt; if neither cancels nor reports a no-show within 48 hours of the meeting time, the trade auto-completes so reviews can open (Materials still require both reviews).`
+
 ### 2026-12-18 — v2.10
 **Changed:**
 - §13.3: Refined marketplace trade workflow to explicit two-sided confirmation: (1) chat freely → (2) seller requests deal confirmation & buyer accepts → (3) seller proposes public safe spot or front-door/porch pickup (no address yet) + time, and buyer confirms or requests another place/time → (4) only after both confirm the meeting may the seller share a one-time porch pickup address (auto-erased 24h after trade end, never saved to profiles) → (5) after meeting time, completion banner appears and trades without a no-show or cancellation auto-complete 48 hours after the meeting time (Materials still require mutual reviews). Added coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only with 3+ first-reply samples so activity times are never exposed).

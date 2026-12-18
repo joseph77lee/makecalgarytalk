@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.16 |
+| Plan version | v3.17 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-18 |
-| Based on | `requirement.md` v2.10 |
+| Based on | `requirement.md` v2.11 |
 | Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest; M14A–M14D 🟨; next M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
@@ -649,6 +649,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Post-confirmation meeting arrangement: after confirming a trade, choose `Public safe spot` or `Front-door / Porch pickup` (one-time pickup note never saved to profiles, auto-erased 24h after trade end); 30-day trade message purge with dispute/report hold (`market.purge_expired_data()`)
 - [x] Guestbook silent block confirmation + `Home → Account → Blocked neighbours` list with `Unblock` (`social_blocked_list`, `social_unblock` + pgTAP tests)
 - [x] Two-sided trade confirmation flow (`market_request_deal`, `market_accept_deal`, `market_propose_pickup`, `market_confirm_pickup`, `market_reject_pickup`, `market_share_pickup_address`), 48h post-meeting auto-complete, and coarse seller response-time bucket (3+ reply samples)
+- [x] 1-tap quick-reply & price offer/counter-offer templates, 1-hour-before-pickup porch address reveal mode (`now` / `1h_before`), and multi-buyer `Pending` listing lock/auto-reopen + `All / Selling / Buying` inbox filter
 
 **Out of scope:** Google/Apple OAuth production credentials (M15), general non-market 1:1 DMs ([Update]).
 **Done when:** verified neighbours can message on a listing, see an unread badge on the Market tab, confirm a trade, share a one-time porch pickup note (never saved to profile, auto-erased 24h after close), unverified residents are cleanly gated to browse-only, newcomers earn Materials for both Welcome and Today's question, and blocked neighbours can be viewed and unblocked in Account.

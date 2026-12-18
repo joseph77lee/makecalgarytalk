@@ -4,7 +4,7 @@
 -- both sides done, mutual reviews only after completion and trade Materials only after both reviews
 -- (daily cap 3), no-shows and trust, stalls, relationships, reports, privacy of meeting times.
 begin;
-select plan(99);
+select plan(104);
 
 delete from market.reports; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -304,8 +304,21 @@ select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
 select is((public.market_confirm_pickup((select v from ids where k = 'twosided')) ->> 'stage'),
   'pickup_confirmed', 'buyer confirms meeting -> pickup_confirmed');
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select is((public.market_share_pickup_address((select v from ids where k = 'twosided'), '48 Auburn Bay Green SE, blue porch box') ->> 'pickup_note'),
-  '48 Auburn Bay Green SE, blue porch box', 'seller shares one-time porch address after mutual meeting confirm');
+select is((public.market_share_pickup_address((select v from ids where k = 'twosided'), '48 Auburn Bay Green SE, blue porch box', '1h_before') ->> 'pickup_note'),
+  '48 Auburn Bay Green SE, blue porch box', 'seller sees own porch address immediately even in 1h_before mode');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_my_trades() -> 0 ->> 'pickup_note_locked'), 'true', 'buyer sees porch address locked before 1 hour prior to pickup');
+select is((public.market_my_trades() -> 0 ->> 'pickup_note'), null, 'buyer cannot read porch address before 1h unlock window');
+select is((public.market_listing((select v from ids where k = 'boxes')) -> 'listing' ->> 'pending'), 'true', 'listing shows pending while confirmed trade is active');
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select throws_ok($$ select public.market_start_trade(gen_random_uuid(), (select v from ids where k = 'boxes'), 'Can I buy too?') $$,
+  '22023', 'this listing is pending pickup with another neighbour', 'new buyer cannot start trade while listing is pending');
+reset role;
+-- Move meeting time to 30 minutes from now: buyer now unlocks the address!
+update market.trades set meet_at = now() + interval '30 minutes' where id = (select v from ids where k = 'twosided');
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_my_trades() -> 0 ->> 'pickup_note'), '48 Auburn Bay Green SE, blue porch box', 'within 1 hour of pickup, buyer unlocks the one-time porch address');
 reset role;
 
 -- 48h post-meeting auto-complete (closes listing, opens reviews, awards 0 Materials until mutual review)

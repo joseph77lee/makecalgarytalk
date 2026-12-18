@@ -39,8 +39,9 @@ describe('market parsers', () => {
     expect(t.messageCount).toBe(2);
     expect(t.earned).toBe(10);
     const chatFirst = parseTrade({
-      id: 't2', listing_id: 'l1', listing_title: 'Snow shovel', role: 'owner', with_name: 'Ben', with_trust: trust,
-      spot: null, meet_at: null, meet_local: null, meet_passed: false, pickup_kind: 'porch', pickup_note: 'Blue bin by porch',
+      id: 't2', listing_id: 'l1', listing_title: 'Snow shovel', listing_pending_other: false, role: 'owner', with_name: 'Ben', with_trust: trust,
+      spot: null, meet_at: null, meet_local: null, meet_passed: false, pickup_kind: 'porch', pickup_reveal_mode: '1h_before',
+      pickup_note_locked: true, pickup_unlock_local: 'Sat Dec 19, 2:00 PM', pickup_note: null,
       status: 'confirmed', stage: 'pickup_confirmed',
       i_done: false, they_done: false, i_reviewed: false, they_reviewed: false, i_reported_no_show: false,
       message_count: 1, last_message: 'Is it available?', unread: false,
@@ -48,8 +49,10 @@ describe('market parsers', () => {
     expect(chatFirst.meetLocal).toBeNull();
     expect(chatFirst.stage).toBe('pickup_confirmed');
     expect(chatFirst.pickupKind).toBe('porch');
-    expect(chatFirst.pickupNote).toBe('Blue bin by porch');
-    expect(parseListing({ ...listing, seller_reply_bucket: 'hour' }).sellerReplyBucket).toBe('hour');
+    expect(chatFirst.pickupRevealMode).toBe('1h_before');
+    expect(chatFirst.pickupNoteLocked).toBe(true);
+    expect(chatFirst.pickupUnlockLocal).toBe('Sat Dec 19, 2:00 PM');
+    expect(parseListing({ ...listing, pending: true, seller_reply_bucket: 'hour' })).toMatchObject({ pending: true, sellerReplyBucket: 'hour' });
     expect(() => parseTrade({ id: 't1', status: 'lost' })).toThrow();
   });
   it('reads trade messages and keeps known scam warnings', () => {

@@ -54,6 +54,7 @@ export interface Listing {
   body: string;
   priceCents: number | null;
   status: 'open' | 'closed';
+  pending: boolean;
   sellerName: string | null;
   sellerTrust: Trust;
   sellerReplyBucket: ReplyBucket | null;
@@ -84,6 +85,7 @@ export type TradeStage =
   | 'cancelled'
   | 'no_show';
 export type PickupKind = 'safe_spot' | 'porch';
+export type RevealMode = 'now' | '1h_before';
 
 export interface TradeMessage {
   id: string;
@@ -99,6 +101,8 @@ export interface Trade {
   id: string;
   listingId: string;
   listingTitle: string | null;
+  /** True when another buyer currently holds a confirmed trade on this same listing. */
+  listingPendingOther: boolean;
   role: 'owner' | 'other';
   withName: string | null;
   withTrust: Trust;
@@ -109,7 +113,12 @@ export interface Trade {
   /** Server-evaluated: true once meet_at has passed. */
   meetPassed: boolean;
   pickupKind: PickupKind;
-  /** One-time porch pickup note (shown only after mutual meeting confirm; auto-erased 24h after trade ends). */
+  pickupRevealMode: RevealMode;
+  /** True for the buyer when the seller chose 1h-before reveal and it is still >1h before pickup. */
+  pickupNoteLocked: boolean;
+  /** Server-formatted Calgary time when a locked porch address unlocks. */
+  pickupUnlockLocal: string | null;
+  /** One-time porch pickup note (shown only after mutual meeting confirm & unlock; auto-erased 24h after trade ends). */
   pickupNote: string | null;
   status: TradeStatus;
   stage: TradeStage;
@@ -194,6 +203,7 @@ export function parseListing(raw: unknown): Listing {
     body: str(l, 'body'),
     priceCents: l.price_cents === null ? null : num(l, 'price_cents'),
     status: l.status === 'closed' ? 'closed' : 'open',
+    pending: bool(l, 'pending'),
     sellerName: strOrNull(l, 'seller_name'),
     sellerTrust: parseTrust(l.seller_trust),
     sellerReplyBucket: replyBucket(l.seller_reply_bucket),
@@ -237,6 +247,7 @@ export function parseTrade(raw: unknown): Trade {
     id: str(t, 'id'),
     listingId: str(t, 'listing_id'),
     listingTitle: strOrNull(t, 'listing_title'),
+    listingPendingOther: bool(t, 'listing_pending_other'),
     role: t.role === 'owner' ? 'owner' : 'other',
     withName: strOrNull(t, 'with_name'),
     withTrust: parseTrust(t.with_trust),
@@ -245,6 +256,9 @@ export function parseTrade(raw: unknown): Trade {
     meetLocal: strOrNull(t, 'meet_local'),
     meetPassed: bool(t, 'meet_passed'),
     pickupKind: t.pickup_kind === 'porch' ? 'porch' : 'safe_spot',
+    pickupRevealMode: t.pickup_reveal_mode === '1h_before' ? '1h_before' : 'now',
+    pickupNoteLocked: bool(t, 'pickup_note_locked'),
+    pickupUnlockLocal: strOrNull(t, 'pickup_unlock_local'),
     pickupNote: strOrNull(t, 'pickup_note'),
     status,
     stage,
@@ -354,8 +368,8 @@ export const proposePickup = (
   );
 export const confirmPickup = (c: SupabaseClient, id: string) => rpc(c, 'market_confirm_pickup', { trade_id: id }, parseTrade);
 export const rejectPickup = (c: SupabaseClient, id: string) => rpc(c, 'market_reject_pickup', { trade_id: id }, parseTrade);
-export const sharePickupAddress = (c: SupabaseClient, id: string, pickupNote: string) =>
-  rpc(c, 'market_share_pickup_address', { trade_id: id, pickup_note: pickupNote }, parseTrade);
+export const sharePickupAddress = (c: SupabaseClient, id: string, pickupNote: string, revealMode: RevealMode = 'now') =>
+  rpc(c, 'market_share_pickup_address', { trade_id: id, pickup_note: pickupNote, reveal_mode: revealMode }, parseTrade);
 /** Post-confirmation meeting arrangement (legacy single-step helper). */
 export const setTradePickup = (
   c: SupabaseClient,

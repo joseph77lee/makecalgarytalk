@@ -13,7 +13,14 @@ function ListingRow({ l, onOpen }: { l: Listing; onOpen: () => void }) {
     <li>
       <button type="button" onClick={onOpen} className="flex w-full items-start justify-between gap-2 rounded-xl bg-chip px-3 py-2 text-left">
         <span className="min-w-0">
-          <b className="block truncate text-[14px]">{l.title}</b>
+          <span className="flex items-center gap-1.5">
+            <b className="truncate text-[14px]">{l.title}</b>
+            {l.pending && (
+              <span className="shrink-0 rounded-full border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
+                Pending
+              </span>
+            )}
+          </span>
           <span className="block text-[12px] text-muted">
             {l.communityName} · {l.sellerName ?? 'a neighbour'}
             {l.sellerTrust.verified ? ' ✓' : ''}
@@ -81,6 +88,7 @@ export function MarketScreen({
 }) {
   const s = useMarket();
   const [marketTab, setMarketTab] = useState<'browse' | 'trades'>('browse');
+  const [tradeFilter, setTradeFilter] = useState<'all' | 'selling' | 'buying'>('all');
   const [creating, setCreating] = useState(false);
   const [showVerifiedInfo, setShowVerifiedInfo] = useState(false);
   const [activeTrade, setActiveTrade] = useState<Trade | null>(null);
@@ -99,9 +107,12 @@ export function MarketScreen({
   }, [client, signedIn, loadMe, loadListings, loadTrades, setScope]);
 
   const me = s.me;
-  const live = s.trades.filter((t) => t.status === 'proposed' || t.status === 'confirmed' || (t.status === 'completed' && !t.iReviewed));
-  const past = s.trades.filter((t) => !live.includes(t));
-  const unreadLive = live.filter((t) => t.unread).length;
+  const matchesRole = (t: Trade) =>
+    tradeFilter === 'all' ? true : tradeFilter === 'selling' ? t.role === 'owner' : t.role === 'other';
+  const allLive = s.trades.filter((t) => t.status === 'proposed' || t.status === 'confirmed' || (t.status === 'completed' && !t.iReviewed));
+  const live = allLive.filter(matchesRole);
+  const past = s.trades.filter((t) => !allLive.includes(t)).filter(matchesRole);
+  const unreadLive = allLive.filter((t) => t.unread).length;
   const openChat = (t: Trade) => setActiveTrade(t);
   const chip = (on: boolean) => `min-h-9 shrink-0 rounded-full px-3 text-[13px] font-semibold ${on ? 'bg-accent text-on-accent' : 'bg-chip'}`;
 
@@ -173,7 +184,7 @@ export function MarketScreen({
                 marketTab === 'trades' ? 'bg-panel text-ink shadow-sm' : 'text-muted'
               }`}
             >
-              <span>My trades{live.length > 0 ? ` (${live.length})` : ''}</span>
+              <span>My trades{allLive.length > 0 ? ` (${allLive.length})` : ''}</span>
               {unreadLive > 0 && (
                 <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-5 font-bold text-on-accent">
                   {unreadLive}
@@ -211,9 +222,30 @@ export function MarketScreen({
 
         {marketTab === 'trades' && signedIn && me?.adult ? (
           <div className="space-y-3" aria-label="My trades and messages">
+            <div className="flex gap-1.5" role="group" aria-label="Filter trades by role">
+              {(
+                [
+                  ['all', 'All'],
+                  ['selling', 'Selling'],
+                  ['buying', 'Buying'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={tradeFilter === id}
+                  onClick={() => setTradeFilter(id)}
+                  className={chip(tradeFilter === id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             {live.length === 0 && past.length === 0 && (
               <p className="py-3 text-center text-[13px] text-muted">
-                No trade chats yet. Tap any listing on Browse to message a neighbour.
+                {tradeFilter === 'all'
+                  ? 'No trade chats yet. Tap any listing on Browse to message a neighbour.'
+                  : `No ${tradeFilter} chats yet.`}
               </p>
             )}
             {live.length > 0 && (

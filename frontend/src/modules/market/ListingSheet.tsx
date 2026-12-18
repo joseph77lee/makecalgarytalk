@@ -53,8 +53,11 @@ export function TradeCard({
         <span className="shrink-0 text-[11.5px] font-semibold text-muted">{STAGE_TEXT[t.stage]}</span>
       </div>
       <p className="text-[12px] text-muted">
+        <span className="mr-1 rounded bg-panel px-1.5 py-0.5 text-[10.5px] font-semibold text-ink">
+          {t.role === 'owner' ? 'Selling' : 'Buying'}
+        </span>
         With <b className="text-ink">{t.withName ?? 'a neighbour'}</b>
-        {t.meetLocal ? ` · ${t.meetLocal}` : t.pickupKind === 'porch' ? ' · Porch pickup' : ''}
+        {t.listingPendingOther ? ' · Pending with another' : t.meetLocal ? ` · ${t.meetLocal}` : t.pickupKind === 'porch' ? ' · Porch pickup' : ''}
       </p>
       {t.lastMessage && (
         <p className="truncate text-[12.5px] text-ink/85">“{t.lastMessage}”</p>
@@ -86,6 +89,8 @@ export function ListingSheet({
   const [d, setD] = useState<ListingDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState('');
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [offerDollars, setOfferDollars] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionId] = useState(newActionId);
   const load = useCallback(() => {
@@ -96,16 +101,17 @@ export function ListingSheet({
   useEffect(load, [load]);
   const l = d?.listing;
   const hasLiveTrade = !!d?.trades.some((t) => t.status === 'proposed' || t.status === 'confirmed');
-  const canStartChat = !!me?.signedIn && !!me.adult && me.verified && !!l && !l.mine && l.status === 'open' && !hasLiveTrade;
+  const canStartChat = !!me?.signedIn && !!me.adult && me.verified && !!l && !l.mine && l.status === 'open' && !l.pending && !hasLiveTrade;
 
-  const sendFirstMessage = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!l || !message.trim()) return;
+  const startWithText = async (textToSend: string) => {
+    if (!l || !textToSend.trim() || busy) return;
     setBusy(true);
     try {
-      const trade = await startTrade(client, { actionId, listingId: l.id, message });
+      const trade = await startTrade(client, { actionId, listingId: l.id, message: textToSend.trim() });
       setMessage('');
-      showToast(`Message sent to ${l.sellerName ?? 'the seller'}`);
+      setOfferDollars('');
+      setOfferOpen(false);
+      showToast(`Sent to ${l.sellerName ?? 'the seller'}`);
       await reloadTrades(client);
       onClose();
       onOpenChat(trade);
@@ -114,6 +120,21 @@ export function ListingSheet({
     } finally {
       setBusy(false);
     }
+  };
+
+  const sendFirstMessage = async (e: FormEvent) => {
+    e.preventDefault();
+    await startWithText(message);
+  };
+
+  const sendOffer = async (e: FormEvent) => {
+    e.preventDefault();
+    const clean = offerDollars.replace(/[$,\s]/g, '');
+    if (!/^\d+(\.\d{1,2})?$/.test(clean)) {
+      showToast('Enter a valid dollar amount (e.g. 25)', 'error');
+      return;
+    }
+    await startWithText(`💵 Offer: $${clean} — would you accept this?`);
   };
 
   return (
@@ -161,29 +182,82 @@ export function ListingSheet({
               ))}
             </section>
           )}
+          {!l.mine && l.pending && !hasLiveTrade && (
+            <p className="rounded-xl border border-amber-500/45 bg-amber-500/10 px-3 py-2 text-[13px]">
+              <b>Pending pickup:</b> Another neighbour already confirmed a trade on this item. Check back if it opens up again!
+            </p>
+          )}
           {canStartChat && (
-            <form onSubmit={sendFirstMessage} className="space-y-2 rounded-xl border border-line bg-chip/60 p-3" aria-label="Message seller">
-              <h3 className="font-bold">Message {l.sellerName ?? 'the seller'}</h3>
-              <p className="text-[12px] text-muted">
-                Chat privately first. Once confirmed, you can pick a public safe spot or one-time porch pickup.
-              </p>
-              <textarea
-                rows={3}
-                maxLength={1000}
-                aria-label="Message to seller"
-                placeholder="Hi! Is this still available?"
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="w-full rounded-xl border border-line bg-panel px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
-              />
-              <button
-                type="submit"
-                disabled={busy || !message.trim()}
-                className="min-h-11 w-full rounded-xl bg-accent font-semibold text-on-accent disabled:opacity-50"
-              >
-                {busy ? 'Sending…' : `Message ${l.sellerName ?? 'seller'}`}
-              </button>
-            </form>
+            <section className="space-y-2.5 rounded-xl border border-line bg-chip/60 p-3" aria-label="Quick message seller">
+              <h3 className="font-bold">Start a trade with {l.sellerName ?? 'the seller'}</h3>
+              <p className="text-[12px] text-muted">Tap a quick button — no typing needed:</p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void startWithText('Hi! Is this still available?')}
+                  className="min-h-9 rounded-full bg-accent px-3 text-[13px] font-semibold text-on-accent disabled:opacity-50"
+                >
+                  Is this still available?
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void startWithText('Interested! Can I pick this up soon?')}
+                  className="min-h-9 rounded-full border border-line bg-panel px-3 text-[13px] font-semibold text-ink disabled:opacity-50"
+                >
+                  Interested! Can pick up
+                </button>
+                {l.kind === 'sell' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setOfferOpen((v) => !v)}
+                    className="min-h-9 rounded-full border border-line bg-panel px-3 text-[13px] font-semibold text-ink disabled:opacity-50"
+                  >
+                    💵 Make an offer
+                  </button>
+                )}
+              </div>
+              {offerOpen && l.kind === 'sell' && (
+                <form onSubmit={sendOffer} className="flex items-center gap-2 rounded-xl border border-line bg-panel p-2">
+                  <span className="pl-1 font-bold text-muted">$</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Offer amount in dollars"
+                    placeholder="e.g. 25"
+                    value={offerDollars}
+                    onChange={(e) => setOfferDollars(e.target.value)}
+                    className="min-h-9 min-w-0 flex-1 rounded-lg border border-line bg-chip px-2.5 text-base text-ink"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busy || !offerDollars.trim()}
+                    className="min-h-9 shrink-0 rounded-lg bg-accent px-3 text-[13px] font-semibold text-on-accent disabled:opacity-50"
+                  >
+                    Send offer
+                  </button>
+                </form>
+              )}
+              <form onSubmit={sendFirstMessage} className="flex items-center gap-2 pt-0.5">
+                <input
+                  maxLength={1000}
+                  aria-label="Custom message to seller"
+                  placeholder="Or write a custom question…"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-panel px-3 py-1.5 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !message.trim()}
+                  className="min-h-10 shrink-0 rounded-xl bg-accent px-3.5 text-[13px] font-semibold text-on-accent disabled:opacity-50"
+                >
+                  Send
+                </button>
+              </form>
+            </section>
           )}
           {!l.mine && me?.signedIn && !me.adult && <p className="text-muted">Confirm you are 18+ on the Market tab to trade.</p>}
           {!l.mine && me?.signedIn && me.adult && !me.verified && (

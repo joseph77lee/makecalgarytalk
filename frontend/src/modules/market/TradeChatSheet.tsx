@@ -18,6 +18,7 @@ import {
   sharePickupAddress,
   WARNING_TEXT,
   type PickupKind,
+  type RevealMode,
   type Spot,
   type Trade,
   type TradeMessage,
@@ -84,6 +85,9 @@ export function TradeChatSheet({
   const [day, setDay] = useState(() => today);
   const [time, setTime] = useState('14:00');
   const [pickupNote, setPickupNote] = useState(trade.pickupNote ?? '');
+  const [revealMode, setRevealMode] = useState<RevealMode>(trade.pickupRevealMode);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const [offerDollars, setOfferDollars] = useState('');
   const [reviewNote, setReviewNote] = useState('');
   const actionId = useRef(newActionId());
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -183,16 +187,52 @@ export function TradeChatSheet({
     );
   };
 
+  const sendQuick = async (body: string) => {
+    if (!body.trim() || sending) return;
+    setSending(true);
+    try {
+      const msg = await sendTradeMessage(client, { actionId: newActionId(), tradeId: trade.id, body: body.trim() });
+      setMessages((prev) => [...(prev ?? []), msg]);
+      onChange({ ...trade, messageCount: trade.messageCount + 1, lastMessage: msg.body, unread: false });
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const sendCounterOffer = async (e: FormEvent) => {
+    e.preventDefault();
+    const clean = offerDollars.replace(/[$,\s]/g, '');
+    if (!/^\d+(\.\d{1,2})?$/.test(clean)) {
+      showToast('Enter a valid dollar amount (e.g. 25)', 'error');
+      return;
+    }
+    const label = trade.role === 'owner' ? `💵 Counter offer: $${clean}` : `💵 Offer: $${clean} — does this work?`;
+    setOfferDollars('');
+    setOfferOpen(false);
+    await sendQuick(label);
+  };
+
   const submitAddress = async (e: FormEvent) => {
     e.preventDefault();
     if (!pickupNote.trim()) return;
     await runAction(
-      () => sharePickupAddress(client, trade.id, pickupNote),
+      () => sharePickupAddress(client, trade.id, pickupNote, revealMode),
       async (updated) => {
         setEditingAddress(false);
-        showToast('One-time pickup address shared (auto-erased 24h after trade ends)');
+        showToast(
+          revealMode === '1h_before'
+            ? 'Address saved — unlocks for buyer 1 hour before pickup'
+            : 'One-time pickup address shared (auto-erased 24h after trade ends)',
+        );
         // Privacy: never copy the raw address into 30-day messages; only post a notice pointing to the 24h pickup box.
-        await postNotice(updated, '🏠 One-time pickup address shared above (never saved to profiles · auto-erased 24h after trade ends)');
+        await postNotice(
+          updated,
+          revealMode === '1h_before'
+            ? '🔒 Porch pickup address set — auto-unlocks 1 hour before pickup (never saved to profiles · auto-erased 24h after trade ends)'
+            : '🏠 One-time pickup address shared above (never saved to profiles · auto-erased 24h after trade ends)',
+        );
       },
     );
   };
@@ -214,11 +254,68 @@ export function TradeChatSheet({
     </button>
   );
 
+  const quickReplies =
+    trade.stage === 'chatting' || trade.stage === 'deal_requested'
+      ? trade.role === 'owner'
+        ? [
+            { label: 'Yes, available!', body: 'Yes, still available!' },
+            { label: 'Firm on price', body: 'Price is firm, thanks!' },
+            { label: 'No longer available', body: 'Sorry, this is no longer available.' },
+          ]
+        : [
+            { label: "Sounds good, let's deal!", body: "Sounds good — I'd like to buy it!" },
+            { label: 'Can pick up today', body: 'I can pick up today if that works!' },
+          ]
+      : [];
+
   const composer = live ? (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
+      {quickReplies.length > 0 && !trade.listingPendingOther && (
+        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Quick replies">
+          {quickReplies.map((q) => (
+            <button
+              key={q.label}
+              type="button"
+              disabled={sending}
+              onClick={() => void sendQuick(q.body)}
+              className="min-h-8 shrink-0 rounded-full border border-line bg-chip px-2.5 text-[12px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50"
+            >
+              {q.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            disabled={sending}
+            onClick={() => setOfferOpen((v) => !v)}
+            className="min-h-8 shrink-0 rounded-full border border-line bg-chip px-2.5 text-[12px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50"
+          >
+            💵 {trade.role === 'owner' ? 'Counter ($)' : 'Offer ($)'}
+          </button>
+        </div>
+      )}
+      {offerOpen && (
+        <form onSubmit={sendCounterOffer} className="flex items-center gap-1.5 rounded-xl border border-line bg-chip p-1.5">
+          <span className="pl-1.5 text-sm font-bold text-muted">$</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            aria-label="Offer amount in dollars"
+            placeholder="Amount"
+            value={offerDollars}
+            onChange={(e) => setOfferDollars(e.target.value)}
+            className="min-h-8 min-w-0 flex-1 rounded-lg border border-line bg-panel px-2 text-base text-ink"
+          />
+          <button type="submit" disabled={sending || !offerDollars.trim()} className="min-h-8 shrink-0 rounded-lg bg-accent px-2.5 text-xs font-semibold text-on-accent disabled:opacity-50">
+            Send
+          </button>
+          <button type="button" onClick={() => setOfferOpen(false)} className="min-h-8 shrink-0 rounded-lg px-2 text-xs text-muted">
+            ×
+          </button>
+        </form>
+      )}
       {trade.stage !== 'pickup_confirmed' && (
         <p className="text-[11px] text-muted">
-          Keep chatting here — share any home address only in the one-time box after both sides confirm.
+          Share any home address only in the one-time box after both sides confirm.
         </p>
       )}
       <form onSubmit={sendMessage} className="flex items-center gap-2">
@@ -272,8 +369,15 @@ export function TradeChatSheet({
             </span>
           </div>
 
+          {/* Multi-buyer Pending notice: another buyer currently holds a confirmed trade on this listing */}
+          {trade.listingPendingOther && (trade.stage === 'chatting' || trade.stage === 'deal_requested') && (
+            <p className="rounded-lg border border-amber-500/45 bg-amber-500/10 px-2.5 py-1.5 text-[12px]">
+              <b>Pending with another neighbour:</b> If their trade falls through, this listing reopens automatically and you can continue here.
+            </p>
+          )}
+
           {/* Step 1: Chatting */}
-          {trade.stage === 'chatting' && (
+          {trade.stage === 'chatting' && !trade.listingPendingOther && (
             <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2">
               <p className="text-[12.5px] text-muted">
                 {trade.role === 'owner' ? `Ready to confirm the deal with ${other}?` : `Chat with ${other} to agree on the item.`}
@@ -302,7 +406,7 @@ export function TradeChatSheet({
           )}
 
           {/* Step 2: Seller requested deal confirmation -> Buyer accepts */}
-          {trade.stage === 'deal_requested' && (
+          {trade.stage === 'deal_requested' && !trade.listingPendingOther && (
             <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2">
               <p className="text-[12.5px]">
                 {trade.role === 'other'
@@ -491,7 +595,17 @@ export function TradeChatSheet({
 
               {/* One-time porch pickup address (ONLY unlocked after mutual meeting confirm!) */}
               {trade.pickupKind === 'porch' && (
-                trade.pickupNote && !editingAddress ? (
+                trade.pickupNoteLocked ? (
+                  <div className="rounded-lg border border-emerald-500/35 bg-panel px-2.5 py-2 text-[12.5px]">
+                    <p className="font-semibold text-ink">🔒 Pickup address saved — unlocks 1 hour before pickup</p>
+                    {trade.pickupUnlockLocal && (
+                      <p className="text-[11.5px] text-muted">Available at {trade.pickupUnlockLocal} (Calgary time).</p>
+                    )}
+                    <p className="mt-1 text-[10.5px] text-muted">
+                      Never saved to profiles · auto-erased 24h after trade ends.
+                    </p>
+                  </div>
+                ) : trade.pickupNote && !editingAddress ? (
                   <div className="rounded-lg border border-emerald-500/35 bg-panel px-2.5 py-2 text-[12.5px]">
                     <div className="flex items-start justify-between gap-2">
                       <p className="whitespace-pre-wrap font-medium text-ink">{trade.pickupNote}</p>
@@ -502,14 +616,34 @@ export function TradeChatSheet({
                       )}
                     </div>
                     <p className="mt-1 text-[10.5px] text-muted">
-                      One-time pickup address · never saved to profiles · auto-erased 24h after trade ends.
+                      {trade.role === 'owner' && trade.pickupRevealMode === '1h_before'
+                        ? 'Hidden from buyer until 1 hour before pickup · auto-erased 24h after trade ends.'
+                        : 'One-time pickup address · never saved to profiles · auto-erased 24h after trade ends.'}
                     </p>
                   </div>
                 ) : trade.role === 'owner' ? (
-                  <form onSubmit={submitAddress} className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-panel p-2.5">
+                  <form onSubmit={submitAddress} className="space-y-2 rounded-xl border border-emerald-500/35 bg-panel p-2.5">
                     <p className="text-[11.5px] text-emerald-900 dark:text-emerald-200">
-                      <b>Both confirmed ✓</b> Share your one-time porch address below (never saved to your profile, auto-erased 24h after trade ends).
+                      <b>Both confirmed ✓</b> Share your one-time porch address (never saved to your profile, auto-erased 24h after trade ends).
                     </p>
+                    <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Address reveal timing">
+                      <button
+                        type="button"
+                        aria-pressed={revealMode === '1h_before'}
+                        onClick={() => setRevealMode('1h_before')}
+                        className={`min-h-8 rounded-lg px-2 text-[11.5px] font-semibold ${revealMode === '1h_before' ? 'bg-accent text-on-accent' : 'bg-chip text-ink'}`}
+                      >
+                        🔒 Reveal 1h before
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={revealMode === 'now'}
+                        onClick={() => setRevealMode('now')}
+                        className={`min-h-8 rounded-lg px-2 text-[11.5px] font-semibold ${revealMode === 'now' ? 'bg-accent text-on-accent' : 'bg-chip text-ink'}`}
+                      >
+                        Share now
+                      </button>
+                    </div>
                     <textarea
                       rows={2}
                       maxLength={300}
@@ -521,7 +655,7 @@ export function TradeChatSheet({
                     />
                     <div className="flex gap-1.5">
                       <button type="submit" disabled={busy || !pickupNote.trim()} className={`${btn} flex-1 bg-accent text-on-accent`}>
-                        Share one-time address
+                        {revealMode === '1h_before' ? 'Save (reveals 1h before)' : 'Share address now'}
                       </button>
                       {editingAddress && (
                         <button type="button" onClick={() => setEditingAddress(false)} className={`${btn} border border-line bg-chip text-ink`}>
