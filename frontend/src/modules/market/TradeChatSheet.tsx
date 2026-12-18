@@ -33,18 +33,16 @@ function dayText(daysAgo: number, day: string): string {
 function stageBadge(t: Trade): { label: string; tone: 'neutral' | 'active' | 'done' } {
   switch (t.stage) {
     case 'chatting':
-      return { label: '1/5 · Chatting', tone: 'neutral' };
+      return { label: 'Chatting', tone: 'neutral' };
     case 'deal_requested':
-      return { label: '2/5 · Confirm deal', tone: 'active' };
+      return { label: 'Confirm deal', tone: 'active' };
     case 'deal_accepted':
-      return { label: '3/5 · Pick meeting', tone: 'active' };
     case 'pickup_proposed':
-      return { label: '3/5 · Confirm meeting', tone: 'active' };
+      return { label: 'Confirmed', tone: 'active' };
     case 'pickup_confirmed':
-      if (t.pickupKind === 'porch' && !t.pickupNote) return { label: '4/5 · Share address', tone: 'active' };
-      return { label: t.meetPassed ? '4/5 · Confirm done' : '4/5 · Meeting set', tone: 'done' };
+      return { label: 'Pickup set', tone: 'done' };
     case 'completed':
-      return t.iReviewed ? { label: 'Completed ✓', tone: 'done' } : { label: '5/5 · Leave review', tone: 'active' };
+      return { label: 'Completed', tone: 'done' };
     case 'no_show':
       return { label: 'No-show', tone: 'neutral' };
     case 'cancelled':
@@ -85,7 +83,7 @@ export function TradeChatSheet({
   const [day, setDay] = useState(() => today);
   const [time, setTime] = useState('14:00');
   const [pickupNote, setPickupNote] = useState(trade.pickupNote ?? '');
-  const [revealMode, setRevealMode] = useState<RevealMode>(trade.pickupRevealMode);
+  const [revealMode, setRevealMode] = useState<RevealMode>(trade.pickupNote ? trade.pickupRevealMode : '1h_before');
   const [offerOpen, setOfferOpen] = useState(false);
   const [offerDollars, setOfferDollars] = useState('');
   const [reviewNote, setReviewNote] = useState('');
@@ -258,12 +256,12 @@ export function TradeChatSheet({
     trade.stage === 'chatting' || trade.stage === 'deal_requested'
       ? trade.role === 'owner'
         ? [
-            { label: 'Yes, available!', body: 'Yes, still available!' },
-            { label: 'Firm on price', body: 'Price is firm, thanks!' },
-            { label: 'No longer available', body: 'Sorry, this is no longer available.' },
+            { label: 'Accept offer', body: "Sounds good — I accept your offer!" },
+            { label: 'Price is firm', body: 'Price is firm, thanks!' },
+            { label: 'Sold / unavailable', body: 'Sorry, this is sold or no longer available.' },
           ]
         : [
-            { label: "Sounds good, let's deal!", body: "Sounds good — I'd like to buy it!" },
+            { label: 'Sounds good!', body: "Sounds good — let's do it!" },
             { label: 'Can pick up today', body: 'I can pick up today if that works!' },
           ]
       : [];
@@ -272,25 +270,38 @@ export function TradeChatSheet({
     <div className="space-y-1.5">
       {quickReplies.length > 0 && !trade.listingPendingOther && (
         <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Quick replies">
-          {quickReplies.map((q) => (
+          {trade.role === 'other' && (
             <button
-              key={q.label}
               type="button"
               disabled={sending}
-              onClick={() => void sendQuick(q.body)}
+              onClick={() => setOfferOpen((v) => !v)}
               className="min-h-8 shrink-0 rounded-full border border-line bg-chip px-2.5 text-[12px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50"
             >
-              {q.label}
+              💵 Offer ($)
             </button>
+          )}
+          {quickReplies.map((q, idx) => (
+            <div key={q.label} className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                disabled={sending}
+                onClick={() => void sendQuick(q.body)}
+                className="min-h-8 shrink-0 rounded-full border border-line bg-chip px-2.5 text-[12px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50"
+              >
+                {q.label}
+              </button>
+              {trade.role === 'owner' && idx === 0 && (
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => setOfferOpen((v) => !v)}
+                  className="min-h-8 shrink-0 rounded-full border border-line bg-chip px-2.5 text-[12px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50"
+                >
+                  💵 Counter ($)
+                </button>
+              )}
+            </div>
           ))}
-          <button
-            type="button"
-            disabled={sending}
-            onClick={() => setOfferOpen((v) => !v)}
-            className="min-h-8 shrink-0 rounded-full border border-line bg-chip px-2.5 text-[12px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50"
-          >
-            💵 {trade.role === 'owner' ? 'Counter ($)' : 'Offer ($)'}
-          </button>
         </div>
       )}
       {offerOpen && (
@@ -356,18 +367,44 @@ export function TradeChatSheet({
                 <p className="text-[11px] text-muted">⏱ {REPLY_BUCKET_LABEL[trade.withReplyBucket]}</p>
               )}
             </div>
-            <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                badge.tone === 'done'
-                  ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200'
-                  : badge.tone === 'active'
-                    ? 'bg-accent/15 text-accent'
-                    : 'bg-panel text-muted'
-              }`}
-            >
-              {badge.label}
-            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  badge.tone === 'done'
+                    ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200'
+                    : badge.tone === 'active'
+                      ? 'bg-accent/15 text-accent'
+                      : 'bg-panel text-muted'
+                }`}
+              >
+                {badge.label}
+              </span>
+              {live && (
+                <button
+                  type="button"
+                  aria-expanded={showMore}
+                  aria-label="More trade options"
+                  onClick={() => setShowMore((v) => !v)}
+                  className="grid size-7 place-items-center rounded-full border border-line bg-panel text-xs font-bold text-muted hover:text-ink"
+                >
+                  ···
+                </button>
+              )}
+            </div>
           </div>
+
+          {live && showMore && (
+            <div className="flex flex-wrap justify-end gap-1.5 border-t border-line/70 pt-2">
+              {trade.stage === 'pickup_confirmed' && !trade.theyDone && trade.meetLocal && (
+                <button type="button" disabled={busy} onClick={() => void runAction(() => reportNoShow(client, trade.id))} className={`${btn} border border-line bg-panel text-ink`}>
+                  Report no-show
+                </button>
+              )}
+              <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-accent/40 bg-panel text-accent`}>
+                Cancel trade
+              </button>
+            </div>
+          )}
 
           {/* Multi-buyer Pending notice: another buyer currently holds a confirmed trade on this listing */}
           {trade.listingPendingOther && (trade.stage === 'chatting' || trade.stage === 'deal_requested') && (
@@ -382,26 +419,21 @@ export function TradeChatSheet({
               <p className="text-[12.5px] text-muted">
                 {trade.role === 'owner' ? `Ready to confirm the deal with ${other}?` : `Chat with ${other} to agree on the item.`}
               </p>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {trade.role === 'owner' && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runAction(
-                        () => requestDeal(client, trade.id),
-                        (u) => postNotice(u, `🤝 Deal confirmation sent — waiting for ${other} to accept`),
-                      )
-                    }
-                    className={`${btn} bg-accent text-on-accent`}
-                  >
-                    Send deal confirm
-                  </button>
-                )}
-                <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-line bg-panel text-muted`}>
-                  Cancel
+              {trade.role === 'owner' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void runAction(
+                      () => requestDeal(client, trade.id),
+                      (u) => postNotice(u, `🤝 Deal confirmation sent — waiting for ${other} to accept`),
+                    )
+                  }
+                  className={`${btn} shrink-0 bg-accent text-on-accent`}
+                >
+                  Send deal confirm
                 </button>
-              </div>
+              )}
             </div>
           )}
 
@@ -413,26 +445,21 @@ export function TradeChatSheet({
                   ? `${other} asked to confirm this deal. Ready to buy?`
                   : `Deal confirmation sent — waiting for ${other} to accept.`}
               </p>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {trade.role === 'other' && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runAction(
-                        () => acceptDeal(client, trade.id),
-                        (u) => postNotice(u, '✓ Deal accepted! Waiting for seller to propose a meeting place & time.'),
-                      )
-                    }
-                    className={`${btn} bg-accent text-on-accent`}
-                  >
-                    Accept deal
-                  </button>
-                )}
-                <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-line bg-panel text-muted`}>
-                  Cancel
+              {trade.role === 'other' && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void runAction(
+                      () => acceptDeal(client, trade.id),
+                      (u) => postNotice(u, '✓ Deal accepted! Waiting for seller to propose a meeting place & time.'),
+                    )
+                  }
+                  className={`${btn} shrink-0 bg-accent text-on-accent`}
+                >
+                  Accept deal
                 </button>
-              </div>
+              )}
             </div>
           )}
 
@@ -443,19 +470,14 @@ export function TradeChatSheet({
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[12.5px]">
                     {trade.role === 'owner'
-                      ? 'Both confirmed the deal ✓ — propose where & when to meet.'
+                      ? 'Deal confirmed ✓ — propose where & when to meet.'
                       : `Deal confirmed ✓ — waiting for ${other} to propose a meeting place & time.`}
                   </p>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {trade.role === 'owner' && (
-                      <button type="button" onClick={() => setProposingPickup(true)} className={`${btn} bg-accent text-on-accent`}>
-                        Propose meeting
-                      </button>
-                    )}
-                    <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-line bg-panel text-muted`}>
-                      Cancel
+                  {trade.role === 'owner' && (
+                    <button type="button" onClick={() => setProposingPickup(true)} className={`${btn} shrink-0 bg-accent text-on-accent`}>
+                      Propose meeting
                     </button>
-                  </div>
+                  )}
                 </div>
               ) : (
                 <form onSubmit={submitPickupProposal} className="space-y-2 rounded-xl border border-line bg-panel p-2.5">
@@ -572,12 +594,7 @@ export function TradeChatSheet({
                   </button>
                 </div>
               ) : (
-                <div className="flex items-center justify-between gap-2 text-[12px] text-muted">
-                  <span>Waiting for {other} to confirm this meeting…</span>
-                  <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-line bg-panel text-muted`}>
-                    Cancel
-                  </button>
-                </div>
+                <p className="text-[12px] text-muted">Waiting for {other} to confirm this meeting…</p>
               )}
             </div>
           )}
@@ -680,84 +697,62 @@ export function TradeChatSheet({
                     {trade.meetPassed ? 'Did the trade happen?' : 'After you meet:'}
                   </span>
                 )}
-                <div className="flex items-center gap-1.5">
-                  {!trade.iDone && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void runAction(() => markDone(client, trade.id), () => showToast('Marked completed!'))}
-                      className={`${btn} ${
-                        trade.meetPassed
-                          ? 'bg-accent text-on-accent'
-                          : 'border border-emerald-600/40 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
-                      }`}
-                    >
-                      ✓ Trade completed
-                    </button>
-                  )}
+                {!trade.iDone && (
                   <button
                     type="button"
-                    aria-expanded={showMore}
-                    aria-label="More trade options"
-                    onClick={() => setShowMore((v) => !v)}
-                    className={`${btn} border border-line bg-panel text-muted`}
+                    disabled={busy}
+                    onClick={() => void runAction(() => markDone(client, trade.id), () => showToast('Marked completed!'))}
+                    className={`${btn} ${
+                      trade.meetPassed
+                        ? 'bg-accent text-on-accent'
+                        : 'border border-emerald-600/40 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
+                    }`}
                   >
-                    ···
+                    ✓ Trade completed
                   </button>
-                </div>
+                )}
               </div>
               {trade.meetPassed && !trade.iDone && (
                 <p className="text-[11px] text-muted">
                   Auto-completes 48 hours after the meeting time if no issue is reported.
                 </p>
               )}
-
-              {showMore && (
-                <div className="flex flex-wrap justify-end gap-1.5 pt-0.5">
-                  {!trade.theyDone && trade.meetLocal && (
-                    <button type="button" disabled={busy} onClick={() => void runAction(() => reportNoShow(client, trade.id))} className={`${btn} border border-line bg-panel text-ink`}>
-                      Report no-show
-                    </button>
-                  )}
-                  <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-accent/40 bg-panel text-accent`}>
-                    Cancel trade
-                  </button>
-                </div>
-              )}
             </div>
           )}
 
-          {/* Step 5: Completed -> Mutual review (+10 Materials) */}
+          {/* Step 5: Completed -> 1-tap Good trade / Not good + optional note */}
           {trade.status === 'completed' && !trade.iReviewed && (
             <div className="space-y-1.5 border-t border-line/70 pt-2">
-              <p className="text-[12.5px] font-semibold">Trade completed ✓ — leave a review (+10 Materials when both review)</p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12.5px] font-semibold">How did it go? <span className="font-normal text-muted">(+10 Materials)</span></p>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        () => reviewTrade(client, trade.id, true, reviewNote),
+                        (r) => {
+                          if (r.earned) showToast(`+${r.earned} Materials for a completed trade`, 'reward');
+                        },
+                      )
+                    }
+                    className={`${btn} bg-accent text-on-accent`}
+                  >
+                    Good trade
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => void runAction(() => reviewTrade(client, trade.id, false, reviewNote))} className={`${btn} border border-line bg-panel`}>
+                    Not good
+                  </button>
+                </div>
+              </div>
               <input
                 value={reviewNote}
                 maxLength={200}
-                placeholder="Optional note (e.g. Friendly and on time)"
+                placeholder="Optional note…"
                 onChange={(e) => setReviewNote(e.target.value)}
                 className="min-h-9 w-full rounded-lg border border-line bg-panel px-2.5 text-sm"
               />
-              <div className="flex gap-1.5">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void runAction(
-                      () => reviewTrade(client, trade.id, true, reviewNote),
-                      (r) => {
-                        if (r.earned) showToast(`+${r.earned} Materials for a completed trade`, 'reward');
-                      },
-                    )
-                  }
-                  className={`${btn} bg-accent text-on-accent`}
-                >
-                  Good trade
-                </button>
-                <button type="button" disabled={busy} onClick={() => void runAction(() => reviewTrade(client, trade.id, false, reviewNote))} className={`${btn} border border-line bg-panel`}>
-                  Not good
-                </button>
-              </div>
             </div>
           )}
 

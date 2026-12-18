@@ -195,18 +195,10 @@ export function ListingSheet({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void startWithText('Hi! Is this still available?')}
+                  onClick={() => void startWithText("Hi! I'm interested — I can pick up today or tomorrow.")}
                   className="min-h-9 rounded-full bg-accent px-3 text-[13px] font-semibold text-on-accent disabled:opacity-50"
                 >
-                  Is this still available?
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void startWithText('Interested! Can I pick this up soon?')}
-                  className="min-h-9 rounded-full border border-line bg-panel px-3 text-[13px] font-semibold text-ink disabled:opacity-50"
-                >
-                  Interested! Can pick up
+                  Can pick up today/tomorrow
                 </button>
                 {l.kind === 'sell' && (
                   <button
@@ -215,7 +207,7 @@ export function ListingSheet({
                     onClick={() => setOfferOpen((v) => !v)}
                     className="min-h-9 rounded-full border border-line bg-panel px-3 text-[13px] font-semibold text-ink disabled:opacity-50"
                   >
-                    💵 Make an offer
+                    💵 Make an offer ($)
                   </button>
                 )}
               </div>
@@ -244,7 +236,7 @@ export function ListingSheet({
                 <input
                   maxLength={1000}
                   aria-label="Custom message to seller"
-                  placeholder="Or write a custom question…"
+                  placeholder="Ask a question or suggest a pickup time…"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   className="min-h-10 min-w-0 flex-1 rounded-xl border border-line bg-panel px-3 py-1.5 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
