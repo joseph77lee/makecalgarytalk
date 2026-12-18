@@ -450,8 +450,10 @@ interface Extent {
 }
 function extentFor(villages: Village[]): Extent {
   const far = villages.reduce((m, v) => Math.max(m, Math.abs(v.x), Math.abs(v.z)), 0);
-  if (far === 0) return { pan: PAN_LIMIT, maxDistance: 130 };
-  return { pan: Math.min(CITY_HALF - 30, Math.max(PAN_LIMIT, far + 40)), maxDistance: Math.min(900, Math.max(130, far * 1.3)) };
+  // Always allow zooming out to the full Calgary terrain & river valleys even before villages become independent.
+  const pan = Math.min(CITY_HALF - 30, Math.max(PAN_LIMIT, far > 0 ? far + 40 : Math.round(CITY_HALF * 0.55)));
+  const maxDistance = Math.min(900, Math.max(720, far * 1.3));
+  return { pan, maxDistance };
 }
 
 /** Fog follows the zoom: close up it hides the far edge, zoomed out to the city it pulls back. */

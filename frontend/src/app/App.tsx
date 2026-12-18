@@ -744,16 +744,22 @@ function Shell({ client }: { client: SupabaseClient }) {
           {!headerCollapsed && <WeatherTicker weather={weather} />}
         </div>
       </header>
-      <main className={`pointer-events-none relative flex w-full max-w-[440px] flex-1 flex-col gap-2 overflow-y-auto px-3 py-2 ${inCutscene ? 'invisible' : ''}`}>
-        {devError && (
-          <p className="panel px-3 py-2.5 text-sm text-accent" role="alert">
-            {devError}
-          </p>
-        )}
-        {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
-        {userId && <StandingNotice client={client} userKey={userId} />}
-        <InstallPrompt ready={shellViewer === 'ready'} />
-        <Screen tab={activeTab} client={client} onOpen={openPlace} onTab={setTab} calgaryDay={calgaryDay} />
+      <main
+        className={`relative min-h-0 w-full max-w-[440px] flex-1 overflow-y-auto px-3 py-2 ${
+          activeTab === 'map' ? 'pointer-events-none' : 'pointer-events-auto touch-pan-y overscroll-contain'
+        } ${inCutscene ? 'invisible' : ''}`}
+      >
+        <div className="flex flex-col gap-2 pb-2">
+          {devError && (
+            <p className="panel px-3 py-2.5 text-sm text-accent" role="alert">
+              {devError}
+            </p>
+          )}
+          {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
+          {userId && <StandingNotice client={client} userKey={userId} />}
+          <InstallPrompt ready={shellViewer === 'ready'} />
+          <Screen tab={activeTab} client={client} onOpen={openPlace} onTab={setTab} calgaryDay={calgaryDay} />
+        </div>
       </main>
       <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>
         <BottomNav active={activeTab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={marketOpen} />
