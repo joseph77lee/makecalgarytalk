@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.14 |
+| Plan version | v3.15 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-16 |
-| Based on | `requirement.md` v2.8 |
-| Current module | M14C Visitor, Home & Market Flows (🟨 Ready for playtest; M14A–M14C 🟨 waiting for operator playtest; next M15) |
+| Last updated | 2026-12-18 |
+| Based on | `requirement.md` v2.9 |
+| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟦 In progress; M14A–M14C 🟨; next M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -71,10 +71,11 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | 🟨 |
 | 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | 🟨 |
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | 🟨 |
-| 4 | M15 | Launch Readiness | all | M10–M14C | ⬜ |
+| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟨 |
+| 4 | M15 | Launch Readiness | all | M10–M14D | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
-Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M15 → (playtest, opening).
+Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M15 → (playtest, opening).
 
 ---
 
@@ -634,6 +635,29 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Tested:** 25/25 pgTAP test files (801/801 DB tests); 43/43 Vitest files (433/433 tests); `tsc -b`, `oxlint --deny-warnings` (0 warnings), `vite build`. Phone screen-checked at `390×844` across Visitor (`?devuser=visitor`), Ben (`?devuser=2`), and Ann (`?devuser=1`): operator `Open now` switch (HTTP 200), Visitor Crier & Market CTAs, Ben top `VerifyCard` + collapse/restore + `Near Auburn Bay` + Home sub-tabs & `Guestbook`, Ann clickable `My Talk` → Post detail + `×` close; 0 uncaught page errors.
 - **Not tested:** live verified-resident `✓ Verified` badge in browser (local reset starts Ann unverified; verified conditional rendering is unit/type-checked), real email OTP delivery through Mailpit, Google/Apple OAuth (keys configured in M15), Playwright e2e locally (runs in CI on branch push).
 - **Follow-ups:** After operator playtest and merge of M14A–M14C, proceed to M15 Launch Readiness (including production OAuth/Stripe/Sentry setup and QA/security audit).
+
+### M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards 🟨
+**Goal:** deliver a realistic, safe neighbour-to-neighbour marketplace trade flow with 1:1 listing-bound messaging, unread alerts, and verified-only participation, plus self-serve guestbook unblocking and day-one daily question rewards.
+
+**Branch:** `module/m14d-market-chat-blocks`
+
+**Scope**
+- [x] Separate `welcome_answer` (+5 Materials, once per account) from `daily_answer` (+5 Materials, 1/day) so newcomers earn Materials on both Welcome and Today's question on day one (DB migration + pgTAP tests)
+- [x] Collapsible optional neighbourhood place picker in `CrierCard` with community real-place suggestion chips + free-text fallback
+- [x] Verified-only marketplace participation: only verified 18+ residents can post listings (any kind) or start trade requests/messages; unverified residents and visitors can browse (DB migration + pgTAP tests + UI gates)
+- [x] Listing-bound 1:1 trade chat (`market.messages`, `market_start_trade`, `market_send_message`, `market_trade_messages`, `market_unread_count`) with Market bottom-nav unread badge and `My Trades & Messages` inbox
+- [x] Post-confirmation meeting arrangement: after confirming a trade, choose `Public safe spot` or `Front-door / Porch pickup` (one-time pickup note never saved to profiles, auto-erased 24h after trade end); 30-day trade message purge with dispute/report hold (`market.purge_expired_data()`)
+- [x] Guestbook silent block confirmation + `Home → Account → Blocked neighbours` list with `Unblock` (`social_blocked_list`, `social_unblock` + pgTAP tests)
+
+**Out of scope:** Google/Apple OAuth production credentials (M15), general non-market 1:1 DMs ([Update]).
+**Done when:** verified neighbours can message on a listing, see an unread badge on the Market tab, confirm a trade, share a one-time porch pickup note (never saved to profile, auto-erased 24h after close), unverified residents are cleanly gated to browse-only, newcomers earn Materials for both Welcome and Today's question, and blocked neighbours can be viewed and unblocked in Account.
+
+**Handoff**
+- **Backend migrations:** `20261218110000_questions_welcome_reward.sql` splits `welcome_answer` (+5 once) from `daily_answer` (+5/day) in `materials.entries`, `materials.rule`, and `talk.add_answer`. `20261218110100_social_blocks_manage.sql` adds `public.social_blocked_list()` (using `public_key`, never raw UUIDs) and `public.social_unblock(public_key text)`. `20261218110200_market_verified_chat.sql` enforces verified-only posting/trading in `market.require_trader()` & `market_me()`, adds `market.messages` with RLS, extends `market.trades` (nullable `spot_id`/`meet_at`, `pickup_kind`, `pickup_note`, `ended_at`, `owner_read_at`/`other_read_at` via `clock_timestamp()`), exposes `market_start_trade`, `market_send_message`, `market_trade_messages` (marks read automatically), `market_set_pickup`, and `market_unread_count`, guards `notify.on_trade()` for null `meet_at`, and adds `market.purge_expired_data()` (24h pickup-note erase; 30d message purge with open report/no-show dispute hold) scheduled hourly via `pg_cron`.
+- **Frontend (`questions`, `social`, `market`, `BottomNav`, `App`):** `CrierCard` collapses the optional place field behind `+ Tag a neighbourhood place (optional)` with 1-tap community place chips (`questions/communityPlaces.ts`) + free-text fallback. `HouseSocial` adds inline silent-block confirmation explaining no notification + `Home → Account` recovery; `BlockedNeighboursCard` in `Home → Account` lists blocked neighbours with `Unblock`. `MarketScreen`, `ListingSheet`, `TradeChatSheet`, and `BottomNav` deliver verified-only posting/messaging, chat-first `Message <seller>` → `TradeChatSheet` (tall sheet with sticky bottom composer, scam warnings, post-confirmation `Public safe spot` vs `Front-door / Porch pickup` with explicit privacy/24h auto-erase notice, mutual done & review), `My trades & messages` inbox, and the Market nav unread badge.
+- **Tested:** 25/25 pgTAP test files (827/827 DB tests, incl. same-day welcome + daily reward, verified-only refusal on all 4 listing kinds & trade chat, unread count clearing on read, scam warnings on chat messages, owner-only porch pickup after confirm, 24h pickup erase & 30d clean-trade purge vs no-show dispute hold, `social_blocked_list` & `social_unblock`); 43/43 Vitest files (439/439 tests); `tsc -b`, `oxlint --deny-warnings` (0 warnings), `vite build`. Phone screen-checked at `390×844` as Ben (collapsible Auburn Bay place chips, browse-only Market, verified-only notice on listings) and Ann (verified `+ New listing`, messaging Mina → `TradeChatSheet` → `My trades & messages`, silent guestbook block confirmation → `Home → Account → Blocked neighbours` → `Unblock`); 0 console/page errors.
+- **Not tested:** live 2-verified-resident confirm + porch-pickup UI round-trip in browser (verified end-to-end in pgTAP + component typecheck/unit tests), Playwright e2e locally (runs in CI on branch push), real phone keyboard/touch playtest on `dev:phone`.
+- **Follow-ups:** After operator playtest of M14A–M14D on real phone and merge to `main`, proceed to M15 Launch Readiness (including Google & Apple OAuth production developer registration).
 
 ### M15 — Launch Readiness ⬜
 **Goal:** open the finished v1.0 to the public.

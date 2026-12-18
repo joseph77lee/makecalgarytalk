@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchListings, fetchMe, fetchMyTrades, fetchStalls, type Listing, type ListingKind, type MarketMe, type Stall, type Trade } from './market';
+import { fetchListings, fetchMe, fetchMyTrades, fetchStalls, fetchUnreadCount, type Listing, type ListingKind, type MarketMe, type Stall, type Trade } from './market';
 
 interface MarketStore {
   me: MarketMe | null;
@@ -9,10 +9,14 @@ interface MarketStore {
   listings: Listing[] | null;
   trades: Trade[];
   stalls: Stall[];
+  unreadCount: number;
   error: string | null;
   /** The open listing sheet (id), or null. */
   openId: string | null;
+  /** The open 1:1 trade chat sheet (trade id), or null. */
+  openTradeId: string | null;
   loadMe: (client: SupabaseClient) => Promise<void>;
+  loadUnread: (client: SupabaseClient) => Promise<void>;
   loadListings: (client: SupabaseClient) => Promise<void>;
   loadTrades: (client: SupabaseClient) => Promise<void>;
   loadStalls: (client: SupabaseClient) => Promise<void>;
@@ -20,6 +24,7 @@ interface MarketStore {
   setKind: (client: SupabaseClient, kind: ListingKind | null) => void;
   setMe: (me: MarketMe) => void;
   open: (id: string | null) => void;
+  openTrade: (id: string | null) => void;
 }
 
 export const useMarket = create<MarketStore>((set, get) => ({
@@ -29,13 +34,23 @@ export const useMarket = create<MarketStore>((set, get) => ({
   listings: null,
   trades: [],
   stalls: [],
+  unreadCount: 0,
   error: null,
   openId: null,
+  openTradeId: null,
   loadMe: async (client) => {
     try {
-      set({ me: await fetchMe(client) });
+      const me = await fetchMe(client);
+      set({ me, unreadCount: me.unreadCount });
     } catch {
       // The tab stays hidden when the market state cannot be read.
+    }
+  },
+  loadUnread: async (client) => {
+    try {
+      set({ unreadCount: await fetchUnreadCount(client) });
+    } catch {
+      set({ unreadCount: 0 });
     }
   },
   loadListings: async (client) => {
@@ -50,7 +65,8 @@ export const useMarket = create<MarketStore>((set, get) => ({
   },
   loadTrades: async (client) => {
     try {
-      set({ trades: await fetchMyTrades(client) });
+      const trades = await fetchMyTrades(client);
+      set({ trades, unreadCount: trades.filter((t) => t.unread).length });
     } catch {
       set({ trades: [] });
     }
@@ -70,6 +86,7 @@ export const useMarket = create<MarketStore>((set, get) => ({
     set({ kind, listings: null });
     void get().loadListings(client);
   },
-  setMe: (me) => set({ me }),
+  setMe: (me) => set({ me, unreadCount: me.unreadCount }),
   open: (id) => set({ openId: id }),
+  openTrade: (id) => set({ openTradeId: id }),
 }));

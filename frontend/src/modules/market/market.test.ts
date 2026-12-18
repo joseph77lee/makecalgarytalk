@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ADULT_WORDING, parseListing, parseMe, parsePrice, parseStalls, parseTrade, parseVerification, priceLabel, trustLine } from './market';
+import { ADULT_WORDING, parseListing, parseMe, parsePrice, parseStalls, parseTrade, parseTradeMessage, parseVerification, priceLabel, trustLine } from './market';
 
 const trust = { completed: 2, good: 1, bad: 1, no_shows: 1, score: 35, verified: true };
 const listing = {
@@ -19,21 +19,42 @@ describe('market parsers', () => {
     expect(() => parseListing({ ...listing, seller_trust: null })).toThrow();
   });
   it('reads my state signed in and signed out', () => {
-    expect(parseMe({ open: true, signed_in: false })).toMatchObject({ open: true, signedIn: false, canPost: [], trust: null });
-    const me = parseMe({ open: true, signed_in: true, adult: true, verified: false, can_post: ['free', 'looking'], trust, community_code: 'MAH' });
-    expect(me.canPost).toEqual(['free', 'looking']);
+    expect(parseMe({ open: true, signed_in: false })).toMatchObject({ open: true, signedIn: false, canPost: [], trust: null, unreadCount: 0 });
+    const me = parseMe({ open: true, signed_in: true, adult: true, verified: true, can_post: ['sell', 'free', 'swap', 'looking'], trust, community_code: 'MAH', unread_count: 2 });
+    expect(me.canPost).toEqual(['sell', 'free', 'swap', 'looking']);
+    expect(me.unreadCount).toBe(2);
     expect(() => parseMe({ open: true, signed_in: true, can_post: ['steal'], trust })).toThrow();
   });
-  it('reads a trade with its Calgary time from the server', () => {
+  it('reads a trade with its Calgary time or chat-first null time and pickup fields', () => {
     const t = parseTrade({
       id: 't1', listing_id: 'l1', listing_title: 'Snow shovel', role: 'other', with_name: 'Ann', with_trust: trust,
       spot: { id: 'cps-d8-midnapore', name: 'CPS District 8', address: '450 Midpark Way SE', hours: 'Daily' },
-      meet_at: '2026-12-15T21:30:00+00:00', meet_local: 'Tue Dec 15, 2:30 PM', meet_day: '2026-12-15', status: 'confirmed',
-      i_done: false, they_done: true, i_reviewed: false, they_reviewed: false, i_reported_no_show: false, earned: 10,
+      meet_at: '2026-12-15T21:30:00+00:00', meet_local: 'Tue Dec 15, 2:30 PM', meet_day: '2026-12-15',
+      pickup_kind: 'safe_spot', pickup_note: null, status: 'confirmed',
+      i_done: false, they_done: true, i_reviewed: false, they_reviewed: false, i_reported_no_show: false,
+      message_count: 2, last_message: 'See you at 2:30!', unread: true, earned: 10,
     });
     expect(t.meetLocal).toBe('Tue Dec 15, 2:30 PM');
+    expect(t.unread).toBe(true);
+    expect(t.messageCount).toBe(2);
     expect(t.earned).toBe(10);
+    const chatFirst = parseTrade({
+      id: 't2', listing_id: 'l1', listing_title: 'Snow shovel', role: 'owner', with_name: 'Ben', with_trust: trust,
+      spot: null, meet_at: null, meet_local: null, pickup_kind: 'porch', pickup_note: 'Blue bin by porch', status: 'confirmed',
+      i_done: false, they_done: false, i_reviewed: false, they_reviewed: false, i_reported_no_show: false,
+      message_count: 1, last_message: 'Is it available?', unread: false,
+    });
+    expect(chatFirst.meetLocal).toBeNull();
+    expect(chatFirst.pickupKind).toBe('porch');
+    expect(chatFirst.pickupNote).toBe('Blue bin by porch');
     expect(() => parseTrade({ id: 't1', status: 'lost' })).toThrow();
+  });
+  it('reads trade messages and keeps known scam warnings', () => {
+    const m = parseTradeMessage({
+      id: 'm1', sender_name: 'Ann', mine: false, body: 'Please e-transfer a deposit first', day: '2026-12-18', days_ago: 0, warnings: ['prepayment', 'unknown'],
+    });
+    expect(m.warnings).toEqual(['prepayment']);
+    expect(m.mine).toBe(false);
   });
   it('reads stalls and verification', () => {
     expect(parseStalls([{ key: 'k', name: 'Ann', trades: 6, tier: 2 }])[0].tier).toBe(2);

@@ -16,7 +16,7 @@ import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard, isCrierDismissed, setCrierDismissed, useToday } from '../modules/questions';
 import { BuildSection } from '../modules/construction';
 import { PollsStrip } from '../modules/polls';
-import { HouseSocial, MySocialCard, ReturnSummary, useFavourites } from '../modules/social';
+import { BlockedNeighboursCard, HouseSocial, MySocialCard, ReturnSummary, useFavourites } from '../modules/social';
 import { useMyMaterials } from '../modules/materials';
 import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type HallPlace, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
@@ -214,6 +214,8 @@ function Screen({
             canAnswer={viewer === 'ready'}
             blockedText={viewer === 'signedOut' ? 'Sign in or join to answer today’s question and build your house.' : 'Choose your name and community to answer.'}
             userKey={userKey}
+            communityCode={profile?.communityCode ?? null}
+            communityName={profile?.communityName ?? null}
             dismissed={crierDismissed}
             onDismiss={() => setDismissed(true)}
             onSignIn={() => onTab('home')}
@@ -319,6 +321,7 @@ function Screen({
               <InviteCard client={client} userKey={userId ?? 'none'} />
               <SupportCard client={client} onDeclareAdult={() => declareAdult(client).then(() => undefined)} />
               <NotifySettings key={`notify-${userId ?? 'none'}`} client={client} />
+              <BlockedNeighboursCard key={`blocked-${userId ?? 'none'}`} client={client} />
               <OperatorCard client={client} userKey={userId ?? 'none'} />
               <Card title="Account">
                 <AccountPanel client={client} />
@@ -593,12 +596,17 @@ function Shell({ client }: { client: SupabaseClient }) {
   const inCutscene = useEras((s) => s.playing !== null || s.museum !== null);
   // The Market tab appears once the operator switch opens the marketplace (requirement §13.1).
   const marketOpen = useEras((s) => s.status?.marketOpen === true);
-  // Traders' stalls on the market lot, refreshed with the map.
+  // Traders' stalls & unread trade badge, refreshed with the map and tab changes.
   const loadStalls = useMarket((s) => s.loadStalls);
+  const loadUnread = useMarket((s) => s.loadUnread);
   const stalls = useMarket((s) => s.stalls);
+  const marketUnread = useMarket((s) => s.unreadCount);
   useEffect(() => {
-    if (marketOpen) void loadStalls(client);
-  }, [client, loadStalls, marketOpen, tab, userId]);
+    if (marketOpen) {
+      void loadStalls(client);
+      if (userId) void loadUnread(client);
+    }
+  }, [client, loadStalls, loadUnread, marketOpen, tab, userId]);
   const mapMarket = useMemo(() => ({ open: marketOpen, stalls: stalls.map((x) => ({ key: x.key, tier: x.tier })) }), [marketOpen, stalls]);
   // If the switch closes while the Market tab is open, show the map.
   const activeTab: Tab = tab === 'market' && !marketOpen ? 'map' : tab;
@@ -762,7 +770,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         </div>
       </main>
       <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>
-        <BottomNav active={activeTab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={marketOpen} />
+        <BottomNav active={activeTab} onChange={setTab} onWrite={() => setWriting(true)} showMarket={marketOpen} marketUnread={userId ? marketUnread : 0} />
       </footer>
       <Sheets
         client={client}

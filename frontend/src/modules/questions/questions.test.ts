@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { suggestPlaces } from './communityPlaces';
 import { isCrierDismissed, setCrierDismissed } from './dismiss';
 import { answeredLine, crierCaption, parsePicks, parseToday } from './questions';
 
@@ -60,5 +61,21 @@ describe('crier dismiss storage', () => {
     expect(isCrierDismissed('ann', null)).toBe(false);
     setCrierDismissed('ann', '2026-12-16', false);
     expect(isCrierDismissed('ann', '2026-12-16')).toBe(false);
+  });
+});
+
+describe('suggestPlaces', () => {
+  it('includes real OSM neighbourhood places when known, padded up to 4', () => {
+    const ssd = suggestPlaces('SSD', 'Sunnyside');
+    expect(ssd[0]).toBe('Sunnyside Outdoor Skating Rink');
+    expect(ssd[1]).toBe('Calgary Curling Club');
+    expect(ssd).toHaveLength(4);
+  });
+  it('builds local suggestions for communities without named OSM overrides', () => {
+    const mah = suggestPlaces('MAH', 'Mahogany');
+    expect(mah).toEqual(['Mahogany park', 'Mahogany outdoor rink', 'Mahogany pathway', 'Mahogany community hall']);
+  });
+  it('falls back to Calgary landmarks when no community is given', () => {
+    expect(suggestPlaces(null, null)).toEqual(['Fish Creek Park', 'Nose Hill Park', 'Bow River pathway', 'Fort Calgary']);
   });
 });

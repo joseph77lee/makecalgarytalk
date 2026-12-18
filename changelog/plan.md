@@ -11,6 +11,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-18 — v3.15
+**Changed:** Based on `requirement.md` v2.9. Added **M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards** (`🟦 In progress`, branch `module/m14d-market-chat-blocks`) after M14C and before M15. Updated header, module overview, and build order.
+
+**Why:** Operator phone playtest on 2026-12-18 (requirement v2.9): verified-only marketplace participation, listing-bound 1:1 trade messaging with unread badge, post-confirmation pickup choice (safe spot or 24h auto-erased porch note), 30-day message retention with dispute hold, separate Welcome question reward, neighbourhood place-tag picker, and Account blocked-neighbours list with Unblock.
+
+**Previous (verbatim):**
+- `| Plan version | v3.14 |`
+- `| Last updated | 2026-12-16 |`
+- `` | Based on | `requirement.md` v2.8 | ``
+- `| Current module | M14C Visitor, Home & Market Flows (🟨 Ready for playtest; M14A–M14C 🟨 waiting for operator playtest; next M15) |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M15 → (playtest, opening).`
+
 ### 2026-12-16 — v3.14
 **Changed:** Based on `requirement.md` v2.8. Added three focused pre-launch UX & polish modules between M14 and M15 (each on its own dedicated branch) following the three-persona mobile playtest (Ann, Ben, Visitor): **M14A Map HUD, Controls & Loading** (🟦 In progress), **M14B Talk Boards, Safety & Votes UX** (⬜), and **M14C Visitor, Home & Market Flows** (⬜). Updated module overview, build order, header (`v3.14`, `2026-12-16`, `requirement.md` v2.8, current module M14A).
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseHouseSocial, parseMine, parseSummary, summaryLines } from './social';
+import { parseBlockedList, parseHouseSocial, parseMine, parseSummary, summaryLines } from './social';
 
 describe('parseHouseSocial', () => {
   it('parses a house', () => {
@@ -28,4 +28,14 @@ describe('summary', () => {
     const s = parseSummary({ show: true, days_away: 2, new_posts: 5, helpful_received: 1, visitors: 0, guestbook: 2, new_neighbours: 0 });
     expect(summaryLines(s)).toEqual(['5 new posts on the Fort Calgary board', '1 Helpful on your posts', '2 new notes in your guestbook']);
   });
+});
+
+describe('parseBlockedList', () => {
+  it('parses blocked neighbours using public keys', () => {
+    expect(parseBlockedList([{ key: 'pub-1', name: 'Newt' }, { key: 'pub-2', name: null }])).toEqual([
+      { key: 'pub-1', name: 'Newt' },
+      { key: 'pub-2', name: null },
+    ]);
+  });
+  it('rejects non-arrays', () => expect(() => parseBlockedList({})).toThrow(/blocked/));
 });

@@ -37,6 +37,7 @@ export interface MarketMe {
   canPost: ListingKind[];
   trust: Trust | null;
   communityCode: string | null;
+  unreadCount: number;
 }
 
 export interface Listing {
@@ -65,6 +66,17 @@ export interface Spot {
 }
 
 export type TradeStatus = 'proposed' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+export type PickupKind = 'safe_spot' | 'porch';
+
+export interface TradeMessage {
+  id: string;
+  senderName: string | null;
+  mine: boolean;
+  body: string;
+  day: string;
+  daysAgo: number;
+  warnings: ScamWarning[];
+}
 
 export interface Trade {
   id: string;
@@ -74,14 +86,20 @@ export interface Trade {
   withName: string | null;
   withTrust: Trust;
   spot: Spot | null;
-  /** Calgary wall-clock time, formatted by the server. */
-  meetLocal: string;
+  /** Calgary wall-clock time, formatted by the server (null until chosen). */
+  meetLocal: string | null;
+  pickupKind: PickupKind;
+  /** One-time porch pickup note (shown only while confirmed; auto-erased 24h after trade ends). */
+  pickupNote: string | null;
   status: TradeStatus;
   iDone: boolean;
   theyDone: boolean;
   iReviewed: boolean;
   theyReviewed: boolean;
   iReportedNoShow: boolean;
+  messageCount: number;
+  lastMessage: string | null;
+  unread: boolean;
   /** Set by market_review: Materials this call earned. */
   earned?: number;
 }
@@ -140,6 +158,7 @@ export function parseMe(raw: unknown): MarketMe {
     canPost: signedIn ? arr(m.can_post, 'can_post').map(kind) : [],
     trust: signedIn && m.trust ? parseTrust(m.trust) : null,
     communityCode: strOrNull(m, 'community_code'),
+    unreadCount: typeof m.unread_count === 'number' ? m.unread_count : 0,
   };
 }
 
@@ -170,6 +189,19 @@ export function parseSpot(raw: unknown): Spot {
 
 const STATUSES: TradeStatus[] = ['proposed', 'confirmed', 'completed', 'cancelled', 'no_show'];
 
+export function parseTradeMessage(raw: unknown): TradeMessage {
+  const m = obj(raw, 'message');
+  return {
+    id: str(m, 'id'),
+    senderName: strOrNull(m, 'sender_name'),
+    mine: bool(m, 'mine'),
+    body: str(m, 'body'),
+    day: str(m, 'day'),
+    daysAgo: num(m, 'days_ago'),
+    warnings: arr(m.warnings, 'warnings').filter((w): w is ScamWarning => w === 'prepayment' || w === 'overpayment'),
+  };
+}
+
 export function parseTrade(raw: unknown): Trade {
   const t = obj(raw, 'trade');
   const status = STATUSES.includes(t.status as TradeStatus) ? (t.status as TradeStatus) : fail('status');
@@ -181,13 +213,18 @@ export function parseTrade(raw: unknown): Trade {
     withName: strOrNull(t, 'with_name'),
     withTrust: parseTrust(t.with_trust),
     spot: t.spot ? parseSpot(t.spot) : null,
-    meetLocal: str(t, 'meet_local'),
+    meetLocal: strOrNull(t, 'meet_local'),
+    pickupKind: t.pickup_kind === 'porch' ? 'porch' : 'safe_spot',
+    pickupNote: strOrNull(t, 'pickup_note'),
     status,
     iDone: bool(t, 'i_done'),
     theyDone: bool(t, 'they_done'),
     iReviewed: bool(t, 'i_reviewed'),
     theyReviewed: bool(t, 'they_reviewed'),
     iReportedNoShow: bool(t, 'i_reported_no_show'),
+    messageCount: typeof t.message_count === 'number' ? t.message_count : 0,
+    lastMessage: strOrNull(t, 'last_message'),
+    unread: bool(t, 'unread'),
     ...(typeof t.earned === 'number' ? { earned: t.earned } : {}),
   };
 }
@@ -250,6 +287,7 @@ async function rpc<T>(client: SupabaseClient, fn: string, args: Record<string, u
 }
 
 export const fetchMe = (c: SupabaseClient) => rpc(c, 'market_me', undefined, parseMe);
+export const fetchUnreadCount = (c: SupabaseClient) => rpc(c, 'market_unread_count', undefined, (r) => (typeof r === 'number' ? r : 0));
 export const fetchListings = (c: SupabaseClient, scope: 'near' | 'calgary', kindFilter: ListingKind | null) =>
   rpc(c, 'market_listings', { scope, kind: kindFilter }, (r) => arr(r, 'listings').map(parseListing));
 export const fetchListing = (c: SupabaseClient, id: string) => rpc(c, 'market_listing', { listing_id: id }, parseDetail);
@@ -263,6 +301,30 @@ export const createListing = (c: SupabaseClient, a: { actionId: string; kind: Li
     return { listing: parseListing(o.listing), earned: num(o, 'earned') };
   });
 export const closeListing = (c: SupabaseClient, id: string) => rpc(c, 'market_close_listing', { listing_id: id }, parseListing);
+/** Start a 1:1 trade chat on a listing (verified 18+ only). */
+export const startTrade = (c: SupabaseClient, a: { actionId: string; listingId: string; message: string }) =>
+  rpc(c, 'market_start_trade', { action_id: a.actionId, listing_id: a.listingId, message: a.message }, parseTrade);
+export const fetchTradeMessages = (c: SupabaseClient, tradeId: string) =>
+  rpc(c, 'market_trade_messages', { trade_id: tradeId }, (r) => arr(r, 'messages').map(parseTradeMessage));
+export const sendTradeMessage = (c: SupabaseClient, a: { actionId: string; tradeId: string; body: string }) =>
+  rpc(c, 'market_send_message', { action_id: a.actionId, trade_id: a.tradeId, body: a.body }, parseTradeMessage);
+/** Post-confirmation meeting arrangement: safe spot or one-time porch pickup note. */
+export const setTradePickup = (
+  c: SupabaseClient,
+  a: { tradeId: string; pickupKind: PickupKind; spotId?: string | null; meetLocal?: string | null; pickupNote?: string | null },
+) =>
+  rpc(
+    c,
+    'market_set_pickup',
+    {
+      trade_id: a.tradeId,
+      pickup_kind: a.pickupKind,
+      spot_id: a.spotId ?? null,
+      meet_local: a.meetLocal ?? null,
+      pickup_note: a.pickupNote ?? null,
+    },
+    parseTrade,
+  );
 /** `meetLocal` is the Calgary wall-clock time as typed ("2026-12-20T14:30"); the server turns it into an instant. */
 export const propose = (c: SupabaseClient, a: { actionId: string; listingId: string; spotId: string; meetLocal: string }) =>
   rpc(c, 'market_propose', { action_id: a.actionId, listing_id: a.listingId, spot_id: a.spotId, meet_local: a.meetLocal }, parseTrade);

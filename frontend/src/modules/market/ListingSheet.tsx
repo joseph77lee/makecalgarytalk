@@ -1,18 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from '../common';
+import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
 import {
-  cancelTrade,
   closeListing,
-  confirmTrade,
   fetchListing,
   KIND_LABEL,
-  markDone,
   priceLabel,
-  propose,
   reportListing,
-  reportNoShow,
-  reviewTrade,
+  startTrade,
   trustLine,
   WARNING_TEXT,
   type ListingDetail,
@@ -28,132 +23,94 @@ const STATUS_TEXT: Record<Trade['status'], string> = {
   no_show: 'No-show reported',
 };
 
-/** One trade as I see it, with the next thing I can do. */
-export function TradeCard({ client, trade, onChange }: { client: SupabaseClient; trade: Trade; onChange: (t: Trade) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');
-  const run = async (f: () => Promise<Trade>, done?: (t: Trade) => void) => {
-    setBusy(true);
-    try {
-      const t = await f();
-      onChange(t);
-      done?.(t);
-    } catch (e) {
-      showToast(errorMessage(e), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
+/** Compact trade thread card in the inbox or on a listing; opens the full 1:1 TradeChatSheet. */
+export function TradeCard({
+  trade,
+  onOpenChat,
+}: {
+  trade: Trade;
+  onOpenChat: (t: Trade) => void;
+}) {
   const t = trade;
-  const live = t.status === 'proposed' || t.status === 'confirmed';
-  const btn = 'min-h-10 rounded-xl px-3 text-[13px] font-semibold disabled:opacity-50';
   return (
-    <article className="space-y-1.5 rounded-xl bg-chip px-3 py-2 text-[13px]">
-      <p className="flex justify-between gap-2">
-        <b>{t.listingTitle ?? 'Trade'}</b>
-        <span className="text-muted">{STATUS_TEXT[t.status]}</span>
+    <button
+      type="button"
+      onClick={() => onOpenChat(t)}
+      className={`w-full space-y-1 rounded-xl border px-3 py-2 text-left text-[13px] transition-colors ${
+        t.unread ? 'border-accent/55 bg-accent/10' : 'border-transparent bg-chip hover:border-line'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5">
+          {t.unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Unread message" />}
+          <b className="truncate">{t.listingTitle ?? 'Trade'}</b>
+        </span>
+        <span className="shrink-0 text-[11.5px] font-semibold text-muted">{STATUS_TEXT[t.status]}</span>
+      </div>
+      <p className="text-[12px] text-muted">
+        With <b className="text-ink">{t.withName ?? 'a neighbour'}</b>
+        {t.meetLocal ? ` · ${t.meetLocal}` : t.pickupKind === 'porch' ? ' · Porch pickup' : ''}
       </p>
-      <p>
-        With <b>{t.withName ?? 'a neighbour'}</b> · <span className="text-muted">{trustLine(t.withTrust)}</span>
-      </p>
-      {t.spot && (
-        <p>
-          {t.meetLocal} (Calgary time) at <b>{t.spot.name}</b>, {t.spot.address} <span className="text-muted">· {t.spot.hours}</span>
-        </p>
+      {t.lastMessage && (
+        <p className="truncate text-[12.5px] text-ink/85">“{t.lastMessage}”</p>
       )}
-      {live && (
-        <div className="flex flex-wrap gap-1.5">
-          {t.status === 'proposed' && t.role === 'owner' && (
-            <button type="button" disabled={busy} onClick={() => void run(() => confirmTrade(client, t.id))} className={`${btn} bg-accent text-on-accent`}>
-              Confirm time and place
-            </button>
-          )}
-          {t.status === 'confirmed' && !t.iDone && (
-            <button type="button" disabled={busy} onClick={() => void run(() => markDone(client, t.id))} className={`${btn} bg-accent text-on-accent`}>
-              We met — mark done
-            </button>
-          )}
-          {t.status === 'confirmed' && t.iDone && <span className="self-center text-muted">You marked it done; waiting for {t.withName ?? 'them'}.</span>}
-          {t.status === 'confirmed' && !t.theyDone && (
-            <button type="button" disabled={busy} onClick={() => void run(() => reportNoShow(client, t.id))} className={`${btn} bg-panel`}>
-              They didn’t come
-            </button>
-          )}
-          <button type="button" disabled={busy} onClick={() => void run(() => cancelTrade(client, t.id))} className={`${btn} bg-panel`}>
-            Cancel
-          </button>
-        </div>
-      )}
-      {t.status === 'completed' && !t.iReviewed && (
-        <div className="space-y-1.5">
-          <label className="block">
-            <span className="text-muted">How did it go? (optional note)</span>
-            <input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-line bg-panel px-2" />
-          </label>
-          <div className="flex gap-1.5">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void run(() => reviewTrade(client, t.id, true, note), (r) => r.earned && showToast(`+${r.earned} Materials for a completed trade`, 'reward'))}
-              className={`${btn} bg-accent text-on-accent`}
-            >
-              Good trade
-            </button>
-            <button type="button" disabled={busy} onClick={() => void run(() => reviewTrade(client, t.id, false, note))} className={`${btn} bg-panel`}>
-              Not good
-            </button>
-          </div>
-        </div>
-      )}
-      {t.status === 'completed' && t.iReviewed && <p className="text-muted">{t.theyReviewed ? 'Both reviewed. Thanks for trading safely!' : `Reviewed. Waiting for ${t.withName ?? 'them'} to review.`}</p>}
-    </article>
+      <span className="inline-block text-[12px] font-semibold text-accent">
+        {t.unread ? 'New message — open chat →' : 'Open trade chat →'}
+      </span>
+    </button>
   );
 }
 
-/** A listing: what it is, who offers it, scam warnings, the safe spots, and the trade. */
-export function ListingSheet({ client, id, onSignIn, onClose }: { client: SupabaseClient; id: string; onSignIn?: () => void; onClose: () => void }) {
+/** A listing: what it is, who offers it, scam warnings, and 1:1 verified-only trade chat. */
+export function ListingSheet({
+  client,
+  id,
+  onSignIn,
+  onOpenChat,
+  onClose,
+}: {
+  client: SupabaseClient;
+  id: string;
+  onSignIn?: () => void;
+  onOpenChat: (t: Trade) => void;
+  onClose: () => void;
+}) {
   const me = useMarket((s) => s.me);
   const reloadList = useMarket((s) => s.loadListings);
   const reloadTrades = useMarket((s) => s.loadTrades);
-  const today = useServerTime((s) => s.value?.calgaryDay ?? '');
   const [d, setD] = useState<ListingDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [spot, setSpot] = useState('');
-  const [day, setDay] = useState('');
-  const [time, setTime] = useState('12:00');
+  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionId] = useState(newActionId);
   const load = useCallback(() => {
     fetchListing(client, id)
-      .then((x) => {
-        setD(x);
-        setSpot((s) => s || x.spots[0]?.id || '');
-      })
+      .then(setD)
       .catch((e) => setError(errorMessage(e)));
   }, [client, id]);
   useEffect(load, [load]);
-  const changed = (t: Trade) => {
-    setD((x) => (x ? { ...x, trades: x.trades.map((y) => (y.id === t.id ? t : y)) } : x));
-    void reloadTrades(client);
-    load();
-  };
   const l = d?.listing;
-  const canTrade = !!me?.signedIn && !!me.adult && !!l && !l.mine && l.status === 'open' && !d?.trades.some((t) => t.status === 'proposed' || t.status === 'confirmed');
-  const send = async () => {
-    if (!l || !spot || !day || !time) return;
+  const hasLiveTrade = !!d?.trades.some((t) => t.status === 'proposed' || t.status === 'confirmed');
+  const canStartChat = !!me?.signedIn && !!me.adult && me.verified && !!l && !l.mine && l.status === 'open' && !hasLiveTrade;
+
+  const sendFirstMessage = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!l || !message.trim()) return;
     setBusy(true);
     try {
-      // The typed Calgary date and time go to the server as they are; it turns them into an instant.
-      await propose(client, { actionId, listingId: l.id, spotId: spot, meetLocal: `${day}T${time}` });
-      showToast(`Sent to ${l.sellerName ?? 'the owner'}. They confirm the time and place.`);
-      void reloadTrades(client);
-      load();
-    } catch (e) {
-      showToast(errorMessage(e), 'error');
+      const trade = await startTrade(client, { actionId, listingId: l.id, message });
+      setMessage('');
+      showToast(`Message sent to ${l.sellerName ?? 'the seller'}`);
+      await reloadTrades(client);
+      onClose();
+      onOpenChat(trade);
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
     } finally {
       setBusy(false);
     }
   };
+
   return (
     <BottomSheet title={l ? l.title : 'Listing'} onClose={onClose}>
       {error && <p className="text-sm text-accent">{error}</p>}
@@ -177,52 +134,56 @@ export function ListingSheet({ client, id, onSignIn, onClose }: { client: Supaba
             </p>
           ))}
           <p className="rounded-xl bg-chip px-3 py-2 text-[12.5px]">
-            Meet in a public place in daylight, check the item before paying, and never pay in advance. MakeCalgaryTalk is not a party to trades.
+            No public comments here — message the seller privately to agree on details. Check the item before paying and never pay in advance.
           </p>
           {d.trades.length > 0 && (
             <section className="space-y-1.5" aria-label="Trades">
-              <h3 className="font-bold">{l.mine ? 'Requests' : 'Your trade'}</h3>
+              <h3 className="font-bold">{l.mine ? 'Messages & requests' : 'Your trade chat'}</h3>
               {d.trades.map((t) => (
-                <TradeCard key={t.id} client={client} trade={t} onChange={changed} />
+                <TradeCard
+                  key={t.id}
+                  trade={t}
+                  onOpenChat={(chosen) => {
+                    onClose();
+                    onOpenChat(chosen);
+                  }}
+                />
               ))}
             </section>
           )}
-          {canTrade && (
-            <section className="space-y-2" aria-label="Propose a meeting">
-              <h3 className="font-bold">Propose a safe place and time</h3>
-              <fieldset className="space-y-1">
-                <legend className="text-[12.5px] text-muted">Safe exchange spots near {l.communityName}: public police district lobbies.</legend>
-                {d.spots.map((s) => (
-                  <label key={s.id} className="flex gap-2 rounded-lg px-1 py-1">
-                    <input type="radio" name="spot" value={s.id} checked={spot === s.id} onChange={() => setSpot(s.id)} />
-                    <span>
-                      <b>{s.name}</b>
-                      <span className="block text-[12px] text-muted">
-                        {s.address} · {s.hours}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-              <div className="flex gap-2">
-                <label className="flex-1">
-                  <span className="text-[12.5px] text-muted">Day (Calgary)</span>
-                  <input type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-line bg-panel px-2" />
-                </label>
-                <label className="w-32">
-                  <span className="text-[12.5px] text-muted">Time</span>
-                  <input type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-line bg-panel px-2" />
-                </label>
-              </div>
-              <button type="button" disabled={busy || !spot || !day} onClick={() => void send()} className="min-h-11 w-full rounded-xl bg-accent font-semibold text-on-accent disabled:opacity-50">
-                Send request
+          {canStartChat && (
+            <form onSubmit={sendFirstMessage} className="space-y-2 rounded-xl border border-line bg-chip/60 p-3" aria-label="Message seller">
+              <h3 className="font-bold">Message {l.sellerName ?? 'the seller'}</h3>
+              <p className="text-[12px] text-muted">
+                Chat privately first. Once confirmed, you can pick a public safe spot or one-time porch pickup.
+              </p>
+              <textarea
+                rows={3}
+                maxLength={1000}
+                aria-label="Message to seller"
+                placeholder="Hi! Is this still available?"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                className="w-full rounded-xl border border-line bg-panel px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
+              />
+              <button
+                type="submit"
+                disabled={busy || !message.trim()}
+                className="min-h-11 w-full rounded-xl bg-accent font-semibold text-on-accent disabled:opacity-50"
+              >
+                {busy ? 'Sending…' : `Message ${l.sellerName ?? 'seller'}`}
               </button>
-            </section>
+            </form>
           )}
           {!l.mine && me?.signedIn && !me.adult && <p className="text-muted">Confirm you are 18+ on the Market tab to trade.</p>}
+          {!l.mine && me?.signedIn && me.adult && !me.verified && (
+            <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[13px]">
+              <b>Verified residents only:</b> Verify your neighbourhood on the Market tab to message sellers or post listings.
+            </p>
+          )}
           {!me?.signedIn && (
             <div className="space-y-2 rounded-xl border border-line bg-chip p-3">
-              <p className="text-sm text-muted">Sign in to propose a safe exchange time and place.</p>
+              <p className="text-sm text-muted">Sign in and verify your neighbourhood to message sellers or trade safely.</p>
               {onSignIn && (
                 <button
                   type="button"

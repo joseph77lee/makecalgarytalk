@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.8 |
+| Document version | v2.9 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-16 |
+| Last updated | 2026-12-18 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
 
 **How this document changes:** follow `CLAUDE.md` (changelog entry at the top of `changelog/requirement.md` first, with the previous text, then edit the body and bump the version). The full v1 text (v1.65) is kept verbatim in `changelog/requirement-v1.65.md` and at git tag `v1-final`.
@@ -247,7 +247,7 @@ Places for shared interests, built only when residents ask for them (e.g. "Calga
 - One per Calgary day, scheduled by the operator in the admin screen.
 - Answer streaks show as **lanterns** in front of the house.
 - Answers accumulate per community as "Resident picks" (ranked by Helpful, shown again when the topic returns; residents can comment on old answers).
-- Answers that include a public place appear as small **signposts** on the community map (place name only; never home addresses).
+- Answers that include a public place appear as small **signposts** on the community map (place name only; never home addresses). The optional place input is collapsible and offers neighbourhood real-place suggestions from community open data with free-text fallback.
 - Sponsored daily questions [Update] must be labelled **"Sponsored"**.
 
 ### 8.2 Weekday fixed content [Update]
@@ -313,6 +313,7 @@ Materials come only from Talk and reactions. Each Material counts for me, my com
 
 | Action | Materials | Daily cap |
 | --- | --- | --- |
+| Answer the welcome question | 5 | 1 (once per account) |
 | Answer the daily question | 5 | 1 |
 | Community news post | 3 | 3 posts |
 | "Helpful" received on my post | 1 per reaction | 30 |
@@ -365,7 +366,8 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 
 ### 13.3 Marketplace rules [v1.0]
 - **18+ only** (§6.1).
-- **Only verified residents can sell.** Before verification: free giveaways and "looking for" posts only.
+- **Verified residents only** can post listings (sell, free, swap, looking for) and start trade messages or requests. Unverified residents and visitors can browse listings.
+- **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab. Once both sides confirm a trade, they choose either a **public safe spot** or **front-door / porch pickup** (a one-time pickup note never saved to the resident's profile and automatically erased 24 hours after the trade completes or cancels). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.
 - Categories: sell, free/giveaway, swap, looking for.
 - Default scope: my community + neighbouring communities; search can widen to all of Calgary.
 - **Appointment confirm + no-show record:** trade time confirmed on the site; email reminders the day before and 1 hour before; no-show reports affect a trust score.
@@ -378,7 +380,7 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 
 ## 14. Social features and return hooks
 
-- **Guestbook** [v1.0]: public entries on a friend's house, mailbox icon + email notification on new entries; owners can delete entries and block people. Private 1:1 messages [Update].
+- **Guestbook** [v1.0]: public entries on a friend's house, mailbox icon + email notification on new entries; owners can delete entries and silently block people (no notification to the blocked user), and view/unblock them in Account settings. General 1:1 DMs outside marketplace trades [Update].
 - **Footprints** [v1.0]: the number of visitors to my house **per day** (count only, no names, no times).
 - **Housewarming** [v1.0]: a banner for one day after a level-up; congratulation entries hang a wreath.
 - **Decoration gifts** [v1.0]: give an earned decoration to a friend's house; only after a relationship exists (guestbook exchange or completed trade). Paid gifts [Update].

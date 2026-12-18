@@ -11,6 +11,20 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-18 — v2.9
+**Changed:**
+- §8.1 & §11: Separated the one-time Welcome question reward (`welcome_answer`, 5 Materials, once ever) from the daily question (`daily_answer`, 5 Materials, 1/day) so newcomers earn Materials for both on day one. Optional place tag on daily answers uses a collapsible neighbourhood real-place suggestion picker with free-text fallback.
+- §13.3: Marketplace posting (all kinds: sell, free, swap, looking for) and trade requests/messages are **verified residents only** (18+); unverified residents and visitors can browse. Added 1:1 listing-bound trade chat with unread Market tab badge, post-confirmation meeting choice (public safe spot OR one-time front-door/porch pickup note never saved to profiles and erased 24 hours after trade end), and 30-day message auto-purge (held during open reports/disputes until resolved).
+- §14: Clarified silent guestbook blocking (no notification to the blocked user) and added a self-serve Blocked neighbours list with Unblock in Account settings.
+
+**Why:** Operator phone playtest across Visitor, Ben, and Ann on 2026-12-18: newcomers expected a reward on today's question after the welcome question; Calgary neighbours commonly arrange porch pickup only after confirming a trade and need 1:1 trade chat with unread alerts; verified-only market participation makes trust clear; blocked residents need a self-serve unblock list without alerting the blocked person.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.8 |`, `| Last updated | 2026-12-16 |`
+- §11: `| Answer the daily question | 5 | 1 |`
+- §13.3: `- **Only verified residents can sell.** Before verification: free giveaways and "looking for" posts only.`
+- §14: `- **Guestbook** [v1.0]: public entries on a friend's house, mailbox icon + email notification on new entries; owners can delete entries and block people. Private 1:1 messages [Update].`
+
 ### 2026-12-16 — v2.8
 **Changed:**
 - §6.1: Email sign-in supports both sign-in link and 6-digit OTP code alongside Google (with Apple Sign-In optional when configured for production).

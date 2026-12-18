@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast, SkeletonLines } from '../common';
-import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, priceLabel, type Listing } from './market';
+import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, priceLabel, type Listing, type Trade } from './market';
 import { useMarket } from './store';
 import { VerifyCard } from './VerifyCard';
 import { ListingSheet, TradeCard } from './ListingSheet';
 import { NewListingSheet } from './NewListingSheet';
+import { TradeChatSheet } from './TradeChatSheet';
 
 function ListingRow({ l, onOpen }: { l: Listing; onOpen: () => void }) {
   return (
@@ -78,6 +79,7 @@ export function MarketScreen({
   const s = useMarket();
   const [creating, setCreating] = useState(false);
   const [showVerifiedInfo, setShowVerifiedInfo] = useState(false);
+  const [activeTrade, setActiveTrade] = useState<Trade | null>(null);
   const { loadMe, loadListings, loadTrades, setScope } = s;
 
   // Visitors have no home community: keep their scope on All Calgary so the UI is honest.
@@ -94,6 +96,8 @@ export function MarketScreen({
 
   const me = s.me;
   const live = s.trades.filter((t) => t.status === 'proposed' || t.status === 'confirmed' || (t.status === 'completed' && !t.iReviewed));
+  const unreadLive = live.filter((t) => t.unread).length;
+  const openChat = (t: Trade) => setActiveTrade(t);
   const chip = (on: boolean) => `min-h-9 shrink-0 rounded-full px-3 text-[13px] font-semibold ${on ? 'bg-accent text-on-accent' : 'bg-chip'}`;
 
   return (
@@ -104,11 +108,20 @@ export function MarketScreen({
         <VerifyCard client={client} communityName={communityName} userKey={userKey} onVerified={() => void loadMe(client)} />
       )}
       {signedIn && me?.adult && live.length > 0 && (
-        <section className="panel space-y-1.5 px-3 py-2.5" aria-label="My trades">
-          <h2 className="text-[15px] font-bold">My trades</h2>
-          {live.map((t) => (
-            <TradeCard key={t.id} client={client} trade={t} onChange={() => void loadTrades(client)} />
-          ))}
+        <section className="panel space-y-1.5 px-3 py-2.5" aria-label="My trades and messages">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[15px] font-bold">My trades &amp; messages</h2>
+            {unreadLive > 0 && (
+              <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-on-accent">
+                {unreadLive} unread
+              </span>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            {live.map((t) => (
+              <TradeCard key={t.id} trade={t} onOpenChat={openChat} />
+            ))}
+          </div>
         </section>
       )}
       <section className="panel space-y-2.5 px-3 py-2.5" aria-label="Market">
@@ -127,7 +140,7 @@ export function MarketScreen({
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            {signedIn && me?.adult && (
+            {signedIn && me?.adult && me.verified && (
               <button type="button" onClick={() => setCreating(true)} className="min-h-9 rounded-full bg-accent px-3 text-[13px] font-semibold text-on-accent">
                 + New listing
               </button>
@@ -150,7 +163,12 @@ export function MarketScreen({
 
         {showVerifiedInfo && me?.verified && (
           <p className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[12px] text-emerald-900 dark:text-emerald-200">
-            Verified resident{communityName ? ` of ${communityName}` : ''} — you can sell, swap, and post giveaways.
+            Verified resident{communityName ? ` of ${communityName}` : ''} — you can post listings and message neighbours to trade.
+          </p>
+        )}
+        {signedIn && me?.adult && !me.verified && (
+          <p className="text-[12px] text-muted">
+            Browse-only until verified — verify your neighbourhood above to post listings or message sellers.
           </p>
         )}
 
@@ -222,7 +240,22 @@ export function MarketScreen({
           </div>
         )}
       </section>
-      {s.openId && <ListingSheet key={s.openId} client={client} id={s.openId} onSignIn={onSignIn} onClose={() => s.open(null)} />}
+      {s.openId && <ListingSheet key={s.openId} client={client} id={s.openId} onSignIn={onSignIn} onOpenChat={openChat} onClose={() => s.open(null)} />}
+      {activeTrade && (
+        <TradeChatSheet
+          key={activeTrade.id}
+          client={client}
+          trade={activeTrade}
+          onChange={(updated) => {
+            setActiveTrade(updated);
+            void loadTrades(client);
+          }}
+          onClose={() => {
+            setActiveTrade(null);
+            void loadTrades(client);
+          }}
+        />
+      )}
       {creating && <NewListingSheet client={client} onClose={() => setCreating(false)} />}
     </>
   );

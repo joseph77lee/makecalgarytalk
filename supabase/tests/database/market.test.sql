@@ -4,7 +4,7 @@
 -- both sides done, mutual reviews only after completion and trade Materials only after both reviews
 -- (daily cap 3), no-shows and trust, stalls, relationships, reports, privacy of meeting times.
 begin;
-select plan(66);
+select plan(86);
 
 delete from market.reports; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -58,20 +58,29 @@ select throws_ok($$ select public.market_declare_adult('v0') $$, '22023', 'unkno
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select is((public.market_declare_adult('v1') ->> 'adult')::boolean, true, 'Ann declares 18+');
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select is((public.market_declare_adult('v1') -> 'can_post'), '["free","looking"]'::jsonb, 'unverified Ben may give away and look for');
+select is((public.market_declare_adult('v1') -> 'can_post'), '[]'::jsonb, 'unverified Ben cannot post in verified-only market');
 select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
 select public.market_declare_adult('v1');
 reset role;
 select is((select wording_version from market.adults where user_id = 'a0000000-0000-4000-8000-00000000fa01'), 'v1', 'the wording version is recorded');
 select ok((select declared_at from market.adults where user_id = 'a0000000-0000-4000-8000-00000000fa01') is not null, 'with its time');
 
--- Unverified: giveaway and looking-for only
+-- Unverified: browse only; posting any kind or starting a trade is refused (v2.9 §13.3)
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select throws_ok($$ select public.market_create_listing(gen_random_uuid(), 'sell', 'Snow shovel', 'Barely used', 1500) $$,
-  '42501', 'only verified residents can sell or swap', 'unverified residents cannot sell');
+  '42501', 'only verified residents can post or trade in the market', 'unverified residents cannot sell');
 select throws_ok($$ select public.market_create_listing(gen_random_uuid(), 'swap', 'Board games', 'Swap for puzzles') $$,
-  '42501', 'only verified residents can sell or swap', 'or swap');
+  '42501', 'only verified residents can post or trade in the market', 'unverified residents cannot swap');
+select throws_ok($$ select public.market_create_listing(gen_random_uuid(), 'free', 'Moving boxes', 'About twenty sturdy boxes') $$,
+  '42501', 'only verified residents can post or trade in the market', 'unverified residents cannot give away');
+select throws_ok($$ select public.market_create_listing(gen_random_uuid(), 'looking', 'Looking for a crib', 'Anything clean') $$,
+  '42501', 'only verified residents can post or trade in the market', 'unverified residents cannot post looking-for');
+reset role;
+-- Verify Ben so he can post and participate in trade & chat tests below.
+insert into verification.verified (user_id, community_code, calgary_day) values ('b0000000-0000-4000-8000-00000000fb01', 'AUB', common.calgary_day(now()));
+set local role authenticated;
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select is((public.market_create_listing('e0000000-0000-4000-8000-000000000001', 'free', 'Moving boxes', 'About twenty sturdy boxes, come and take them') ->> 'earned')::int,
   3, 'a giveaway earns the market post Materials');
 select is((public.market_create_listing('e0000000-0000-4000-8000-000000000001', 'free', 'Moving boxes', 'About twenty sturdy boxes, come and take them') ->> 'earned')::int,
@@ -215,6 +224,54 @@ reset role;
 
 -- Houses: Lv7 needs verification (M2 hook now real)
 select ok(accounts.is_verified('a0000000-0000-4000-8000-00000000fa01'), 'Ann counts as verified for houses and stages');
+
+-- 1:1 trade chat, unread counts, post-confirmation porch pickup, and 2-tier retention (v2.9 §13.3)
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select throws_ok($$ select public.market_start_trade(gen_random_uuid(), (select v from ids where k = 'boxes'), 'Interested!') $$,
+  '42501', 'only verified residents can post or trade in the market', 'unverified Cy cannot start a trade chat');
+reset role;
+insert into verification.verified (user_id, community_code, calgary_day) values ('c0000000-0000-4000-8000-00000000fc01', 'RCK', common.calgary_day(now()));
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_start_trade('e0000000-0000-4000-8000-0000000000c1', (select v from ids where k = 'boxes'), 'Hi Ben, are the boxes still available?') ->> 'status'),
+  'proposed', 'verified Cy starts a 1:1 trade chat without picking a spot first');
+reset role;
+insert into ids select 'chat_trade', id from market.trades where listing_id = (select v from ids where k = 'boxes') and other_id = 'c0000000-0000-4000-8000-00000000fc01';
+set local role authenticated;
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select is(public.market_unread_count(), 1, 'owner Ben sees 1 unread trade');
+select is(jsonb_array_length(public.market_trade_messages((select v from ids where k = 'chat_trade'))), 1, 'Ben reads Cy''s message');
+select is(public.market_unread_count(), 0, 'reading trade messages clears unread count');
+select is((public.market_send_message(gen_random_uuid(), (select v from ids where k = 'chat_trade'), 'Yes! Please e-transfer a deposit? Just kidding, free!') -> 'warnings'),
+  '["prepayment"]'::jsonb, 'scam warnings run on trade chat messages too');
+select throws_ok($$ select public.market_set_pickup((select v from ids where k = 'chat_trade'), 'porch', null, null, 'Leave by blue door') $$,
+  '22023', 'confirm the trade before setting pickup details', 'pickup details require confirmation first');
+select is((public.market_confirm((select v from ids where k = 'chat_trade')) ->> 'status'),
+  'confirmed', 'Ben confirms chat-first trade (null meet_at)');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is(public.market_unread_count(), 1, 'Cy sees Ben''s reply as unread');
+select throws_ok($$ select public.market_set_pickup((select v from ids where k = 'chat_trade'), 'porch', null, null, 'My note') $$,
+  '42501', 'only the listing''s owner shares porch pickup details', 'only owner sets porch pickup note');
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select is((public.market_set_pickup((select v from ids where k = 'chat_trade'), 'porch', null, (common.calgary_day(now()) + 1) + time '16:00', '14 Mahogany Way SE, blue porch bin') ->> 'pickup_note'),
+  '14 Mahogany Way SE, blue porch bin', 'owner shares one-time porch pickup note after confirmation');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_trade_messages((select v from ids where k = 'chat_trade')) -> 1 ->> 'mine'), 'false', 'Cy sees Ben''s message');
+select is((public.market_cancel((select v from ids where k = 'chat_trade')) ->> 'pickup_note'), null, 'pickup_note hidden once trade ends');
+reset role;
+
+-- Two-tier retention purge: 24h erases pickup_note; 30d deletes messages on clean ended trades, holds disputed trades
+update market.trades set ended_at = now() - interval '25 hours' where id = (select v from ids where k = 'chat_trade');
+select is((market.purge_expired_data() ->> 'erased_notes')::int, 1, '24h after trade ends, porch pickup_note is erased');
+select is((select pickup_note from market.trades where id = (select v from ids where k = 'chat_trade')), null, 'pickup_note is physically null in DB');
+select is((select count(*)::int from market.messages where trade_id = (select v from ids where k = 'chat_trade')), 2, 'messages kept before 30 days');
+-- Add a message to the no-show trade and age both past 30 days: clean trade purged, no-show trade held
+insert into market.messages (trade_id, sender_id, action_id, body, calgary_day)
+values ((select v from ids where k = 'noshow'), 'a0000000-0000-4000-8000-00000000fa01', gen_random_uuid(), 'Where are you?', common.calgary_day(now()));
+update market.trades set ended_at = now() - interval '31 days' where id in ((select v from ids where k = 'chat_trade'), (select v from ids where k = 'noshow'));
+select is((market.purge_expired_data() ->> 'deleted_messages')::int, 2, '30d purge deletes messages on clean ended trade only');
+select is((select count(*)::int from market.messages where trade_id = (select v from ids where k = 'noshow')), 1, 'no-show disputed trade messages are held');
 
 select * from finish();
 rollback;

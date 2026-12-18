@@ -58,12 +58,12 @@ select throws_ok($$ select public.questions_answer(gen_random_uuid(), 'WELCOME',
 select is(public.questions_today() ->> 'code', current_setting('t.today'), 'after the welcome question comes today''s question');
 select is(public.questions_today() ->> 'answered', 'false', 'today''s question is not answered yet');
 
--- Today's question: once a day; the daily-answer cap (1) is shared with the welcome answer
+-- Today's question: once a day; separate cap from the one-time welcome question (v2.9 §10.1)
 select throws_ok(format($$ select public.questions_answer(gen_random_uuid(), %L, 'some answer here, long enough', null) $$,
   current_setting('t.other')),
   '22023', 'that is not today''s question', 'only today''s question can be answered');
-select is((public.questions_answer(gen_random_uuid(), current_setting('t.today'), 'Walking along the ridge with a thermos', null) ->> 'earned'), '0',
-  'the daily-answer Materials were already earned today (cap 1)');
+select is((public.questions_answer(gen_random_uuid(), current_setting('t.today'), 'Walking along the ridge with a thermos', null) ->> 'earned'), '5',
+  'today''s question earns 5 Materials even on the same day as the welcome question');
 select is(public.questions_today() ->> 'answered', 'true', 'today''s question shows as answered');
 select throws_ok(format($$ select public.questions_answer(gen_random_uuid(), %L, 'second answer for today', null) $$, current_setting('t.today')),
   '22023', 'you answered today''s question already', 'one answer a day');
