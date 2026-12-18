@@ -25,10 +25,16 @@ export function BottomSheet({ title, onClose, children, size = 'default', header
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const heightClass = size === 'tall' ? 'h-[92vh] max-h-[92vh]' : 'max-h-[85vh]';
+  // Use dynamic viewport height (dvh) so iOS Safari/Chrome toolbars never push the header & Close button off-screen.
+  const heightClass = size === 'tall' ? 'h-[88dvh] max-h-[88dvh]' : 'max-h-[82dvh]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center pt-[max(12px,env(safe-area-inset-top))]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
       {/* Backdrop: a click outside closes (the Close button and Escape do the same for keyboards). */}
       <div aria-hidden="true" className="absolute inset-0 bg-black/25" onClick={onClose} />
       <div className={`panel relative mx-2 mb-[max(8px,env(safe-area-inset-bottom))] flex ${heightClass} w-full max-w-[560px] flex-col overflow-hidden sm:mx-2.5 sm:mb-[max(10px,env(safe-area-inset-bottom))]`}>
@@ -52,7 +58,9 @@ export function BottomSheet({ title, onClose, children, size = 'default', header
             </button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">{children}</div>
+        <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-3.5 py-3 [-webkit-overflow-scrolling:touch]">
+          {children}
+        </div>
         {footer && <div className="shrink-0 border-t border-line bg-panel px-3 py-2">{footer}</div>}
       </div>
     </div>

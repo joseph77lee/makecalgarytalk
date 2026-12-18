@@ -676,7 +676,7 @@ function Shell({ client }: { client: SupabaseClient }) {
   }, [client, catFound, userId]);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <Suspense fallback={<MapLoadingOverlay pct={18} label="Loading Calgary map…" />}>
         <MapView
         season={shownSeason}
@@ -690,7 +690,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         festival={festival}
         onMeetNpc={meetNpc}
         onFindCat={findCat}
-        paused={(open !== null || writing || aboutOpen || prologueOpen) && cutscenePlaying === null}
+        paused={(activeTab !== 'map' || open !== null || writing || aboutOpen || prologueOpen) && cutscenePlaying === null}
         era={shownEra}
         eraTeaser={eraTeaser}
         cutscene={cutscenePlaying}
@@ -753,11 +753,11 @@ function Shell({ client }: { client: SupabaseClient }) {
         </div>
       </header>
       <main
-        className={`relative min-h-0 w-full max-w-[440px] flex-1 overflow-y-auto px-3 py-2 ${
+        className={`relative z-10 min-h-0 w-full max-w-[440px] flex-1 overflow-y-auto px-3 py-2 [-webkit-overflow-scrolling:touch] ${
           activeTab === 'map' ? 'pointer-events-none' : 'pointer-events-auto touch-pan-y overscroll-contain'
         } ${inCutscene ? 'invisible' : ''}`}
       >
-        <div className="flex flex-col gap-2 pb-2">
+        <div className="flex flex-col gap-2 pb-6">
           {devError && (
             <p className="panel px-3 py-2.5 text-sm text-accent" role="alert">
               {devError}

@@ -77,6 +77,7 @@ export function MarketScreen({
   onClose?: () => void;
 }) {
   const s = useMarket();
+  const [marketTab, setMarketTab] = useState<'browse' | 'trades'>('browse');
   const [creating, setCreating] = useState(false);
   const [showVerifiedInfo, setShowVerifiedInfo] = useState(false);
   const [activeTrade, setActiveTrade] = useState<Trade | null>(null);
@@ -96,6 +97,7 @@ export function MarketScreen({
 
   const me = s.me;
   const live = s.trades.filter((t) => t.status === 'proposed' || t.status === 'confirmed' || (t.status === 'completed' && !t.iReviewed));
+  const past = s.trades.filter((t) => !live.includes(t));
   const unreadLive = live.filter((t) => t.unread).length;
   const openChat = (t: Trade) => setActiveTrade(t);
   const chip = (on: boolean) => `min-h-9 shrink-0 rounded-full px-3 text-[13px] font-semibold ${on ? 'bg-accent text-on-accent' : 'bg-chip'}`;
@@ -107,23 +109,7 @@ export function MarketScreen({
       {signedIn && me?.adult && !me.verified && (
         <VerifyCard client={client} communityName={communityName} userKey={userKey} onVerified={() => void loadMe(client)} />
       )}
-      {signedIn && me?.adult && live.length > 0 && (
-        <section className="panel space-y-1.5 px-3 py-2.5" aria-label="My trades and messages">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold">My trades &amp; messages</h2>
-            {unreadLive > 0 && (
-              <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-on-accent">
-                {unreadLive} unread
-              </span>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            {live.map((t) => (
-              <TradeCard key={t.id} trade={t} onOpenChat={openChat} />
-            ))}
-          </div>
-        </section>
-      )}
+
       <section className="panel space-y-2.5 px-3 py-2.5" aria-label="Market">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -161,6 +147,54 @@ export function MarketScreen({
           </div>
         </div>
 
+        {/* Clean 2-tab switcher so Browse stays uncluttered even with 10+ active trade conversations. */}
+        {signedIn && me?.adult && (
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-chip p-1" role="tablist" aria-label="Market sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={marketTab === 'browse'}
+              onClick={() => setMarketTab('browse')}
+              className={`min-h-9 rounded-lg px-2 text-[13px] font-semibold transition-colors ${
+                marketTab === 'browse' ? 'bg-panel text-ink shadow-sm' : 'text-muted'
+              }`}
+            >
+              Browse
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={marketTab === 'trades'}
+              onClick={() => setMarketTab('trades')}
+              className={`flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold transition-colors ${
+                marketTab === 'trades' ? 'bg-panel text-ink shadow-sm' : 'text-muted'
+              }`}
+            >
+              <span>My trades{live.length > 0 ? ` (${live.length})` : ''}</span>
+              {unreadLive > 0 && (
+                <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-5 font-bold text-on-accent">
+                  {unreadLive}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Compact 1-line unread nudge on Browse so new messages are never missed without crowding listings. */}
+        {signedIn && me?.adult && marketTab === 'browse' && unreadLive > 0 && (
+          <button
+            type="button"
+            onClick={() => setMarketTab('trades')}
+            className="flex w-full items-center justify-between gap-2 rounded-xl border border-accent/45 bg-accent/10 px-3 py-2 text-left text-[13px] font-semibold text-ink"
+          >
+            <span className="flex items-center gap-2">
+              <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
+              {unreadLive} unread trade message{unreadLive === 1 ? '' : 's'}
+            </span>
+            <span className="text-accent">Open →</span>
+          </button>
+        )}
+
         {showVerifiedInfo && me?.verified && (
           <p className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[12px] text-emerald-900 dark:text-emerald-200">
             Verified resident{communityName ? ` of ${communityName}` : ''} — you can post listings and message neighbours to trade.
@@ -172,72 +206,100 @@ export function MarketScreen({
           </p>
         )}
 
-        <div className="space-y-1">
-          <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Where">
-            {signedIn ? (
-              <>
-                <button type="button" aria-pressed={s.scope === 'near'} onClick={() => s.setScope(client, 'near')} className={chip(s.scope === 'near')}>
-                  Near {communityName ?? 'me'}
+        {marketTab === 'trades' && signedIn && me?.adult ? (
+          <div className="space-y-3" aria-label="My trades and messages">
+            {live.length === 0 && past.length === 0 && (
+              <p className="py-3 text-center text-[13px] text-muted">
+                No trade chats yet. Tap any listing on Browse to message a neighbour.
+              </p>
+            )}
+            {live.length > 0 && (
+              <div className="space-y-1.5">
+                <h3 className="text-[12.5px] font-semibold text-muted">Active ({live.length})</h3>
+                {live.map((t) => (
+                  <TradeCard key={t.id} trade={t} onOpenChat={openChat} />
+                ))}
+              </div>
+            )}
+            {past.length > 0 && (
+              <div className="space-y-1.5">
+                <h3 className="text-[12.5px] font-semibold text-muted">Past ({past.length})</h3>
+                {past.map((t) => (
+                  <TradeCard key={t.id} trade={t} onOpenChat={openChat} />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="space-y-1">
+              <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Where">
+                {signedIn ? (
+                  <>
+                    <button type="button" aria-pressed={s.scope === 'near'} onClick={() => s.setScope(client, 'near')} className={chip(s.scope === 'near')}>
+                      Near {communityName ?? 'me'}
+                    </button>
+                    <button type="button" aria-pressed={s.scope === 'calgary'} onClick={() => s.setScope(client, 'calgary')} className={chip(s.scope === 'calgary')}>
+                      All Calgary
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" aria-pressed={true} onClick={() => s.setScope(client, 'calgary')} className={chip(true)}>
+                      All Calgary
+                    </button>
+                    {onSignIn && (
+                      <button type="button" onClick={onSignIn} className="min-h-9 shrink-0 rounded-full border border-line bg-chip px-3 text-[12.5px] font-semibold text-muted hover:text-ink">
+                        Near my community (Sign in)
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+              {signedIn && s.scope === 'near' && (
+                <p className="text-[11.5px] text-muted">
+                  Showing {communityName ?? 'your community'} &amp; neighbouring communities.
+                </p>
+              )}
+            </div>
+
+            <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Kind">
+              <button type="button" aria-pressed={s.kind === null} onClick={() => s.setKind(client, null)} className={chip(s.kind === null)}>
+                All
+              </button>
+              {LISTING_KINDS.map((k) => (
+                <button key={k} type="button" aria-pressed={s.kind === k} onClick={() => s.setKind(client, k)} className={chip(s.kind === k)}>
+                  {KIND_LABEL[k]}
                 </button>
-                <button type="button" aria-pressed={s.scope === 'calgary'} onClick={() => s.setScope(client, 'calgary')} className={chip(s.scope === 'calgary')}>
-                  All Calgary
-                </button>
-              </>
-            ) : (
-              <>
-                <button type="button" aria-pressed={true} onClick={() => s.setScope(client, 'calgary')} className={chip(true)}>
-                  All Calgary
-                </button>
+              ))}
+            </div>
+
+            {s.error && <p className="text-[13px] text-accent">{s.error}</p>}
+            {s.listings === null && !s.error && <SkeletonLines rows={3} label="Loading listings…" />}
+            {s.listings?.length === 0 && (
+              <p className="text-[13px] text-muted">
+                {signedIn && s.scope === 'near'
+                  ? `Nothing near ${communityName ?? 'you'} yet. Try All Calgary, or post the first listing.`
+                  : 'No listings yet.'}
+              </p>
+            )}
+            <ul className="space-y-1.5">
+              {s.listings?.map((l) => (
+                <ListingRow key={l.id} l={l} onOpen={() => s.open(l.id)} />
+              ))}
+            </ul>
+
+            {!signedIn && (
+              <div className="space-y-2 rounded-xl border border-line bg-chip p-3">
+                <p className="text-[13px] text-muted">Browse freely as a visitor. Join with your community to post listings or trade safely.</p>
                 {onSignIn && (
-                  <button type="button" onClick={onSignIn} className="min-h-9 shrink-0 rounded-full border border-line bg-chip px-3 text-[12.5px] font-semibold text-muted hover:text-ink">
-                    Near my community (Sign in)
+                  <button type="button" onClick={onSignIn} className="min-h-11 w-full rounded-xl bg-accent px-4 font-semibold text-on-accent">
+                    Sign in / Join to post or trade
                   </button>
                 )}
-              </>
+              </div>
             )}
-          </div>
-          {signedIn && s.scope === 'near' && (
-            <p className="text-[11.5px] text-muted">
-              Showing {communityName ?? 'your community'} &amp; neighbouring communities.
-            </p>
-          )}
-        </div>
-
-        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Kind">
-          <button type="button" aria-pressed={s.kind === null} onClick={() => s.setKind(client, null)} className={chip(s.kind === null)}>
-            All
-          </button>
-          {LISTING_KINDS.map((k) => (
-            <button key={k} type="button" aria-pressed={s.kind === k} onClick={() => s.setKind(client, k)} className={chip(s.kind === k)}>
-              {KIND_LABEL[k]}
-            </button>
-          ))}
-        </div>
-
-        {s.error && <p className="text-[13px] text-accent">{s.error}</p>}
-        {s.listings === null && !s.error && <SkeletonLines rows={3} label="Loading listings…" />}
-        {s.listings?.length === 0 && (
-          <p className="text-[13px] text-muted">
-            {signedIn && s.scope === 'near'
-              ? `Nothing near ${communityName ?? 'you'} yet. Try All Calgary, or post the first listing.`
-              : 'No listings yet.'}
-          </p>
-        )}
-        <ul className="space-y-1.5">
-          {s.listings?.map((l) => (
-            <ListingRow key={l.id} l={l} onOpen={() => s.open(l.id)} />
-          ))}
-        </ul>
-
-        {!signedIn && (
-          <div className="space-y-2 rounded-xl border border-line bg-chip p-3">
-            <p className="text-[13px] text-muted">Browse freely as a visitor. Join with your community to post listings or trade safely.</p>
-            {onSignIn && (
-              <button type="button" onClick={onSignIn} className="min-h-11 w-full rounded-xl bg-accent px-4 font-semibold text-on-accent">
-                Sign in / Join to post or trade
-              </button>
-            )}
-          </div>
+          </>
         )}
       </section>
       {s.openId && <ListingSheet key={s.openId} client={client} id={s.openId} onSignIn={onSignIn} onOpenChat={openChat} onClose={() => s.open(null)} />}

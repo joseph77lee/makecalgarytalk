@@ -33,6 +33,59 @@ function dayText(daysAgo: number, day: string): string {
   return day;
 }
 
+/** Compute the 1–4 progress step and plain-language "what's done / what's next" guide. */
+function tradeProgress(t: Trade): { step: 1 | 2 | 3 | 4; doneText: string; nextText: string } {
+  const other = t.withName ?? 'your neighbour';
+  const pickupSet = t.pickupKind === 'porch' ? Boolean(t.pickupNote || t.meetLocal) : Boolean(t.spot);
+  if (t.status === 'proposed') {
+    return {
+      step: 1,
+      doneText: 'Chat started.',
+      nextText:
+        t.role === 'owner'
+          ? 'Agree on details below, then tap “Confirm trade” when you are ready to arrange pickup.'
+          : `Waiting for ${other} to confirm the trade. You can keep chatting below.`,
+    };
+  }
+  if (t.status === 'confirmed') {
+    if (!pickupSet) {
+      return {
+        step: 2,
+        doneText: 'Trade confirmed ✓',
+        nextText: 'Next: tap “Set / change” to pick a public safe spot or front-door / porch pickup.',
+      };
+    }
+    if (t.iDone) {
+      return {
+        step: 3,
+        doneText: 'Pickup set & you marked done ✓',
+        nextText: `Waiting for ${other} to confirm they met too. Once both mark done, reviews open (+10 Materials).`,
+      };
+    }
+    return {
+      step: 3,
+      doneText: `Pickup arranged ✓${t.meetLocal ? ` (${t.meetLocal})` : ''}`,
+      nextText: 'Next: meet up and check the item in person. Tap “We met — mark done” only after the handoff.',
+    };
+  }
+  if (t.status === 'completed') {
+    return {
+      step: 4,
+      doneText: 'Both sides marked done ✓',
+      nextText: t.iReviewed
+        ? t.theyReviewed
+          ? 'Both reviewed — trade complete!'
+          : `Your review is saved. Waiting for ${other} to review.`
+        : 'Last step: leave a quick review below to finish and earn +10 Materials.',
+    };
+  }
+  return {
+    step: 1,
+    doneText: STATUS_TEXT[t.status],
+    nextText: 'This trade is closed.',
+  };
+}
+
 /**
  * Single tall 1:1 trade chat sheet (requirement.md v2.9 §13.3):
  * - Chat first on a listing, then confirm, then arrange pickup (safe spot OR 24h auto-erased porch pickup).
@@ -58,7 +111,7 @@ export function TradeChatSheet({
   const [editingPickup, setEditingPickup] = useState(false);
   const [pickupKind, setPickupKind] = useState<PickupKind>(trade.pickupKind);
   const [spotId, setSpotId] = useState(trade.spot?.id ?? '');
-  const [day, setDay] = useState('');
+  const [day, setDay] = useState(() => today);
   const [time, setTime] = useState('12:00');
   const [pickupNote, setPickupNote] = useState(trade.pickupNote ?? '');
   const [reviewNote, setReviewNote] = useState('');
@@ -126,7 +179,8 @@ export function TradeChatSheet({
 
   const savePickup = async (e: FormEvent) => {
     e.preventDefault();
-    const meetLocal = day ? `${day}T${time || '12:00'}` : null;
+    const chosenDay = day || today;
+    const meetLocal = chosenDay ? `${chosenDay}T${time || '12:00'}` : null;
     await runAction(
       () =>
         setTradePickup(client, {
@@ -144,7 +198,20 @@ export function TradeChatSheet({
   };
 
   const live = trade.status === 'proposed' || trade.status === 'confirmed';
+  const progress = tradeProgress(trade);
+  const steps = ['Chat', 'Confirm', 'Pickup', 'Review'] as const;
   const btn = 'min-h-9 rounded-xl px-3 text-[13px] font-semibold disabled:opacity-50';
+
+  const backBtn = (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label="Back to market"
+      className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-line bg-chip px-2.5 text-xs font-semibold text-ink hover:border-accent/40"
+    >
+      ← Back
+    </button>
+  );
 
   const composer = live ? (
     <form onSubmit={sendMessage} className="flex items-center gap-2">
@@ -167,10 +234,10 @@ export function TradeChatSheet({
   ) : undefined;
 
   return (
-    <BottomSheet title={trade.listingTitle ?? 'Trade chat'} size="tall" footer={composer} onClose={onClose}>
+    <BottomSheet title={trade.listingTitle ?? 'Trade chat'} size="tall" headerLeft={backBtn} footer={composer} onClose={onClose}>
       <div className="space-y-3 text-sm">
-        {/* Counterpart + status header */}
-        <div className="rounded-xl border border-line bg-chip/70 px-3 py-2">
+        {/* Counterpart + 4-step progress tracker + explicit "what's done / what's next" guide */}
+        <div className="space-y-2 rounded-xl border border-line bg-chip/70 px-3 py-2.5">
           <div className="flex items-center justify-between gap-2">
             <b className="truncate">{trade.withName ?? 'A neighbour'}</b>
             <span className="shrink-0 rounded-full bg-panel px-2.5 py-0.5 text-[11.5px] font-semibold text-muted">
@@ -178,6 +245,35 @@ export function TradeChatSheet({
             </span>
           </div>
           <p className="text-[12px] text-muted">{trustLine(trade.withTrust)}</p>
+          {(live || trade.status === 'completed') && (
+            <>
+              <ol className="grid grid-cols-4 gap-1 pt-0.5 text-center text-[11px] font-semibold" aria-label="Trade steps">
+                {steps.map((label, idx) => {
+                  const n = idx + 1;
+                  const done = n < progress.step || (trade.status === 'completed' && trade.iReviewed);
+                  const current = n === progress.step && !(trade.status === 'completed' && trade.iReviewed);
+                  return (
+                    <li
+                      key={label}
+                      className={`rounded-lg px-1 py-1 ${
+                        done
+                          ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-200'
+                          : current
+                            ? 'bg-accent text-on-accent'
+                            : 'bg-panel text-muted'
+                      }`}
+                    >
+                      {done ? `✓ ${label}` : `${n}. ${label}`}
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className="rounded-lg bg-panel px-2.5 py-1.5 text-[12.5px]">
+                <p className="font-semibold text-ink">{progress.doneText}</p>
+                <p className="text-muted">{progress.nextText}</p>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Trade step & meeting arrangement card */}
@@ -312,13 +408,25 @@ export function TradeChatSheet({
                 )}
 
                 <div className="flex gap-2">
-                  <label className="flex-1">
+                  <label className="min-w-0 flex-1">
                     <span className="text-[11.5px] text-muted">Day (Calgary, optional)</span>
-                    <input type="date" min={today} value={day} onChange={(e) => setDay(e.target.value)} className="mt-0.5 min-h-9 w-full rounded-lg border border-line bg-chip px-2 text-xs" />
+                    <input
+                      type="date"
+                      min={today}
+                      value={day || today}
+                      onChange={(e) => setDay(e.target.value)}
+                      className="mt-0.5 block min-h-10 w-full rounded-lg border border-line bg-chip px-2 text-xs text-ink"
+                    />
                   </label>
-                  <label className="w-28">
+                  <label className="w-28 shrink-0">
                     <span className="text-[11.5px] text-muted">Time</span>
-                    <input type="time" step={900} value={time} onChange={(e) => setTime(e.target.value)} className="mt-0.5 min-h-9 w-full rounded-lg border border-line bg-chip px-2 text-xs" />
+                    <input
+                      type="time"
+                      step={900}
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                      className="mt-0.5 block min-h-10 w-full rounded-lg border border-line bg-chip px-2 text-xs text-ink"
+                    />
                   </label>
                 </div>
 
