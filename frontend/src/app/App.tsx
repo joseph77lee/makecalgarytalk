@@ -518,7 +518,20 @@ function Sheets({
   );
 }
 
+/** Desktop / wide viewport (>= 768px): panels sit on the left so the 3D village stays live and interactive beside them. */
+function useIsDesktop(): boolean {
+  const [desktop, setDesktop] = useState(() => (typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : false));
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = () => setDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return desktop;
+}
+
 function Shell({ client }: { client: SupabaseClient }) {
+  const isDesktop = useIsDesktop();
   const [tab, setTab] = useState<Tab>('map');
   // A shared link (?post=<id>) opens Fort Calgary with that post (requirement.md v2.1 §7.1).
   const [open, setOpen] = useState<OpenPlace | null>(() => {
@@ -690,7 +703,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         festival={festival}
         onMeetNpc={meetNpc}
         onFindCat={findCat}
-        paused={(activeTab !== 'map' || open !== null || writing || aboutOpen || prologueOpen) && cutscenePlaying === null}
+        paused={!isDesktop && (activeTab !== 'map' || open !== null || writing || aboutOpen || prologueOpen) && cutscenePlaying === null}
         era={shownEra}
         eraTeaser={eraTeaser}
         cutscene={cutscenePlaying}

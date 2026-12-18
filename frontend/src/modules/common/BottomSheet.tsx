@@ -61,15 +61,15 @@ export function BottomSheet({ title, onClose, children, size = 'default', header
 
   return (
     <div
-      className="fixed inset-x-0 z-50 flex items-end justify-center px-2 pt-[max(12px,env(safe-area-inset-top))] sm:px-3"
+      className="fixed inset-x-0 z-50 flex items-end justify-center px-2 pt-[max(12px,env(safe-area-inset-top))] sm:px-3 md:pointer-events-none md:justify-start md:px-3"
       style={vv ? { top: `${vv.top}px`, height: `${vv.height}px` } : { top: 0, bottom: 0 }}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      {/* Backdrop: a click outside closes (the Close button and Escape do the same for keyboards). */}
-      <div aria-hidden="true" className="fixed inset-0 bg-black/25" onClick={onClose} />
-      <div className={`panel relative mb-[max(8px,env(safe-area-inset-bottom))] flex ${heightClass} w-full max-w-[560px] flex-col overflow-hidden sm:mb-[max(10px,env(safe-area-inset-bottom))]`}>
+      {/* Mobile backdrop: a click outside closes; hidden on desktop so the 3D village stays draggable beside the panel. */}
+      <div aria-hidden="true" className="fixed inset-0 bg-black/25 md:hidden" onClick={onClose} />
+      <div className={`panel pointer-events-auto relative mb-[max(8px,env(safe-area-inset-bottom))] flex ${heightClass} w-full max-w-[560px] flex-col overflow-hidden sm:mb-[max(10px,env(safe-area-inset-bottom))] md:max-w-[460px]`}>
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             {headerLeft}
