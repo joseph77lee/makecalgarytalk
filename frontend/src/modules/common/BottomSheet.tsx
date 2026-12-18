@@ -1,10 +1,10 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 interface Props {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  /** 'tall' uses most of the phone viewport for comfortable reading and commenting (M14B). */
+  /** 'tall' uses most of the viewport for comfortable reading and commenting (M14B). */
   size?: 'default' | 'tall';
   /** Optional control left of the title (e.g. ← Back for in-sheet detail navigation). */
   headerLeft?: ReactNode;
@@ -14,30 +14,62 @@ interface Props {
   footer?: ReactNode;
 }
 
+/** Track the visual viewport so soft keyboards on iOS & Android never push headers or composers off-screen. */
+function useVisualViewport(): { top: number; height: number } | null {
+  const [vv, setVv] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const sync = () => {
+      // Only override CSS inset-0 when the visual viewport actually differs from the layout viewport (e.g. soft keyboard open).
+      const keyboardOpen = window.innerHeight - viewport.height > 80;
+      if (keyboardOpen) {
+        setVv({ top: Math.max(0, Math.round(viewport.offsetTop)), height: Math.round(viewport.height) });
+      } else {
+        setVv(null);
+      }
+    };
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+    };
+  }, []);
+  return vv;
+}
+
 /**
  * A sheet over the page (above the navigation), with its own scroll and a max height so its top
- * and bottom stay on a phone screen. Escape or the backdrop closes it.
+ * and bottom stay on screen across iOS, Android, tablets, and desktop. Escape or the backdrop closes it.
  */
 export function BottomSheet({ title, onClose, children, size = 'default', headerLeft, headerRight, footer }: Props) {
+  const vv = useVisualViewport();
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Use dynamic viewport height (dvh) so iOS Safari/Chrome toolbars never push the header & Close button off-screen.
-  const heightClass = size === 'tall' ? 'h-[88dvh] max-h-[88dvh]' : 'max-h-[82dvh]';
+  // Use dynamic viewport height (dvh) normally, or full visualViewport height when a mobile keyboard is open.
+  const heightClass = vv
+    ? 'max-h-[calc(100%-8px)]'
+    : size === 'tall'
+      ? 'h-[88dvh] max-h-[88dvh]'
+      : 'max-h-[82dvh]';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center pt-[max(12px,env(safe-area-inset-top))]"
+      className="fixed inset-x-0 z-50 flex items-end justify-center px-2 pt-[max(12px,env(safe-area-inset-top))] sm:px-3"
+      style={vv ? { top: `${vv.top}px`, height: `${vv.height}px` } : { top: 0, bottom: 0 }}
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       {/* Backdrop: a click outside closes (the Close button and Escape do the same for keyboards). */}
-      <div aria-hidden="true" className="absolute inset-0 bg-black/25" onClick={onClose} />
-      <div className={`panel relative mx-2 mb-[max(8px,env(safe-area-inset-bottom))] flex ${heightClass} w-full max-w-[560px] flex-col overflow-hidden sm:mx-2.5 sm:mb-[max(10px,env(safe-area-inset-bottom))]`}>
+      <div aria-hidden="true" className="fixed inset-0 bg-black/25" onClick={onClose} />
+      <div className={`panel relative mb-[max(8px,env(safe-area-inset-bottom))] flex ${heightClass} w-full max-w-[560px] flex-col overflow-hidden sm:mb-[max(10px,env(safe-area-inset-bottom))]`}>
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             {headerLeft}

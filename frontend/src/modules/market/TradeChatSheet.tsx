@@ -216,7 +216,7 @@ export function TradeChatSheet({
   const composer = live ? (
     <form onSubmit={sendMessage} className="flex items-center gap-2">
       <input
-        className="min-h-10 flex-1 rounded-xl border border-line bg-chip px-3 py-1.5 text-[15px] text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
+        className="min-h-10 flex-1 rounded-xl border border-line bg-chip px-3 py-1.5 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
         aria-label="Trade message"
         placeholder={`Message ${trade.withName ?? 'neighbour'}…`}
         maxLength={1000}

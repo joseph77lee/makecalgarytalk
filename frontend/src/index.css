@@ -69,14 +69,21 @@
 
   body {
     margin: 0;
-    position: fixed;
-    inset: 0;
     font: 15px/1.4 var(--font-sans);
     color: var(--ink);
     overflow: hidden;
     background: linear-gradient(var(--sky-top), var(--sky-bottom));
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent iOS Safari/Chrome from auto-zooming and breaking layout when focusing inputs (< 16px). */
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
   }
 
   button {
