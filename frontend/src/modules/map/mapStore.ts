@@ -143,6 +143,8 @@ interface MapState {
 }
 
 /** Everything the map shows, loaded together; reloaded after posting and on tab changes. */
+const same = <T>(prev: T, next: T): T => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
+
 export const useMapData = create<MapState>((set, get) => ({
   houses: [],
   signposts: [],
@@ -190,17 +192,20 @@ export const useMapData = create<MapState>((set, get) => ({
       ]);
       for (const r of [houses, signposts, board, newCount, residents, yards]) if (r.error) throw new Error(r.error.message);
       const first = Array.isArray(board.data) && board.data.length > 0 ? (board.data[0] as Obj) : null;
-      set({
-        houses: parseMapHouses(houses.data),
-        signposts: parseSignposts(signposts.data),
-        yards: parseYards(yards.data),
-        stages,
-        buildings,
-        latest: first && typeof first.id === 'string' && typeof first.body === 'string' ? { id: first.id, body: first.body } : null,
+      const nextLatest = first && typeof first.id === 'string' && typeof first.body === 'string' ? { id: first.id, body: first.body } : null;
+      // Preserve array/object references when server data has not changed so 3D NPCs, animals,
+      // carts, and boats keep moving seamlessly when opening or closing panels/tabs.
+      set((prev) => ({
+        houses: same(prev.houses, parseMapHouses(houses.data)),
+        signposts: same(prev.signposts, parseSignposts(signposts.data)),
+        yards: same(prev.yards, parseYards(yards.data)),
+        stages: same(prev.stages, stages),
+        buildings: same(prev.buildings, buildings),
+        latest: same(prev.latest, nextLatest),
         newCount: typeof newCount.data === 'number' ? newCount.data : 0,
         residents: typeof residents.data === 'number' ? residents.data : 0,
         error: null,
-      });
+      }));
     } catch (e) {
       set({ error: e instanceof Error ? e.message : String(e) });
     }
