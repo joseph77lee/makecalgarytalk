@@ -40,13 +40,16 @@ describe('market parsers', () => {
     expect(t.earned).toBe(10);
     const chatFirst = parseTrade({
       id: 't2', listing_id: 'l1', listing_title: 'Snow shovel', role: 'owner', with_name: 'Ben', with_trust: trust,
-      spot: null, meet_at: null, meet_local: null, pickup_kind: 'porch', pickup_note: 'Blue bin by porch', status: 'confirmed',
+      spot: null, meet_at: null, meet_local: null, meet_passed: false, pickup_kind: 'porch', pickup_note: 'Blue bin by porch',
+      status: 'confirmed', stage: 'pickup_confirmed',
       i_done: false, they_done: false, i_reviewed: false, they_reviewed: false, i_reported_no_show: false,
       message_count: 1, last_message: 'Is it available?', unread: false,
     });
     expect(chatFirst.meetLocal).toBeNull();
+    expect(chatFirst.stage).toBe('pickup_confirmed');
     expect(chatFirst.pickupKind).toBe('porch');
     expect(chatFirst.pickupNote).toBe('Blue bin by porch');
+    expect(parseListing({ ...listing, seller_reply_bucket: 'hour' }).sellerReplyBucket).toBe('hour');
     expect(() => parseTrade({ id: 't1', status: 'lost' })).toThrow();
   });
   it('reads trade messages and keeps known scam warnings', () => {

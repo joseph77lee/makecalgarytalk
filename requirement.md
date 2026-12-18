@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.9 |
+| Document version | v2.10 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-18 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -367,7 +367,7 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 ### 13.3 Marketplace rules [v1.0]
 - **18+ only** (§6.1).
 - **Verified residents only** can post listings (sell, free, swap, looking for) and start trade messages or requests. Unverified residents and visitors can browse listings.
-- **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab. Once both sides confirm a trade, they choose either a **public safe spot** or **front-door / porch pickup** (a one-time pickup note never saved to the resident's profile and automatically erased 24 hours after the trade completes or cancels). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.
+- **1:1 listing-bound trade messaging & two-sided confirmation** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Flow: (1) chat freely → (2) seller sends deal confirmation & buyer accepts → (3) seller proposes a **public safe spot** or **front-door / porch pickup** (no address yet) + time, and buyer confirms or requests another place/time → (4) only after both confirm the meeting may the seller share a one-time porch pickup address (never saved to profiles, auto-erased 24 hours after the trade ends) → (5) after the meeting time, both sides see a completion prompt; if neither cancels nor reports a no-show within 48 hours of the meeting time, the trade auto-completes so reviews can open (Materials still require both reviews). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.
 - Categories: sell, free/giveaway, swap, looking for.
 - Default scope: my community + neighbouring communities; search can widen to all of Calgary.
 - **Appointment confirm + no-show record:** trade time confirmed on the site; email reminders the day before and 1 hour before; no-show reports affect a trust score.

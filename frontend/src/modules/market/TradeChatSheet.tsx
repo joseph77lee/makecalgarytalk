@@ -2,15 +2,20 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from '../common';
 import {
+  acceptDeal,
   cancelTrade,
-  confirmTrade,
+  confirmPickup,
   fetchListing,
   fetchTradeMessages,
   markDone,
+  proposePickup,
+  rejectPickup,
+  REPLY_BUCKET_LABEL,
   reportNoShow,
+  requestDeal,
   reviewTrade,
   sendTradeMessage,
-  setTradePickup,
+  sharePickupAddress,
   WARNING_TEXT,
   type PickupKind,
   type Spot,
@@ -24,27 +29,35 @@ function dayText(daysAgo: number, day: string): string {
   return day;
 }
 
-function hasPickup(t: Trade): boolean {
-  return t.pickupKind === 'porch' ? Boolean(t.pickupNote || t.meetLocal) : Boolean(t.spot);
-}
-
-function stepBadge(t: Trade): { label: string; tone: 'neutral' | 'active' | 'done' } {
-  if (t.status === 'proposed') return { label: '1/4 · Chatting', tone: 'neutral' };
-  if (t.status === 'confirmed') {
-    if (!hasPickup(t)) return { label: '2/4 · Set pickup', tone: 'active' };
-    return { label: t.iDone ? '3/4 · Waiting' : '3/4 · Pickup set', tone: 'done' };
+function stageBadge(t: Trade): { label: string; tone: 'neutral' | 'active' | 'done' } {
+  switch (t.stage) {
+    case 'chatting':
+      return { label: '1/5 · Chatting', tone: 'neutral' };
+    case 'deal_requested':
+      return { label: '2/5 · Confirm deal', tone: 'active' };
+    case 'deal_accepted':
+      return { label: '3/5 · Pick meeting', tone: 'active' };
+    case 'pickup_proposed':
+      return { label: '3/5 · Confirm meeting', tone: 'active' };
+    case 'pickup_confirmed':
+      if (t.pickupKind === 'porch' && !t.pickupNote) return { label: '4/5 · Share address', tone: 'active' };
+      return { label: t.meetPassed ? '4/5 · Confirm done' : '4/5 · Meeting set', tone: 'done' };
+    case 'completed':
+      return t.iReviewed ? { label: 'Completed ✓', tone: 'done' } : { label: '5/5 · Leave review', tone: 'active' };
+    case 'no_show':
+      return { label: 'No-show', tone: 'neutral' };
+    case 'cancelled':
+      return { label: 'Cancelled', tone: 'neutral' };
   }
-  if (t.status === 'completed') {
-    return t.iReviewed ? { label: 'Completed ✓', tone: 'done' } : { label: '4/4 · Leave review', tone: 'active' };
-  }
-  return { label: t.status === 'no_show' ? 'No-show' : 'Cancelled', tone: 'neutral' };
 }
 
 /**
- * Clean chat-first 1:1 trade sheet (requirement.md v2.9 §13.3):
- * - Single compact status bar at top (Role, Step, Pickup summary, & secondary actions)
- * - Wide chat area in the middle + sticky bottom composer
- * - Pickup changes post a privacy-safe summary into the chat (never copying porch addresses into messages)
+ * Two-sided marketplace trade chat (requirement.md v2.10 §13.3):
+ * 1. Chat freely
+ * 2. Seller sends deal confirmation -> Buyer accepts
+ * 3. Seller proposes meeting place (safe spot OR porch, no address yet) + time -> Buyer confirms or requests another
+ * 4. Only after BOTH confirm the meeting may the seller share a one-time porch address (never saved to profile, 24h auto-erase)
+ * 5. After meeting time -> completion banner (or 48h auto-complete) -> mutual review (+10 Materials)
  */
 export function TradeChatSheet({
   client,
@@ -63,12 +76,13 @@ export function TradeChatSheet({
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [editingPickup, setEditingPickup] = useState(false);
+  const [proposingPickup, setProposingPickup] = useState(false);
+  const [editingAddress, setEditingAddress] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [pickupKind, setPickupKind] = useState<PickupKind>(trade.pickupKind);
   const [spotId, setSpotId] = useState(trade.spot?.id ?? '');
   const [day, setDay] = useState(() => today);
-  const [time, setTime] = useState('12:00');
+  const [time, setTime] = useState('14:00');
   const [pickupNote, setPickupNote] = useState(trade.pickupNote ?? '');
   const [reviewNote, setReviewNote] = useState('');
   const actionId = useRef(newActionId());
@@ -103,13 +117,23 @@ export function TradeChatSheet({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages?.length]);
 
-  const runAction = async (work: () => Promise<Trade>, done?: (t: Trade) => void) => {
+  const postNotice = async (updated: Trade, body: string) => {
+    try {
+      const notice = await sendTradeMessage(client, { actionId: newActionId(), tradeId: updated.id, body });
+      setMessages((prev) => [...(prev ?? []), notice]);
+      onChange({ ...updated, messageCount: updated.messageCount + 1, lastMessage: notice.body, unread: false });
+    } catch {
+      // Non-fatal: trade state is already updated on the server.
+    }
+  };
+
+  const runAction = async (work: () => Promise<Trade>, done?: (t: Trade) => void | Promise<void>) => {
     setBusy(true);
     try {
       const updated = await work();
       onChange(updated);
       setShowMore(false);
-      done?.(updated);
+      await done?.(updated);
     } catch (e) {
       showToast(errorMessage(e), 'error');
     } finally {
@@ -134,42 +158,47 @@ export function TradeChatSheet({
     }
   };
 
-  const savePickup = async (e: FormEvent) => {
+  const submitPickupProposal = async (e: FormEvent) => {
     e.preventDefault();
     const chosenDay = day || today;
-    const meetLocal = chosenDay ? `${chosenDay}T${time || '12:00'}` : null;
+    if (!chosenDay) {
+      showToast('Choose a day for pickup', 'error');
+      return;
+    }
+    const meetLocal = `${chosenDay}T${time || '14:00'}`;
     await runAction(
       () =>
-        setTradePickup(client, {
+        proposePickup(client, {
           tradeId: trade.id,
           pickupKind,
           spotId: pickupKind === 'safe_spot' ? spotId || null : null,
           meetLocal,
-          pickupNote: pickupKind === 'porch' && trade.role === 'owner' ? pickupNote : null,
         }),
       async (updated) => {
-        setEditingPickup(false);
-        showToast('Pickup details shared with neighbour');
-        // Post a privacy-safe summary into the chat timeline so the other side gets notified immediately
-        // (never copying the porch address into 30-day messages — that stays only in 24h pickup_note).
-        const summary =
-          updated.pickupKind === 'porch'
-            ? `📍 Porch pickup set${updated.meetLocal ? ` · ${updated.meetLocal}` : ''} (see one-time note above)`
-            : `📍 Pickup set: ${updated.spot?.name ?? 'Public safe spot'}${updated.meetLocal ? ` · ${updated.meetLocal}` : ''}`;
-        try {
-          const notice = await sendTradeMessage(client, { actionId: newActionId(), tradeId: updated.id, body: summary });
-          setMessages((prev) => [...(prev ?? []), notice]);
-          onChange({ ...updated, messageCount: updated.messageCount + 1, lastMessage: notice.body, unread: false });
-        } catch {
-          // Non-fatal: pickup details are already saved on the trade.
-        }
+        setProposingPickup(false);
+        showToast('Meeting proposal sent');
+        const where = updated.pickupKind === 'porch' ? 'Front-door / Porch pickup (address shared after you confirm)' : (updated.spot?.name ?? 'Public safe spot');
+        await postNotice(updated, `📍 Proposed meeting: ${where}${updated.meetLocal ? ` · ${updated.meetLocal}` : ''}`);
+      },
+    );
+  };
+
+  const submitAddress = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pickupNote.trim()) return;
+    await runAction(
+      () => sharePickupAddress(client, trade.id, pickupNote),
+      async (updated) => {
+        setEditingAddress(false);
+        showToast('One-time pickup address shared (auto-erased 24h after trade ends)');
+        // Privacy: never copy the raw address into 30-day messages; only post a notice pointing to the 24h pickup box.
+        await postNotice(updated, '🏠 One-time pickup address shared above (never saved to profiles · auto-erased 24h after trade ends)');
       },
     );
   };
 
   const live = trade.status === 'proposed' || trade.status === 'confirmed';
-  const pickupSet = hasPickup(trade);
-  const badge = stepBadge(trade);
+  const badge = stageBadge(trade);
   const other = trade.withName ?? 'neighbour';
   const roleLabel = trade.role === 'owner' ? 'Buyer' : 'Seller';
   const btn = 'min-h-8 rounded-lg px-2.5 text-[12.5px] font-semibold disabled:opacity-50';
@@ -186,38 +215,50 @@ export function TradeChatSheet({
   );
 
   const composer = live ? (
-    <form onSubmit={sendMessage} className="flex items-center gap-2">
-      <input
-        className="min-h-10 flex-1 rounded-xl border border-line bg-chip px-3 py-1.5 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
-        aria-label="Trade message"
-        placeholder={`Message ${other}…`}
-        maxLength={1000}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-      <button
-        type="submit"
-        disabled={sending || !text.trim()}
-        className="min-h-10 shrink-0 rounded-xl bg-accent px-4 text-[14px] font-semibold text-on-accent disabled:opacity-50"
-      >
-        {sending ? '…' : 'Send'}
-      </button>
-    </form>
+    <div className="space-y-1">
+      {trade.stage !== 'pickup_confirmed' && (
+        <p className="text-[11px] text-muted">
+          Keep chatting here — share any home address only in the one-time box after both sides confirm.
+        </p>
+      )}
+      <form onSubmit={sendMessage} className="flex items-center gap-2">
+        <input
+          className="min-h-10 flex-1 rounded-xl border border-line bg-chip px-3 py-1.5 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
+          aria-label="Trade message"
+          placeholder={`Message ${other}…`}
+          maxLength={1000}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button
+          type="submit"
+          disabled={sending || !text.trim()}
+          className="min-h-10 shrink-0 rounded-xl bg-accent px-4 text-[14px] font-semibold text-on-accent disabled:opacity-50"
+        >
+          {sending ? '…' : 'Send'}
+        </button>
+      </form>
+    </div>
   ) : undefined;
 
   return (
     <BottomSheet title={trade.listingTitle ?? 'Trade chat'} size="tall" headerLeft={backBtn} footer={composer} onClose={onClose}>
       <div className="space-y-3 text-sm">
-        {/* Single compact status bar: Role, Step, Pickup summary, & next action */}
+        {/* Single compact status bar matching the exact 5-step two-sided workflow */}
         <section className="space-y-2 rounded-xl border border-line bg-chip/70 px-3 py-2" aria-label="Trade status">
-          {/* Row 1: Counterpart role + step badge */}
+          {/* Row 1: Role + trust + step badge */}
           <div className="flex items-center justify-between gap-2">
-            <p className="min-w-0 truncate text-[13px]">
-              <span className="text-muted">{roleLabel}: </span>
-              <b>{other}</b>
-              {trade.withTrust.verified && <span className="ml-1 text-emerald-700 dark:text-emerald-300" title="Verified resident">✓</span>}
-              <span className="text-muted"> · {trade.withTrust.completed} trade{trade.withTrust.completed === 1 ? '' : 's'}</span>
-            </p>
+            <div className="min-w-0">
+              <p className="truncate text-[13px]">
+                <span className="text-muted">{roleLabel}: </span>
+                <b>{other}</b>
+                {trade.withTrust.verified && <span className="ml-1 text-emerald-700 dark:text-emerald-300" title="Verified resident">✓</span>}
+                <span className="text-muted"> · {trade.withTrust.completed} trade{trade.withTrust.completed === 1 ? '' : 's'}</span>
+              </p>
+              {trade.role === 'other' && trade.withReplyBucket && (
+                <p className="text-[11px] text-muted">⏱ {REPLY_BUCKET_LABEL[trade.withReplyBucket]}</p>
+              )}
+            </div>
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                 badge.tone === 'done'
@@ -231,82 +272,92 @@ export function TradeChatSheet({
             </span>
           </div>
 
-          {/* Row 2: Contextual action for current step */}
-          {trade.status === 'proposed' && (
+          {/* Step 1: Chatting */}
+          {trade.stage === 'chatting' && (
             <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2">
               <p className="text-[12.5px] text-muted">
-                {trade.role === 'owner' ? `Ready to sell to ${other}?` : `Waiting for ${other} to confirm`}
+                {trade.role === 'owner' ? `Ready to confirm the deal with ${other}?` : `Chat with ${other} to agree on the item.`}
               </p>
               <div className="flex shrink-0 items-center gap-1.5">
                 {trade.role === 'owner' && (
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void runAction(() => confirmTrade(client, trade.id), () => showToast('Confirmed — now set a pickup spot'))}
+                    onClick={() =>
+                      void runAction(
+                        () => requestDeal(client, trade.id),
+                        (u) => postNotice(u, `🤝 Deal confirmation sent — waiting for ${other} to accept`),
+                      )
+                    }
                     className={`${btn} bg-accent text-on-accent`}
                   >
-                    Confirm trade
+                    Send deal confirm
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction(() => cancelTrade(client, trade.id))}
-                  className={`${btn} border border-line bg-panel text-muted`}
-                >
+                <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-line bg-panel text-muted`}>
                   Cancel
                 </button>
               </div>
             </div>
           )}
 
-          {trade.status === 'confirmed' && (
-            <div className="space-y-2 border-t border-line/70 pt-2">
-              {/* Pickup summary line */}
-              {!editingPickup && (
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1 text-[12.5px]">
-                    {pickupSet ? (
-                      trade.pickupKind === 'porch' ? (
-                        <div className="space-y-1">
-                          <p>
-                            <b>📍 Porch pickup</b>
-                            {trade.meetLocal && <span className="text-muted"> · {trade.meetLocal}</span>}
-                          </p>
-                          {trade.pickupNote && (
-                            <p className="rounded-lg border border-line bg-panel px-2 py-1 text-[12px]">
-                              <span className="font-medium text-ink">{trade.pickupNote}</span>
-                              <span className="block text-[10.5px] text-muted">One-time note · auto-erased 24h after trade ends</span>
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <p>
-                          <b>📍 {trade.spot?.name}</b>
-                          {trade.meetLocal && <span className="text-muted"> · {trade.meetLocal}</span>}
-                          {trade.spot?.address && <span className="block text-[11.5px] text-muted">{trade.spot.address}</span>}
-                        </p>
-                      )
-                    ) : (
-                      <p className="text-muted">No pickup spot set yet.</p>
-                    )}
-                  </div>
+          {/* Step 2: Seller requested deal confirmation -> Buyer accepts */}
+          {trade.stage === 'deal_requested' && (
+            <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2">
+              <p className="text-[12.5px]">
+                {trade.role === 'other'
+                  ? `${other} asked to confirm this deal. Ready to buy?`
+                  : `Deal confirmation sent — waiting for ${other} to accept.`}
+              </p>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {trade.role === 'other' && (
                   <button
                     type="button"
-                    onClick={() => setEditingPickup(true)}
-                    className={`${btn} shrink-0 ${pickupSet ? 'border border-line bg-panel text-ink' : 'bg-accent text-on-accent'}`}
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        () => acceptDeal(client, trade.id),
+                        (u) => postNotice(u, '✓ Deal accepted! Waiting for seller to propose a meeting place & time.'),
+                      )
+                    }
+                    className={`${btn} bg-accent text-on-accent`}
                   >
-                    {pickupSet ? 'Change' : 'Set pickup'}
+                    Accept deal
                   </button>
-                </div>
-              )}
+                )}
+                <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-line bg-panel text-muted`}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
-              {/* Collapsible pickup editor */}
-              {editingPickup && (
-                <form onSubmit={savePickup} className="space-y-2 rounded-xl border border-line bg-panel p-2.5">
+          {/* Step 3a: Both agreed to deal -> Seller proposes meeting place & time (no address yet!) */}
+          {trade.stage === 'deal_accepted' && (
+            <div className="space-y-2 border-t border-line/70 pt-2">
+              {!proposingPickup ? (
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[12.5px]">
+                    {trade.role === 'owner'
+                      ? 'Both confirmed the deal ✓ — propose where & when to meet.'
+                      : `Deal confirmed ✓ — waiting for ${other} to propose a meeting place & time.`}
+                  </p>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {trade.role === 'owner' && (
+                      <button type="button" onClick={() => setProposingPickup(true)} className={`${btn} bg-accent text-on-accent`}>
+                        Propose meeting
+                      </button>
+                    )}
+                    <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-line bg-panel text-muted`}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={submitPickupProposal} className="space-y-2 rounded-xl border border-line bg-panel p-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold">Choose pickup</span>
-                    <button type="button" onClick={() => setEditingPickup(false)} className="text-xs text-muted underline">
+                    <span className="text-xs font-bold">Propose meeting place &amp; time</span>
+                    <button type="button" onClick={() => setProposingPickup(false)} className="text-xs text-muted underline">
                       Close
                     </button>
                   </div>
@@ -328,13 +379,12 @@ export function TradeChatSheet({
                       Front-door / Porch
                     </button>
                   </div>
-
                   {pickupKind === 'safe_spot' && spots.length > 0 && (
                     <fieldset className="space-y-1">
                       <legend className="text-[11.5px] text-muted">Public police district lobbies (safest option)</legend>
                       {spots.map((s) => (
                         <label key={s.id} className="flex gap-2 rounded-lg px-1 py-0.5 text-[12.5px]">
-                          <input type="radio" name="chat-spot" value={s.id} checked={spotId === s.id} onChange={() => setSpotId(s.id)} />
+                          <input type="radio" name="propose-spot" value={s.id} checked={spotId === s.id} onChange={() => setSpotId(s.id)} />
                           <span>
                             <b>{s.name}</b> <span className="text-muted">· {s.address}</span>
                           </span>
@@ -342,28 +392,11 @@ export function TradeChatSheet({
                       ))}
                     </fieldset>
                   )}
-
                   {pickupKind === 'porch' && (
-                    <div className="space-y-1.5">
-                      <p className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11.5px] text-emerald-900 dark:text-emerald-200">
-                        <b>Privacy:</b> Home addresses are never saved to profiles. This note is auto-erased 24h after the trade ends.
-                      </p>
-                      {trade.role === 'owner' ? (
-                        <textarea
-                          rows={2}
-                          maxLength={300}
-                          aria-label="One-time pickup details"
-                          placeholder="e.g. Pickup address & porch instructions (visible only to this buyer)"
-                          value={pickupNote}
-                          onChange={(e) => setPickupNote(e.target.value)}
-                          className="w-full rounded-lg border border-line bg-chip px-2.5 py-1.5 text-base text-ink placeholder:text-muted"
-                        />
-                      ) : (
-                        <p className="text-[12px] text-muted">Only the seller can enter one-time porch pickup details.</p>
-                      )}
-                    </div>
+                    <p className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11.5px] text-emerald-900 dark:text-emerald-200">
+                      <b>Privacy first:</b> No address is sent yet. Once {other} confirms this pickup time, you can share a one-time address (auto-erased 24h after trade ends).
+                    </p>
                   )}
-
                   <div className="flex gap-2">
                     <label className="min-w-0 flex-1">
                       <span className="text-[11.5px] text-muted">Day (Calgary)</span>
@@ -386,46 +419,166 @@ export function TradeChatSheet({
                       />
                     </label>
                   </div>
-
                   <button type="submit" disabled={busy} className="min-h-9 w-full rounded-lg bg-accent font-semibold text-on-accent disabled:opacity-50">
-                    Save &amp; notify {other}
+                    Send meeting proposal
                   </button>
                 </form>
               )}
+            </div>
+          )}
 
-              {/* Subtle post-handoff row: only calm secondary actions, with No-show & Cancel tucked under ··· */}
-              {!editingPickup && (
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2 text-[12px]">
-                  {trade.iDone ? (
-                    <span className="text-emerald-800 dark:text-emerald-200">✓ You marked done · Waiting for {other}</span>
-                  ) : (
-                    <span className="text-muted">After you meet in person:</span>
-                  )}
-                  <div className="flex items-center gap-1.5">
-                    {!trade.iDone && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void runAction(() => markDone(client, trade.id), () => showToast('Marked done!'))}
-                        className={`${btn} border border-emerald-600/40 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200`}
-                      >
-                        ✓ Mark done
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      aria-expanded={showMore}
-                      aria-label="More trade options"
-                      onClick={() => setShowMore((v) => !v)}
-                      className={`${btn} border border-line bg-panel text-muted`}
-                    >
-                      ···
-                    </button>
-                  </div>
+          {/* Step 3b: Seller proposed meeting -> Buyer confirms or requests another place/time */}
+          {trade.stage === 'pickup_proposed' && (
+            <div className="space-y-2 border-t border-line/70 pt-2">
+              <div className="text-[12.5px]">
+                <p>
+                  <b>📍 Proposed: </b>
+                  {trade.pickupKind === 'porch' ? 'Front-door / Porch pickup' : (trade.spot?.name ?? 'Public safe spot')}
+                  {trade.meetLocal && <span className="text-muted"> · {trade.meetLocal}</span>}
+                </p>
+                {trade.spot?.address && <p className="text-[11.5px] text-muted">{trade.spot.address}</p>}
+              </div>
+              {trade.role === 'other' ? (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        () => confirmPickup(client, trade.id),
+                        (u) => postNotice(u, '✓ Meeting confirmed!'),
+                      )
+                    }
+                    className={`${btn} bg-accent text-on-accent`}
+                  >
+                    Confirm meeting
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        () => rejectPickup(client, trade.id),
+                        (u) => postNotice(u, '↩ Requested a different meeting place or time'),
+                      )
+                    }
+                    className={`${btn} border border-line bg-panel text-ink`}
+                  >
+                    Ask for another place/time
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 text-[12px] text-muted">
+                  <span>Waiting for {other} to confirm this meeting…</span>
+                  <button type="button" disabled={busy} onClick={() => void runAction(() => cancelTrade(client, trade.id))} className={`${btn} border border-line bg-panel text-muted`}>
+                    Cancel
+                  </button>
                 </div>
               )}
+            </div>
+          )}
 
-              {showMore && !editingPickup && (
+          {/* Step 4: Both confirmed meeting -> optional one-time porch address + post-meeting completion banner */}
+          {trade.stage === 'pickup_confirmed' && (
+            <div className="space-y-2 border-t border-line/70 pt-2">
+              <div className="text-[12.5px]">
+                <p>
+                  <b>📍 {trade.pickupKind === 'porch' ? 'Porch pickup confirmed' : (trade.spot?.name ?? 'Meeting confirmed')}</b>
+                  {trade.meetLocal && <span className="text-muted"> · {trade.meetLocal}</span>}
+                </p>
+                {trade.spot?.address && <p className="text-[11.5px] text-muted">{trade.spot.address}</p>}
+              </div>
+
+              {/* One-time porch pickup address (ONLY unlocked after mutual meeting confirm!) */}
+              {trade.pickupKind === 'porch' && (
+                trade.pickupNote && !editingAddress ? (
+                  <div className="rounded-lg border border-emerald-500/35 bg-panel px-2.5 py-2 text-[12.5px]">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="whitespace-pre-wrap font-medium text-ink">{trade.pickupNote}</p>
+                      {trade.role === 'owner' && (
+                        <button type="button" onClick={() => setEditingAddress(true)} className="shrink-0 text-xs font-semibold text-accent underline">
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[10.5px] text-muted">
+                      One-time pickup address · never saved to profiles · auto-erased 24h after trade ends.
+                    </p>
+                  </div>
+                ) : trade.role === 'owner' ? (
+                  <form onSubmit={submitAddress} className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-panel p-2.5">
+                    <p className="text-[11.5px] text-emerald-900 dark:text-emerald-200">
+                      <b>Both confirmed ✓</b> Share your one-time porch address below (never saved to your profile, auto-erased 24h after trade ends).
+                    </p>
+                    <textarea
+                      rows={2}
+                      maxLength={300}
+                      aria-label="One-time pickup address"
+                      placeholder="e.g. 14 Mahogany Way SE — blue porch bin by front door"
+                      value={pickupNote}
+                      onChange={(e) => setPickupNote(e.target.value)}
+                      className="w-full rounded-lg border border-line bg-chip px-2.5 py-1.5 text-base text-ink placeholder:text-muted"
+                    />
+                    <div className="flex gap-1.5">
+                      <button type="submit" disabled={busy || !pickupNote.trim()} className={`${btn} flex-1 bg-accent text-on-accent`}>
+                        Share one-time address
+                      </button>
+                      {editingAddress && (
+                        <button type="button" onClick={() => setEditingAddress(false)} className={`${btn} border border-line bg-chip text-ink`}>
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                ) : (
+                  <p className="rounded-lg bg-panel px-2.5 py-1.5 text-[12px] text-muted">
+                    Meeting confirmed ✓ — waiting for {other} to share the one-time porch pickup address.
+                  </p>
+                )
+              )}
+
+              {/* Completion banner (prominent after meeting time, calm secondary before) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2 text-[12px]">
+                {trade.iDone ? (
+                  <span className="text-emerald-800 dark:text-emerald-200">✓ You marked done · Waiting for {other}</span>
+                ) : (
+                  <span className={trade.meetPassed ? 'font-semibold text-ink' : 'text-muted'}>
+                    {trade.meetPassed ? 'Did the trade happen?' : 'After you meet:'}
+                  </span>
+                )}
+                <div className="flex items-center gap-1.5">
+                  {!trade.iDone && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void runAction(() => markDone(client, trade.id), () => showToast('Marked completed!'))}
+                      className={`${btn} ${
+                        trade.meetPassed
+                          ? 'bg-accent text-on-accent'
+                          : 'border border-emerald-600/40 bg-emerald-500/15 text-emerald-900 dark:text-emerald-200'
+                      }`}
+                    >
+                      ✓ Trade completed
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-expanded={showMore}
+                    aria-label="More trade options"
+                    onClick={() => setShowMore((v) => !v)}
+                    className={`${btn} border border-line bg-panel text-muted`}
+                  >
+                    ···
+                  </button>
+                </div>
+              </div>
+              {trade.meetPassed && !trade.iDone && (
+                <p className="text-[11px] text-muted">
+                  Auto-completes 48 hours after the meeting time if no issue is reported.
+                </p>
+              )}
+
+              {showMore && (
                 <div className="flex flex-wrap justify-end gap-1.5 pt-0.5">
                   {!trade.theyDone && trade.meetLocal && (
                     <button type="button" disabled={busy} onClick={() => void runAction(() => reportNoShow(client, trade.id))} className={`${btn} border border-line bg-panel text-ink`}>
@@ -440,9 +593,10 @@ export function TradeChatSheet({
             </div>
           )}
 
+          {/* Step 5: Completed -> Mutual review (+10 Materials) */}
           {trade.status === 'completed' && !trade.iReviewed && (
             <div className="space-y-1.5 border-t border-line/70 pt-2">
-              <p className="text-[12.5px] font-semibold">Both met ✓ — leave a review (+10 Materials)</p>
+              <p className="text-[12.5px] font-semibold">Trade completed ✓ — leave a review (+10 Materials when both review)</p>
               <input
                 value={reviewNote}
                 maxLength={200}
@@ -457,7 +611,9 @@ export function TradeChatSheet({
                   onClick={() =>
                     void runAction(
                       () => reviewTrade(client, trade.id, true, reviewNote),
-                      (r) => r.earned && showToast(`+${r.earned} Materials for a completed trade`, 'reward'),
+                      (r) => {
+                        if (r.earned) showToast(`+${r.earned} Materials for a completed trade`, 'reward');
+                      },
                     )
                   }
                   className={`${btn} bg-accent text-on-accent`}

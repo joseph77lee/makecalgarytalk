@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-18 — v3.16
+**Changed:** Based on `requirement.md` v2.10. Expanded M14D scope to include the two-sided marketplace confirmation flow (deal request/accept → pickup propose/confirm/re-request → post-mutual-confirm one-time porch address → 48h auto-complete after meeting time) and coarse seller response-time buckets (3+ samples). Set M14D back to `🟦 In progress` during implementation.
+
+**Why:** Operator playtest on 2026-12-18 refined the buyer/seller workflow to eliminate premature completion buttons, prevent address sharing before both sides confirm the meeting, and show coarse seller reply speed without leaking activity times.
+
+**Previous (verbatim):**
+- `| Plan version | v3.15 |`
+- `` | Based on | `requirement.md` v2.9 | ``
+- `| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟨 |`
+
 ### 2026-12-18 — v3.15
 **Changed:** Based on `requirement.md` v2.9. Added **M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards** (`🟦 In progress`, branch `module/m14d-market-chat-blocks`) after M14C and before M15. Updated header, module overview, and build order.
 

@@ -6,21 +6,26 @@ import {
   fetchListing,
   KIND_LABEL,
   priceLabel,
+  REPLY_BUCKET_LABEL,
   reportListing,
   startTrade,
   trustLine,
   WARNING_TEXT,
   type ListingDetail,
   type Trade,
+  type TradeStage,
 } from './market';
 import { useMarket } from './store';
 
-const STATUS_TEXT: Record<Trade['status'], string> = {
-  proposed: 'Waiting for confirmation',
-  confirmed: 'Confirmed',
+const STAGE_TEXT: Record<TradeStage, string> = {
+  chatting: 'Chatting',
+  deal_requested: 'Confirm deal',
+  deal_accepted: 'Pick meeting',
+  pickup_proposed: 'Confirm meeting',
+  pickup_confirmed: 'Pickup set',
   completed: 'Completed',
   cancelled: 'Cancelled',
-  no_show: 'No-show reported',
+  no_show: 'No-show',
 };
 
 /** Compact trade thread card in the inbox or on a listing; opens the full 1:1 TradeChatSheet. */
@@ -45,7 +50,7 @@ export function TradeCard({
           {t.unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Unread message" />}
           <b className="truncate">{t.listingTitle ?? 'Trade'}</b>
         </span>
-        <span className="shrink-0 text-[11.5px] font-semibold text-muted">{STATUS_TEXT[t.status]}</span>
+        <span className="shrink-0 text-[11.5px] font-semibold text-muted">{STAGE_TEXT[t.stage]}</span>
       </div>
       <p className="text-[12px] text-muted">
         With <b className="text-ink">{t.withName ?? 'a neighbour'}</b>
@@ -127,6 +132,11 @@ export function ListingSheet({
           <p>
             By <b>{l.sellerName ?? 'a neighbour'}</b>
             <span className="block text-[12.5px] text-muted">{trustLine(l.sellerTrust)}</span>
+            {l.sellerReplyBucket && (
+              <span className="mt-0.5 inline-block rounded-full bg-chip px-2 py-0.5 text-[11.5px] font-semibold text-ink">
+                ⏱ {REPLY_BUCKET_LABEL[l.sellerReplyBucket]}
+              </span>
+            )}
           </p>
           {l.warnings.map((w) => (
             <p key={w} className="rounded-xl border border-accent px-3 py-2 text-[13px]" role="alert">

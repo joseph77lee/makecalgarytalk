@@ -11,6 +11,16 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-18 — v2.10
+**Changed:**
+- §13.3: Refined marketplace trade workflow to explicit two-sided confirmation: (1) chat freely → (2) seller requests deal confirmation & buyer accepts → (3) seller proposes public safe spot or front-door/porch pickup (no address yet) + time, and buyer confirms or requests another place/time → (4) only after both confirm the meeting may the seller share a one-time porch pickup address (auto-erased 24h after trade end, never saved to profiles) → (5) after meeting time, completion banner appears and trades without a no-show or cancellation auto-complete 48 hours after the meeting time (Materials still require mutual reviews). Added coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only with 3+ first-reply samples so activity times are never exposed).
+
+**Why:** Operator phone playtest on 2026-12-18 showed that seller-only confirmation and showing "We met — mark done" before the meeting confused both sides, and buyers want to know whether a seller typically replies without exposing activity timestamps. Requiring mutual confirmation of both the deal and the meeting place before sharing any porch address strengthens privacy against address harvesting.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.9 |`
+- §13.3: `- **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab. Once both sides confirm a trade, they choose either a **public safe spot** or **front-door / porch pickup** (a one-time pickup note never saved to the resident's profile and automatically erased 24 hours after the trade completes or cancels). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.`
+
 ### 2026-12-18 — v2.9
 **Changed:**
 - §8.1 & §11: Separated the one-time Welcome question reward (`welcome_answer`, 5 Materials, once ever) from the daily question (`daily_answer`, 5 Materials, 1/day) so newcomers earn Materials for both on day one. Optional place tag on daily answers uses a collapsible neighbourhood real-place suggestion picker with free-text fallback.

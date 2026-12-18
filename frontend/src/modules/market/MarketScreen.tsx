@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast, SkeletonLines } from '../common';
-import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, priceLabel, type Listing, type Trade } from './market';
+import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, priceLabel, REPLY_BUCKET_LABEL, type Listing, type Trade } from './market';
 import { useMarket } from './store';
 import { VerifyCard } from './VerifyCard';
 import { ListingSheet, TradeCard } from './ListingSheet';
@@ -20,6 +20,9 @@ function ListingRow({ l, onOpen }: { l: Listing; onOpen: () => void }) {
             {l.daysAgo === 0 ? ' · today' : ` · ${l.daysAgo}d`}
             {l.warnings.length > 0 ? ' · ⚠︎ careful' : ''}
           </span>
+          {l.sellerReplyBucket && (
+            <span className="block text-[11px] text-muted">⏱ {REPLY_BUCKET_LABEL[l.sellerReplyBucket]}</span>
+          )}
         </span>
         <span className="shrink-0 text-[14px] font-bold">{priceLabel(l)}</span>
       </button>

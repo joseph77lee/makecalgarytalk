@@ -4,7 +4,7 @@
 -- both sides done, mutual reviews only after completion and trade Materials only after both reviews
 -- (daily cap 3), no-shows and trust, stalls, relationships, reports, privacy of meeting times.
 begin;
-select plan(86);
+select plan(99);
 
 delete from market.reports; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -272,6 +272,50 @@ values ((select v from ids where k = 'noshow'), 'a0000000-0000-4000-8000-0000000
 update market.trades set ended_at = now() - interval '31 days' where id in ((select v from ids where k = 'chat_trade'), (select v from ids where k = 'noshow'));
 select is((market.purge_expired_data() ->> 'deleted_messages')::int, 2, '30d purge deletes messages on clean ended trade only');
 select is((select count(*)::int from market.messages where trade_id = (select v from ids where k = 'noshow')), 1, 'no-show disputed trade messages are held');
+
+-- Two-sided confirmation workflow, post-mutual-confirm porch address, 48h auto-complete & reply_bucket (v2.10 §13.3)
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_start_trade(gen_random_uuid(), (select v from ids where k = 'boxes'), 'Still available?') ->> 'stage'),
+  'chatting', 'new trade starts in chatting stage');
+reset role;
+insert into ids select 'twosided', id from market.trades where listing_id = (select v from ids where k = 'boxes') and status = 'proposed';
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select throws_ok($$ select public.market_accept_deal((select v from ids where k = 'twosided')) $$,
+  '22023', 'wait for the seller to send deal confirmation first', 'buyer cannot accept before seller requests deal');
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select is((public.market_request_deal((select v from ids where k = 'twosided')) ->> 'stage'),
+  'deal_requested', 'seller sends deal confirmation request');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_accept_deal((select v from ids where k = 'twosided')) ->> 'stage'),
+  'deal_accepted', 'buyer accepts deal -> deal_accepted');
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select throws_ok($$ select public.market_share_pickup_address((select v from ids where k = 'twosided'), '123 Maple Way') $$,
+  '22023', 'both sides must confirm the meeting before sharing a pickup address', 'cannot share porch address before buyer confirms meeting');
+select is((public.market_propose_pickup((select v from ids where k = 'twosided'), 'porch', null, (common.calgary_day(now()) + 1) + time '15:00') ->> 'stage'),
+  'pickup_proposed', 'seller proposes porch pickup + time (no address yet)');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_reject_pickup((select v from ids where k = 'twosided')) ->> 'stage'),
+  'deal_accepted', 'buyer can request another place/time');
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select public.market_propose_pickup((select v from ids where k = 'twosided'), 'porch', null, (common.calgary_day(now()) + 1) + time '17:00');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_confirm_pickup((select v from ids where k = 'twosided')) ->> 'stage'),
+  'pickup_confirmed', 'buyer confirms meeting -> pickup_confirmed');
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select is((public.market_share_pickup_address((select v from ids where k = 'twosided'), '48 Auburn Bay Green SE, blue porch box') ->> 'pickup_note'),
+  '48 Auburn Bay Green SE, blue porch box', 'seller shares one-time porch address after mutual meeting confirm');
+reset role;
+
+-- 48h post-meeting auto-complete (closes listing, opens reviews, awards 0 Materials until mutual review)
+update market.trades set meet_at = now() - interval '49 hours' where id = (select v from ids where k = 'twosided');
+select is(market.auto_complete_trades(), 1, 'confirmed trade 49h past meeting time auto-completes');
+select is((select status from market.trades where id = (select v from ids where k = 'twosided')), 'completed', 'trade status is completed');
+select is((select count(*)::int from materials.entries where reason = 'trade'), 2, 'auto-complete awards no trade Materials until both review');
+
+-- Coarse seller response-time bucket: null below 3 reply samples
+select is(market.reply_bucket('b0000000-0000-4000-8000-00000000fb01'), null, 'reply_bucket is null with fewer than 3 reply samples');
 
 select * from finish();
 rollback;

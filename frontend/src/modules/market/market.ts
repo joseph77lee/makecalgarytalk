@@ -10,6 +10,13 @@ export type ListingKind = 'sell' | 'free' | 'swap' | 'looking';
 export const LISTING_KINDS: ListingKind[] = ['sell', 'free', 'swap', 'looking'];
 export const KIND_LABEL: Record<ListingKind, string> = { sell: 'For sale', free: 'Free', swap: 'Swap', looking: 'Looking for' };
 
+export type ReplyBucket = 'hour' | 'same_day' | 'few_days';
+export const REPLY_BUCKET_LABEL: Record<ReplyBucket, string> = {
+  hour: 'Usually replies within an hour',
+  same_day: 'Usually replies same day',
+  few_days: 'Usually replies in a few days',
+};
+
 export type ScamWarning = 'prepayment' | 'overpayment';
 export const WARNING_TEXT: Record<ScamWarning, string> = {
   prepayment: 'This listing asks for money before you meet (deposit, e-transfer, gift card). Never pay before you see the item in person.',
@@ -49,6 +56,7 @@ export interface Listing {
   status: 'open' | 'closed';
   sellerName: string | null;
   sellerTrust: Trust;
+  sellerReplyBucket: ReplyBucket | null;
   mine: boolean;
   communityName: string | null;
   day: string;
@@ -66,6 +74,15 @@ export interface Spot {
 }
 
 export type TradeStatus = 'proposed' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+export type TradeStage =
+  | 'chatting'
+  | 'deal_requested'
+  | 'deal_accepted'
+  | 'pickup_proposed'
+  | 'pickup_confirmed'
+  | 'completed'
+  | 'cancelled'
+  | 'no_show';
 export type PickupKind = 'safe_spot' | 'porch';
 
 export interface TradeMessage {
@@ -85,13 +102,17 @@ export interface Trade {
   role: 'owner' | 'other';
   withName: string | null;
   withTrust: Trust;
+  withReplyBucket: ReplyBucket | null;
   spot: Spot | null;
   /** Calgary wall-clock time, formatted by the server (null until chosen). */
   meetLocal: string | null;
+  /** Server-evaluated: true once meet_at has passed. */
+  meetPassed: boolean;
   pickupKind: PickupKind;
-  /** One-time porch pickup note (shown only while confirmed; auto-erased 24h after trade ends). */
+  /** One-time porch pickup note (shown only after mutual meeting confirm; auto-erased 24h after trade ends). */
   pickupNote: string | null;
   status: TradeStatus;
+  stage: TradeStage;
   iDone: boolean;
   theyDone: boolean;
   iReviewed: boolean;
@@ -162,6 +183,8 @@ export function parseMe(raw: unknown): MarketMe {
   };
 }
 
+const replyBucket = (v: unknown): ReplyBucket | null => (v === 'hour' || v === 'same_day' || v === 'few_days' ? v : null);
+
 export function parseListing(raw: unknown): Listing {
   const l = obj(raw, 'listing');
   return {
@@ -173,6 +196,7 @@ export function parseListing(raw: unknown): Listing {
     status: l.status === 'closed' ? 'closed' : 'open',
     sellerName: strOrNull(l, 'seller_name'),
     sellerTrust: parseTrust(l.seller_trust),
+    sellerReplyBucket: replyBucket(l.seller_reply_bucket),
     mine: bool(l, 'mine'),
     communityName: strOrNull(l, 'community_name'),
     day: str(l, 'day'),
@@ -188,6 +212,7 @@ export function parseSpot(raw: unknown): Spot {
 }
 
 const STATUSES: TradeStatus[] = ['proposed', 'confirmed', 'completed', 'cancelled', 'no_show'];
+const STAGES: TradeStage[] = ['chatting', 'deal_requested', 'deal_accepted', 'pickup_proposed', 'pickup_confirmed', 'completed', 'cancelled', 'no_show'];
 
 export function parseTradeMessage(raw: unknown): TradeMessage {
   const m = obj(raw, 'message');
@@ -205,6 +230,9 @@ export function parseTradeMessage(raw: unknown): TradeMessage {
 export function parseTrade(raw: unknown): Trade {
   const t = obj(raw, 'trade');
   const status = STATUSES.includes(t.status as TradeStatus) ? (t.status as TradeStatus) : fail('status');
+  const fallbackStage: TradeStage =
+    status === 'proposed' ? 'chatting' : status === 'confirmed' ? (t.spot || t.pickup_note ? 'pickup_confirmed' : 'deal_accepted') : status;
+  const stage = STAGES.includes(t.stage as TradeStage) ? (t.stage as TradeStage) : fallbackStage;
   return {
     id: str(t, 'id'),
     listingId: str(t, 'listing_id'),
@@ -212,11 +240,14 @@ export function parseTrade(raw: unknown): Trade {
     role: t.role === 'owner' ? 'owner' : 'other',
     withName: strOrNull(t, 'with_name'),
     withTrust: parseTrust(t.with_trust),
+    withReplyBucket: replyBucket(t.with_reply_bucket),
     spot: t.spot ? parseSpot(t.spot) : null,
     meetLocal: strOrNull(t, 'meet_local'),
+    meetPassed: bool(t, 'meet_passed'),
     pickupKind: t.pickup_kind === 'porch' ? 'porch' : 'safe_spot',
     pickupNote: strOrNull(t, 'pickup_note'),
     status,
+    stage,
     iDone: bool(t, 'i_done'),
     theyDone: bool(t, 'they_done'),
     iReviewed: bool(t, 'i_reviewed'),
@@ -308,7 +339,24 @@ export const fetchTradeMessages = (c: SupabaseClient, tradeId: string) =>
   rpc(c, 'market_trade_messages', { trade_id: tradeId }, (r) => arr(r, 'messages').map(parseTradeMessage));
 export const sendTradeMessage = (c: SupabaseClient, a: { actionId: string; tradeId: string; body: string }) =>
   rpc(c, 'market_send_message', { action_id: a.actionId, trade_id: a.tradeId, body: a.body }, parseTradeMessage);
-/** Post-confirmation meeting arrangement: safe spot or one-time porch pickup note. */
+/** Two-sided confirmation workflow RPCs (requirement.md v2.10 §13.3). */
+export const requestDeal = (c: SupabaseClient, id: string) => rpc(c, 'market_request_deal', { trade_id: id }, parseTrade);
+export const acceptDeal = (c: SupabaseClient, id: string) => rpc(c, 'market_accept_deal', { trade_id: id }, parseTrade);
+export const proposePickup = (
+  c: SupabaseClient,
+  a: { tradeId: string; pickupKind: PickupKind; spotId?: string | null; meetLocal: string },
+) =>
+  rpc(
+    c,
+    'market_propose_pickup',
+    { trade_id: a.tradeId, pickup_kind: a.pickupKind, spot_id: a.spotId ?? null, meet_local: a.meetLocal },
+    parseTrade,
+  );
+export const confirmPickup = (c: SupabaseClient, id: string) => rpc(c, 'market_confirm_pickup', { trade_id: id }, parseTrade);
+export const rejectPickup = (c: SupabaseClient, id: string) => rpc(c, 'market_reject_pickup', { trade_id: id }, parseTrade);
+export const sharePickupAddress = (c: SupabaseClient, id: string, pickupNote: string) =>
+  rpc(c, 'market_share_pickup_address', { trade_id: id, pickup_note: pickupNote }, parseTrade);
+/** Post-confirmation meeting arrangement (legacy single-step helper). */
 export const setTradePickup = (
   c: SupabaseClient,
   a: { tradeId: string; pickupKind: PickupKind; spotId?: string | null; meetLocal?: string | null; pickupNote?: string | null },
