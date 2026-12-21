@@ -4,7 +4,7 @@
 -- vs both-confirm credit with the 48-hour and 7-day windows and the 30-day pair limit, no-shows and
 -- disputes, trust, stalls, relationships, reports, porch addresses, Pending, retention, live signals.
 begin;
-select plan(170);
+select plan(186);
 
 delete from market.reports; delete from market.disputes; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -159,9 +159,12 @@ select throws_ok($$ select public.market_propose_deal((select v from ids where k
 select throws_ok($$ select public.market_propose_deal((select v from ids where k = 't_shovel'), 1200, 'safe_spot', 'nowhere', pg_temp.at(3, '14:30')) $$,
   '22023', 'choose a safe exchange spot', 'a safe-spot card needs a real spot');
 select throws_ok($$ select public.market_propose_deal((select v from ids where k = 't_shovel'), 1200, 'safe_spot', 'cps-d8-midnapore', (now() - interval '1 hour') at time zone 'America/Edmonton') $$,
-  '22023', 'choose a time within the next 30 days', 'not in the past');
+  '22023', 'that time has already passed — pick a later time', 'not in the past, with a message that says so');
 select throws_ok($$ select public.market_propose_deal((select v from ids where k = 't_shovel'), 1200, 'safe_spot', 'cps-d8-midnapore', (now() + interval '31 days') at time zone 'America/Edmonton') $$,
   '22023', 'choose a time within the next 30 days', 'not beyond 30 days');
+select ok(((public.market_my_trades() -> 0 ->> 'suggest_day') || ' ' || (public.market_my_trades() -> 0 ->> 'suggest_time'))::timestamp
+  at time zone 'America/Edmonton' > now() + interval '1 hour 58 minutes', 'the suggested card time is about two hours ahead or later');
+select ok(substr(public.market_my_trades() -> 0 ->> 'suggest_time', 1, 2)::int between 9 and 20, 'and between 9 a.m. and 9 p.m. Calgary time');
 select is((public.market_propose_deal((select v from ids where k = 't_shovel'), 1200, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(3, '14:30')) ->> 'meet_local'),
   to_char(pg_temp.at(3, '14:30'), 'Dy Mon FMDD, ') || '2:30 PM', 'Ben proposes $12 at Midnapore, shown back in Calgary time');
 select is((public.market_my_trades() -> 0 ->> 'stage'), 'card', 'the trade waits on the card');
@@ -352,11 +355,39 @@ select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
 select is((public.market_my_trades() -> 0 ->> 'pickup_note'), '48 Auburn Bay Green SE, blue porch box', 'Cy reads the shared porch address');
 select is((public.market_cancel((select v from ids where k = 't_boxes')) ->> 'stage'), 'cancelled', 'either side can cancel an agreed trade');
 select is((public.market_my_trades() -> 0 ->> 'pickup_note'), null, 'the address disappears at once');
+select is((public.market_my_trades() -> 0 ->> 'cancelled_by_me')::boolean, true, 'Cy sees she cancelled');
+select is((public.market_my_trades() -> 0 ->> 'unread')::boolean, false, 'her own cancel is not news to her');
 select throws_ok($$ select public.market_send_message(gen_random_uuid(), (select v from ids where k = 't_boxes'), 'Wait, can we undo?') $$,
   '22023', 'this trade is closed for messaging', 'the chat closes once cancelled');
 select throws_ok($$ select public.market_cancel((select v from ids where k = 't_boxes')) $$,
   '22023', 'this trade is already finished', 'a cancelled trade cannot be cancelled twice');
 select is((public.market_listing((select v from ids where k = 'boxes')) -> 'listing' ->> 'pending'), 'false', 'the listing reopens after cancel');
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select is((select (x ->> 'cancelled_by_them')::boolean from jsonb_array_elements(public.market_my_trades()) x where x ->> 'id' = (select v::text from ids where k = 't_boxes')),
+  true, 'Ben is told the other side cancelled');
+select is((select (x ->> 'unread')::boolean from jsonb_array_elements(public.market_my_trades()) x where x ->> 'id' = (select v::text from ids where k = 't_boxes')),
+  true, 'and the cancelled trade is unread for him');
+select isnt((select x ->> 'ended_local' from jsonb_array_elements(public.market_my_trades()) x where x ->> 'id' = (select v::text from ids where k = 't_boxes')),
+  null, 'with when it was cancelled');
+select public.market_trade_messages((select v from ids where k = 't_boxes'));
+select is((select (x ->> 'unread')::boolean from jsonb_array_elements(public.market_my_trades()) x where x ->> 'id' = (select v::text from ids where k = 't_boxes')),
+  false, 'opening the chat clears it');
+select is((select (x ->> 'live_chats')::int from jsonb_array_elements(public.market_my_listings()) x where x ->> 'id' = (select v::text from ids where k = 'boxes')),
+  0, 'My listings: the giveaway is open again with no live chat');
+select is((select (x ->> 'sold')::boolean from jsonb_array_elements(public.market_my_listings()) x where x ->> 'id' = (select v::text from ids where k = 'boxes')),
+  false, 'and not sold');
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select is((select (x ->> 'sold')::boolean from jsonb_array_elements(public.market_my_listings()) x where x ->> 'title' = 'Snow shovel'),
+  true, 'My listings keeps a sold listing, marked sold');
+select is((select (x ->> 'unconfirmed')::boolean from jsonb_array_elements(public.market_my_listings()) x where x ->> 'title' = 'Snow shovel'),
+  false, 'a sold listing is not waiting for a did-it-happen answer');
+reset role;
+select is((select count(*)::int from notify.outbox where kind = 'trade_cancelled' and ref = (select v from ids where k = 't_boxes')
+           and user_id = 'b0000000-0000-4000-8000-00000000fb01' and status = 'pending'), 1, 'one cancel email to the other side');
+select is((select count(*)::int from notify.outbox where kind = 'trade_cancelled' and ref = (select v from ids where k = 't_boxes')
+           and user_id = 'c0000000-0000-4000-8000-00000000fc01'), 0, 'none to the one who cancelled');
+set local role anon;
+select throws_ok($$ select public.market_my_listings() $$, '42501', null, 'anon has no listings');
 reset role;
 select is((select count(*)::int from notify.outbox where kind in ('trade_reminder', 'trade_checkin') and ref = (select v from ids where k = 't_boxes') and status = 'pending'),
   0, 'cancelling stops its reminders and check-ins');
@@ -467,6 +498,8 @@ set local role authenticated;
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select is((select (x ->> 'can_relist')::boolean from jsonb_array_elements(public.market_my_trades()) x where x ->> 'id' = (select v from ids where k = 't_feeder')::text),
   true, 'the seller is asked: sold, or relist?');
+select is((select (x ->> 'unconfirmed')::boolean::text || '/' || (x ->> 'sold') from jsonb_array_elements(public.market_my_listings()) x where x ->> 'title' = 'Bird feeder'),
+  'true/false', 'My listings: closed by time with no answer is "did it happen?", not sold');
 select is((public.market_didnt_meet((select v from ids where k = 't_feeder')) ->> 'status'), 'cancelled', 'didn''t happen: the trade ends');
 reset role;
 select is((select status from market.listings where title = 'Bird feeder'), 'open', 'and the listing is open again');

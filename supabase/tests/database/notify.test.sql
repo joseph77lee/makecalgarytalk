@@ -5,7 +5,7 @@
 -- new ones (trade reminders include check-ins); at most 3 sent a Calgary day; the sender is
 -- service-role only; failures retry, then give up; stale reminders and check-ins are skipped.
 begin;
-select plan(29);
+select plan(31);
 
 delete from notify.outbox; delete from notify.prefs;
 delete from market.reviews; delete from market.trades; delete from market.listings;
@@ -56,8 +56,13 @@ select ok((select bool_and(body like '%Calgary time%' and body like '%CPS Distri
 select is((select count(*)::int from notify.outbox where kind = 'trade_checkin' and ref = 'f0000000-0000-4000-8000-0000000002f1'), 4, 'and two after-meeting check-ins for each side');
 update market.trades set status = 'confirmed', deal_proposed_at = now(), deal_agreed_at = now() where id = 'f0000000-0000-4000-8000-0000000002f2';
 select is((select count(*)::int from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f2'), 2, 'a trade in 3 hours gets only the one-hour reminders');
-update market.trades set status = 'cancelled' where id = 'f0000000-0000-4000-8000-0000000002f2';
-select is((select count(*)::int from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f2' and status = 'pending'), 0, 'cancelling drops its reminders and check-ins');
+update market.trades set status = 'cancelled', ended_at = now(), cancelled_by = 'a0000000-0000-4000-8000-0000000002a1' where id = 'f0000000-0000-4000-8000-0000000002f2';
+select is((select count(*)::int from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f2' and kind in ('trade_reminder', 'trade_checkin') and status = 'pending'),
+  0, 'cancelling drops its reminders and check-ins');
+select is((select string_agg(user_id::text, ',') from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f2' and kind = 'trade_cancelled' and status = 'pending'),
+  'b0000000-0000-4000-8000-0000000002b1', 'the other side gets one cancel email at once');
+select ok((select bool_and(subject like '%Garden pots%' and body like '%do not need to go%') from notify.outbox where kind = 'trade_cancelled'),
+  'naming the item and saying they do not need to go');
 -- Answering the after-meeting question stops that resident's check-ins only.
 insert into market.reviews (trade_id, author_id, subject_id, good, calgary_day)
 values ('f0000000-0000-4000-8000-0000000002f1', 'a0000000-0000-4000-8000-0000000002a1', 'b0000000-0000-4000-8000-0000000002b1', true, common.calgary_day(now()));

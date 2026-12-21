@@ -11,6 +11,14 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-21 — v3.21
+**Changed:** Based on `requirement.md` v2.15. M14D gets the user-journey fixes: cancel notice (chat, unread, email), My listings + Yours mark, action-first My trades, card prefilled from the last offer and a server-suggested time.
+
+**Why:** Operator-requested user-journey review on 2026-12-21.
+
+**Previous (verbatim):**
+- `| Plan version | v3.20 |`, ``| Based on | `requirement.md` v2.14 |``
+
 ### 2026-12-21 — v3.20
 **Changed:** Based on `requirement.md` v2.14 (😕 notes go to the operator, not the other side). Playtest fixes on M14D: a clear card after an objection, relisted trades labelled "Didn't happen · relisted" and Browse reloaded after trade changes, and sellers see which neighbour a listing is pending with in their other chats.
 

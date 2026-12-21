@@ -5,6 +5,7 @@ import {
   cancelTrade,
   fetchListing,
   fetchTradeMessages,
+  lastOfferCents,
   sendTradeMessage,
   stageLabel,
   WARNING_TEXT,
@@ -365,7 +366,16 @@ export function TradeChatSheet({
 
         {/* The one step card — right under the last message, where the eyes are. */}
         <section aria-label="Next step">
-          <TradeSteps client={client} trade={trade} spots={spots} today={today} busy={busy} run={runAction} onAddressShared={onAddressShared} />
+          <TradeSteps
+            client={client}
+            trade={trade}
+            spots={spots}
+            today={today}
+            busy={busy}
+            run={runAction}
+            onAddressShared={onAddressShared}
+            lastOffer={messages ? lastOfferCents(messages) : null}
+          />
         </section>
 
         <div ref={bottomRef} />

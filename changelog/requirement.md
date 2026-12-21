@@ -11,6 +11,20 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-21 — v2.15
+**Changed:**
+- §13.3 Deal & meet card: starts from the last price offered in the chat and a server-suggested next meeting time, never a time already past.
+- §13.3 Cancelling: the other side is always told (who cancelled in the chat, unread mark, one email for an agreed trade under the trade-reminder setting).
+- §13.3 New: My trades lists trades waiting for me first; a My listings section shows my listings with their state; my listings on Browse are marked Yours.
+
+**Why:** Operator-requested user-journey review on 2026-12-21: a cancelled meeting reached the other side silently (they could still go to the meeting), sellers had nowhere to see a listing with no chats or a sold one, the card defaulted to 2 p.m. today (an error after 2 p.m.) and to the listed price instead of the negotiated one, and actionable trades were mixed into a long list.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.14 |`
+- §13.3: `the other side accepts or sends a changed card. Acceptance`
+- §13.3: `Either side can cancel an agreed trade before the meeting (listing reopens, address hidden at once, reminders cancelled, no trust penalty).`
+- §13.3: no My trades ordering / My listings / Yours text existed.
+
 ### 2026-12-21 — v2.14
 **Changed:** §13.3 Ratings: once revealed, a 👍 answer is shown to the other side with its note; a 😕 answer shows only "had a problem" to the other side, and its note is kept for the operator and the trust record, never shown to the person it is about.
 

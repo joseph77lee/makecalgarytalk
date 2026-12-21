@@ -34,7 +34,9 @@ alter table market.trades
   add column if not exists closed_by uuid references auth.users (id) on delete set null,
   add column if not exists auto_closed boolean not null default false,
   add column if not exists disputed_at timestamptz,
-  add column if not exists credited_at timestamptz;
+  add column if not exists credited_at timestamptz,
+  -- Who ended the trade by cancelling (or marking a time-closed trade as not happened); the other side is told.
+  add column if not exists cancelled_by uuid references auth.users (id) on delete set null;
 
 -- When each side answered (unread "they confirmed", the reminder stop).
 alter table market.reviews add column if not exists created_at timestamptz not null default clock_timestamp();
@@ -217,12 +219,31 @@ as $$
       or (t.deal_proposed_at is not null and t.deal_agreed_at is null and t.deal_by is distinct from p_viewer and t.deal_proposed_at > v.read_at)
       or (t.deal_agreed_at is not null and t.deal_by = p_viewer and t.deal_agreed_at > v.read_at)
     ))
+    or (t.status = 'cancelled' and t.cancelled_by is not null and t.cancelled_by <> p_viewer and t.ended_at > v.read_at)
     or (t.status in ('confirmed', 'completed') and t.deal_agreed_at is not null and not v.answered and v.answer_open and (
       (t.meet_at <= now() and t.meet_at > v.read_at)
       or exists (select 1 from market.reviews r where r.trade_id = t.id and r.author_id <> p_viewer and r.created_at > v.read_at)
     ))
   from v
 $$;
+
+-- The meeting time a new card starts from (Calgary wall time): at least two hours ahead on the hour, between
+-- 9 a.m. and 9 p.m., otherwise noon on the next sensible day. Computed here so the client never does Calgary dates.
+create or replace function market.suggest_meet()
+returns timestamp
+language sql
+stable
+set search_path = ''
+as $$
+  with c as (select date_trunc('hour', (now() at time zone 'America/Edmonton') + interval '2 hours 59 minutes') as x)
+  select case
+    when extract(hour from c.x) >= 21 then (c.x::date + 1) + time '12:00'
+    when extract(hour from c.x) < 9 then c.x::date + time '12:00'
+    else c.x
+  end
+  from c
+$$;
+revoke all on function market.suggest_meet() from public;
 
 create or replace function market.trade_json(t market.trades, p_viewer uuid)
 returns jsonb
@@ -316,6 +337,11 @@ as $$
       to_char((t.meet_at + make_interval(days => g.answer_days)) at time zone 'America/Edmonton', 'Dy Mon FMDD') end,
     'disputed', t.disputed_at is not null,
     'credited', t.credited_at is not null,
+    'cancelled_by_me', t.status = 'cancelled' and t.cancelled_by is not distinct from p_viewer and t.cancelled_by is not null,
+    'cancelled_by_them', t.status = 'cancelled' and t.cancelled_by is not distinct from g.them and t.cancelled_by is not null,
+    'ended_local', case when t.ended_at is not null then to_char(t.ended_at at time zone 'America/Edmonton', 'Dy Mon FMDD, FMHH12:MI AM') end,
+    'suggest_day', to_char(market.suggest_meet(), 'YYYY-MM-DD'),
+    'suggest_time', to_char(market.suggest_meet(), 'HH24:MI'),
     'pair_limited', t.credited_at is null and market.pair_limited(t),
     'i_reported_no_show', exists (select 1 from market.no_shows n where n.trade_id = t.id and n.reporter_id = p_viewer),
     'message_count', (select count(*) from market.messages m where m.trade_id = t.id),
@@ -365,7 +391,10 @@ begin
   if pickup_kind = 'safe_spot' and (v_spot is null or not exists (select 1 from market.spots s where s.id = v_spot)) then
     raise exception 'choose a safe exchange spot' using errcode = '22023';
   end if;
-  if v_meet is null or v_meet <= now() or v_meet > now() + make_interval(days => r.meet_within_days) then
+  if v_meet is null or v_meet <= now() then
+    raise exception 'that time has already passed — pick a later time' using errcode = '22023';
+  end if;
+  if v_meet > now() + make_interval(days => r.meet_within_days) then
     raise exception 'choose a time within the next 30 days' using errcode = '22023';
   end if;
   -- A new card replaces the earlier meeting: answers about it no longer apply.
@@ -581,7 +610,7 @@ begin
     values (t.id, uid, them, 'objection', common.calgary_day(now())) on conflict do nothing;
     t := market.reopen(t.id, true);
   elsif t.auto_closed and market.answer_of(t.id, them) is null and now() <= t.meet_at + make_interval(days => rr.answer_days) then
-    update market.trades set status = 'cancelled', ended_at = now() where id = t.id returning * into t;
+    update market.trades set status = 'cancelled', ended_at = clock_timestamp(), cancelled_by = uid where id = t.id returning * into t;
     update market.listings set status = 'open' where id = t.listing_id and removed_at is null;
   elsif t.auto_closed and market.answer_of(t.id, them) is not null then
     insert into market.disputes (trade_id, reporter_id, subject_id, kind, calgary_day)
@@ -704,6 +733,58 @@ $$;
 revoke all on function market.purge_expired_data() from public;
 
 -- ---------------------------------------------------------------------------------------------
+-- Cancel (either side, before the trade is closed): remembers who cancelled so the other side is told
+-- (chat line, unread mark; an email for an agreed trade, notify module).
+create or replace function public.market_cancel(trade_id uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+  t market.trades;
+begin
+  if uid is null then raise exception 'sign in first' using errcode = '42501'; end if;
+  t := market.party(trade_id, uid);
+  perform pg_advisory_xact_lock(hashtextextended('trade:' || t.id::text, 0));
+  select * into t from market.trades x where x.id = t.id;
+  if t.status not in ('proposed', 'confirmed') then raise exception 'this trade is already finished' using errcode = '22023'; end if;
+  update market.trades set status = 'cancelled', ended_at = clock_timestamp(), cancelled_by = uid where id = t.id returning * into t;
+  return market.trade_json(t, uid);
+end
+$$;
+
+-- My listings (§13.3 v2.15): open ones first, then closed ones from the last 30 days, each with its state.
+create or replace function public.market_my_listings()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'sign in first' using errcode = '42501'; end if;
+  return coalesce((
+    select jsonb_agg(market.listing_json(l, uid) || jsonb_build_object(
+             'live_chats', (select count(*) from market.trades x where x.listing_id = l.id and x.status in ('proposed', 'confirmed')),
+             -- Done: a trade closed by an answer (or by time with an answer since). Unconfirmed: closed by time, nobody answered.
+             'sold', exists (select 1 from market.trades x where x.listing_id = l.id and x.status = 'completed'
+                             and (not x.auto_closed or exists (select 1 from market.reviews r where r.trade_id = x.id))),
+             'unconfirmed', exists (select 1 from market.trades x where x.listing_id = l.id and x.status = 'completed' and x.auto_closed
+                                    and not exists (select 1 from market.reviews r where r.trade_id = x.id)))
+           order by (l.status = 'open') desc, l.created_at desc)
+    from market.listings l
+    where l.seller_id = uid and l.removed_at is null
+      and (l.status = 'open' or l.created_at > now() - interval '30 days'
+           or exists (select 1 from market.trades x where x.listing_id = l.id and x.ended_at > now() - interval '30 days'))
+  ), '[]'::jsonb);
+end
+$$;
+
 -- Stalls, relationships, operator numbers
 
 -- Both sides answered (a real, confirmed trade).

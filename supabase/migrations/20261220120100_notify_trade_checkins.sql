@@ -11,7 +11,7 @@ returns text
 language sql
 immutable
 set search_path = ''
-as $$ select case when p_kind = 'trade_checkin' then 'trade_reminder' else p_kind end $$;
+as $$ select case when p_kind in ('trade_checkin', 'trade_cancelled') then 'trade_reminder' else p_kind end $$;
 revoke all on function notify.pref_kind(text) from public;
 
 create or replace function notify.enabled(p_user uuid, p_kind text)
@@ -68,7 +68,7 @@ begin
   loop
     -- Stale: a reminder more than 2 hours late, or a check-in more than 12 hours late, is no longer useful.
     if (o.kind = 'trade_reminder' and o.send_after < now() - interval '2 hours')
-       or (o.kind = 'trade_checkin' and o.send_after < now() - interval '12 hours') then
+       or (o.kind in ('trade_checkin', 'trade_cancelled') and o.send_after < now() - interval '12 hours') then
       update notify.outbox set status = 'skipped', reason = 'too late' where id = o.id;
       continue;
     end if;
@@ -127,6 +127,18 @@ begin
     if old.status is distinct from new.status then
       update notify.outbox set status = 'skipped', reason = 'trade ' || new.status
       where kind in ('trade_reminder', 'trade_checkin') and ref = new.id and status = 'pending';
+      -- An agreed meeting cancelled by one side: tell the other side at once so nobody goes for nothing (v2.15).
+      if new.status = 'cancelled' and was_agreed and new.cancelled_by is not null and old.meet_at > now() then
+        w := case when new.cancelled_by = new.owner_id then new.other_id else new.owner_id end;
+        who := coalesce(accounts.display_name_of(new.cancelled_by), 'Your neighbour');
+        select l.title into title from market.listings l where l.id = new.listing_id;
+        meet := to_char(old.meet_at at time zone 'America/Edmonton', 'Dy Mon FMDD at FMHH12:MI AM');
+        perform notify.enqueue(w, 'trade_cancelled', new.id, now(),
+          'Trade cancelled — ' || coalesce(title, 'your trade'),
+          who || ' cancelled your meeting (' || meet || ', Calgary time). You do not need to go.' || chr(10) || chr(10)
+            || 'Any pickup address was removed. See the trade chat for details.',
+          '/');
+      end if;
     end if;
     return new;
   end if;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast, SkeletonLines } from '../common';
-import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, priceLabel, REPLY_BUCKET_LABEL, type Listing, type Trade } from './market';
+import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, myListingState, priceLabel, REPLY_BUCKET_LABEL, sortActive, type Listing, type MyListing, type Trade } from './market';
 import { useMarket } from './store';
 import { VerifyCard } from './VerifyCard';
 import { ListingSheet, TradeCard } from './ListingSheet';
@@ -15,6 +15,9 @@ function ListingRow({ l, onOpen }: { l: Listing; onOpen: () => void }) {
         <span className="min-w-0">
           <span className="flex items-center gap-1.5">
             <b className="truncate text-[14px]">{l.title}</b>
+            {l.mine && (
+              <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[10px] font-bold text-accent">Yours</span>
+            )}
             {l.pending && (
               <span className="shrink-0 rounded-full border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
                 Pending
@@ -32,6 +35,33 @@ function ListingRow({ l, onOpen }: { l: Listing; onOpen: () => void }) {
           )}
         </span>
         <span className="shrink-0 text-[14px] font-bold">{priceLabel(l)}</span>
+      </button>
+    </li>
+  );
+}
+
+/** One of my listings in My trades (requirement v2.15): title, price and where it stands. */
+function MyListingRow({ l, onOpen }: { l: MyListing; onOpen: () => void }) {
+  const state = myListingState(l);
+  const done = l.sold || (l.status === 'closed' && !l.unconfirmed);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left ${done ? 'bg-chip/60 text-muted' : 'bg-chip'}`}
+      >
+        <span className="min-w-0">
+          <b className={`block truncate text-[13.5px] ${done ? '' : 'text-ink'}`}>{l.title}</b>
+          <span className="block text-[12px] text-muted">{priceLabel(l)}</span>
+        </span>
+        <span
+          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+            l.pending || l.unconfirmed ? 'border border-amber-500/45 bg-amber-500/15 text-amber-800 dark:text-amber-200' : 'bg-panel text-muted'
+          }`}
+        >
+          {state}
+        </span>
       </button>
     </li>
   );
@@ -92,7 +122,8 @@ export function MarketScreen({
   const [creating, setCreating] = useState(false);
   const [showVerifiedInfo, setShowVerifiedInfo] = useState(false);
   const [activeTrade, setActiveTrade] = useState<Trade | null>(null);
-  const { loadMe, loadListings, loadTrades, setScope } = s;
+  const [showAllMine, setShowAllMine] = useState(false);
+  const { loadMe, loadListings, loadTrades, loadMyListings, setScope } = s;
 
   // Visitors have no home community: keep their scope on All Calgary so the UI is honest.
   useEffect(() => {
@@ -102,9 +133,12 @@ export function MarketScreen({
     } else {
       void loadListings(client);
     }
-    if (signedIn) void loadTrades(client);
+    if (signedIn) {
+      void loadTrades(client);
+      void loadMyListings(client);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, signedIn, loadMe, loadListings, loadTrades, setScope]);
+  }, [client, signedIn, loadMe, loadListings, loadTrades, loadMyListings, setScope]);
 
   // Live updates (requirement v2.12): the open chat always shows the trade from the (re)loaded list;
   // the trade it was opened with only covers the moment before the list has it.
@@ -113,8 +147,14 @@ export function MarketScreen({
   const me = s.me;
   const matchesRole = (t: Trade) =>
     tradeFilter === 'all' ? true : tradeFilter === 'selling' ? t.role === 'owner' : t.role === 'other';
-  const allLive = s.trades.filter((t) => t.status === 'proposed' || t.status === 'confirmed' || (t.status === 'completed' && t.canAnswer));
-  const live = allLive.filter(matchesRole);
+  // Unread news on an ended trade (the other side cancelled) stays in Active until it is opened (v2.15).
+  const allLive = s.trades.filter(
+    (t) => t.status === 'proposed' || t.status === 'confirmed' || (t.status === 'completed' && t.canAnswer) || t.unread,
+  );
+  const live = sortActive(allLive.filter(matchesRole));
+  const mine = s.myListings ?? [];
+  const MINE_SHOWN = 3;
+  const mineShown = showAllMine ? mine : mine.slice(0, MINE_SHOWN);
   const past = s.trades.filter((t) => !allLive.includes(t)).filter(matchesRole);
   const unreadLive = allLive.filter((t) => t.unread).length;
   const openChat = (t: Trade) => setActiveTrade(t);
@@ -245,6 +285,21 @@ export function MarketScreen({
                 </button>
               ))}
             </div>
+            {tradeFilter !== 'buying' && mine.length > 0 && (
+              <div className="space-y-1.5">
+                <h3 className="text-[12.5px] font-semibold text-muted">My listings ({mine.length})</h3>
+                <ul className="space-y-1.5" aria-label="My listings">
+                  {mineShown.map((l) => (
+                    <MyListingRow key={l.id} l={l} onOpen={() => s.open(l.id)} />
+                  ))}
+                </ul>
+                {mine.length > MINE_SHOWN && (
+                  <button type="button" onClick={() => setShowAllMine((v) => !v)} className="text-[12px] font-semibold text-accent">
+                    {showAllMine ? 'Show fewer' : `Show all ${mine.length}`}
+                  </button>
+                )}
+              </div>
+            )}
             {live.length === 0 && past.length === 0 && (
               <p className="py-3 text-center text-[13px] text-muted">
                 {tradeFilter === 'all'
@@ -341,7 +396,19 @@ export function MarketScreen({
           </>
         )}
       </section>
-      {s.openId && <ListingSheet key={s.openId} client={client} id={s.openId} onSignIn={onSignIn} onOpenChat={openChat} onClose={() => s.open(null)} />}
+      {s.openId && (
+        <ListingSheet
+          key={s.openId}
+          client={client}
+          id={s.openId}
+          onSignIn={onSignIn}
+          onOpenChat={openChat}
+          onClose={() => {
+            s.open(null);
+            if (signedIn) void loadMyListings(client);
+          }}
+        />
+      )}
       {shownTrade && (
         <TradeChatSheet
           key={shownTrade.id}
@@ -353,15 +420,25 @@ export function MarketScreen({
             void loadTrades(client);
             // A trade change can reopen or close its listing (cancel, relist, first answer): refresh Browse too.
             void loadListings(client);
+            void loadMyListings(client);
           }}
           onClose={() => {
             setActiveTrade(null);
             void loadTrades(client);
             void loadListings(client);
+            void loadMyListings(client);
           }}
         />
       )}
-      {creating && <NewListingSheet client={client} onClose={() => setCreating(false)} />}
+      {creating && (
+        <NewListingSheet
+          client={client}
+          onClose={() => {
+            setCreating(false);
+            void loadMyListings(client);
+          }}
+        />
+      )}
     </>
   );
 }

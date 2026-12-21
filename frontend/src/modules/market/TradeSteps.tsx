@@ -30,6 +30,8 @@ interface StepsProps {
   run: Run;
   /** After the giver saves a porch address: posts the notice bubble (never the address itself). */
   onAddressShared: (t: Trade, mode: RevealMode) => Promise<void>;
+  /** The last price offered in the chat (cents): a new card starts from it. */
+  lastOffer?: number | null;
 }
 
 const btn = 'min-h-9 rounded-xl px-3 text-[13px] font-semibold disabled:opacity-50';
@@ -39,7 +41,7 @@ const card = 'space-y-2 rounded-2xl border bg-chip/90 p-3';
  * The one step card under the chat (requirement v2.13 §13.3): chat → one Deal & meet card → after the
  * meeting time one question. There is no completion button before the meeting time.
  */
-export function TradeSteps({ client, trade, spots, today, busy, run, onAddressShared }: StepsProps) {
+export function TradeSteps({ client, trade, spots, today, busy, run, onAddressShared, lastOffer = null }: StepsProps) {
   const [formOpen, setFormOpen] = useState(false);
   const other = trade.withName ?? 'your neighbour';
 
@@ -66,6 +68,7 @@ export function TradeSteps({ client, trade, spots, today, busy, run, onAddressSh
         trade={trade}
         spots={spots}
         today={today}
+        lastOffer={lastOffer}
         busy={busy}
         onCancel={() => setFormOpen(false)}
         onSubmit={(a) =>
@@ -145,7 +148,22 @@ export function TradeSteps({ client, trade, spots, today, busy, run, onAddressSh
       return <AfterMeeting client={client} trade={trade} busy={busy} run={run} onNewTime={() => setFormOpen(true)} />;
 
     case 'cancelled':
-    case 'no_show':
+    case 'no_show': {
+      // The other side cancelled: say so plainly, and that nobody needs to go to a meeting still ahead (v2.15).
+      if (trade.cancelledByThem && !trade.autoClosed) {
+        const meetingAhead = !!trade.deal?.agreed && !trade.meetPassed;
+        return (
+          <div className="rounded-2xl border border-amber-500/45 bg-amber-500/10 px-3 py-2.5 text-[12.5px]" role="status">
+            <p className="font-bold">
+              {other} cancelled this trade{trade.endedLocal ? ` · ${trade.endedLocal}` : ''}
+            </p>
+            <p>
+              {meetingAhead ? 'You don’t need to go to the meeting. ' : ''}
+              {trade.iGive ? 'Your listing is open again for other neighbours.' : 'Any pickup address was removed.'}
+            </p>
+          </div>
+        );
+      }
       return (
         <p className="rounded-2xl bg-chip/70 px-3 py-2 text-center text-[12.5px] text-muted">
           {trade.stage === 'no_show'
@@ -155,10 +173,11 @@ export function TradeSteps({ client, trade, spots, today, busy, run, onAddressSh
                 ? 'Marked as didn’t happen — the listing is back on Browse.'
                 : 'Marked as didn’t happen — the trade is closed.'
               : trade.disputed
-              ? 'Trade ended as disputed — no penalty for either side. The listing is open again.'
-              : 'Trade cancelled — the listing is open again and any pickup address was removed.'}
+                ? 'Trade ended as disputed — no penalty for either side. The listing is open again.'
+                : 'Trade cancelled — the listing is open again and any pickup address was removed.'}
         </p>
       );
+    }
   }
 }
 
@@ -181,6 +200,7 @@ function DealForm({
   trade,
   spots,
   today,
+  lastOffer,
   busy,
   onSubmit,
   onCancel,
@@ -188,18 +208,21 @@ function DealForm({
   trade: Trade;
   spots: Spot[];
   today: string;
+  lastOffer: number | null;
   busy: boolean;
   onSubmit: (a: { priceCents: number | null; pickupKind: PickupKind; spotId: string | null; meetLocal: string }) => Promise<void>;
   onCancel: () => void;
 }) {
-  const startCents = trade.deal?.priceCents ?? trade.listingPriceCents;
+  // A changed card keeps its price; a first card starts from the last offer in the chat, then the listed price.
+  const startCents = trade.deal?.priceCents ?? lastOffer ?? trade.listingPriceCents;
   const [price, setPrice] = useState(startCents != null ? String(startCents / 100) : '');
   const [pickupKind, setPickupKind] = useState<PickupKind>(trade.deal ? trade.pickupKind : 'safe_spot');
   const [spotId, setSpotId] = useState(trade.spot?.id ?? spots[0]?.id ?? '');
   // The card's spot stays choosable even when it is not one of the three nearest.
   const choices = trade.spot && !spots.some((s) => s.id === trade.spot?.id) ? [trade.spot, ...spots] : spots;
-  const [day, setDay] = useState(today);
-  const [time, setTime] = useState('14:00');
+  // The server suggests the next sensible time (never one already past); the client does no Calgary date math.
+  const [day, setDay] = useState(trade.suggestDay ?? today);
+  const [time, setTime] = useState(trade.suggestTime ?? '14:00');
   const needsPrice = trade.listingKind === 'sell';
   const other = trade.withName ?? 'your neighbour';
   const formRef = useRef<HTMLFormElement>(null);

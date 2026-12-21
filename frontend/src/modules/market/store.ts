@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchListings, fetchMe, fetchMyTrades, fetchStalls, fetchUnreadCount, type Listing, type ListingKind, type MarketMe, type Stall, type Trade } from './market';
+import { fetchListings, fetchMe, fetchMyListings, fetchMyTrades, fetchStalls, fetchUnreadCount, type Listing, type ListingKind, type MarketMe, type MyListing, type Stall, type Trade } from './market';
 
 interface MarketStore {
   me: MarketMe | null;
@@ -8,6 +8,8 @@ interface MarketStore {
   kind: ListingKind | null;
   listings: Listing[] | null;
   trades: Trade[];
+  /** My own listings with their state (requirement v2.15), null until loaded. */
+  myListings: MyListing[] | null;
   stalls: Stall[];
   unreadCount: number;
   error: string | null;
@@ -19,6 +21,7 @@ interface MarketStore {
   loadUnread: (client: SupabaseClient) => Promise<void>;
   loadListings: (client: SupabaseClient) => Promise<void>;
   loadTrades: (client: SupabaseClient) => Promise<void>;
+  loadMyListings: (client: SupabaseClient) => Promise<void>;
   loadStalls: (client: SupabaseClient) => Promise<void>;
   setScope: (client: SupabaseClient, scope: 'near' | 'calgary') => void;
   setKind: (client: SupabaseClient, kind: ListingKind | null) => void;
@@ -43,6 +46,7 @@ export const useMarket = create<MarketStore>((set, get) => ({
   kind: null,
   listings: null,
   trades: [],
+  myListings: null,
   stalls: [],
   unreadCount: 0,
   error: null,
@@ -72,6 +76,13 @@ export const useMarket = create<MarketStore>((set, get) => ({
       if (get().scope === scope && get().kind === kind) set({ listings, error: null });
     } catch (e) {
       set({ error: e instanceof Error ? e.message : 'Could not load the market.' });
+    }
+  },
+  loadMyListings: async (client) => {
+    try {
+      set({ myListings: await fetchMyListings(client) });
+    } catch {
+      // The section stays hidden when it cannot be read.
     }
   },
   loadTrades: async (client) => {
@@ -111,6 +122,8 @@ export const useMarket = create<MarketStore>((set, get) => ({
     liveTimer = setTimeout(() => {
       liveTimer = null;
       void get().loadTrades(client);
+      // A trade change can move one of my listings (Pending, Sold, open again).
+      if (get().myListings) void get().loadMyListings(client);
     }, LIVE_COALESCE_MS);
   },
 }));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ADULT_WORDING, parseListing, parseMe, parsePrice, parseStalls, parseTrade, parseTradeMessage, parseVerification, priceLabel, stageLabel, trustLine } from './market';
+import { ADULT_WORDING, lastOfferCents, myListingState, needsMe, parseListing, parseMe, parseMyListing, parsePrice, parseStalls, parseTrade, parseTradeMessage, parseVerification, priceLabel, sortActive, stageLabel, trustLine } from './market';
 
 const trust = { confirmed: 2, neighbours: 2, good: 1, bad: 1, no_shows: 1, score: 35, verified: true };
 const listing = {
@@ -69,6 +69,12 @@ describe('market parsers', () => {
     expect(stageLabel({ ...chatFirst, stage: 'cancelled', autoClosed: true, iGive: false })).toBe('Didn’t happen');
     expect(stageLabel({ ...chatFirst, stage: 'cancelled', disputed: true })).toBe('Ended · disputed');
     expect(stageLabel({ ...chatFirst, stage: 'cancelled' })).toBe('Cancelled');
+    expect(stageLabel({ ...chatFirst, stage: 'cancelled', cancelledByThem: true })).toBe('Cancelled by Ben');
+    // A relisted trade reads as didn't happen even though the giver ended it.
+    expect(stageLabel({ ...chatFirst, stage: 'cancelled', cancelledByThem: true, autoClosed: true })).toBe('Didn’t happen · relisted');
+    const cancelled = parseTrade({ ...chatFirstRaw, status: 'cancelled', stage: 'cancelled', cancelled_by_them: true, ended_local: 'Mon Dec 21, 9:05 AM', suggest_day: '2026-12-21', suggest_time: '14:00' });
+    expect(cancelled).toMatchObject({ cancelledByThem: true, cancelledByMe: false, endedLocal: 'Mon Dec 21, 9:05 AM', suggestDay: '2026-12-21', suggestTime: '14:00' });
+    expect(chatFirst.suggestDay).toBeNull();
     expect(chatFirst.pendingWithName).toBeNull();
     expect(parseTrade({ ...chatFirstRaw, listing_pending_other: true, pending_with_name: 'Cy' }).pendingWithName).toBe('Cy');
     expect(() => parseTrade({ ...chatFirst, stage: 'pickup_confirmed' })).toThrow();
@@ -95,6 +101,40 @@ describe('market parsers', () => {
 });
 
 describe('market helpers', () => {
+  const base = parseTrade({
+    id: 'x', listing_id: 'l', listing_title: 'Lamp', listing_kind: 'sell', listing_price_cents: 1000, role: 'owner', i_give: true,
+    with_name: 'Ben', with_trust: trust, deal: null, spot: null, meet_at: null, meet_local: null, meet_passed: false,
+    pickup_kind: 'safe_spot', pickup_note: null, status: 'proposed', stage: 'chatting', my_answer: null, they_answered: false,
+    ratings_revealed: false, their_answer: null, their_note: null, can_answer: false, message_count: 0, last_message: null, unread: false,
+  });
+  it('puts the trades waiting for me first and keeps the rest in order', () => {
+    const chatting = { ...base, id: 'a' };
+    const theirCard = { ...base, id: 'b', stage: 'card' as const, deal: { byMe: false, priceCents: 900, agreed: false } };
+    const myCard = { ...base, id: 'c', stage: 'card' as const, deal: { byMe: true, priceCents: 900, agreed: false } };
+    const question = { ...base, id: 'd', stage: 'check_in' as const, canAnswer: true };
+    const news = { ...base, id: 'e', status: 'cancelled' as const, stage: 'cancelled' as const, unread: true };
+    expect([theirCard, question, news].every(needsMe)).toBe(true);
+    expect([chatting, myCard].some(needsMe)).toBe(false);
+    expect(sortActive([chatting, theirCard, myCard, question, news]).map((t) => t.id)).toEqual(['b', 'd', 'e', 'a', 'c']);
+  });
+  it('reads the last price offered in the chat', () => {
+    expect(lastOfferCents([])).toBeNull();
+    expect(lastOfferCents([{ body: 'Hi! Is it available?' }])).toBeNull();
+    expect(lastOfferCents([{ body: '💵 Offer: $25 — would you accept this?' }, { body: '💵 Counter offer: $28' }, { body: 'Sounds good — I accept your offer!' }])).toBe(2800);
+    expect(lastOfferCents([{ body: '💵 Offer: $1,200.50 — does this work?' }])).toBe(120050);
+  });
+  it('describes my listings by state', () => {
+    const raw = { id: 'l', kind: 'sell', title: 'Lamp', body: '', price_cents: 1000, status: 'open', pending: false, seller_name: 'Ann', seller_trust: trust,
+      mine: true, community_name: 'Mahogany', day: '2026-12-21', days_ago: 0, warnings: [], live_chats: 2, sold: false };
+    expect(myListingState(parseMyListing(raw))).toBe('Open · 2 chats');
+    expect(myListingState(parseMyListing({ ...raw, live_chats: 1 }))).toBe('Open · 1 chat');
+    expect(myListingState(parseMyListing({ ...raw, live_chats: 0 }))).toBe('Open · no chats yet');
+    expect(myListingState(parseMyListing({ ...raw, pending: true }))).toBe('Pending');
+    expect(myListingState(parseMyListing({ ...raw, status: 'closed', sold: true }))).toBe('Sold');
+    expect(myListingState(parseMyListing({ ...raw, status: 'closed' }))).toBe('Closed');
+    expect(myListingState(parseMyListing({ ...raw, kind: 'free', price_cents: null, status: 'closed', sold: true }))).toBe('Given away');
+    expect(myListingState(parseMyListing({ ...raw, status: 'closed', unconfirmed: true }))).toBe('Did it happen?');
+  });
   it('formats prices', () => {
     expect(priceLabel({ kind: 'sell', priceCents: 1500 })).toBe('$15');
     expect(priceLabel({ kind: 'sell', priceCents: 1550 })).toBe('$15.50');

@@ -158,6 +158,14 @@ export interface Trade {
   iReportedNoShow: boolean;
   messageCount: number;
   lastMessage: string | null;
+  /** Who ended the trade by cancelling (requirement v2.15: the other side is always told). */
+  cancelledByMe: boolean;
+  cancelledByThem: boolean;
+  /** Server-formatted Calgary time the trade ended. */
+  endedLocal: string | null;
+  /** Server-suggested start for a new card (Calgary day YYYY-MM-DD and HH:MM). */
+  suggestDay: string | null;
+  suggestTime: string | null;
   unread: boolean;
   /** Set by market_answer: Materials this call earned. */
   earned?: number;
@@ -315,6 +323,11 @@ export function parseTrade(raw: unknown): Trade {
     iReportedNoShow: bool(t, 'i_reported_no_show'),
     messageCount: typeof t.message_count === 'number' ? t.message_count : 0,
     lastMessage: strOrNull(t, 'last_message'),
+    cancelledByMe: bool(t, 'cancelled_by_me'),
+    cancelledByThem: bool(t, 'cancelled_by_them'),
+    endedLocal: strOrNull(t, 'ended_local'),
+    suggestDay: strOrNull(t, 'suggest_day'),
+    suggestTime: strOrNull(t, 'suggest_time'),
     unread: bool(t, 'unread'),
     ...(typeof t.earned === 'number' ? { earned: t.earned } : {}),
   };
@@ -349,6 +362,50 @@ export function parseVerification(raw: unknown): Verification {
 }
 
 /** Short status of a trade for the chat header and the inbox. */
+/** One of my listings with its state (requirement v2.15 My listings). */
+export interface MyListing extends Listing {
+  liveChats: number;
+  /** A trade on it was confirmed (sold, given away, swapped or found). */
+  sold: boolean;
+  /** Closed after 48 hours with no answer: the seller should say whether it happened. */
+  unconfirmed: boolean;
+}
+
+export function parseMyListing(raw: unknown): MyListing {
+  const l = obj(raw, 'listing');
+  return { ...parseListing(raw), liveChats: typeof l.live_chats === 'number' ? l.live_chats : 0, sold: bool(l, 'sold'), unconfirmed: bool(l, 'unconfirmed') };
+}
+
+const DONE_LABEL: Record<ListingKind, string> = { sell: 'Sold', free: 'Given away', swap: 'Swapped', looking: 'Found' };
+
+/** "Open · 2 chats", "Pending", "Sold" / "Given away", "Did it happen?", "Closed" for a listing of mine. */
+export function myListingState(l: MyListing): string {
+  if (l.sold) return DONE_LABEL[l.kind];
+  if (l.unconfirmed) return 'Did it happen?';
+  if (l.status === 'closed') return 'Closed';
+  if (l.pending) return 'Pending';
+  return l.liveChats > 0 ? `Open · ${l.liveChats} chat${l.liveChats === 1 ? '' : 's'}` : 'Open · no chats yet';
+}
+
+/** The trade waits for me: a card to accept, the after-meeting question, or news I have not read. */
+export function needsMe(t: Trade): boolean {
+  return t.unread || t.canAnswer || (t.stage === 'card' && !!t.deal && !t.deal.byMe);
+}
+
+/** Active trades with the ones waiting for me first; otherwise the server order is kept. */
+export function sortActive(trades: Trade[]): Trade[] {
+  return [...trades.filter(needsMe), ...trades.filter((t) => !needsMe(t))];
+}
+
+/** The last price offered in the chat ("💵 Offer: $25 …" / "💵 Counter offer: $28"), in cents. */
+export function lastOfferCents(messages: { body: string }[]): number | null {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = /💵\s*(?:Counter offer|Offer):\s*\$([\d,]+(?:\.\d{1,2})?)/.exec(messages[i].body);
+    if (m) return parsePrice(m[1]);
+  }
+  return null;
+}
+
 export function stageLabel(t: Trade): string {
   switch (t.stage) {
     case 'chatting':
@@ -366,7 +423,8 @@ export function stageLabel(t: Trade): string {
     case 'cancelled':
       // A trade closed by time and then marked "didn't happen" (the giver relists).
       if (t.autoClosed) return t.iGive ? 'Didn’t happen · relisted' : 'Didn’t happen';
-      return t.disputed ? 'Ended · disputed' : 'Cancelled';
+      if (t.disputed) return 'Ended · disputed';
+      return t.cancelledByThem ? `Cancelled by ${t.withName ?? 'them'}` : 'Cancelled';
   }
 }
 
@@ -414,7 +472,7 @@ export const fetchListings = (c: SupabaseClient, scope: 'near' | 'calgary', kind
   rpc(c, 'market_listings', { scope, kind: kindFilter }, (r) => arr(r, 'listings').map(parseListing));
 export const fetchListing = (c: SupabaseClient, id: string) => rpc(c, 'market_listing', { listing_id: id }, parseDetail);
 export const fetchMyTrades = (c: SupabaseClient) => rpc(c, 'market_my_trades', undefined, (r) => arr(r, 'trades').map(parseTrade));
-export const fetchMyListings = (c: SupabaseClient) => rpc(c, 'market_my_listings', undefined, (r) => arr(r, 'listings').map(parseListing));
+export const fetchMyListings = (c: SupabaseClient) => rpc(c, 'market_my_listings', undefined, (r) => arr(r, 'listings').map(parseMyListing));
 export const fetchStalls = (c: SupabaseClient) => rpc(c, 'market_stalls', undefined, parseStalls);
 export const declareAdult = (c: SupabaseClient) => rpc(c, 'market_declare_adult', { wording_version: ADULT_WORDING }, parseMe);
 export const createListing = (c: SupabaseClient, a: { actionId: string; kind: ListingKind; title: string; body: string; priceCents: number | null }) =>
