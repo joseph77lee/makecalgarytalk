@@ -57,8 +57,18 @@ export interface MetricsDay {
   answers: number;
   comments: number;
   marketPosts: number;
+  /** Trades both sides confirmed (second answer that day). */
   trades: number;
+  /** Trades closed that day (first answer or 48 hours). */
+  tradesClosed: number;
   writers: number;
+}
+/** A resident the operator may want to look at (requirement v2.13 §13.3). */
+export interface MarketFlag {
+  key: string;
+  name: string | null;
+  reason: 'disputes' | 'small_group';
+  count: number;
 }
 export interface Metrics {
   today: string;
@@ -66,6 +76,7 @@ export interface Metrics {
   firstTalk: { signups: number; answered: number };
   return7: { cohort: number; returned: number };
   independentVillages: number;
+  marketFlags: MarketFlag[];
   days: MetricsDay[];
 }
 
@@ -136,6 +147,10 @@ export function parseMetrics(raw: unknown): Metrics {
     firstTalk: { signups: num(ft, 'signups'), answered: num(ft, 'answered') },
     return7: { cohort: num(r7, 'cohort'), returned: num(r7, 'returned') },
     independentVillages: num(o, 'independent_villages'),
+    marketFlags: arr(o.market_flags ?? [], 'market_flags').map((r) => {
+      const f = obj(r, 'market flag');
+      return { key: str(f, 'key'), name: strOrNull(f, 'name'), reason: f.reason === 'small_group' ? 'small_group' : 'disputes', count: num(f, 'count') };
+    }),
     days: arr(o.days, 'days').map((r) => {
       const d = obj(r, 'metrics day');
       return {
@@ -148,6 +163,7 @@ export function parseMetrics(raw: unknown): Metrics {
         comments: num(d, 'comments'),
         marketPosts: num(d, 'market_posts'),
         trades: num(d, 'trades'),
+        tradesClosed: typeof d.trades_closed === 'number' ? d.trades_closed : 0,
         writers: num(d, 'writers'),
       };
     }),

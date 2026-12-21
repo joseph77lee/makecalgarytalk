@@ -436,7 +436,11 @@ function MetricsPanel({ client }: { client: SupabaseClient }) {
         <Stat label="7-day return" value={percent(m.return7.returned, m.return7.cohort)} note={`target 25% · ${m.return7.returned}/${m.return7.cohort}`} />
         <Stat label="Daily Talk volume (today)" value={percent(today ? today.writers : 0, m.residents)} note="target 30% of residents" />
         <Stat label="Question participation (today)" value={percent(today ? today.answers : 0, today ? today.visits : 0)} note="answers ÷ visits · target 50%" />
-        <Stat label="Completed trades (7 days)" value={sum('trades')} note="both reviews" />
+        <Stat
+          label="Confirmed trades (7 days)"
+          value={sum('trades')}
+          note={`both sides confirmed · ${percent(sum('trades'), sum('tradesClosed'))} of ${sum('tradesClosed')} closed`}
+        />
         <Stat label="Independent villages" value={m.independentVillages} note="target 3 within 3 months" />
         <Stat label="Paying conversion" value="—" note="after Stripe (M14)" />
       </div>
@@ -472,6 +476,19 @@ function MetricsPanel({ client }: { client: SupabaseClient }) {
           </tbody>
         </table>
       </div>
+      {m.marketFlags.length > 0 && (
+        <div className="space-y-1 rounded-xl border border-accent/40 p-2.5">
+          <p className="text-[12.5px] font-bold">Market residents to look at (30 days)</p>
+          <ul className="space-y-0.5 text-[12.5px]">
+            {m.marketFlags.map((f) => (
+              <li key={`${f.key}-${f.reason}`}>
+                <b>{f.name ?? 'A resident'}</b> —{' '}
+                {f.reason === 'disputes' ? `${f.count} disputes` : `${f.count} confirmed trades with only 1–2 neighbours`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p className="text-[12px] text-muted">Day-level counts only (Calgary days). Visits are counted once per browser a day.</p>
     </div>
   );

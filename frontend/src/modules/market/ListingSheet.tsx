@@ -8,25 +8,14 @@ import {
   priceLabel,
   REPLY_BUCKET_LABEL,
   reportListing,
+  stageLabel,
   startTrade,
   trustLine,
   WARNING_TEXT,
   type ListingDetail,
   type Trade,
-  type TradeStage,
 } from './market';
 import { useMarket } from './store';
-
-const STAGE_TEXT: Record<TradeStage, string> = {
-  chatting: 'Chatting',
-  deal_requested: 'Confirm deal',
-  deal_accepted: 'Pick meeting',
-  pickup_proposed: 'Confirm meeting',
-  pickup_confirmed: 'Pickup set',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-  no_show: 'No-show',
-};
 
 /** Compact trade thread card in the inbox or on a listing; opens the full 1:1 TradeChatSheet. */
 export function TradeCard({
@@ -50,7 +39,7 @@ export function TradeCard({
           {t.unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Unread message" />}
           <b className="truncate">{t.listingTitle ?? 'Trade'}</b>
         </span>
-        <span className="shrink-0 text-[11.5px] font-semibold text-muted">{STAGE_TEXT[t.stage]}</span>
+        <span className="shrink-0 text-[11.5px] font-semibold text-muted">{stageLabel(t)}</span>
       </div>
       <p className="text-[12px] text-muted">
         <span className="mr-1 rounded bg-panel px-1.5 py-0.5 text-[10.5px] font-semibold text-ink">

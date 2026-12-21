@@ -28,7 +28,10 @@ export const ADULT_WORDING = 'v1';
 export const ADULT_TEXT = 'I am 18 or older. I understand MakeCalgaryTalk is not a party to trades, and I will meet only at public places.';
 
 export interface Trust {
-  completed: number;
+  /** Trades both sides confirmed in time (outside the 30-day pair limit). */
+  confirmed: number;
+  /** Different neighbours among those trades. */
+  neighbours: number;
   good: number;
   bad: number;
   noShows: number;
@@ -75,15 +78,19 @@ export interface Spot {
 }
 
 export type TradeStatus = 'proposed' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
-export type TradeStage =
-  | 'chatting'
-  | 'deal_requested'
-  | 'deal_accepted'
-  | 'pickup_proposed'
-  | 'pickup_confirmed'
-  | 'completed'
-  | 'cancelled'
-  | 'no_show';
+/**
+ * Three-step flow (requirement v2.13 §13.3): chatting → card (a Deal & meet card waits for acceptance) →
+ * agreed → check_in (meeting time passed, nobody answered) → closed (first answer or 48 hours).
+ */
+export type TradeStage = 'chatting' | 'card' | 'agreed' | 'check_in' | 'closed' | 'cancelled' | 'no_show';
+export type TradeAnswer = 'good' | 'problem';
+
+/** The Deal & meet card: price (null on giveaways/swaps); place and time live on the trade itself. */
+export interface DealCard {
+  byMe: boolean;
+  priceCents: number | null;
+  agreed: boolean;
+}
 export type PickupKind = 'safe_spot' | 'porch';
 export type RevealMode = 'now' | '1h_before';
 
@@ -101,12 +108,17 @@ export interface Trade {
   id: string;
   listingId: string;
   listingTitle: string | null;
+  listingKind: ListingKind;
+  listingPriceCents: number | null;
   /** True when another buyer currently holds a confirmed trade on this same listing. */
   listingPendingOther: boolean;
   role: 'owner' | 'other';
+  /** I hand the item over (and may share a porch address). */
+  iGive: boolean;
   withName: string | null;
   withTrust: Trust;
   withReplyBucket: ReplyBucket | null;
+  deal: DealCard | null;
   spot: Spot | null;
   /** Calgary wall-clock time, formatted by the server (null until chosen). */
   meetLocal: string | null;
@@ -122,15 +134,30 @@ export interface Trade {
   pickupNote: string | null;
   status: TradeStatus;
   stage: TradeStage;
-  iDone: boolean;
-  theyDone: boolean;
-  iReviewed: boolean;
-  theyReviewed: boolean;
+  myAnswer: TradeAnswer | null;
+  theyAnswered: boolean;
+  /** Ratings show once both answered or 7 days after the meeting. */
+  ratingsRevealed: boolean;
+  theirAnswer: TradeAnswer | null;
+  theirNote: string | null;
+  closedByMe: boolean;
+  closedByThem: boolean;
+  autoClosed: boolean;
+  canAnswer: boolean;
+  canUndo: boolean;
+  canObject: boolean;
+  canRelist: boolean;
+  /** Server-formatted Calgary day until which answers count. */
+  answerUntilLocal: string | null;
+  disputed: boolean;
+  credited: boolean;
+  /** This pair already earned trade credit in the last 30 days. */
+  pairLimited: boolean;
   iReportedNoShow: boolean;
   messageCount: number;
   lastMessage: string | null;
   unread: boolean;
-  /** Set by market_review: Materials this call earned. */
+  /** Set by market_answer: Materials this call earned. */
   earned?: number;
 }
 
@@ -174,7 +201,7 @@ const kind = (v: unknown): ListingKind => ((LISTING_KINDS as unknown[]).includes
 
 export function parseTrust(raw: unknown): Trust {
   const t = obj(raw, 'trust');
-  return { completed: num(t, 'completed'), good: num(t, 'good'), bad: num(t, 'bad'), noShows: num(t, 'no_shows'), score: num(t, 'score'), verified: bool(t, 'verified') };
+  return { confirmed: num(t, 'confirmed'), neighbours: num(t, 'neighbours'), good: num(t, 'good'), bad: num(t, 'bad'), noShows: num(t, 'no_shows'), score: num(t, 'score'), verified: bool(t, 'verified') };
 }
 
 export function parseMe(raw: unknown): MarketMe {
@@ -222,7 +249,8 @@ export function parseSpot(raw: unknown): Spot {
 }
 
 const STATUSES: TradeStatus[] = ['proposed', 'confirmed', 'completed', 'cancelled', 'no_show'];
-const STAGES: TradeStage[] = ['chatting', 'deal_requested', 'deal_accepted', 'pickup_proposed', 'pickup_confirmed', 'completed', 'cancelled', 'no_show'];
+const STAGES: TradeStage[] = ['chatting', 'card', 'agreed', 'check_in', 'closed', 'cancelled', 'no_show'];
+const answer = (v: unknown): TradeAnswer | null => (v === 'good' || v === 'problem' ? v : null);
 
 export function parseTradeMessage(raw: unknown): TradeMessage {
   const m = obj(raw, 'message');
@@ -240,18 +268,21 @@ export function parseTradeMessage(raw: unknown): TradeMessage {
 export function parseTrade(raw: unknown): Trade {
   const t = obj(raw, 'trade');
   const status = STATUSES.includes(t.status as TradeStatus) ? (t.status as TradeStatus) : fail('status');
-  const fallbackStage: TradeStage =
-    status === 'proposed' ? 'chatting' : status === 'confirmed' ? (t.spot || t.pickup_note ? 'pickup_confirmed' : 'deal_accepted') : status;
-  const stage = STAGES.includes(t.stage as TradeStage) ? (t.stage as TradeStage) : fallbackStage;
+  const stage = STAGES.includes(t.stage as TradeStage) ? (t.stage as TradeStage) : fail('stage');
+  const deal = t.deal ? obj(t.deal, 'deal') : null;
   return {
     id: str(t, 'id'),
     listingId: str(t, 'listing_id'),
     listingTitle: strOrNull(t, 'listing_title'),
+    listingKind: kind(t.listing_kind),
+    listingPriceCents: typeof t.listing_price_cents === 'number' ? t.listing_price_cents : null,
     listingPendingOther: bool(t, 'listing_pending_other'),
     role: t.role === 'owner' ? 'owner' : 'other',
+    iGive: bool(t, 'i_give'),
     withName: strOrNull(t, 'with_name'),
     withTrust: parseTrust(t.with_trust),
     withReplyBucket: replyBucket(t.with_reply_bucket),
+    deal: deal ? { byMe: bool(deal, 'by_me'), priceCents: typeof deal.price_cents === 'number' ? deal.price_cents : null, agreed: bool(deal, 'agreed') } : null,
     spot: t.spot ? parseSpot(t.spot) : null,
     meetLocal: strOrNull(t, 'meet_local'),
     meetPassed: bool(t, 'meet_passed'),
@@ -262,10 +293,22 @@ export function parseTrade(raw: unknown): Trade {
     pickupNote: strOrNull(t, 'pickup_note'),
     status,
     stage,
-    iDone: bool(t, 'i_done'),
-    theyDone: bool(t, 'they_done'),
-    iReviewed: bool(t, 'i_reviewed'),
-    theyReviewed: bool(t, 'they_reviewed'),
+    myAnswer: answer(t.my_answer),
+    theyAnswered: bool(t, 'they_answered'),
+    ratingsRevealed: bool(t, 'ratings_revealed'),
+    theirAnswer: answer(t.their_answer),
+    theirNote: strOrNull(t, 'their_note'),
+    closedByMe: bool(t, 'closed_by_me'),
+    closedByThem: bool(t, 'closed_by_them'),
+    autoClosed: bool(t, 'auto_closed'),
+    canAnswer: bool(t, 'can_answer'),
+    canUndo: bool(t, 'can_undo'),
+    canObject: bool(t, 'can_object'),
+    canRelist: bool(t, 'can_relist'),
+    answerUntilLocal: strOrNull(t, 'answer_until_local'),
+    disputed: bool(t, 'disputed'),
+    credited: bool(t, 'credited'),
+    pairLimited: bool(t, 'pair_limited'),
     iReportedNoShow: bool(t, 'i_reported_no_show'),
     messageCount: typeof t.message_count === 'number' ? t.message_count : 0,
     lastMessage: strOrNull(t, 'last_message'),
@@ -302,11 +345,36 @@ export function parseVerification(raw: unknown): Verification {
   };
 }
 
+/** Short status of a trade for the chat header and the inbox. */
+export function stageLabel(t: Trade): string {
+  switch (t.stage) {
+    case 'chatting':
+      return 'Chatting';
+    case 'card':
+      return 'Card sent';
+    case 'agreed':
+      return 'Agreed';
+    case 'check_in':
+      return 'How did it go?';
+    case 'closed':
+      return t.myAnswer && t.theyAnswered ? 'Confirmed' : t.canAnswer ? 'Please confirm' : 'Closed';
+    case 'no_show':
+      return 'No-show';
+    case 'cancelled':
+      return 'Cancelled';
+  }
+}
+
+/** "$15" or "$15.50". */
+export function dollars(cents: number): string {
+  const d = cents / 100;
+  return `$${Number.isInteger(d) ? d.toLocaleString('en-CA') : d.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 /** "$15", "$15.50", or "Free" / "Swap" / "Looking for" for the other kinds. */
 export function priceLabel(l: Pick<Listing, 'kind' | 'priceCents'>): string {
   if (l.kind !== 'sell' || l.priceCents === null) return KIND_LABEL[l.kind];
-  const dollars = l.priceCents / 100;
-  return `$${Number.isInteger(dollars) ? dollars.toLocaleString('en-CA') : dollars.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return dollars(l.priceCents);
 }
 
 /** A typed price ("15", "$15.50", "1,200") in cents, or null when it is not a price. */
@@ -317,9 +385,13 @@ export function parsePrice(text: string): number | null {
   return cents >= 1 && cents <= 100_000_000 ? cents : null;
 }
 
-/** "Trusted · 3 trades · 1 no-show" for a trader. */
+/** "Verified resident · 3 confirmed trades with 2 neighbours · 80% good reviews · 1 no-show" for a trader. */
 export function trustLine(t: Trust): string {
-  const parts = [t.verified ? 'Verified resident' : 'Not verified yet', `${t.completed} trade${t.completed === 1 ? '' : 's'}`];
+  const trades = `${t.confirmed} confirmed trade${t.confirmed === 1 ? '' : 's'}`;
+  const parts = [
+    t.verified ? 'Verified resident' : 'Not verified yet',
+    t.confirmed > 0 ? `${trades} with ${t.neighbours} neighbour${t.neighbours === 1 ? '' : 's'}` : trades,
+  ];
   if (t.good + t.bad > 0) parts.push(`${Math.round((t.good / (t.good + t.bad)) * 100)}% good reviews`);
   if (t.noShows > 0) parts.push(`${t.noShows} no-show${t.noShows === 1 ? '' : 's'}`);
   return parts.join(' · ');
@@ -353,47 +425,28 @@ export const fetchTradeMessages = (c: SupabaseClient, tradeId: string) =>
   rpc(c, 'market_trade_messages', { trade_id: tradeId }, (r) => arr(r, 'messages').map(parseTradeMessage));
 export const sendTradeMessage = (c: SupabaseClient, a: { actionId: string; tradeId: string; body: string }) =>
   rpc(c, 'market_send_message', { action_id: a.actionId, trade_id: a.tradeId, body: a.body }, parseTradeMessage);
-/** Two-sided confirmation workflow RPCs (requirement.md v2.10 §13.3). */
-export const requestDeal = (c: SupabaseClient, id: string) => rpc(c, 'market_request_deal', { trade_id: id }, parseTrade);
-export const acceptDeal = (c: SupabaseClient, id: string) => rpc(c, 'market_accept_deal', { trade_id: id }, parseTrade);
-export const proposePickup = (
+/** Step 2: the Deal & meet card (requirement v2.13 §13.3). `meetLocal` is the Calgary wall-clock time as typed
+ * ("2026-12-20T14:30"); the server turns it into an instant. */
+export const proposeDeal = (
   c: SupabaseClient,
-  a: { tradeId: string; pickupKind: PickupKind; spotId?: string | null; meetLocal: string },
+  a: { tradeId: string; priceCents: number | null; pickupKind: PickupKind; spotId: string | null; meetLocal: string },
 ) =>
   rpc(
     c,
-    'market_propose_pickup',
-    { trade_id: a.tradeId, pickup_kind: a.pickupKind, spot_id: a.spotId ?? null, meet_local: a.meetLocal },
+    'market_propose_deal',
+    { trade_id: a.tradeId, price_cents: a.priceCents, pickup_kind: a.pickupKind, spot_id: a.spotId, meet_local: a.meetLocal },
     parseTrade,
   );
-export const confirmPickup = (c: SupabaseClient, id: string) => rpc(c, 'market_confirm_pickup', { trade_id: id }, parseTrade);
-export const rejectPickup = (c: SupabaseClient, id: string) => rpc(c, 'market_reject_pickup', { trade_id: id }, parseTrade);
+export const acceptDeal = (c: SupabaseClient, id: string) => rpc(c, 'market_accept_deal', { trade_id: id }, parseTrade);
 export const sharePickupAddress = (c: SupabaseClient, id: string, pickupNote: string, revealMode: RevealMode = 'now') =>
   rpc(c, 'market_share_pickup_address', { trade_id: id, pickup_note: pickupNote, reveal_mode: revealMode }, parseTrade);
-/** Post-confirmation meeting arrangement (legacy single-step helper). */
-export const setTradePickup = (
-  c: SupabaseClient,
-  a: { tradeId: string; pickupKind: PickupKind; spotId?: string | null; meetLocal?: string | null; pickupNote?: string | null },
-) =>
-  rpc(
-    c,
-    'market_set_pickup',
-    {
-      trade_id: a.tradeId,
-      pickup_kind: a.pickupKind,
-      spot_id: a.spotId ?? null,
-      meet_local: a.meetLocal ?? null,
-      pickup_note: a.pickupNote ?? null,
-    },
-    parseTrade,
-  );
-/** `meetLocal` is the Calgary wall-clock time as typed ("2026-12-20T14:30"); the server turns it into an instant. */
-export const propose = (c: SupabaseClient, a: { actionId: string; listingId: string; spotId: string; meetLocal: string }) =>
-  rpc(c, 'market_propose', { action_id: a.actionId, listing_id: a.listingId, spot_id: a.spotId, meet_local: a.meetLocal }, parseTrade);
-export const confirmTrade = (c: SupabaseClient, id: string) => rpc(c, 'market_confirm', { trade_id: id }, parseTrade);
 export const cancelTrade = (c: SupabaseClient, id: string) => rpc(c, 'market_cancel', { trade_id: id }, parseTrade);
-export const markDone = (c: SupabaseClient, id: string) => rpc(c, 'market_done', { trade_id: id }, parseTrade);
-export const reviewTrade = (c: SupabaseClient, id: string, good: boolean, note: string) => rpc(c, 'market_review', { trade_id: id, good, note }, parseTrade);
+/** Step 3: the after-meeting question. */
+export const answerTrade = (c: SupabaseClient, id: string, a: TradeAnswer, note = '') =>
+  rpc(c, 'market_answer', { trade_id: id, answer: a, note }, parseTrade);
+export const undoAnswer = (c: SupabaseClient, id: string) => rpc(c, 'market_undo_answer', { trade_id: id }, parseTrade);
+/** "Didn't meet" on a closed trade: objection (reopens) or, after a time-close, relist. */
+export const didntMeet = (c: SupabaseClient, id: string) => rpc(c, 'market_didnt_meet', { trade_id: id }, parseTrade);
 export const reportNoShow = (c: SupabaseClient, id: string) => rpc(c, 'market_no_show', { trade_id: id }, parseTrade);
 export const reportListing = (c: SupabaseClient, id: string, reason: string) => rpc(c, 'market_report', { listing_id: id, reason }, () => true);
 export const fetchVerification = (c: SupabaseClient) => rpc(c, 'verification_status', undefined, parseVerification);

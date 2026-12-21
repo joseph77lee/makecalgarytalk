@@ -90,8 +90,13 @@ async function measure(page: Page, name: string): Promise<SheetFacts> {
     const mainBefore = main?.scrollTop ?? 0;
     const scrollable = scroller.scrollHeight - scroller.clientHeight > 4;
     const before = scroller.scrollTop;
+    // Chats open scrolled to the bottom, so try down first, then up.
     scroller.scrollBy(0, 120);
-    const scrolled = scroller.scrollTop !== before;
+    let scrolled = scroller.scrollTop !== before;
+    if (!scrolled) {
+      scroller.scrollBy(0, -120);
+      scrolled = scroller.scrollTop !== before;
+    }
     scroller.scrollTop = before;
     const smallInputs = [...dialog.querySelectorAll<HTMLElement>('input:not([type=radio]):not([type=checkbox]), textarea, select')]
       .filter((el) => el.offsetParent !== null && parseFloat(getComputedStyle(el).fontSize) < 16)
@@ -191,4 +196,15 @@ test('Market listing and trade chat sheets (needs the market seed)', async ({ pa
   await page.getByRole('tab', { name: /trades/i }).click();
   await page.getByText('Oak bookshelf', { exact: true }).first().click();
   await checkSheet(page, info, 'Oak bookshelf', 'trade-chat');
+  // The after-meeting question and the Deal & meet form (requirement v2.13).
+  await page.getByRole('dialog', { name: 'Oak bookshelf' }).getByRole('button', { name: 'Back to market' }).click();
+  await page.getByText('Desk lamp', { exact: true }).first().click();
+  await expect(page.getByRole('group', { name: 'How did it go' })).toBeVisible();
+  await checkSheet(page, info, 'Desk lamp', 'trade-question');
+  await page.getByRole('dialog', { name: 'Desk lamp' }).getByRole('button', { name: 'Back to market' }).click();
+  // Ben's own card on the skillet: Change opens the form (the live-chat check moves the skates, not this one).
+  await page.getByText('Cast-iron skillet', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await expect(page.getByRole('form', { name: 'Deal and meet card' })).toBeVisible();
+  await checkSheet(page, info, 'Cast-iron skillet', 'deal-form');
 });

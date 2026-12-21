@@ -56,10 +56,16 @@ test('messages and deal steps arrive live while both chats are open', async ({ b
   await send(ann.page, fromAnn);
   await expect(page.getByText(fromAnn), 'Ben sees Ann’s message without reopening').toBeVisible({ timeout: 5000 });
 
-  await ann.page.getByRole('button', { name: 'Confirm deal', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Accept deal', exact: true }), 'Ben’s step card changes live').toBeVisible({ timeout: 5000 });
-  await page.getByRole('button', { name: 'Accept deal', exact: true }).click();
-  await expect(ann.page.getByText(/where & when to meet/), 'Ann’s step card changes live').toBeVisible({ timeout: 5000 });
+  // Ann sends a Deal & meet card for tomorrow (v2.13); Ben's step card changes live, then Ann's.
+  await ann.page.getByRole('button', { name: /Deal & meet/ }).click();
+  const dayInput = ann.page.getByLabel('Day (Calgary)');
+  const today = await dayInput.inputValue();
+  const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  await dayInput.fill(tomorrow);
+  await ann.page.getByRole('button', { name: 'Send card', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Accept', exact: true }), 'Ben’s step card changes live').toBeVisible({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(ann.page.getByText('✓ Agreed'), 'Ann’s step card changes live').toBeVisible({ timeout: 5000 });
 
   await page.screenshot({ path: `../.playwright-mcp/device-checks/${info.project.name}/live-chat-ben.png` });
   await ann.page.screenshot({ path: `../.playwright-mcp/device-checks/${info.project.name}/live-chat-ann.png` });

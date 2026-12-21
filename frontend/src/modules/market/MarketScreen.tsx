@@ -113,7 +113,7 @@ export function MarketScreen({
   const me = s.me;
   const matchesRole = (t: Trade) =>
     tradeFilter === 'all' ? true : tradeFilter === 'selling' ? t.role === 'owner' : t.role === 'other';
-  const allLive = s.trades.filter((t) => t.status === 'proposed' || t.status === 'confirmed' || (t.status === 'completed' && !t.iReviewed));
+  const allLive = s.trades.filter((t) => t.status === 'proposed' || t.status === 'confirmed' || (t.status === 'completed' && t.canAnswer));
   const live = allLive.filter(matchesRole);
   const past = s.trades.filter((t) => !allLive.includes(t)).filter(matchesRole);
   const unreadLive = allLive.filter((t) => t.unread).length;

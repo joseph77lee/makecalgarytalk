@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export type NotifyKind = 'guestbook' | 'trade_reminder';
 export const NOTIFY_LABEL: Record<NotifyKind, string> = {
   guestbook: 'New guestbook entry on my house',
-  trade_reminder: 'Trade reminders (the day before and 1 hour before)',
+  trade_reminder: 'Trade reminders (the day before, 1 hour before, and “how did it go?” after)',
 };
 
 export interface NotifyPrefs {
