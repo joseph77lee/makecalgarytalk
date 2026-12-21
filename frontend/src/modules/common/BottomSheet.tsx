@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 interface Props {
   title: string;
+  /** Optional quiet single-line subtitle under the title (e.g. counterpart role & status). */
+  subtitle?: string;
   onClose: () => void;
   children: ReactNode;
   /** 'tall' uses most of the viewport for comfortable reading and commenting (M14B). */
@@ -43,7 +45,7 @@ function useVisualViewport(): { top: number; height: number } | null {
  * A sheet over the page (above the navigation), with its own scroll and a max height so its top
  * and bottom stay on screen across iOS, Android, tablets, and desktop. Escape or the backdrop closes it.
  */
-export function BottomSheet({ title, onClose, children, size = 'default', headerLeft, headerRight, footer }: Props) {
+export function BottomSheet({ title, subtitle, onClose, children, size = 'default', headerLeft, headerRight, footer }: Props) {
   const vv = useVisualViewport();
 
   useEffect(() => {
@@ -71,9 +73,12 @@ export function BottomSheet({ title, onClose, children, size = 'default', header
       <div aria-hidden="true" className="fixed inset-0 bg-black/25 md:hidden" onClick={onClose} />
       <div className={`panel pointer-events-auto relative mb-[max(8px,env(safe-area-inset-bottom))] flex ${heightClass} w-full max-w-[560px] flex-col overflow-hidden sm:mb-[max(10px,env(safe-area-inset-bottom))] md:max-w-[460px]`}>
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-2.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             {headerLeft}
-            <h2 className="truncate text-[17px] font-bold">{title}</h2>
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-[16.5px] leading-tight font-bold">{title}</h2>
+              {subtitle && <p className="truncate text-[11.5px] leading-tight text-muted">{subtitle}</p>}
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {headerRight}

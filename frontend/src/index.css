@@ -11,6 +11,8 @@
   --sky-top: #6fb3e6;
   --sky-bottom: #d8ecf7;
   --panel: rgba(255, 253, 248, 0.86);
+  /* Opaque panel for overlays that float inside an already-frosted sheet (nested blur does not work). */
+  --panel-solid: #fffdf8;
   --ink: #1d2529;
   /* Text on an ink background (selected chips): light on dark ink, dark on light ink. */
   --on-ink: #ffffff;
@@ -29,6 +31,7 @@
     --sky-top: #0a1530;
     --sky-bottom: #24365a;
     --panel: rgba(22, 26, 31, 0.82);
+    --panel-solid: #161a1f;
     --ink: #eef1f2;
     --on-ink: #1d2529;
     --muted: #a9b3b7;
@@ -40,6 +43,7 @@
 @theme {
   --font-sans: Outfit, system-ui, sans-serif;
   --color-panel: var(--panel);
+  --color-panel-solid: var(--panel-solid);
   --color-ink: var(--ink);
   --color-on-ink: var(--on-ink);
   --color-muted: var(--muted);

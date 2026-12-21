@@ -4,7 +4,7 @@
 -- both sides done, mutual reviews only after completion and trade Materials only after both reviews
 -- (daily cap 3), no-shows and trust, stalls, relationships, reports, privacy of meeting times.
 begin;
-select plan(104);
+select plan(115);
 
 delete from market.reports; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -329,6 +329,57 @@ select is((select count(*)::int from materials.entries where reason = 'trade'), 
 
 -- Coarse seller response-time bucket: null below 3 reply samples
 select is(market.reply_bucket('b0000000-0000-4000-8000-00000000fb01'), null, 'reply_bucket is null with fewer than 3 reply samples');
+
+-- Cancel after both sides confirmed (v2.11 §13.3): either side may cancel; the listing reopens, the shared
+-- porch address disappears at once, pending reminders stop, trust is unchanged, and the chat closes.
+set local role authenticated;
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_create_listing('e0000000-0000-4000-8000-0000000000d1', 'sell', 'Brass storm lanterns', 'Set of four, work great', 2500);
+reset role;
+insert into ids select 'lanterns', id from market.listings where title = 'Brass storm lanterns';
+create temp table cancel_trust as select (market.trust_json('c0000000-0000-4000-8000-00000000fc01') ->> 'score')::int as score;
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select public.market_start_trade(gen_random_uuid(), (select v from ids where k = 'lanterns'), 'Are these still available?');
+reset role;
+insert into ids select 'cancel_trade', id from market.trades where listing_id = (select v from ids where k = 'lanterns');
+set local role authenticated;
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_request_deal((select v from ids where k = 'cancel_trade'));
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select public.market_accept_deal((select v from ids where k = 'cancel_trade'));
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_propose_pickup((select v from ids where k = 'cancel_trade'), 'porch', null, (common.calgary_day(now()) + 3) + time '14:00');
+reset role;
+select is((select count(*)::int from notify.outbox where kind = 'trade_reminder' and ref = (select v from ids where k = 'cancel_trade')),
+  0, 'a merely proposed meeting time queues no reminders');
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select public.market_confirm_pickup((select v from ids where k = 'cancel_trade'));
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_share_pickup_address((select v from ids where k = 'cancel_trade'), '14 Mahogany Way SE, blue porch bin', 'now');
+reset role;
+select is((select count(*)::int from notify.outbox where kind = 'trade_reminder' and ref = (select v from ids where k = 'cancel_trade') and status = 'pending'),
+  4, 'once the buyer confirms the pickup, day-before and hour-before reminders are queued for both sides');
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_my_trades() -> 0 ->> 'pickup_note'), '14 Mahogany Way SE, blue porch bin', 'test setup: buyer can read the shared porch address');
+select is((public.market_cancel((select v from ids where k = 'cancel_trade')) ->> 'stage'), 'cancelled', 'buyer can cancel after both sides confirmed the pickup');
+select is((public.market_my_trades() -> 0 ->> 'pickup_note'), null, 'the shared porch address disappears from the buyer at once on cancel');
+select throws_ok($$ select public.market_send_message(gen_random_uuid(), (select v from ids where k = 'cancel_trade'), 'Wait, can we undo?') $$,
+  '22023', 'this trade is closed for messaging', 'the trade chat closes once cancelled');
+select throws_ok($$ select public.market_cancel((select v from ids where k = 'cancel_trade')) $$,
+  '22023', 'this trade is already finished', 'a cancelled trade cannot be cancelled twice');
+select is((public.market_listing((select v from ids where k = 'lanterns')) -> 'listing' ->> 'pending'), 'false', 'the listing reopens (no longer pending) after cancel');
+reset role;
+select is((select count(*)::int from notify.outbox where kind = 'trade_reminder' and ref = (select v from ids where k = 'cancel_trade') and status = 'pending'),
+  0, 'pending pickup reminders stop when the trade is cancelled');
+select is((market.trust_json('c0000000-0000-4000-8000-00000000fc01') ->> 'score')::int, (select score from cancel_trust), 'cancelling before the meeting does not lower trust');
+set local role authenticated;
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select is((public.market_start_trade(gen_random_uuid(), (select v from ids where k = 'lanterns'), 'Saw it reopened — still for sale?') ->> 'stage'),
+  'chatting', 'another neighbour can start a trade on the reopened listing');
+reset role;
 
 select * from finish();
 rollback;
