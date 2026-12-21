@@ -11,6 +11,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-20 — v3.19
+**Changed:** Based on `requirement.md` v2.13. Added the three-step trade flow (Deal & meet card, after-meeting question, closing vs both-confirm credit) to M14D; M14D back to 🟦 In progress.
+
+**Why:** Operator review on 2026-12-20: the completion button showed before the meeting and could not be undone, and real buyers rarely confirm; the flow is redesigned around real behaviour.
+
+**Previous (verbatim):**
+- `| Plan version | v3.18 |`, ``| Based on | `requirement.md` v2.12 |``
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest; M14A–M14D 🟨; next M15) |`
+- `| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟨 |`
+- `### M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards 🟨`
+
 ### 2026-12-20 — v3.18
 **Changed:** Based on `requirement.md` v2.12. Added live trade chat (Supabase Realtime private Broadcast signal per resident) to M14D.
 

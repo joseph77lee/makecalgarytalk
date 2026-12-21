@@ -11,6 +11,25 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-20 — v2.13
+**Changed:**
+- §13.3 trade flow simplified to three steps: (1) free chat with quick replies and price offers → (2) one **Deal & meet card** (price + place + time) that either side proposes and the other accepts (replaces the separate "deal confirmation" and "meeting proposal" steps) → (3) after the meeting time, **one question** that is both the completion check and the rating ("👍 Went well" / "😕 Had a problem" / "✗ Didn't meet"). No completion button before the meeting time.
+- §13.3 **Closing vs credit split.** One side's confirmation closes the trade at once (the other side can object and the confirmer can undo within 48 hours of the meeting time; no answer from anyone auto-closes it 48 hours after the meeting time, as before). **Materials and trust count only when both sides confirm**, accepted until 7 days after the meeting time.
+- §13.3 Ratings are hidden until both sides have answered or 7 days after the meeting time. The same two residents earn trade Materials and trust at most once per 30 days. Trust shows confirmed trades and the number of different neighbours. A no-show report against someone who already confirmed becomes a dispute without a penalty; repeated disputes are flagged to the operator. At most two reminders per trade after the meeting.
+- §11: the trade reward row reads "both sides confirm" instead of "both reviews".
+- §20 metrics: add the share of trades both sides confirmed.
+- Glossary: Trust score wording.
+
+**Why:** Operator review on 2026-12-20: the "Trade completed" button showed before the meeting and could not be undone; in real use buyers (and many sellers) never open the app again after the handover, so requiring two taps to close a trade does not match behaviour, while rewards and trust still need both sides to be safe from farming. Most chats are only price, place and time, so one card covers them.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.12 |`
+- §13.3: `- **1:1 listing-bound trade messaging & two-sided confirmation** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Flow: (1) 1-tap quick inquiry/offer templates or free chat → (2) seller sends deal confirmation & buyer accepts (listing automatically marks **Pending** so other buyers see it is reserved, and auto-reopens if cancelled/no-show) → (3) seller proposes a **public safe spot** or **front-door / porch pickup** (no address yet) + time, and buyer confirms or requests another place/time → (4) only after both confirm the meeting may the seller share a one-time porch pickup address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles, auto-erased 24 hours after the trade ends) → (5) after the meeting time, both sides see a completion prompt; if neither cancels nor reports a no-show within 48 hours of the meeting time, the trade auto-completes, removes the listing from Browse, closes other inquiries, and opens mutual reviews (Materials still require both reviews). Messages, deal/meeting steps and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.`
+- §13.3: `- Mutual reviews only after both sides confirm completion.`
+- §11: `| Completed trade + both reviews | 10 | 3 |`
+- §20: `| Completed trades | Weekly trades with both reviews | Track after the market opens |`
+- Glossary: `| Trust score | A trader's record from completed trades, reviews and no-shows |`
+
 ### 2026-12-20 — v2.12
 **Changed:**
 - §1 principle 7 and §19.4.4: WebSockets are allowed in v1.0 for one feature, live marketplace trade chat, through Supabase Realtime private Broadcast channels per resident that carry only a "trade changed" signal (no content); everything else stays off WebSockets.

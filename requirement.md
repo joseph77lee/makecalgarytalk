@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.12 |
+| Document version | v2.13 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-20 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -320,7 +320,7 @@ Materials come only from Talk and reactions. Each Material counts for me, my com
 | Give "Helpful" to another resident's post | 1 | 5 (once per author per day) |
 | Comment | 1 | 10 |
 | Market post | 3 | 2 posts |
-| Completed trade + both reviews | 10 | 3 |
+| Trade confirmed by both sides (max once per 30 days per pair) | 10 | 3 |
 | Community event post | 5 | 1 post |
 | Guestbook entry (both writer and owner) | 1 | 5 (once per person per day) |
 | Invited friend writes first Talk | 20 | 10 per month |
@@ -367,14 +367,23 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 ### 13.3 Marketplace rules [v1.0]
 - **18+ only** (§6.1).
 - **Verified residents only** can post listings (sell, free, swap, looking for) and start trade messages or requests. Unverified residents and visitors can browse listings.
-- **1:1 listing-bound trade messaging & two-sided confirmation** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Flow: (1) 1-tap quick inquiry/offer templates or free chat → (2) seller sends deal confirmation & buyer accepts (listing automatically marks **Pending** so other buyers see it is reserved, and auto-reopens if cancelled/no-show) → (3) seller proposes a **public safe spot** or **front-door / porch pickup** (no address yet) + time, and buyer confirms or requests another place/time → (4) only after both confirm the meeting may the seller share a one-time porch pickup address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles, auto-erased 24 hours after the trade ends) → (5) after the meeting time, both sides see a completion prompt; if neither cancels nor reports a no-show within 48 hours of the meeting time, the trade auto-completes, removes the listing from Browse, closes other inquiries, and opens mutual reviews (Materials still require both reviews). Messages, deal/meeting steps and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.
+- **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Messages, cards and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.
+- **Three-step trade flow:**
+  1. **Chat** freely, with 1-tap quick replies and price offers/counter-offers.
+  2. **Deal & meet card:** either side proposes one card with the **price**, the **place** (a **public safe spot** or **front-door / porch pickup**, no address yet) and the **time**; the other side accepts or sends a changed card. Acceptance makes the trade **agreed**: the listing shows **Pending** to other buyers, appointment reminders are queued, and it reopens if the trade is cancelled or ends in a no-show. After acceptance the seller may share a one-time porch pickup address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles, auto-erased 24 hours after the trade ends). Either side can cancel an agreed trade before the meeting (listing reopens, address hidden at once, reminders cancelled, no trust penalty).
+  3. **After the meeting time, one question** (no completion button before then): "How did the trade with <name> go?" — **👍 Went well** (confirms and rates good), **😕 Had a problem** (confirms and rates not good, optional note), **✗ Didn't meet** (no-show / cancelled / pick a new time, which sends a new Deal & meet card).
+- **Closing the trade:** the first confirmation closes the trade at once (listing leaves Browse, other inquiries close). Until 48 hours after the meeting time the other side can answer "Didn't meet" (the trade reopens as agreed, to reschedule, cancel or report) and the confirmer can undo while the other side has not confirmed. With no answer from anyone, the trade auto-closes 48 hours after the meeting time and the seller sees one "Sold? / Relist" choice.
+- **Credit only when both confirm:** trade Materials (§11) and trust count only when **both sides confirm** (👍 or 😕) by **7 days after the meeting time**. After one side confirms, the other sees "<name> confirmed — confirm so you both get +10 Materials and a confirmed trade". At most **two reminders** per trade after the meeting (email, within the §14 daily email limit: right after the meeting time and the next Calgary day); after that only the chat card. A trade closed by one side or by time alone earns nothing and costs nothing.
+- **Ratings** are hidden until both sides have answered or 7 days after the meeting time.
+- **Anti-farming:** the same two residents earn trade Materials and trust at most **once per 30 days**; trust shows "N confirmed trades with M different neighbours"; the operator view flags repeated trades inside a small group and repeated disputes.
+- **No-show reports:** only for an agreed trade after its meeting time; if the reported resident already confirmed, it becomes a dispute without a penalty.
 - Categories: sell, free/giveaway, swap, looking for.
 - Default scope: my community + neighbouring communities; search can widen to all of Calgary.
 - **Appointment confirm + no-show record:** trade time confirmed on the site; email reminders the day before and 1 hour before; no-show reports affect a trust score.
 - **Safe exchange spots** on the map (public places; prioritise official safe exchange zones if Calgary has them).
 - **Scam pattern warnings** (prepayment requests, overpay-and-refund requests) shown automatically.
 - The seller's stall on the map gets decorations with completed trades.
-- Mutual reviews only after both sides confirm completion.
+- Ratings come from the after-meeting question (above).
 - Terms state the site is not a party to trades.
 - Market boost (paid) [Update].
 
@@ -557,7 +566,7 @@ City boundary, community boundaries and map base are per-city data. A new city =
 | 7-day return | Back 7 days after sign-up | 25% |
 | Daily Talk volume | Posts + answers + comments + market posts | 30% of residents |
 | Daily question participation | Visitors who answered | 50% |
-| Completed trades | Weekly trades with both reviews | Track after the market opens |
+| Confirmed trades | Weekly trades confirmed by both sides, and the share of closed trades both sides confirmed | Track after the market opens; if the share stays low, consider half credit for an undisputed one-sided confirmation after 7 days |
 | Independent villages | Communities over 25 active | 3 within 3 months |
 | Paying conversion | Residents who paid at least once | 2–3% |
 
@@ -644,7 +653,7 @@ Era 3+ models and features (role elections, events calendar, league, help board)
 | NPC journal | Record of NPC jobs met; completing an era gives a badge |
 | Marketplace switch | Operator switch that opens the marketplace and verification (default: at 50 total residents) |
 | Safe exchange spot | A public place on the map suggested for trades |
-| Trust score | A trader's record from completed trades, reviews and no-shows |
+| Trust score | A trader's record: trades confirmed by both sides, the number of different neighbours, ratings and no-shows |
 | Asset key | The name a game object is drawn by; maps to a model in the rendering layer |
 | Snapshot | Pre-computed JSON of map state, counts and tallies served via CDN |
 | Calgary day | The date in America/Edmonton, computed on the server |

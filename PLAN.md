@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.18 |
+| Plan version | v3.19 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-20 |
-| Based on | `requirement.md` v2.12 |
-| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest; M14A–M14D 🟨; next M15) |
+| Based on | `requirement.md` v2.13 |
+| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟦 In progress: three-step trade flow, requirement v2.13; M14A–M14C 🟨; next M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -71,7 +71,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | 🟨 |
 | 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | 🟨 |
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | 🟨 |
-| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟨 |
+| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟦 |
 | 4 | M15 | Launch Readiness | all | M10–M14D | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -636,7 +636,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** live verified-resident `✓ Verified` badge in browser (local reset starts Ann unverified; verified conditional rendering is unit/type-checked), real email OTP delivery through Mailpit, Google/Apple OAuth (keys configured in M15), Playwright e2e locally (runs in CI on branch push).
 - **Follow-ups:** After operator playtest and merge of M14A–M14C, proceed to M15 Launch Readiness (including production OAuth/Stripe/Sentry setup and QA/security audit).
 
-### M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards 🟨
+### M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards 🟦
 **Goal:** deliver a realistic, safe neighbour-to-neighbour marketplace trade flow with 1:1 listing-bound messaging, unread alerts, and verified-only participation, plus self-serve guestbook unblocking and day-one daily question rewards.
 
 **Branch:** `module/m14d-market-chat-blocks`
@@ -651,6 +651,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Two-sided trade confirmation flow (`market_request_deal`, `market_accept_deal`, `market_propose_pickup`, `market_confirm_pickup`, `market_reject_pickup`, `market_share_pickup_address`), 48h post-meeting auto-complete, and coarse seller response-time bucket (3+ reply samples)
 - [x] 1-tap quick-reply & price offer/counter-offer templates, 1-hour-before-pickup porch address reveal mode (`now` / `1h_before`), and multi-buyer `Pending` listing lock/auto-reopen + `All / Selling / Buying` inbox filter
 - [x] Live trade chat (requirement v2.12): messages, deal/meeting steps and unread badges update while the chat is open, through a Supabase Realtime private Broadcast signal per resident (`market:user:<id>`, trade id only) and RPC re-reads
+- [ ] Three-step trade flow (requirement v2.13): one Deal & meet card (price + place + time, either side proposes), one after-meeting question (👍 Went well / 😕 Had a problem / ✗ Didn't meet) instead of the completion button and separate review, first confirmation closes the trade (48h objection/undo, 48h auto-close + seller Sold?/Relist), Materials and trust only when both confirm within 7 days, ratings hidden until both answer or 7 days, once per 30 days per pair, trust shows different neighbours, no-show against a confirmer becomes a dispute, at most two post-meeting reminder emails
 
 **Out of scope:** Google/Apple OAuth production credentials (M15), general non-market 1:1 DMs ([Update]).
 **Done when:** verified neighbours can message on a listing, see an unread badge on the Market tab, confirm a trade, share a one-time porch pickup note (never saved to profile, auto-erased 24h after close), unverified residents are cleanly gated to browse-only, newcomers earn Materials for both Welcome and Today's question, and blocked neighbours can be viewed and unblocked in Account.
