@@ -4,7 +4,7 @@
 -- vs both-confirm credit with the 48-hour and 7-day windows and the 30-day pair limit, no-shows and
 -- disputes, trust, stalls, relationships, reports, porch addresses, Pending, retention, live signals.
 begin;
-select plan(186);
+select plan(190);
 
 delete from market.reports; delete from market.disputes; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -154,6 +154,12 @@ reset role;
 insert into ids values ('t_shovel', pg_temp.trade_of('shovel', 'b0000000-0000-4000-8000-00000000fb01'));
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select throws_ok($$ select public.market_propose_deal((select v from ids where k = 't_shovel'), 1200, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(3, '14:30')) $$,
+  '42501', 'the person handing over the item sends the first Deal & meet card — ask them for one', 'the buyer cannot send the first card (v2.16)');
+select ok(((public.market_my_trades() -> 0 ->> 'suggest_day') || ' ' || (public.market_my_trades() -> 0 ->> 'suggest_time'))::timestamp
+  at time zone 'America/Edmonton' > now() + interval '1 hour 58 minutes', 'the suggested card time is about two hours ahead or later');
+select ok(substr(public.market_my_trades() -> 0 ->> 'suggest_time', 1, 2)::int between 9 and 20, 'and between 9 a.m. and 9 p.m. Calgary time');
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select throws_ok($$ select public.market_propose_deal((select v from ids where k = 't_shovel'), null, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(3, '14:30')) $$,
   '22023', 'a price is required for this listing', 'a card on a sale needs a price');
 select throws_ok($$ select public.market_propose_deal((select v from ids where k = 't_shovel'), 1200, 'safe_spot', 'nowhere', pg_temp.at(3, '14:30')) $$,
@@ -162,26 +168,28 @@ select throws_ok($$ select public.market_propose_deal((select v from ids where k
   '22023', 'that time has already passed — pick a later time', 'not in the past, with a message that says so');
 select throws_ok($$ select public.market_propose_deal((select v from ids where k = 't_shovel'), 1200, 'safe_spot', 'cps-d8-midnapore', (now() + interval '31 days') at time zone 'America/Edmonton') $$,
   '22023', 'choose a time within the next 30 days', 'not beyond 30 days');
-select ok(((public.market_my_trades() -> 0 ->> 'suggest_day') || ' ' || (public.market_my_trades() -> 0 ->> 'suggest_time'))::timestamp
-  at time zone 'America/Edmonton' > now() + interval '1 hour 58 minutes', 'the suggested card time is about two hours ahead or later');
-select ok(substr(public.market_my_trades() -> 0 ->> 'suggest_time', 1, 2)::int between 9 and 20, 'and between 9 a.m. and 9 p.m. Calgary time');
 select is((public.market_propose_deal((select v from ids where k = 't_shovel'), 1200, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(3, '14:30')) ->> 'meet_local'),
-  to_char(pg_temp.at(3, '14:30'), 'Dy Mon FMDD, ') || '2:30 PM', 'Ben proposes $12 at Midnapore, shown back in Calgary time');
+  to_char(pg_temp.at(3, '14:30'), 'Dy Mon FMDD, ') || '2:30 PM', 'Ann (the seller) sends the first card: $12 at Midnapore, shown in Calgary time');
 select is((public.market_my_trades() -> 0 ->> 'stage'), 'card', 'the trade waits on the card');
-select is((public.market_my_trades() -> 0 -> 'deal' ->> 'by_me')::boolean, true, 'Ben sees it as his card');
+select is((public.market_my_trades() -> 0 -> 'deal' ->> 'by_me')::boolean, true, 'Ann sees it as her card');
+select is((public.market_my_trades() -> 0 ->> 'suggest_day') || ' ' || (public.market_my_trades() -> 0 ->> 'suggest_time'),
+  to_char(pg_temp.at(3, '14:30'), 'YYYY-MM-DD HH24:MI'), 'changing a card starts from its own meeting time');
 select throws_ok($$ select public.market_accept_deal((select v from ids where k = 't_shovel')) $$,
   '22023', 'the other side accepts your card', 'nobody accepts their own card');
 select throws_ok($$ select public.market_answer((select v from ids where k = 't_shovel'), 'good') $$,
   '22023', 'there is no agreed meeting to answer about', 'no answer before an agreed meeting');
 select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
 select throws_ok($$ select public.market_cancel((select v from ids where k = 't_shovel')) $$, 'P0002', 'trade not found', 'others cannot touch the trade');
-select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
-select is((public.market_my_trades() -> 0 ->> 'unread')::boolean, true, 'a card waiting for Ann is unread');
-select is((public.market_propose_deal((select v from ids where k = 't_shovel'), 1400, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(3, '15:00')) -> 'deal' ->> 'price_cents')::int,
-  1400, 'Ann answers with a changed card ($14, 3 p.m.)');
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select is((public.market_my_trades() -> 0 ->> 'unread')::boolean, true, 'the changed card is unread for Ben');
-select is((public.market_accept_deal((select v from ids where k = 't_shovel')) ->> 'stage'), 'agreed', 'Ben accepts: agreed');
+select is((public.market_my_trades() -> 0 ->> 'unread')::boolean, true, 'a card waiting for Ben is unread');
+select throws_ok($$ select public.market_propose_deal((select v from ids where k = 't_shovel'), 1400, 'porch', null, pg_temp.at(3, '15:00')) $$,
+  '42501', 'only the person handing over the item can choose front-door pickup', 'the buyer cannot pick front-door pickup (it is the seller''s door)');
+select is((public.market_propose_deal((select v from ids where k = 't_shovel'), 1400, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(3, '15:00')) -> 'deal' ->> 'price_cents')::int,
+  1400, 'Ben answers with a changed card ($14, 3 p.m.)');
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select is((public.market_my_trades() -> 0 ->> 'unread')::boolean, true, 'the changed card is unread for Ann');
+select is((public.market_accept_deal((select v from ids where k = 't_shovel')) ->> 'stage'), 'agreed', 'Ann accepts: agreed');
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select is((public.market_listing((select v from ids where k = 'shovel')) -> 'listing' ->> 'pending')::boolean, true, 'the listing shows Pending');
 select throws_ok($$ select public.market_answer((select v from ids where k = 't_shovel'), 'good') $$,
   '22023', 'you can answer after the meeting time', 'no completion before the meeting time');
@@ -199,7 +207,8 @@ select is((select max(send_after) from notify.outbox where kind = 'trade_checkin
   pg_temp.at(4, '10:00') at time zone 'America/Edmonton', 'the second at 10 a.m. Calgary time the next day');
 
 -- Step 3: after the meeting time, one question. Ann answers first; that closes the trade.
-update market.trades set meet_at = now() - interval '1 hour' where id = (select v from ids where k = 't_shovel');
+update market.trades set meet_at = now() - interval '1 hour', owner_read_at = now() - interval '2 hours', other_read_at = now() - interval '2 hours'
+ where id = (select v from ids where k = 't_shovel');
 set local role authenticated;
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select is((public.market_my_trades() -> 0 ->> 'stage'), 'check_in', 'after the meeting time: the question');
@@ -262,9 +271,9 @@ select public.market_start_trade(gen_random_uuid(), (select v from ids where k =
 reset role;
 insert into ids values ('t_skates', pg_temp.trade_of('skates', 'b0000000-0000-4000-8000-00000000fb01'));
 set local role authenticated;
-select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select public.market_propose_deal((select v from ids where k = 't_skates'), 2000, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(2, '12:00'));
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_propose_deal((select v from ids where k = 't_skates'), 2000, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(2, '12:00'));
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select public.market_accept_deal((select v from ids where k = 't_skates'));
 reset role;
 update market.trades set meet_at = now() - interval '2 hours' where id = (select v from ids where k = 't_skates');
@@ -341,9 +350,11 @@ select is((public.market_send_message(gen_random_uuid(), (select v from ids wher
   '["prepayment"]'::jsonb, 'scam warnings run on trade chat messages too');
 select throws_ok($$ select public.market_share_pickup_address((select v from ids where k = 't_boxes'), 'Blue door') $$,
   '22023', 'agree on the card before sharing a pickup address', 'no address before an agreed card');
-select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
 select is((public.market_propose_deal((select v from ids where k = 't_boxes'), null, 'porch', null, pg_temp.at(3, '16:00')) ->> 'stage'),
-  'card', 'the buyer may propose the card too (porch pickup, no price on a giveaway)');
+  'card', 'Ben (the giver) sends a front-door card, no price on a giveaway');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_propose_deal((select v from ids where k = 't_boxes'), null, 'porch', null, pg_temp.at(3, '16:30')) ->> 'pickup_kind'),
+  'porch', 'Cy may change the time and keep the giver''s front-door choice');
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select is((public.market_accept_deal((select v from ids where k = 't_boxes')) ->> 'i_give')::boolean, true, 'Ben accepts; he is the one handing over');
 select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
@@ -520,6 +531,8 @@ reset role;
 insert into ids values ('t_lan_cy', pg_temp.trade_of('lanterns', 'c0000000-0000-4000-8000-00000000fc01'));
 insert into ids values ('t_lan_ben', pg_temp.trade_of('lanterns', 'b0000000-0000-4000-8000-00000000fb01'));
 set local role authenticated;
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_propose_deal((select v from ids where k = 't_lan_ben'), 2500, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(2, '12:00'));
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select public.market_propose_deal((select v from ids where k = 't_lan_ben'), 2500, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(2, '13:00'));
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');

@@ -1,4 +1,4 @@
--- LOCAL DEVELOPMENT ONLY (never production): market trade-chat playtest data (requirement v2.13 three-step flow).
+-- LOCAL DEVELOPMENT ONLY (never production): market trade-chat playtest data (requirement v2.16: the giver sends the first card).
 -- Opens the market, verifies the two dev users (Ann = ?devuser=1, Mahogany; Ben = ?devuser=2, Auburn Bay)
 -- plus a non-login helper "Cy", and puts one listing at every trade step so each card of the trade chat can
 -- be opened directly. Safe to re-run: it first deletes all market data of these three users (listings,
@@ -8,8 +8,8 @@
 --
 -- Listings (seller Ann unless noted) and where they start, viewed from Market → My trades:
 --   S1  Snow shovel           no trade yet                    → Ben runs the whole flow from Browse
---   S2  Kids hockey skates    chatting                        → either side sends a Deal & meet card
---   S3  Cast-iron skillet     Ben's card waits for Ann        → Ann: Accept / Change…
+--   S2  Kids hockey skates    chatting                        → Ann sends the card; Ben can ask for one
+--   S3  Cast-iron skillet     Ben's changed card waits for Ann → Ann: Accept / Change…
 --   S4  Brass storm lanterns  Ann's porch card waits for Ben  → Ben: Accept / Change…
 --   S5  Oak bookshelf         agreed, porch, no address yet   → Ann shares the address; Ben waits
 --   S6  Rocking chair         agreed, address saved (1h)      → Ben sees the locked address
@@ -90,10 +90,11 @@ select pg_temp.start(:'ben', :'l2', 'Hi! Are these still available?') as t2 \gse
 select pg_temp.say(:'ben', :'t2', '💵 Offer: $30 — does this work?');
 select pg_temp.say(:'ann', :'t2', 'Could you do $35?');
 
--- S3: Ben's card ($22 at the safe spot tomorrow) waits for Ann.
+-- S3: Ann's card ($25), then Ben's changed card ($22 at the safe spot tomorrow) waits for Ann.
 select pg_temp.listing(:'ann', 'sell', 'Cast-iron skillet', '12-inch skillet, seasoned and ready.', 2500) as l3 \gset
 select pg_temp.start(:'ben', :'l3', 'Is the skillet still for sale?') as t3 \gset
 select pg_temp.say(:'ann', :'t3', 'Yes it is!');
+select pg_temp.card(:'ann', :'t3', 2500, 'safe_spot', :'spot', :'tomorrow');
 select pg_temp.card(:'ben', :'t3', 2200, 'safe_spot', :'spot', :'tomorrow') as s3_stage;
 
 -- S4: Ann's porch card ($25 tomorrow) waits for Ben.
@@ -112,8 +113,8 @@ select pg_temp.accept(:'ben', :'t5') as s5_stage;
 -- S6: agreed porch pickup, address saved to reveal 1 hour before.
 select pg_temp.listing(:'ann', 'sell', 'Rocking chair', 'Solid wood rocking chair with cushion.', 8000) as l6 \gset
 select pg_temp.start(:'ben', :'l6', 'Is the rocking chair available?') as t6 \gset
-select pg_temp.card(:'ben', :'t6', 7500, 'porch', null, :'later');
-select pg_temp.accept(:'ann', :'t6');
+select pg_temp.card(:'ann', :'t6', 7500, 'porch', null, :'later');
+select pg_temp.accept(:'ben', :'t6');
 select pg_temp.as_user(:'ann');
 select public.market_share_pickup_address(:'t6', '14 Mahogany Way SE — blue porch bin', '1h_before') ->> 'pickup_reveal_mode' as s6_mode;
 
@@ -126,8 +127,8 @@ select pg_temp.accept(:'ben', :'t7');
 -- S8: agreed safe-spot meeting (moved to 3 hours ago below, then Ann answers).
 select pg_temp.listing(:'ann', 'sell', 'Winter tires (set of 4)', '205/55R16 on rims, two seasons left.', 30000) as l8 \gset
 select pg_temp.start(:'ben', :'l8', 'Do the tires fit a Civic?') as t8 \gset
-select pg_temp.card(:'ben', :'t8', 28000, 'safe_spot', :'spot', :'tomorrow');
-select pg_temp.accept(:'ann', :'t8');
+select pg_temp.card(:'ann', :'t8', 28000, 'safe_spot', :'spot', :'tomorrow');
+select pg_temp.accept(:'ben', :'t8');
 
 -- S9: Ann and Cy (moved to yesterday below, then both answer).
 select pg_temp.listing(:'ann', 'sell', 'Board games bundle', 'Catan, Ticket to Ride and Carcassonne.', 5000) as l9 \gset

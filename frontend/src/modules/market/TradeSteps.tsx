@@ -8,6 +8,7 @@ import {
   didntMeet,
   dollars,
   parsePrice,
+  porchLabel,
   proposeDeal,
   reportNoShow,
   sharePickupAddress,
@@ -32,6 +33,10 @@ interface StepsProps {
   onAddressShared: (t: Trade, mode: RevealMode) => Promise<void>;
   /** The last price offered in the chat (cents): a new card starts from it. */
   lastOffer?: number | null;
+  /** The receiver asks the giver for the first card (a chat message). */
+  onAskCard?: () => Promise<void>;
+  /** I already asked for a card in this chat. */
+  askedCard?: boolean;
 }
 
 const btn = 'min-h-9 rounded-xl px-3 text-[13px] font-semibold disabled:opacity-50';
@@ -41,7 +46,7 @@ const card = 'space-y-2 rounded-2xl border bg-chip/90 p-3';
  * The one step card under the chat (requirement v2.13 §13.3): chat → one Deal & meet card → after the
  * meeting time one question. There is no completion button before the meeting time.
  */
-export function TradeSteps({ client, trade, spots, today, busy, run, onAddressShared, lastOffer = null }: StepsProps) {
+export function TradeSteps({ client, trade, spots, today, busy, run, onAddressShared, lastOffer = null, onAskCard, askedCard = false }: StepsProps) {
   const [formOpen, setFormOpen] = useState(false);
   const other = trade.withName ?? 'your neighbour';
 
@@ -86,9 +91,26 @@ export function TradeSteps({ client, trade, spots, today, busy, run, onAddressSh
 
   switch (trade.stage) {
     case 'chatting':
+      // v2.16: the person handing the item over sends the first card; the other side can ask for one.
+      if (!trade.iGive) {
+        return (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-chip/80 px-3 py-2.5">
+            <p className="text-[12.5px] text-muted">
+              {askedCard
+                ? `Asked — ${other} will send a card with price, place and time.`
+                : `Agreed on the details? ${other} sends one card with price, place and time.`}
+            </p>
+            {!askedCard && onAskCard && (
+              <button type="button" disabled={busy} onClick={() => void onAskCard()} className={`${btn} shrink-0 border border-line bg-panel text-ink`}>
+                📋 Ask for a card
+              </button>
+            )}
+          </div>
+        );
+      }
       return (
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-chip/80 px-3 py-2.5">
-          <p className="text-[12.5px] text-muted">Agreed on the details? Put price, place and time in one card.</p>
+          <p className="text-[12.5px] text-muted">Agreed on the details? Send one card with price, your place and a time.</p>
           <button type="button" disabled={busy} onClick={() => setFormOpen(true)} className={`${btn} shrink-0 bg-accent text-on-accent`}>
             📋 Deal &amp; meet
           </button>
@@ -188,7 +210,7 @@ function DealSummary({ trade }: { trade: Trade }) {
     <div className="rounded-xl bg-panel px-3 py-2 text-[13px]">
       {price && <p className="font-bold">{price}</p>}
       <p>
-        📍 {trade.pickupKind === 'porch' ? 'Front-door / porch pickup' : (trade.spot?.name ?? 'Public safe spot')}
+        📍 {trade.pickupKind === 'porch' ? porchLabel(trade) : (trade.spot?.name ?? 'Public safe spot')}
         {trade.spot?.address && <span className="text-muted"> · {trade.spot.address}</span>}
       </p>
       {trade.meetLocal && <p className="text-muted">🕑 {trade.meetLocal} (Calgary time)</p>}
@@ -225,6 +247,8 @@ function DealForm({
   const [time, setTime] = useState(trade.suggestTime ?? '14:00');
   const needsPrice = trade.listingKind === 'sell';
   const other = trade.withName ?? 'your neighbour';
+  // Front-door pickup is the giver's own door: only the giver chooses it; the other side may keep it on a changed card.
+  const canPorch = trade.iGive || (trade.deal != null && trade.pickupKind === 'porch');
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -268,7 +292,7 @@ function DealForm({
           </span>
         </label>
       )}
-      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Pickup option">
+      <div className={`grid gap-1.5 ${canPorch ? 'grid-cols-2' : 'grid-cols-1'}`} role="group" aria-label="Pickup option">
         <button
           type="button"
           aria-pressed={pickupKind === 'safe_spot'}
@@ -277,15 +301,18 @@ function DealForm({
         >
           Public safe spot
         </button>
-        <button
-          type="button"
-          aria-pressed={pickupKind === 'porch'}
-          onClick={() => setPickupKind('porch')}
-          className={`min-h-9 rounded-xl px-2 text-xs font-semibold ${pickupKind === 'porch' ? 'bg-accent text-on-accent' : 'bg-panel text-ink'}`}
-        >
-          Front-door / Porch
-        </button>
+        {canPorch && (
+          <button
+            type="button"
+            aria-pressed={pickupKind === 'porch'}
+            onClick={() => setPickupKind('porch')}
+            className={`min-h-9 rounded-xl px-2 text-xs font-semibold ${pickupKind === 'porch' ? 'bg-accent text-on-accent' : 'bg-panel text-ink'}`}
+          >
+            {porchLabel(trade)}
+          </button>
+        )}
       </div>
+      {!canPorch && <p className="text-[11px] text-muted">Front-door pickup is {other}’s choice, so meet at a public safe spot.</p>}
       {pickupKind === 'safe_spot' && choices.length > 0 && (
         <fieldset className="space-y-1">
           <legend className="text-[11.5px] text-muted">Public police district lobbies (safest option)</legend>
@@ -301,7 +328,7 @@ function DealForm({
       )}
       {pickupKind === 'porch' && (
         <p className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11.5px] text-emerald-900 dark:text-emerald-200">
-          <b>Privacy first:</b> no address is sent with the card. Once {other} accepts, the person handing over the item can share a one-time address.
+          <b>Privacy first:</b> no address is sent with the card. {trade.iGive ? `Once the card is agreed, you can share a one-time address with ${other}.` : `Once the card is agreed, ${other} shares a one-time address.`}
         </p>
       )}
       <div className="flex flex-col gap-2 min-[360px]:flex-row">
@@ -554,7 +581,7 @@ function AfterMeeting({ client, trade, busy, run, onNewTime }: { client: Supabas
       {sub && <p className="text-[12px] text-muted">{sub}</p>}
       {trade.meetLocal && (
         <p className="text-[11.5px] text-muted">
-          {trade.meetLocal} · {trade.pickupKind === 'porch' ? 'Porch pickup' : (trade.spot?.name ?? 'Safe spot')}
+          {trade.meetLocal} · {trade.pickupKind === 'porch' ? porchLabel(trade) : (trade.spot?.name ?? 'Safe spot')}
         </p>
       )}
       <div className="grid grid-cols-2 gap-1.5">

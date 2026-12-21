@@ -398,6 +398,20 @@ export function sortActive(trades: Trade[]): Trade[] {
 }
 
 /** The last price offered in the chat ("💵 Offer: $25 …" / "💵 Counter offer: $28"), in cents. */
+/** The chat message the receiver sends to ask the giver for the first Deal & meet card (requirement v2.16). */
+export const ASK_CARD_MESSAGE = '📋 Could you send a Deal & meet card with a place and time that work for you?';
+
+/** True once I have asked for a card in this chat (the button then shows that I am waiting). */
+export function askedForCard(messages: { body: string; mine: boolean }[]): boolean {
+  return messages.some((m) => m.mine && m.body === ASK_CARD_MESSAGE);
+}
+
+/** Whose front door a porch pickup is: always the person handing the item over. */
+export function porchLabel(t: Pick<Trade, 'iGive' | 'withName'>): string {
+  if (t.iGive) return 'Your front door';
+  return t.withName ? `${t.withName}’s front door` : 'Their front door';
+}
+
 export function lastOfferCents(messages: { body: string }[]): number | null {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = /💵\s*(?:Counter offer|Offer):\s*\$([\d,]+(?:\.\d{1,2})?)/.exec(messages[i].body);

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from '../common';
 import {
+  ASK_CARD_MESSAGE,
+  askedForCard,
   cancelTrade,
   fetchListing,
   fetchTradeMessages,
@@ -375,6 +377,8 @@ export function TradeChatSheet({
             run={runAction}
             onAddressShared={onAddressShared}
             lastOffer={messages ? lastOfferCents(messages) : null}
+            onAskCard={() => sendQuick(ASK_CARD_MESSAGE)}
+            askedCard={messages ? askedForCard(messages) : false}
           />
         </section>
 

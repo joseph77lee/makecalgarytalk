@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ADULT_WORDING, lastOfferCents, myListingState, needsMe, parseListing, parseMe, parseMyListing, parsePrice, parseStalls, parseTrade, parseTradeMessage, parseVerification, priceLabel, sortActive, stageLabel, trustLine } from './market';
+import { ADULT_WORDING, ASK_CARD_MESSAGE, askedForCard, lastOfferCents, porchLabel, myListingState, needsMe, parseListing, parseMe, parseMyListing, parsePrice, parseStalls, parseTrade, parseTradeMessage, parseVerification, priceLabel, sortActive, stageLabel, trustLine } from './market';
 
 const trust = { confirmed: 2, neighbours: 2, good: 1, bad: 1, no_shows: 1, score: 35, verified: true };
 const listing = {
@@ -117,6 +117,15 @@ describe('market helpers', () => {
     expect([chatting, myCard].some(needsMe)).toBe(false);
     expect(sortActive([chatting, theirCard, myCard, question, news]).map((t) => t.id)).toEqual(['b', 'd', 'e', 'a', 'c']);
   });
+  it('knows when I asked for the first card, and names whose front door a porch pickup is (v2.16)', () => {
+    expect(askedForCard([])).toBe(false);
+    expect(askedForCard([{ body: ASK_CARD_MESSAGE, mine: false }])).toBe(false);
+    expect(askedForCard([{ body: 'Hi', mine: true }, { body: ASK_CARD_MESSAGE, mine: true }])).toBe(true);
+    expect(porchLabel({ iGive: true, withName: 'Ben' })).toBe('Your front door');
+    expect(porchLabel({ iGive: false, withName: 'Ben' })).toBe('Ben’s front door');
+    expect(porchLabel({ iGive: false, withName: null })).toBe('Their front door');
+  });
+
   it('reads the last price offered in the chat', () => {
     expect(lastOfferCents([])).toBeNull();
     expect(lastOfferCents([{ body: 'Hi! Is it available?' }])).toBeNull();

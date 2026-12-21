@@ -11,6 +11,20 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-21 — v2.16
+**Changed:**
+- §13.3 Deal & meet card: the person handing the item over (the seller, or the responder on a "looking for" listing) sends the first card; the other side can ask for one with a chat button, then accept or send a changed card. Only the person handing over can choose front-door pickup, and the card names whose front door it is. Delivery to the receiver's home is not part of v1.0.
+- §9 House: the house shows a Market section. The owner sees all their listings with state, completed trades, received 👍 notes and trust; other residents see open listings, the last 90 days of trades both sides confirmed (title and month only), the trust summary, and 👍 notes signed only by community and month. Trade history and notes are shown to signed-in residents only, never to people the owner blocked in the market.
+- §13.3 Ratings: the 👍 note box says the note is shown on the other person's house; notes written before v2.16 stay private.
+
+**Why:** Operator review on 2026-12-21: a buyer could send the card right after an offer, which felt one-sided, and could pick front-door pickup, which means the seller's home; sellers wanted one place to see their listings and sold items, and buyers wanted to see a trader's record. Privacy review: no prices or partner names in public history (who traded with whom, what valuables were in a home), month-level dates, consent before a note becomes public.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.15 |`
+- §13.3: `2. **Deal & meet card:** either side proposes one card with the **price**, the **place** (a **public safe spot** or **front-door / porch pickup**, no address yet) and the **time**; the other side accepts or sends a changed card.`
+- §9: `- Tapping a house shows recent Talk, badges, and trade record (trust signal for the market); role history [Update].`
+- §13.3: `- **Ratings** are hidden until both sides have answered or 7 days after the meeting time. Once revealed, a 👍 answer is shown to the other side with its note; a 😕 answer shows only "had a problem", and its note goes to the operator and the trust record, never to the person it is about.`
+
 ### 2026-12-21 — v2.15
 **Changed:**
 - §13.3 Deal & meet card: starts from the last price offered in the chat and a server-suggested next meeting time, never a time already past.

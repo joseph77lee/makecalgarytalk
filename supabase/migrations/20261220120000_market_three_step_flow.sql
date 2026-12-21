@@ -340,8 +340,11 @@ as $$
     'cancelled_by_me', t.status = 'cancelled' and t.cancelled_by is not distinct from p_viewer and t.cancelled_by is not null,
     'cancelled_by_them', t.status = 'cancelled' and t.cancelled_by is not distinct from g.them and t.cancelled_by is not null,
     'ended_local', case when t.ended_at is not null then to_char(t.ended_at at time zone 'America/Edmonton', 'Dy Mon FMDD, FMHH12:MI AM') end,
-    'suggest_day', to_char(market.suggest_meet(), 'YYYY-MM-DD'),
-    'suggest_time', to_char(market.suggest_meet(), 'HH24:MI'),
+    -- A changed card starts from the card's own meeting while it is still ahead; otherwise the suggestion.
+    'suggest_day', to_char(case when t.deal_proposed_at is not null and t.meet_at > now()
+      then t.meet_at at time zone 'America/Edmonton' else market.suggest_meet() end, 'YYYY-MM-DD'),
+    'suggest_time', to_char(case when t.deal_proposed_at is not null and t.meet_at > now()
+      then t.meet_at at time zone 'America/Edmonton' else market.suggest_meet() end, 'HH24:MI'),
     'pair_limited', t.credited_at is null and market.pair_limited(t),
     'i_reported_no_show', exists (select 1 from market.no_shows n where n.trade_id = t.id and n.reporter_id = p_viewer),
     'message_count', (select count(*) from market.messages m where m.trade_id = t.id),
@@ -379,6 +382,10 @@ begin
   if t.status = 'proposed' and exists (select 1 from market.trades x where x.listing_id = t.listing_id and x.id <> t.id and x.status = 'confirmed') then
     raise exception 'this listing is pending pickup with another neighbour' using errcode = '22023';
   end if;
+  -- v2.16: the person handing the item over sends the first card; the other side asks for one.
+  if t.deal_proposed_at is null and market.giver(t) <> uid then
+    raise exception 'the person handing over the item sends the first Deal & meet card — ask them for one' using errcode = '42501';
+  end if;
   if l.kind = 'sell' and (price_cents is null or price_cents not between 1 and r.max_price_cents) then
     raise exception 'a price is required for this listing' using errcode = '22023';
   end if;
@@ -387,6 +394,10 @@ begin
   end if;
   if pickup_kind is null or pickup_kind not in ('safe_spot', 'porch') then
     raise exception 'choose safe_spot or porch' using errcode = '22023';
+  end if;
+  -- Front-door pickup means the giver's own door: only the giver can choose it (the other side may keep it).
+  if pickup_kind = 'porch' and market.giver(t) <> uid and t.pickup_kind is distinct from 'porch' then
+    raise exception 'only the person handing over the item can choose front-door pickup' using errcode = '42501';
   end if;
   if pickup_kind = 'safe_spot' and (v_spot is null or not exists (select 1 from market.spots s where s.id = v_spot)) then
     raise exception 'choose a safe exchange spot' using errcode = '22023';

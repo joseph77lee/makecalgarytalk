@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-21 — v3.22
+**Changed:** Based on `requirement.md` v2.16. M14D gets the card rule (the person handing over sends the first card, "Ask for a card" chat button, front-door pickup only by the giver and named "<name>'s front door"). New module **M14E — House Market Section** (owner and public views of listings, confirmed trades, trust and 👍 notes on the house) after M14D and before M15; M15 now depends on M10–M14E.
+
+**Why:** Operator review on 2026-12-21 (card felt one-sided; sellers and buyers want a trader's record on the house). The house section spans the houses and market modules and needs new public RPCs, so it is its own module.
+
+**Previous (verbatim):**
+- `| Plan version | v3.21 |`, ``| Based on | `requirement.md` v2.15 |``
+- `| 4 | M15 | Launch Readiness | all | M10–M14D | ⬜ |`
+- `Build order: ... → M14C → M14D → M15 → (playtest, opening).`
+
 ### 2026-12-21 — v3.21
 **Changed:** Based on `requirement.md` v2.15. M14D gets the user-journey fixes: cancel notice (chat, unread, email), My listings + Yours mark, action-first My trades, card prefilled from the last offer and a server-suggested time.
 
