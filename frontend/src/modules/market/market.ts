@@ -112,6 +112,8 @@ export interface Trade {
   listingPriceCents: number | null;
   /** True when another buyer currently holds a confirmed trade on this same listing. */
   listingPendingOther: boolean;
+  /** Seller only: who the listing is pending with (another chat's neighbour). */
+  pendingWithName: string | null;
   role: 'owner' | 'other';
   /** I hand the item over (and may share a porch address). */
   iGive: boolean;
@@ -277,6 +279,7 @@ export function parseTrade(raw: unknown): Trade {
     listingKind: kind(t.listing_kind),
     listingPriceCents: typeof t.listing_price_cents === 'number' ? t.listing_price_cents : null,
     listingPendingOther: bool(t, 'listing_pending_other'),
+    pendingWithName: strOrNull(t, 'pending_with_name'),
     role: t.role === 'owner' ? 'owner' : 'other',
     iGive: bool(t, 'i_give'),
     withName: strOrNull(t, 'with_name'),
@@ -361,7 +364,9 @@ export function stageLabel(t: Trade): string {
     case 'no_show':
       return 'No-show';
     case 'cancelled':
-      return 'Cancelled';
+      // A trade closed by time and then marked "didn't happen" (the giver relists).
+      if (t.autoClosed) return t.iGive ? 'Didn’t happen · relisted' : 'Didn’t happen';
+      return t.disputed ? 'Ended · disputed' : 'Cancelled';
   }
 }
 

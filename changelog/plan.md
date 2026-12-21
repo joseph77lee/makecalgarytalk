@@ -11,6 +11,14 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-21 — v3.20
+**Changed:** Based on `requirement.md` v2.14 (😕 notes go to the operator, not the other side). Playtest fixes on M14D: a clear card after an objection, relisted trades labelled "Didn't happen · relisted" and Browse reloaded after trade changes, and sellers see which neighbour a listing is pending with in their other chats.
+
+**Why:** Operator playtest on 2026-12-21.
+
+**Previous (verbatim):**
+- `| Plan version | v3.19 |`, `| Last updated | 2026-12-20 |`, ``| Based on | `requirement.md` v2.13 |``
+
 ### 2026-12-20 — v3.19
 **Changed:** Based on `requirement.md` v2.13. Added the three-step trade flow (Deal & meet card, after-meeting question, closing vs both-confirm credit) to M14D; M14D back to 🟦 In progress.
 

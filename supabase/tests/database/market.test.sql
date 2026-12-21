@@ -4,7 +4,7 @@
 -- vs both-confirm credit with the 48-hour and 7-day windows and the 30-day pair limit, no-shows and
 -- disputes, trust, stalls, relationships, reports, porch addresses, Pending, retention, live signals.
 begin;
-select plan(165);
+select plan(170);
 
 delete from market.reports; delete from market.disputes; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -228,7 +228,12 @@ select is((public.market_my_trades() -> 0 ->> 'credited')::boolean, true, 'the t
 select is((public.market_answer((select v from ids where k = 't_shovel'), 'good') ->> 'my_answer'), 'problem', 'a second answer changes nothing');
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select is((public.market_my_trades() -> 0 ->> 'their_answer'), 'problem', 'both answered: ratings are revealed');
-select is((public.market_my_trades() -> 0 ->> 'their_note'), 'Late by 20 minutes', 'with the note');
+select is((public.market_my_trades() -> 0 ->> 'their_note'), null, 'but a problem note is never shown to the person it is about');
+reset role;
+select is((select note from market.reviews where author_id = 'b0000000-0000-4000-8000-00000000fb01' and trade_id = (select v from ids where k = 't_shovel')),
+  'Late by 20 minutes', 'the problem note is kept for the operator');
+set local role authenticated;
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select throws_ok($$ select public.market_undo_answer((select v from ids where k = 't_shovel')) $$,
   '22023', 'both sides have answered; this trade is final', 'no undo once both answered');
 reset role;
@@ -265,7 +270,10 @@ select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select is((public.market_my_trades() -> 0 ->> 'pair_limited')::boolean, true, 'the trade knows the pair already earned credit this month');
 select public.market_answer((select v from ids where k = 't_skates'), 'good');
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select is((public.market_answer((select v from ids where k = 't_skates'), 'good') ->> 'earned')::int, 0, 'a second confirmed trade with the same neighbour earns nothing');
+select is((public.market_answer((select v from ids where k = 't_skates'), 'good', 'Easy handover, thanks!') ->> 'earned')::int, 0, 'a second confirmed trade with the same neighbour earns nothing');
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select is((select x ->> 'their_note' from jsonb_array_elements(public.market_my_trades()) x where x ->> 'id' = (select v::text from ids where k = 't_skates')),
+  'Easy handover, thanks!', 'a good note is shown to the other side');
 reset role;
 select is((select credited_at from market.trades where id = (select v from ids where k = 't_skates')), null, 'and is not credited');
 select is((market.trust_json('a0000000-0000-4000-8000-00000000fa01') ->> 'confirmed')::int, 1, 'trust still counts one confirmed trade');
@@ -494,6 +502,13 @@ select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select throws_ok($$ select public.market_propose_deal((select v from ids where k = 't_lan_ben'), 2400, 'safe_spot', 'cps-d8-midnapore', pg_temp.at(2, '14:00')) $$,
   '22023', 'this listing is pending pickup with another neighbour', 'no new card while another neighbour holds the listing');
 select is((public.market_my_trades() -> 0 ->> 'listing_pending_other')::boolean, true, 'Ben sees the listing is pending with someone else');
+select is((public.market_my_trades() -> 0 ->> 'pending_with_name'), null, 'but a buyer never learns who holds it');
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select isnt((select x ->> 'pending_with_name' from jsonb_array_elements(public.market_my_trades()) x where x ->> 'id' = (select v::text from ids where k = 't_lan_ben')),
+  null, 'the seller sees who the listing is pending with in the other chat');
+select is((select x ->> 'pending_with_name' from jsonb_array_elements(public.market_my_trades()) x where x ->> 'id' = (select v::text from ids where k = 't_lan_ben')),
+  (select x ->> 'with_name' from jsonb_array_elements(public.market_my_trades()) x where x ->> 'id' = (select v::text from ids where k = 't_lan_cy')),
+  'by the same name as her chat with that neighbour');
 select pg_temp.as_user('d0000000-0000-4000-8000-00000000fd01');
 reset role;
 insert into market.adults (user_id, wording_version) values ('d0000000-0000-4000-8000-00000000fd01', 'v1');

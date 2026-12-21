@@ -46,7 +46,16 @@ export function TradeSteps({ client, trade, spots, today, busy, run, onAddressSh
   if (trade.listingPendingOther && (trade.stage === 'chatting' || trade.stage === 'card')) {
     return (
       <div className="rounded-2xl border border-amber-500/45 bg-amber-500/10 px-3 py-2.5 text-[12.5px]">
-        <b>Pending with another neighbour</b> — if their trade falls through, this listing reopens automatically and you can continue here.
+        {trade.role === 'owner' ? (
+          <>
+            <b>You agreed with {trade.pendingWithName ?? 'another neighbour'}</b> — {other} sees this listing as Pending. If that trade falls
+            through, you can continue here.
+          </>
+        ) : (
+          <>
+            <b>Pending with another neighbour</b> — if their trade falls through, this listing reopens automatically and you can continue here.
+          </>
+        )}
       </div>
     );
   }
@@ -141,7 +150,11 @@ export function TradeSteps({ client, trade, spots, today, busy, run, onAddressSh
         <p className="rounded-2xl bg-chip/70 px-3 py-2 text-center text-[12.5px] text-muted">
           {trade.stage === 'no_show'
             ? 'No-show reported — trade closed.'
-            : trade.disputed
+            : trade.autoClosed
+              ? trade.iGive
+                ? 'Marked as didn’t happen — the listing is back on Browse.'
+                : 'Marked as didn’t happen — the trade is closed.'
+              : trade.disputed
               ? 'Trade ended as disputed — no penalty for either side. The listing is open again.'
               : 'Trade cancelled — the listing is open again and any pickup address was removed.'}
         </p>
@@ -416,7 +429,10 @@ const ANSWER_TEXT = { good: '👍 Went well', problem: '😕 Had a problem' } as
 /** After the meeting time: the one question, then what each side answered. */
 function AfterMeeting({ client, trade, busy, run, onNewTime }: { client: SupabaseClient; trade: Trade; busy: boolean; run: Run; onNewTime: () => void }) {
   const [problemOpen, setProblemOpen] = useState(false);
-  const [didntOpen, setDidntOpen] = useState(false);
+  // After my objection the trade is agreed again and the other side said it happened: show the choices at once.
+  const objected = trade.status === 'confirmed' && trade.disputed && trade.theyAnswered && !trade.myAnswer;
+  const [didntToggle, setDidntOpen] = useState(false);
+  const didntOpen = objected || didntToggle;
   const [confirmNoShow, setConfirmNoShow] = useState(false);
   const [note, setNote] = useState('');
   const other = trade.withName ?? 'your neighbour';
@@ -482,17 +498,19 @@ function AfterMeeting({ client, trade, busy, run, onNewTime }: { client: Supabas
   }
 
   const agreedOpen = trade.status === 'confirmed';
-  const title = trade.closedByThem
-    ? `${other} confirmed the trade`
+  const title = objected
+    ? `You said you didn’t meet — ${other} said it went well`
+    : trade.closedByThem
+      ? `${other} confirmed the trade`
     : trade.autoClosed
       ? 'Closed after 48 hours — did the trade happen?'
       : `How did the trade with ${other} go?`;
-  const sub = trade.closedByThem
-    ? `Confirm too${trade.answerUntilLocal ? ` (until ${trade.answerUntilLocal})` : ''}.`
-    : trade.disputed && trade.theyAnswered
-      ? `${other} answered that it happened. You can still answer, reschedule, cancel or report.`
+  const sub = objected
+    ? 'What happened? Pick one below so you both know where things stand.'
+    : trade.closedByThem
+      ? `Confirm too${trade.answerUntilLocal ? ` (until ${trade.answerUntilLocal})` : ''}.`
       : null;
-  const showDidnt = agreedOpen || trade.canObject || trade.canRelist;
+  const showDidnt = (agreedOpen && !objected) || trade.canObject || trade.canRelist;
   const didntLabel = trade.canRelist ? (trade.iGive ? '✗ No — relist' : '✗ Didn’t happen') : '✗ Didn’t meet';
 
   const pressDidnt = () => {
@@ -503,7 +521,7 @@ function AfterMeeting({ client, trade, busy, run, onNewTime }: { client: Supabas
     }
     void run(
       () => didntMeet(client, trade.id),
-      (r) => showToast(r.status === 'cancelled' ? 'Trade ended — the listing is open again' : 'Trade reopened — reschedule, cancel or report'),
+      (r) => showToast(r.status === 'cancelled' ? 'Trade ended — the listing is open again' : 'Reopened — tell us what happened below'),
     );
   };
 
@@ -518,7 +536,7 @@ function AfterMeeting({ client, trade, busy, run, onNewTime }: { client: Supabas
       )}
       <div className="grid grid-cols-2 gap-1.5">
         <button type="button" disabled={busy} onClick={() => void answer('good')} className={`${btn} col-span-2 min-h-10 whitespace-nowrap bg-accent text-on-accent`}>
-          👍 Went well
+          {objected ? '👍 Actually it went well' : '👍 Went well'}
         </button>
         <button
           type="button"
@@ -553,6 +571,7 @@ function AfterMeeting({ client, trade, busy, run, onNewTime }: { client: Supabas
           </button>
         </div>
       )}
+      {problemOpen && <p className="text-[11px] text-muted">Only the MakeCalgaryTalk team sees this note — not {other}.</p>}
       {didntOpen && agreedOpen && (
         <div className="space-y-1.5 rounded-xl bg-panel p-2">
           {!confirmNoShow ? (

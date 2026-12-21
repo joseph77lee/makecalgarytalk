@@ -11,6 +11,15 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-21 — v2.14
+**Changed:** §13.3 Ratings: once revealed, a 👍 answer is shown to the other side with its note; a 😕 answer shows only "had a problem" to the other side, and its note is kept for the operator and the trust record, never shown to the person it is about.
+
+**Why:** Operator playtest on 2026-12-21: showing a 😕 note word for word to the other person invites arguments and retaliation in later trades; complaint details only need to reach the operator.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.13 |`, `| Last updated | 2026-12-20 |`
+- §13.3: `- **Ratings** are hidden until both sides have answered or 7 days after the meeting time.`
+
 ### 2026-12-20 — v2.13
 **Changed:**
 - §13.3 trade flow simplified to three steps: (1) free chat with quick replies and price offers → (2) one **Deal & meet card** (price + place + time) that either side proposes and the other accepts (replaces the separate "deal confirmation" and "meeting proposal" steps) → (3) after the meeting time, **one question** that is both the completion check and the rating ("👍 Went well" / "😕 Had a problem" / "✗ Didn't meet"). No completion button before the meeting time.

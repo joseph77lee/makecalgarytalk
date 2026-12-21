@@ -351,10 +351,13 @@ export function MarketScreen({
             s.patchTrade(updated);
             setActiveTrade(updated);
             void loadTrades(client);
+            // A trade change can reopen or close its listing (cancel, relist, first answer): refresh Browse too.
+            void loadListings(client);
           }}
           onClose={() => {
             setActiveTrade(null);
             void loadTrades(client);
+            void loadListings(client);
           }}
         />
       )}

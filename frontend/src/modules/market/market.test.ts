@@ -44,7 +44,7 @@ describe('market parsers', () => {
     expect(t.unread).toBe(true);
     expect(t.messageCount).toBe(2);
     expect(t.earned).toBe(10);
-    const chatFirst = parseTrade({
+    const chatFirstRaw = {
       id: 't2', listing_id: 'l1', listing_title: 'Snow shovel', listing_kind: 'free', listing_price_cents: null, listing_pending_other: false,
       role: 'owner', i_give: true, with_name: 'Ben', with_trust: trust,
       deal: { by_me: false, price_cents: null, agreed: true },
@@ -55,7 +55,8 @@ describe('market parsers', () => {
       closed_by_me: false, closed_by_them: false, auto_closed: false, can_answer: false, can_undo: false, can_object: false, can_relist: false,
       answer_until_local: null, disputed: false, credited: false, pair_limited: false, i_reported_no_show: false,
       message_count: 1, last_message: 'Is it available?', unread: false,
-    });
+    };
+    const chatFirst = parseTrade(chatFirstRaw);
     expect(chatFirst.meetLocal).toBeNull();
     expect(chatFirst.stage).toBe('agreed');
     expect(chatFirst.deal).toEqual({ byMe: false, priceCents: null, agreed: true });
@@ -63,6 +64,13 @@ describe('market parsers', () => {
     expect(stageLabel(chatFirst)).toBe('Agreed');
     expect(stageLabel({ ...chatFirst, stage: 'closed', myAnswer: null, canAnswer: true })).toBe('Please confirm');
     expect(stageLabel({ ...chatFirst, stage: 'closed', myAnswer: 'good', theyAnswered: true })).toBe('Confirmed');
+    // Closed by time, then "didn't happen": the giver relisted; the receiver only sees it did not happen.
+    expect(stageLabel({ ...chatFirst, stage: 'cancelled', autoClosed: true })).toBe('Didn’t happen · relisted');
+    expect(stageLabel({ ...chatFirst, stage: 'cancelled', autoClosed: true, iGive: false })).toBe('Didn’t happen');
+    expect(stageLabel({ ...chatFirst, stage: 'cancelled', disputed: true })).toBe('Ended · disputed');
+    expect(stageLabel({ ...chatFirst, stage: 'cancelled' })).toBe('Cancelled');
+    expect(chatFirst.pendingWithName).toBeNull();
+    expect(parseTrade({ ...chatFirstRaw, listing_pending_other: true, pending_with_name: 'Cy' }).pendingWithName).toBe('Cy');
     expect(() => parseTrade({ ...chatFirst, stage: 'pickup_confirmed' })).toThrow();
     expect(chatFirst.pickupKind).toBe('porch');
     expect(chatFirst.pickupRevealMode).toBe('1h_before');

@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.13 |
+| Document version | v2.14 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-20 |
+| Last updated | 2026-12-21 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
 
 **How this document changes:** follow `CLAUDE.md` (changelog entry at the top of `changelog/requirement.md` first, with the previous text, then edit the body and bump the version). The full v1 text (v1.65) is kept verbatim in `changelog/requirement-v1.65.md` and at git tag `v1-final`.
@@ -374,7 +374,7 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
   3. **After the meeting time, one question** (no completion button before then): "How did the trade with <name> go?" — **👍 Went well** (confirms and rates good), **😕 Had a problem** (confirms and rates not good, optional note), **✗ Didn't meet** (no-show / cancelled / pick a new time, which sends a new Deal & meet card).
 - **Closing the trade:** the first confirmation closes the trade at once (listing leaves Browse, other inquiries close). Until 48 hours after the meeting time the other side can answer "Didn't meet" (the trade reopens as agreed, to reschedule, cancel or report) and the confirmer can undo while the other side has not confirmed. With no answer from anyone, the trade auto-closes 48 hours after the meeting time and the seller sees one "Sold? / Relist" choice.
 - **Credit only when both confirm:** trade Materials (§11) and trust count only when **both sides confirm** (👍 or 😕) by **7 days after the meeting time**. After one side confirms, the other sees "<name> confirmed — confirm so you both get +10 Materials and a confirmed trade". At most **two reminders** per trade after the meeting (email, within the §14 daily email limit: right after the meeting time and the next Calgary day); after that only the chat card. A trade closed by one side or by time alone earns nothing and costs nothing.
-- **Ratings** are hidden until both sides have answered or 7 days after the meeting time.
+- **Ratings** are hidden until both sides have answered or 7 days after the meeting time. Once revealed, a 👍 answer is shown to the other side with its note; a 😕 answer shows only "had a problem", and its note goes to the operator and the trust record, never to the person it is about.
 - **Anti-farming:** the same two residents earn trade Materials and trust at most **once per 30 days**; trust shows "N confirmed trades with M different neighbours"; the operator view flags repeated trades inside a small group and repeated disputes.
 - **No-show reports:** only for an agreed trade after its meeting time; if the reported resident already confirmed, it becomes a dispute without a penalty.
 - Categories: sell, free/giveaway, swap, looking for.

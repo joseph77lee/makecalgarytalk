@@ -46,7 +46,7 @@ export function TradeCard({
           {t.role === 'owner' ? 'Selling' : 'Buying'}
         </span>
         With <b className="text-ink">{t.withName ?? 'a neighbour'}</b>
-        {t.listingPendingOther ? ' · Pending with another' : t.meetLocal ? ` · ${t.meetLocal}` : t.pickupKind === 'porch' ? ' · Porch pickup' : ''}
+        {t.listingPendingOther ? (t.role === 'owner' && t.pendingWithName ? ` · Pending with ${t.pendingWithName}` : ' · Pending with another') : t.meetLocal ? ` · ${t.meetLocal}` : t.pickupKind === 'porch' ? ' · Porch pickup' : ''}
       </p>
       {t.lastMessage && (
         <p className="truncate text-[12.5px] text-ink/85">“{t.lastMessage}”</p>

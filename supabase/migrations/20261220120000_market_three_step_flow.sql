@@ -259,6 +259,10 @@ as $$
     'listing_kind', (g.l).kind,
     'listing_price_cents', (g.l).price_cents,
     'listing_pending_other', g.pending_other,
+    -- Only the seller learns who the listing is pending with; buyers just see "Pending".
+    'pending_with_name', case when g.pending_other and t.owner_id = p_viewer then
+      (select accounts.display_name_of(x.other_id) from market.trades x
+        where x.listing_id = t.listing_id and x.id <> t.id and x.status = 'confirmed' order by x.created_at limit 1) end,
     'role', case when t.owner_id = p_viewer then 'owner' else 'other' end,
     'i_give', g.giver = p_viewer,
     'with_name', accounts.display_name_of(g.them),
@@ -296,7 +300,8 @@ as $$
     'ratings_revealed', (g.i_answered and g.they_answered) or (t.meet_at is not null and not g.in_answer_window),
     'their_answer', case when g.they_answered and ((g.i_answered and g.they_answered) or not g.in_answer_window)
       then case when (g.theirs).good then 'good' else 'problem' end end,
-    'their_note', case when g.they_answered and ((g.i_answered and g.they_answered) or not g.in_answer_window)
+    -- A 😕 note goes to the operator and the trust record only, never to the person it is about (v2.14).
+    'their_note', case when g.they_answered and (g.theirs).good and ((g.i_answered and g.they_answered) or not g.in_answer_window)
       then nullif((g.theirs).note, '') end,
     'closed_by_me', t.closed_by is not distinct from p_viewer and t.closed_by is not null,
     'closed_by_them', t.closed_by is not distinct from g.them and t.closed_by is not null,
