@@ -5,7 +5,7 @@ import { BottomSheet, dayPhase, getSupabaseClient, MapLoadingOverlay, readSupaba
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
-import { declareAdult, MarketScreen, useMarket } from '../modules/market';
+import { declareAdult, MarketScreen, subscribeTradeLive, useMarket } from '../modules/market';
 import { SupportCard, usePayments } from '../modules/payments';
 import { NotifySettings } from '../modules/notify';
 import { OperatorCard, trackVisit } from '../modules/ops';
@@ -620,6 +620,12 @@ function Shell({ client }: { client: SupabaseClient }) {
       if (userId) void loadUnread(client);
     }
   }, [client, loadStalls, loadUnread, marketOpen, tab, userId]);
+  // Live trade chat (requirement v2.12): one private Realtime channel per signed-in resident.
+  const liveSignal = useMarket((s) => s.liveSignal);
+  useEffect(() => {
+    if (!marketOpen || !userId) return;
+    return subscribeTradeLive(client, userId, (tradeId) => liveSignal(client, tradeId));
+  }, [client, liveSignal, marketOpen, userId]);
   const mapMarket = useMemo(() => ({ open: marketOpen, stalls: stalls.map((x) => ({ key: x.key, tier: x.tier })) }), [marketOpen, stalls]);
   // If the switch closes while the Market tab is open, show the map.
   const activeTab: Tab = tab === 'market' && !marketOpen ? 'map' : tab;

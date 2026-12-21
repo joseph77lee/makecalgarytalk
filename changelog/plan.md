@@ -11,6 +11,14 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-20 — v3.18
+**Changed:** Based on `requirement.md` v2.12. Added live trade chat (Supabase Realtime private Broadcast signal per resident) to M14D.
+
+**Why:** Operator playtest on 2026-12-20: messages did not arrive while the trade chat was open.
+
+**Previous (verbatim):**
+- `| Plan version | v3.17 |`, `| Last updated | 2026-12-18 |`, ``| Based on | `requirement.md` v2.11 |``
+
 ### 2026-12-18 — v3.17
 **Changed:** Based on `requirement.md` v2.11. Added 1-tap quick-reply & offer templates, 1-hour-before-pickup porch address auto-reveal, and automatic multi-buyer `Pending` state + `All / Selling / Buying` trade inbox filters to M14D.
 

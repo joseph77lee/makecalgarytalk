@@ -37,6 +37,10 @@ BASE_URL=http://localhost:5173 npm run check:devices -- --project=iphone-se
 
 A skipped test is not a pass: read the skip reason (usually the market seed is missing).
 
+`frontend/device-checks/live-chat.spec.ts` runs once (iphone-13 project) with two people: Ben on the
+phone page and Ann in a desktop page, both chats open; it fails unless each side's messages and the
+deal step cards appear live. Re-run the market seed before it (it moves "Kids hockey skates" forward).
+
 ### Device matrix
 
 | Project | Engine | Viewport (CSS px) | Why |

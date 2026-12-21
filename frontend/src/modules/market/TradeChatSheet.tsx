@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from '../common';
 import {
@@ -22,6 +22,7 @@ import {
   type Trade,
   type TradeMessage,
 } from './market';
+import { useMarket } from './store';
 
 function dayText(daysAgo: number, day: string): string {
   if (daysAgo <= 0) return 'Today';
@@ -88,21 +89,37 @@ export function TradeChatSheet({
   const actionId = useRef(newActionId());
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const loadMessages = useCallback(() => {
+  // Latest trade and callback for async work, so a re-render never re-fetches by itself.
+  const tradeRef = useRef(trade);
+  const onChangeRef = useRef(onChange);
+  useEffect(() => {
+    tradeRef.current = trade;
+    onChangeRef.current = onChange;
+  });
+
+  // Messages are re-read when the chat opens and whenever the message count changes; live signals
+  // (requirement v2.12) refresh the trade, so the other side's messages arrive while the chat is open.
+  // A live signal for this chat (or a catch-up) re-reads the messages right away, without waiting
+  // for the trade list reload.
+  const liveTick = useMarket((st) => (st.liveTick.tradeId === trade.id || st.liveTick.tradeId === null ? st.liveTick.n : -1));
+  useEffect(() => {
+    let cancelled = false;
     fetchTradeMessages(client, trade.id)
       .then((m) => {
+        if (cancelled) return;
         setMessages(m);
-        if (trade.unread) onChange({ ...trade, unread: false });
+        const t = tradeRef.current;
+        if (t.unread) onChangeRef.current({ ...t, unread: false });
       })
       .catch((e) => {
-        setMessages([]);
+        if (cancelled) return;
+        setMessages((prev) => prev ?? []);
         showToast(errorMessage(e), 'error');
       });
-  }, [client, trade, onChange]);
-
-  useEffect(() => {
-    loadMessages();
-  }, [loadMessages]);
+    return () => {
+      cancelled = true;
+    };
+  }, [client, trade.id, trade.messageCount, liveTick]);
 
   useEffect(() => {
     fetchListing(client, trade.listingId)

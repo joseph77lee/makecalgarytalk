@@ -106,6 +106,10 @@ export function MarketScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, signedIn, loadMe, loadListings, loadTrades, setScope]);
 
+  // Live updates (requirement v2.12): the open chat always shows the trade from the (re)loaded list;
+  // the trade it was opened with only covers the moment before the list has it.
+  const shownTrade = activeTrade ? (s.trades.find((t) => t.id === activeTrade.id) ?? activeTrade) : null;
+
   const me = s.me;
   const matchesRole = (t: Trade) =>
     tradeFilter === 'all' ? true : tradeFilter === 'selling' ? t.role === 'owner' : t.role === 'other';
@@ -338,12 +342,13 @@ export function MarketScreen({
         )}
       </section>
       {s.openId && <ListingSheet key={s.openId} client={client} id={s.openId} onSignIn={onSignIn} onOpenChat={openChat} onClose={() => s.open(null)} />}
-      {activeTrade && (
+      {shownTrade && (
         <TradeChatSheet
-          key={activeTrade.id}
+          key={shownTrade.id}
           client={client}
-          trade={activeTrade}
+          trade={shownTrade}
           onChange={(updated) => {
+            s.patchTrade(updated);
             setActiveTrade(updated);
             void loadTrades(client);
           }}

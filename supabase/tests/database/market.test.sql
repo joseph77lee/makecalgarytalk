@@ -4,7 +4,7 @@
 -- both sides done, mutual reviews only after completion and trade Materials only after both reviews
 -- (daily cap 3), no-shows and trust, stalls, relationships, reports, privacy of meeting times.
 begin;
-select plan(115);
+select plan(122);
 
 delete from market.reports; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -379,6 +379,95 @@ set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select is((public.market_start_trade(gen_random_uuid(), (select v from ids where k = 'lanterns'), 'Saw it reopened — still for sale?') ->> 'stage'),
   'chatting', 'another neighbour can start a trade on the reopened listing');
+reset role;
+
+
+-- Live trade chat signals (v2.12 §19.4.4): private Broadcast per resident with only the trade id.
+-- The CI database job runs Postgres without the Realtime service, so these skip there.
+create or replace function pg_temp.rt_count(p_user text, p_trade uuid, p_event text) returns integer language plpgsql as $$
+declare n integer;
+begin
+  if to_regclass('realtime.messages') is null then return null; end if;
+  execute 'select count(*)::int from realtime.messages where topic = $1 and payload ->> ''trade_id'' = $2::text and event = $3'
+    into n using 'market:user:' || p_user, p_trade, p_event;
+  return n;
+end $$;
+create or replace function pg_temp.rt_payload(p_user text, p_trade uuid) returns jsonb language plpgsql as $$
+declare j jsonb;
+begin
+  if to_regclass('realtime.messages') is null then return null; end if;
+  execute 'select payload - ''id'' from realtime.messages where topic = $1 and payload ->> ''trade_id'' = $2::text order by inserted_at desc limit 1'
+    into j using 'market:user:' || p_user, p_trade;
+  return j;
+end $$;
+-- Rows a signed-in resident can read on a channel topic (Realtime RLS).
+create or replace function pg_temp.rt_visible(p_topic text) returns integer language plpgsql as $$
+declare n integer;
+begin
+  if to_regclass('realtime.messages') is null then return null; end if;
+  perform set_config('realtime.topic', p_topic, true);
+  execute 'select count(*)::int from realtime.messages where topic = $1' into n using p_topic;
+  return n;
+end $$;
+create temp table rt_on as select to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null as on_;
+grant select on rt_on to authenticated;
+
+set local role authenticated;
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_create_listing('e0000000-0000-4000-8000-0000000000e1', 'sell', 'Live test lamp', 'Brass lamp for the live chat test', 1800);
+reset role;
+insert into ids select 'livelamp', id from market.listings where title = 'Live test lamp';
+set local role authenticated;
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select public.market_start_trade(gen_random_uuid(), (select v from ids where k = 'livelamp'), 'Ben here — is the lamp available?');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select public.market_start_trade(gen_random_uuid(), (select v from ids where k = 'livelamp'), 'Cy here — I would like the lamp');
+reset role;
+insert into ids select 'live_cy', id from market.trades where listing_id = (select v from ids where k = 'livelamp') and other_id = 'c0000000-0000-4000-8000-00000000fc01';
+insert into ids select 'live_ben', id from market.trades where listing_id = (select v from ids where k = 'livelamp') and other_id = 'b0000000-0000-4000-8000-00000000fb01';
+
+select case when (select on_ from rt_on)
+  then is(pg_temp.rt_count('a0000000-0000-4000-8000-00000000fa01', (select v from ids where k = 'live_cy'), 'trade_message'), 1, 'seller gets a live signal for the buyer''s first message')
+  else skip('Realtime not running', 1) end;
+select case when (select on_ from rt_on)
+  then is(pg_temp.rt_payload('a0000000-0000-4000-8000-00000000fa01', (select v from ids where k = 'live_cy')),
+          jsonb_build_object('trade_id', (select v from ids where k = 'live_cy')), 'the live signal carries only the trade id (no message text)')
+  else skip('Realtime not running', 1) end;
+
+create temp table rt_before as select pg_temp.rt_count('c0000000-0000-4000-8000-00000000fc01', (select v from ids where k = 'live_cy'), 'trade_update') as n;
+set local role authenticated;
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select jsonb_array_length(public.market_trade_messages((select v from ids where k = 'live_cy')));
+reset role;
+select case when (select on_ from rt_on)
+  then is(pg_temp.rt_count('c0000000-0000-4000-8000-00000000fc01', (select v from ids where k = 'live_cy'), 'trade_update'), (select n from rt_before), 'reading messages (read receipt only) sends no signal')
+  else skip('Realtime not running', 1) end;
+
+set local role authenticated;
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_request_deal((select v from ids where k = 'live_cy'));
+reset role;
+select case when (select on_ from rt_on)
+  then cmp_ok(pg_temp.rt_count('c0000000-0000-4000-8000-00000000fc01', (select v from ids where k = 'live_cy'), 'trade_update'), '>', (select n from rt_before), 'the buyer gets a live signal when the seller asks to confirm the deal')
+  else skip('Realtime not running', 1) end;
+
+create temp table rt_ben_before as select pg_temp.rt_count('b0000000-0000-4000-8000-00000000fb01', (select v from ids where k = 'live_ben'), 'trade_update') as n;
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select public.market_accept_deal((select v from ids where k = 'live_cy'));
+reset role;
+select case when (select on_ from rt_on)
+  then cmp_ok(pg_temp.rt_count('b0000000-0000-4000-8000-00000000fb01', (select v from ids where k = 'live_ben'), 'trade_update'), '>', (select n from rt_ben_before), 'another buyer on the listing gets a live signal when it becomes pending')
+  else skip('Realtime not running', 1) end;
+
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select case when (select on_ from rt_on)
+  then cmp_ok(pg_temp.rt_visible('market:user:c0000000-0000-4000-8000-00000000fc01'), '>', 0, 'a resident can receive on their own market channel')
+  else skip('Realtime not running', 1) end;
+select case when (select on_ from rt_on)
+  then is(pg_temp.rt_visible('market:user:a0000000-0000-4000-8000-00000000fa01'), 0, 'a resident cannot receive on another resident''s market channel')
+  else skip('Realtime not running', 1) end;
 reset role;
 
 select * from finish();

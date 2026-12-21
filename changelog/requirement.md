@@ -11,6 +11,19 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-20 — v2.12
+**Changed:**
+- §1 principle 7 and §19.4.4: WebSockets are allowed in v1.0 for one feature, live marketplace trade chat, through Supabase Realtime private Broadcast channels per resident that carry only a "trade changed" signal (no content); everything else stays off WebSockets.
+- §13.3: trade messages, deal/meeting steps and unread badges update live while the app is open.
+
+**Why:** Operator playtest on 2026-12-20: with the trade chat open, the other side's messages did not appear until the chat was reopened. The operator chose Supabase Realtime over short polling as the better long-term base for trade chat. Sending only a signal keeps message text and porch addresses behind the existing RPC permission checks.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.11 |`, `| Last updated | 2026-12-18 |`
+- §1: `7. **Keep server cost low.** Static hosting, compute-on-read, snapshots, one shared weather fetch for everyone, no WebSockets in v1.0 (§19.4).`
+- §19.4: `4. **No WebSockets in v1.0.** "Live" tallies refresh from snapshots; Supabase Realtime only if a later feature truly needs it.`
+- §13.3 (end of the trade messaging item): `Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.`
+
 ### 2026-12-18 — v2.11
 **Changed:**
 - §13.3: Added 1-tap quick-reply & price offer/counter-offer templates in marketplace listing inquiry and trade chat (alongside free text); added seller choice of **immediate** vs **auto-reveal 1 hour before pickup** for one-time porch pickup addresses (server hides address from buyer until 1 hour before `meet_at`); added automatic **Pending** listing state when one buyer confirms a deal (prevents overlapping bookings, auto-reopens if cancelled/no-show, auto-closes listing & remaining inquiries on completion) and `All / Selling / Buying` inbox filters.

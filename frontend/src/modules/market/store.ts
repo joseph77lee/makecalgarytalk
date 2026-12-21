@@ -25,7 +25,17 @@ interface MarketStore {
   setMe: (me: MarketMe) => void;
   open: (id: string | null) => void;
   openTrade: (id: string | null) => void;
+  /** Last live signal (trade id, or null = everything); the open chat re-reads its messages at once. */
+  liveTick: { tradeId: string | null; n: number };
+  /** Puts an updated trade into the list at once (the server reload follows). */
+  patchTrade: (trade: Trade) => void;
+  /** A live trade signal arrived (trade id, or null = catch up on everything): reload trades, coalesced. */
+  liveSignal: (client: SupabaseClient, tradeId: string | null) => void;
 }
+
+// Bursts of signals (a message plus its trade update) collapse into one reload.
+const LIVE_COALESCE_MS = 250;
+let liveTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useMarket = create<MarketStore>((set, get) => ({
   me: null,
@@ -38,6 +48,7 @@ export const useMarket = create<MarketStore>((set, get) => ({
   error: null,
   openId: null,
   openTradeId: null,
+  liveTick: { tradeId: null, n: 0 },
   loadMe: async (client) => {
     try {
       const me = await fetchMe(client);
@@ -89,4 +100,17 @@ export const useMarket = create<MarketStore>((set, get) => ({
   setMe: (me) => set({ me, unreadCount: me.unreadCount }),
   open: (id) => set({ openId: id }),
   openTrade: (id) => set({ openTradeId: id }),
+  patchTrade: (trade) =>
+    set((st) => {
+      const trades = st.trades.some((t) => t.id === trade.id) ? st.trades.map((t) => (t.id === trade.id ? trade : t)) : [trade, ...st.trades];
+      return { trades, unreadCount: trades.filter((t) => t.unread).length };
+    }),
+  liveSignal: (client, tradeId) => {
+    set((st) => ({ liveTick: { tradeId, n: st.liveTick.n + 1 } }));
+    if (liveTimer) return;
+    liveTimer = setTimeout(() => {
+      liveTimer = null;
+      void get().loadTrades(client);
+    }, LIVE_COALESCE_MS);
+  },
 }));

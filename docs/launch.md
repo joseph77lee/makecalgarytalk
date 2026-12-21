@@ -26,6 +26,20 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
      and common.calgary_day_start('2026-12-31') = '2026-12-31 06:00:00+00';  -- expect true
   ```
 
+## 2-1. Realtime for live trade chat (operator + Claude Code; requirement v2.12 §19.4.4)
+- Realtime is on by default in a Supabase project. Trade chat uses **private Broadcast** channels
+  `market:user:<id>`; the migration `20261220110000_market_live_signals.sql` adds the receive policy
+  on `realtime.messages` (each resident only their own channel; no client can broadcast).
+- Dashboard → Realtime → Settings: turn **off "Allow public access"** so only private channels with
+  RLS are allowed.
+- Check after `db push` (expect the policy and both triggers):
+  ```sql
+  select polname from pg_policy where polrelid = 'realtime.messages'::regclass;   -- market_own_channel_receive
+  select tgname from pg_trigger where tgname in ('market_message_live', 'market_trade_live');
+  ```
+- Free plan limits concurrent Realtime connections and messages per month; one connection per open
+  app, one small message per trade change. Watch Dashboard → Reports → Realtime after launch.
+
 ## 2a. Weather sync (operator + Claude Code; PLAN.md M8)
 - Deploy the function: `supabase functions deploy weather-sync` (its JWT check is off in
   `config.toml`; it only accepts its own secret header).
