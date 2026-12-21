@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 interface Props {
   title: string;
@@ -44,6 +45,9 @@ function useVisualViewport(): { top: number; height: number } | null {
 /**
  * A sheet over the page (above the navigation), with its own scroll and a max height so its top
  * and bottom stay on screen across iOS, Android, tablets, and desktop. Escape or the backdrop closes it.
+ * Rendered into document.body through a portal: inside the app's scrolling <main> (a momentum
+ * scroller with its own z-index), iOS Safari let the fixed sheet drift with the list, sent touches
+ * to the list behind it, and drew the bottom navigation over it.
  */
 export function BottomSheet({ title, subtitle, onClose, children, size = 'default', headerLeft, headerRight, footer }: Props) {
   const vv = useVisualViewport();
@@ -61,7 +65,7 @@ export function BottomSheet({ title, subtitle, onClose, children, size = 'defaul
       ? 'h-[88dvh] max-h-[88dvh]'
       : 'max-h-[82dvh]';
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-x-0 z-50 flex items-end justify-center px-2 pt-[max(12px,env(safe-area-inset-top))] sm:px-3 md:pointer-events-none md:justify-start md:px-3"
       style={vv ? { top: `${vv.top}px`, height: `${vv.height}px` } : { top: 0, bottom: 0 }}
@@ -100,6 +104,7 @@ export function BottomSheet({ title, subtitle, onClose, children, size = 'defaul
         </div>
         {footer && <div className="shrink-0 border-t border-line bg-panel px-3 py-2">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
