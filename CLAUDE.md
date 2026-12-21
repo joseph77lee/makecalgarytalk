@@ -25,6 +25,7 @@ These rules apply to every task in this repository. Read this file and `requirem
 
 ### Rule 4. Run it and look at the screen. It is not finished until a human has played it.
 - After implementing, run the app and check the actual screen/behaviour yourself (and describe what you saw). For 3D work, also check it at a phone-sized viewport.
+- **Every UI/UX change follows [`docs/ui-device-checklist.md`](docs/ui-device-checklist.md):** run `npm run check:devices` (phones, tablets and desktop in WebKit and Chromium), look at the device screenshots, check on a real phone when touch or the keyboard is involved, and list in the report which devices were checked. A change checked only in desktop Chromium is not Verified.
 - Use these status words honestly:
   - **Implemented** — code written, builds
   - **Verified** — tests pass and you ran it and checked the screen/behaviour
@@ -161,7 +162,7 @@ Each module is usually worked on in a **new session** with no memory of earlier 
 4. Create the branch from an up-to-date `main` (see Branches & merging)
 5. Implement in small steps
 6. Test, including edge cases
-7. Run the app and check the screen
+7. Run the app and check the screen (UI changes: on every device in `docs/ui-device-checklist.md`)
 8. Report: what changed, what was tested, what was not tested, what you saw on screen, status (`Implemented` / `Verified` / `Ready for playtest`)
 9. Update `PLAN.md`: tick completed checklist items (`- [x]`), update the module status, and write the module's **Handoff** note (decisions not obvious from the code, deviations from the plan, known gaps / not tested, follow-ups for later modules, environment gotchas)
 10. Commit on the branch with a clear message, scoped by module (e.g. `feat(feed): add Fort Commons tab`, `fix(talk): daily cap reset at Calgary midnight`), and push the branch

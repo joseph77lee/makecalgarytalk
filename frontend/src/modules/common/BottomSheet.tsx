@@ -59,11 +59,13 @@ export function BottomSheet({ title, subtitle, onClose, children, size = 'defaul
   }, [onClose]);
 
   // Use dynamic viewport height (dvh) normally, or full visualViewport height when a mobile keyboard is open.
+  // From md (tablets, desktop) the sheet docks left with no backdrop and stops above the bottom
+  // navigation (58px nav + its 10px/safe-area gap + 8px), so the nav and the map stay usable beside it.
   const heightClass = vv
     ? 'max-h-[calc(100%-8px)]'
     : size === 'tall'
-      ? 'h-[88dvh] max-h-[88dvh]'
-      : 'max-h-[82dvh]';
+      ? 'h-[88dvh] max-h-[88dvh] md:h-[calc(100dvh-max(12px,env(safe-area-inset-top))-max(10px,env(safe-area-inset-bottom))-66px)] md:max-h-[calc(100dvh-max(12px,env(safe-area-inset-top))-max(10px,env(safe-area-inset-bottom))-66px)]'
+      : 'max-h-[82dvh] md:max-h-[calc(100dvh-max(12px,env(safe-area-inset-top))-max(10px,env(safe-area-inset-bottom))-66px)]';
 
   return createPortal(
     <div
@@ -75,7 +77,7 @@ export function BottomSheet({ title, subtitle, onClose, children, size = 'defaul
     >
       {/* Mobile backdrop: a click outside closes; hidden on desktop so the 3D village stays draggable beside the panel. */}
       <div aria-hidden="true" className="fixed inset-0 bg-black/25 md:hidden" onClick={onClose} />
-      <div className={`panel pointer-events-auto relative mb-[max(8px,env(safe-area-inset-bottom))] flex ${heightClass} w-full max-w-[560px] flex-col overflow-hidden sm:mb-[max(10px,env(safe-area-inset-bottom))] md:max-w-[460px]`}>
+      <div className={`panel pointer-events-auto relative mb-[max(8px,env(safe-area-inset-bottom))] flex ${heightClass} w-full max-w-[560px] flex-col overflow-hidden sm:mb-[max(10px,env(safe-area-inset-bottom))] md:mb-[calc(max(10px,env(safe-area-inset-bottom))+66px)] md:max-w-[460px]`}>
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-3 py-2.5">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {headerLeft}

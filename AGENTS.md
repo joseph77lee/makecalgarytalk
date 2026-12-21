@@ -8,7 +8,7 @@
 
 Frontend source and colocated tests are in `frontend/src/modules/<module>/`; tests use `*.test.ts(x)`. The low-poly map lives in its own frontend module; the visual reference is `docs/references/fort-era.html`. Supabase migrations and database tests are in `supabase/migrations/` and `supabase/tests/database/`; Calgary source data and its generator scripts are in the data folder named in `PLAN.md`. The v1 project is archived at git tag `v1-final`.
 
-From `frontend/`, use `npm run dev`, `npm run dev:phone`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`. From the repository root, use `supabase start`, `supabase db reset`, and `supabase test db` as appropriate.
+From `frontend/`, use `npm run dev`, `npm run dev:phone`, `npm run check:devices`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`. From the repository root, use `supabase start`, `supabase db reset`, and `supabase test db` as appropriate.
 
 ## Implementation & Safety
 
@@ -16,7 +16,7 @@ Use English in code, comments, identifiers, and docs; follow nearby TypeScript s
 
 ## Tests, Screens & Status
 
-Cover rules and edge cases; report what was and was not tested. Run the app and inspect behavior; check phone-sized screens for 3D changes. Compare animation over time and investigate console errors. Use status terms accurately: **Implemented** (code/build), **Verified** (tests and screen checked), **Ready for playtest** (user review pending), **Done** (user played and confirmed). Never mark work Done yourself.
+Cover rules and edge cases; report what was and was not tested. Run the app and inspect behavior; check phone-sized screens for 3D changes. For every UI/UX change follow `docs/ui-device-checklist.md`: run `npm run check:devices` (phones, tablets, desktop in WebKit and Chromium), look at the device screenshots, and list the devices checked. Compare animation over time and investigate console errors. Use status terms accurately: **Implemented** (code/build), **Verified** (tests and screen checked), **Ready for playtest** (user review pending), **Done** (user played and confirmed). Never mark work Done yourself.
 
 ## Plans, Branches & Changes
 
