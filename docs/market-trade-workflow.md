@@ -1,15 +1,27 @@
 # Market trade workflow — every scenario
 
-Status: **draft for operator review (2026-12-21)**. Based on `requirement.md` v2.16 §13 and the code on
-`module/m14d-market-chat-blocks` (commit `1f34a02`).
+Status: **draft v2 for operator review (2026-12-22)**. Replaces the draft of 2026-12-21 (Deal & meet card,
+both-confirm credit). Based on the operator's decisions in the 2026-12-21/22 review:
 
-This document is the single map of how a neighbour-to-neighbour trade moves, what each person sees and can
-do at every point, and what happens in every unusual case. `requirement.md` stays the source of truth for
-rules; this document spells the rules out scenario by scenario so the screens, the server and the tests
-can be checked against one list. Once the operator approves it, code changes follow it, and every
-scenario in §6 gets a DB test or a device check (§9).
+1. **No Materials from the market.** Trades and listings earn nothing (requirement principle: growth comes
+   only from Talk). The market is useful on its own; the game link is a small trust badge and the market-hall
+   stalls, both earned only from 👍 reviews **written by other neighbours**.
+2. **Karrot-style flow.** The listing says how the item is handed over; times are set in the chat with an
+   **optional** appointment; the giver changes the listing state by hand (**Open → Reserved → Sold**) and the
+   app asks at the right moments so it is not forgotten. Reviews after the trade are optional.
+3. **Two ways to hand over:** **meet at a public safe spot** (Karrot's flow almost as-is) and **front-door
+   (porch) pickup** (common in Calgary: the giver leaves the item out, the receiver picks it up and pays by
+   e-Transfer). Porch pickup needs one extra consent so a home address only ever goes to one agreed person.
+4. **The house stays a house.** No stall or shop look at a resident's house. Trust shows as a small badge
+   and in the house's Market section (M14E).
 
-Marks used in §6: ✅ works today · ⚠️ gap, fix proposed · ❓ decision needed from the operator.
+`requirement.md` stays the source of truth for rules. Once the operator approves this document, the
+requirement (v2.17) and plan change first, then the code, and every scenario in §7 gets a DB test or a device
+check (§11).
+
+Research behind it: Karrot's official help centre (faq numbers in brackets), read 2026-12-21.
+
+Marks in §7: **=** works like this today · **✎** works differently today, changes · **＋** new.
 
 ---
 
@@ -18,223 +30,277 @@ Marks used in §6: ✅ works today · ⚠️ gap, fix proposed · ❓ decision n
 | Word | Meaning |
 |---|---|
 | **Owner** | The resident who posted the listing. |
-| **Other side** | The resident who started a chat on the listing. A listing can have many chats, one per other side. |
-| **Giver** | The person who hands the item over. On sell, free and swap listings: the owner. On a **looking for** listing: the other side (they bring the item). |
-| **Receiver** | The person who gets the item: the other side on sell/free/swap, the owner on looking for. |
-| **Plan** | The one Deal & meet card: price, place, Calgary time. (On screen today: "Deal & meet card".) |
-| **Agreed** | The receiver (or giver, on a changed plan) accepted the plan. The listing shows **Pending** to everyone else. |
-| **Answer** | The one question after the meeting time: 👍 Went well / 😕 Had a problem / ✗ Didn't meet. |
-| **Confirmed trade** | Both sides answered 👍 or 😕 within 7 days. Only these earn Materials (+10 each) and trust. |
+| **Chat partner** | A resident who started a chat on the listing. One chat per partner; a listing can have many. |
+| **Giver** | The person who hands the item over. Sell, free, swap: the owner. **Looking for**: the chat partner who brings the item. |
+| **Receiver** | The person who gets the item. |
+| **Appointment** | Optional: a day, time and place set in the chat. One side proposes, the other taps **OK**. Gives both sides reminders. |
+| **Reserved** | The giver set the listing aside for one chat partner. Everyone else sees **Reserved**. |
+| **Completed** | The giver marked the listing done (Sold / Given away / Swapped / Found) and picked who it went to. |
+| **Review** | After completion, each side may leave 👍 (with an optional public note) or 😕 (private, to the operator). Optional. |
 
-**Rule of roles:** every screen word that depends on direction (Offer/Counter, "Sold", quick replies,
-"Selling/Buying" filter, who sends the first plan, whose front door) follows **giver/receiver**, never
-owner/other. ⚠️ G15: today several of these follow owner/other, which is backwards on looking-for
-listings.
+**Rule of roles:** every word that depends on direction (Offer/Counter, quick replies, Selling/Buying filter,
+who reserves and completes, whose front door) follows **giver/receiver**, never owner/partner. On a
+looking-for listing the giver is the partner, so the partner reserves and completes in their own chat (§7 A8).
 
-| Listing kind | Giver | Price on the plan | Done label |
+| Listing kind | Giver | Price | Done label |
 |---|---|---|---|
-| Sell | owner | required | Sold |
+| Sell | owner | required on the listing; haggling in chat | Sold |
 | Free | owner | none | Given away |
-| Swap | owner (both bring something; the owner's place is the default) | optional | Swapped |
-| Looking for | other side | optional | Found |
+| Swap | owner | optional | Swapped |
+| Looking for | the partner who has it | optional | Found |
 
 ---
 
 ## 2. Who can do what
 
-| Person | Browse | Start a chat | Post a listing |
-|---|---|---|---|
-| Visitor / signed out | ✅ | — | — |
-| Signed in, not 18+ declared | ✅ | asks for 18+ first | asks for 18+ first |
-| 18+, not verified | ✅ | — ("verify to trade") | — |
-| Verified 18+ resident | ✅ | ✅ (20 new chats per Calgary day) | ✅ (10 per Calgary day) |
+Unchanged: browsing is open to everyone; chatting and posting need a signed-in, 18+ declared, **verified**
+resident; 20 new chats and 10 listings per Calgary day.
 
 ---
 
-## 3. Listing states
+## 3. Posting a listing
+
+| Field | Required | Notes |
+|---|---|---|
+| Kind, title, description, photos, price (sell) | as today | scam-word and prohibited-item checks as today |
+| **Handover** | yes, one choice: **Meet at a safe spot** / **Front-door pickup** / **Either** | default: Meet at a safe spot. Looking-for listings have no handover choice (the giver offers it in the chat). |
+| **Preferred safe spot** | optional | picked from the safe-spot list near my community; shown on the listing |
+| Address | **never** | only the community name is shown; the porch address is shared later, once, to one person (§6) |
+| Date and time | **no** | set in the chat, if at all |
+
+Karrot does the same: a preferred place on the listing (faq/9373), no date; times are set in the chat with an
+optional appointment (faq/180).
+
+No Materials for posting (today `market_post` gives +3, cap 2 a day; removed — decision Q8).
+
+---
+
+## 4. Listing states
 
 ```
-          post                 plan agreed                 first answer / 48 h auto-close
- (none) ───────▶  OPEN  ───────────────────────▶ PENDING ─────────────────────────────▶ CLOSED (done)
-                   ▲  │                          │   ▲                                        │
-                   │  │ owner closes             │   │ undo / objection (within 48 h)         │
-                   │  ▼                          │   └────────────────────────────────────────┘
-                   │ CLOSED (by owner)           │ cancel / didn't meet / no-show
-                   └─────────────────────────────┘ (listing reopens)
- Any state: 3 reports → HIDDEN (only the owner sees it) · operator → REMOVED
+                 giver reserves for one partner           giver marks done, picks who
+  post ─▶ OPEN ───────────────────────────────▶ RESERVED ─────────────────────────────▶ COMPLETED
+           ▲  ▲                                    │
+           │  └──── giver un-reserves / receiver ──┘
+           │        can't make it / "didn't happen"
+           │
+           └─ OPEN ──── giver marks done (picks a partner, or "someone outside the app") ──▶ COMPLETED
+  Owner can close (delete) at any state before COMPLETED.  3 reports → HIDDEN.  Operator → REMOVED.
 ```
 
-| State | Browse shows | Owner's My listings | New chats |
+| State | Browse | Owner's My listings / house | New chats |
 |---|---|---|---|
-| Open | listed | Open · N chats / Open · no chats yet | yes |
-| Pending | listed, "Pending" | Pending | no (existing chats stay, read-only steps) |
-| Closed (done) | not listed | Sold / Given away / Swapped / Found, or "Did it happen?" when closed by time with no answer | no |
+| Open | listed | Open · N chats | yes |
+| Reserved | listed with **Reserved** | Reserved · <name> | no — **"Tell me if it's available again"** button (Karrot faq/532); decision Q1 |
+| Completed | not listed | Sold / Given away / Swapped / Found · <name> | no |
 | Closed by owner | not listed | Closed | no |
-| Hidden (reports) | not listed (owner still sees it) | Hidden — under review ⚠️ G7 | no |
-| Removed (operator) | not listed | Removed ⚠️ G7 | no |
+| Hidden (3 reports) | not listed; owner sees "Under review" | Under review | no |
+| Removed (operator) | not listed | Removed | no |
+
+The giver changes the state by hand (Karrot faq/41, faq/111). The app **asks** at these moments:
+
+| Moment | The app asks the giver | One tap |
+|---|---|---|
+| An appointment is OK'd by both | "Reserve this for Ben?" | Reserve |
+| The appointment time passed (meet) | "Did the trade with Ben happen?" | **Done** (Ben preselected) / **Didn't happen** (back to Open) / Change time |
+| The appointment time passed (porch) | "Did Ben pick it up?" | **Picked up** / **Not picked up** (back to Open) / Change time |
+| Reserved 7 days, no appointment or change | "Still reserved for Ben?" (once) | Keep / Open again / Done |
+
+Each prompt is a line in the chat plus a badge on My listings. **No emails** for these (Karrot sends none);
+the only market emails are the appointment reminders and the cancelled-appointment notice.
 
 ---
 
-## 4. Trade states and timers
+## 5. Chats and appointments
 
 ```
- CHAT ──plan──▶ PLAN SENT ──accept──▶ AGREED ──meeting time──▶ AFTER MEETING ──first 👍/😕──▶ CLOSED
-  │                │ ▲ change            │ ▲ change (new plan,     │                            │
-  │                └─┘                   │ │  needs accepting)      │ 48 h, no answer            │ both answer
-  │                                      └─┘                       ▼                            ▼
-  │                                                         CLOSED BY TIME              CONFIRMED (+10 each)
-  └──────── cancel (either side, any time before the meeting) ──▶ CANCELLED
+ CHAT ──(optional) appointment proposed ──OK──▶ APPOINTMENT SET ──time passes──▶ (giver's prompt, §4)
+  │                    ▲   │ change                  │ change (needs OK again)
+  │                    └───┘                         │ cancel (either side)
+  └── ended: by either side / listing closed / sold to someone else / removed / blocked / left
 ```
 
-| Timer | Value | Effect |
-|---|---|---|
-| Plan time | 2 h ahead on the hour, 9 a.m.–9 p.m. suggested; must be future and ≤ 30 days | |
-| Reminders | day before, 1 h before (both sides, email, trade-reminder setting) | queued on agree, skipped on change/cancel |
-| After-meeting check-ins | meeting + 1 h, 10 a.m. next Calgary day | at most two; skipped once that person answers |
-| Close window | 48 h after the meeting | undo / objection allowed; then auto-close if nobody answered |
-| Answer window | 7 days after the meeting | both must answer inside it for credit; ratings revealed at the end |
-| Pair limit | 30 days | same two people earn credit once per 30 days |
-| Porch address | erased 24 h after the trade ends | |
-| Messages | deleted 30 days after the trade ends | held while a no-show, dispute or report is open |
+- **Either side** may propose an appointment: day, time (Calgary, server-checked: in the future, ≤ 30 days;
+  the server suggests the next sensible time), and place: a **safe spot** (any listed one), or the
+  **giver's front door** — only if the listing allows front-door pickup, and only the giver can choose it.
+- The other side taps **OK** (or proposes another). Once OK'd: reminders to **both** the day before and 1 h
+  before (email, trade-reminder setting); the giver gets "Reserve this for Ben?".
+- An appointment can exist without a reservation and a reservation without an appointment (Karrot allows
+  both). Reserving with no appointment is fine for meet trades; porch needs one (§6).
+- Changing an OK'd appointment needs OK again; reminders are re-queued. Cancelling it tells the other side in
+  the chat and by one email; the listing stays as it is (the giver decides whether to open it again).
+- Offer / Counter / Accept-offer chips stay as today (direction follows giver/receiver). Accepting an offer
+  is a message; the app does not lock the price (Karrot does not either). The agreed price is never shown
+  publicly.
+- Scam warnings under messages stay as today. Payment guidance in the chat: **"Pay when you have the item.
+  For front-door pickup, send the e-Transfer after you pick it up."**
 
 ---
 
-## 5. What each side sees (the step card under the chat)
+## 6. Front-door (porch) pickup — the extra steps
 
-| Trade state | Giver sees | Receiver sees |
+| Step | Who | What |
 |---|---|---|
-| Chat, no plan | "Agreed on the details? Send one plan with price, your place and a time." **[📋 Send plan]** | "When you agree, <giver> sends a plan (price, place, time) for you to accept." (no button; ❓ D1) |
-| Plan sent by me | "Your plan · waiting for <name>" **[Change]** | same |
-| Plan sent by them | "<name>'s plan" **[Accept] [Change…]** | same |
-| Plan sent, its time passed, not accepted | ⚠️ G5 today: still "Accept" (server refuses). Proposed: "That time passed — send a new plan" | "That time passed — <giver> will send a new one" |
-| Agreed, porch, address not shared | **[Share address: now / 1 h before]** | "Waiting for <giver> to share the one-time address" ⚠️ G18 |
-| Agreed | "✓ Agreed" + plan; ··· Cancel | same |
-| Listing pending with someone else | "You agreed with <name> — <this person> sees Pending" | "Pending with another neighbour — this reopens if it falls through" |
-| After the meeting, not answered | "How did the trade with <name> go?" 👍 / 😕 / ✗ | same |
-| I answered, they did not | "Thanks — waiting for <name>" **[Undo]** (48 h) | same |
-| They answered, I did not | "<name> confirmed — confirm so you both get +10" | same |
-| Both answered | "Both confirmed" + their 👍 note (😕 shows only "had a problem") | same |
-| Closed by time, nobody answered | "Did it happen?" 👍 / 😕 / ✗ (✗ = relist) | "Did it happen?" 👍 / 😕 / ✗ |
-| Cancelled by them | "<name> cancelled · time" (+ "You don't need to go" if the meeting was ahead) | same |
-| Listing closed / sold to someone else | ⚠️ G2/G4 today: "Cancelled", no notice | |
+| 1 | Giver | Listing says Front-door pickup or Either. |
+| 2 | Either | Appointment with place **"Ann's front door"** (only the giver can pick it). |
+| 3 | Receiver | Taps **OK** on that appointment = consent to receive the address. Without it there is no address button. |
+| 4 | Giver | Reserves for that receiver (asked automatically). |
+| 5 | Giver | **Share address: now / 1 h before pickup**. Only for the reserved receiver with an OK'd porch appointment. Never saved to a profile. |
+| 6 | Receiver | Sees the address at the chosen time. If it is not shared, the day-before email to the giver says "share the address". |
+| 7 | Giver | After the time: **Picked up** (completed) / **Not picked up** (back to Open, address hidden at once). |
+| — | System | Address hidden at once on cancel, un-reserve, change of receiver or Not picked up; erased 24 h after the trade ends. |
+
+The receiver can also tap **"I picked it up"** in the chat; the giver then gets "Ben says he picked it up —
+mark as given?" (one tap). Completion is still the giver's tap.
 
 ---
 
-## 6. Scenarios
+## 7. Scenarios
 
 ### A. Normal trades
 
-| # | Scenario | Expected | Today |
+| # | Scenario | Result | |
 |---|---|---|---|
-| A1 | **Sell, no haggling.** Ben chats on Ann's $30 shovel; Ann sends a plan ($30, safe spot, tomorrow 2 p.m.); Ben accepts; they meet; both 👍 | Pending → Sold; +10 each; trust +1; ratings shown | ✅ |
-| A2 | **Sell with haggling.** Ben 💵 Offer $25; Ann 💵 Counter $28; Ann sends plan | plan starts at $28 (last offer in chat) | ✅ |
-| A3 | Ben wants to know the place/time before Ann sends a plan | Ben uses a chat chip ("📍 When & where?") or types; Ann sends a plan | ⚠️ D1 (today: "Ask for a card" button) |
-| A4 | Ann accepts an offer with the "Accept offer" chip | the chip sends the message **and opens the plan form at that price** | ⚠️ D1 (today: text only) |
-| A5 | **Free item.** Ann gives away boxes; plan has no price | Given away; no Materials difference from sell | ✅ |
-| A6 | **Swap.** Plan price optional; owner's place by default | Swapped | ✅ (not playtested) |
-| A7 | **Looking for.** Ann posts "Looking for a crib"; Ben has one: Ben is the giver, sends the plan, may pick his own front door, shares his address | Found; chips/labels say Ben offers, Ann receives | ⚠️ G15 (chips, Offer/Counter and Selling/Buying filter follow owner/other) |
-| A8 | Front-door pickup: giver picks "Your front door"; after agreeing, shares address now or 1 h before | receiver sees "<giver>'s front door", the address at the right time; erased 24 h after the end | ✅ |
-| A9 | Receiver changes a plan: time, price, another safe spot; keeps the giver's front door if it was chosen; cannot pick it otherwise | | ✅ (v2.16) |
-| A10 | Plan changed after agreeing | needs accepting again; address cleared; reminders re-queued; listing stays Pending | ✅ |
+| A1 | **Sell, meet, no haggling.** Ben chats on Ann's $30 shovel ("Meet at a safe spot", preferred: CPS District 8). Ben proposes tomorrow 2 p.m. there; Ann OKs; the app asks Ann to reserve; she does. After 2 p.m. Ann taps Done (Ben preselected). | Reserved → Sold · Ben. Both may review. No Materials. | ✎ |
+| A2 | **Haggling.** Ben 💵 $25, Ann 💵 $28, Ben taps Accept offer | messages only; then A1 | = |
+| A3 | **No appointment.** They arrange everything by message; Ann reserves from the chat menu, later marks Done | works; no reminders | ＋ |
+| A4 | **Done without reserving.** Ann sells to Ben straight from Open | Done → pick Ben from her chats | ＋ |
+| A5 | **Sold outside the app.** Ann sold it to a coworker | Done → "Someone outside the app"; no reviews; open chats end "Sold to another neighbour" | ＋ |
+| A6 | **Free item.** Ann gives away boxes | same flow, label "Given away" | = |
+| A7 | **Swap.** | same flow, label "Swapped" | = |
+| A8 | **Looking for.** Ann posts "Looking for a crib". Ben has one: Ben is the giver. He proposes a place (his front door allowed), reserves and marks Found in **his** chat. Ann's listing shows Reserved / Found. | other partners' chats end "Found with another neighbour" | ✎ (G15) |
+| A9 | **Front-door pickup.** Ann's lamp, "Either". Ben proposes "Ann's front door" 6 p.m.; Ann OKs → reserves → shares the address "1 h before". Ben picks up at 6:20, sends the e-Transfer, taps "I picked it up"; Ann taps Picked up. | §6; address erased 24 h later | ✎ |
+| A10 | Receiver proposes the giver's front door | not possible — only the giver can choose it; the receiver sees "Front-door pickup is Ann's choice" | = |
+| A11 | Appointment changed after OK | needs OK again; reminders re-queued; porch address hidden until the new reveal time | = |
 
-### B. Several buyers
+### B. Several chat partners
 
-| # | Scenario | Expected | Today |
+| # | Scenario | Result | |
 |---|---|---|---|
-| B1 | Ben and Cy both chat on the shovel | Ann sees two chats; My listings "Open · 2 chats" | ✅ |
-| B2 | Ann agrees with Cy | Ben sees "Pending with another neighbour"; Ann's chat with Ben says "You agreed with Cy"; Ben cannot get a plan | ✅ |
-| B3 | Two plans accepted at the same moment | one wins, the other gets "another trade is already confirmed" | ✅ (server lock) |
-| B4 | Cy's trade is cancelled / didn't meet | listing reopens; Ben's chat continues | ✅ |
-| B5 | Cy's trade closes (first answer or 48 h) | Ben's chat ends with **"Sold to another neighbour"** (or "Given away…"), marked unread once, no email | ⚠️ G4 (today: silent "Cancelled") |
-| B6 | After B5, Cy undoes or objects within 48 h (trade reopens as agreed) | Ben's chat stays ended; if it falls through again Ben can start a new chat | ✅ by design (document it) |
-| B7 | A new person opens a Pending listing | can read it, cannot start a chat ("Pending") | ✅ |
+| B1 | Ben and Cy both chat | Ann sees two chats; My listings "Open · 2 chats" | = |
+| B2 | Ann reserves for Cy | Ben's chat shows "Reserved for another neighbour" + **Tell me if it's available again**; Ben can still message Ann | ✎ |
+| B3 | Ann tries to reserve for Ben while reserved for Cy | "Reserved for Cy — open it again first?" → Cy is told | ＋ |
+| B4 | Cy's reservation ends (un-reserved, Cy can't make it, didn't happen) | Open again; everyone who tapped "Tell me" gets one in-app notice, no email | ＋ |
+| B5 | Ann marks Done with Cy | every other chat ends **"Sold to another neighbour"** (kind's label), unread once, no email | ✎ (G4) |
+| B6 | Ann picks the wrong person at Done | the picked person sees "Ann marked this as sold to you" with **Not me** (7 days): completion goes back to Open and the operator sees a flag | ＋ |
+| B7 | Two taps at once (reserve for Ben and for Cy) | server lock: one wins, the other gets "Reserved for someone else" | = |
 
 ### C. Cancelling and ending early
 
-| # | Scenario | Expected | Today |
+| # | Scenario | Result | |
 |---|---|---|---|
-| C1 | Either side cancels a chat before any plan | chat ends; other side sees "Cancelled by <name>", unread | ✅ |
-| C2 | Either side cancels an agreed trade before the meeting | listing reopens; address hidden; reminders skipped; other side told in chat + one email; no trust change | ✅ |
-| C3 | Owner taps "Sold / unavailable" chip | should end that chat with a clear label, not only send text | ⚠️ G13 (today: text only; the chat stays open) |
-| C4 | **Owner closes a listing with open chats** | every chat ends: "Listing closed by <owner>", unread once | ⚠️ G2 (today: cancelled silently) |
-| C5 | **Owner closes a listing with an agreed trade** | confirm "This cancels your meeting with <name>", then the C2 path (notice + email) | ⚠️ G3 (today: the agreed trade stays open on a closed listing) |
-| C6 | Owner sold it outside the app | close the listing (C4/C5) | ✅ after G2/G3 |
-| C7 | A chat goes quiet forever while the listing stays open | stays in Active ❓ D5 (auto-end after 30 days with no message?) | |
-| C8 | Plan time passes without being accepted | both see "That time passed"; giver sends a new plan; Accept hidden | ⚠️ G5 |
+| C1 | Either side ends a chat | chat ends "Ended by <name>", unread; if that person was reserved, the listing goes back to Open and the giver is told | ✎ |
+| C2 | Either side cancels an OK'd appointment | other side told in chat + one email; reminders skipped; address hidden; listing state unchanged | ✎ |
+| C3 | Receiver taps **I can't make it** while reserved | reservation ends → Open; giver told; appointment cancelled (C2) | ＋ |
+| C4 | Giver un-reserves | receiver told "Ann opened the listing again"; appointment stays unless cancelled | ＋ |
+| C5 | Giver taps the "Sold / unavailable" chip in a chat | asks "End this chat?" and ends it "Not available" | ✎ (G13) |
+| C6 | **Owner closes a listing with open chats** | every chat ends "Listing closed by <owner>", unread once | ✎ (G2) |
+| C7 | **Owner closes a reserved listing** | confirm "This cancels Ben's reservation"; Ben told (chat, plus email if an appointment was set) | ✎ (G3) |
+| C8 | A proposed appointment is never OK'd and its time passes | shows "That time passed — propose another"; OK hidden | ✎ (G5) |
+| C9 | A chat goes quiet forever | decision Q5: end after 30 days with no message, unless reserved | ＋ |
 
-### D. After the meeting
+### D. After the meeting time
 
-| # | Scenario | Expected | Today |
+| # | Scenario | Result | |
 |---|---|---|---|
-| D1 | Both 👍 within 7 days | Confirmed; +10 each; ratings shown | ✅ |
-| D2 | One 👍, the other never answers | closed at the first answer; no credit; reminder chat card + max two emails | ✅ |
-| D3 | 😕 Had a problem + note | counts as confirm; the other side sees only "had a problem"; note to operator | ✅ |
-| D4 | First answer closes the trade; the other says ✗ Didn't meet within 48 h | trade reopens as agreed + dispute: reschedule / cancel / report | ✅ |
-| D5 | Confirmer undoes within 48 h while the other has not answered | back to after-meeting | ✅ |
-| D6 | Nobody answers in 48 h | closed by time; giver's My listings "Did it happen?"; both can still answer up to 7 days | ✅ |
-| D7 | After D6, giver says ✗ | "Didn't happen · relisted"; listing open again; the other side told | ✅ |
-| D8 | No-show report against someone who did not come | trust −; trade ends | ✅ |
-| D9 | No-show report against someone who already answered 👍 | becomes a dispute, no penalty | ✅ |
-| D10 | Same pair trades again within 30 days | works; no Materials; "pair limit" text | ✅ |
-| D11 | Agreed with front-door pickup but the giver never shared the address | receiver sees "not shared yet" + message button; the day-before reminder to the giver says "share the address" | ⚠️ G18 |
+| D1 | Giver taps Done | Completed; both get "Leave a review?" once (chat line), no email | ✎ |
+| D2 | Giver taps **Didn't happen** | back to Open; receiver told; optional **Report a no-show** (to the operator) | ✎ |
+| D3 | Giver never answers the prompt | listing stays Reserved; after 7 days "Still reserved?" once; then nothing more (Karrot leaves it too) | ＋ |
+| D4 | Receiver came, giver did not show | receiver can **Report a no-show** from the chat after the time | ＋ |
+| D5 | Both 👍 | reviews revealed; 👍 notes shown on each house (signed "A neighbour in <community> · <month>") | ✎ |
+| D6 | One side reviews, the other never does | revealed after 7 days; the 👍 still counts for the person who received it | ✎ |
+| D7 | 😕 Had a problem + note | the other side never sees it; the operator does; never public (decision Q7) | ✎ |
+| D8 | Review window | up to 30 days after completion (Karrot allows 30 days, faq/144) | ＋ |
+| D9 | Same pair trades again within 30 days | allowed; a 👍 between them counts once per 30 days for trust | ✎ |
+| D10 | No-show reports | go to the operator queue; nothing automatic in v1.0; the operator can pause someone's market access (decision Q4) | ✎ |
+| D11 | Porch, never picked up | giver taps Not picked up → Open, address hidden; optional no-show report | ＋ |
+| D12 | Porch, address never shared | receiver's step shows "Not shared yet" + message button; the day-before email to the giver says to share it | ✎ (G18) |
 
 ### E. Safety, moderation and accounts
 
-| # | Scenario | Expected | Today |
+| # | Scenario | Result | |
 |---|---|---|---|
-| E1 | Scam pattern in a message (prepayment, overpay) | warning under the message | ✅ |
-| E2 | Listing gets 3 reports → hidden | open chats ❓ D3: freeze new plans but let an agreed trade finish / cancel, with a "under review" note | ⚠️ G7 |
-| E3 | Operator removes a listing | every live trade ends: "Removed by the MakeCalgaryTalk team", address erased, reminders skipped | ⚠️ G7 (today: trades stay, every action says "listing not found") |
-| E4 | **Blocking** | ❓ D2: there is no market block. Proposed: the existing guestbook block also applies to the market (they cannot start a chat with me, live chats end as "no longer available", we do not see each other's listings) | ⚠️ G10 |
-| E5 | A trader deletes their account mid-trade | the other side's trade ends with "This neighbour left", reminders skipped | ⚠️ G8 (today: the trade row is deleted with the account; the meeting vanishes with no notice; queued reminders not checked) |
-| E6 | Operator switches the market off after opening | ❓ D4: new chats/listings stop; existing trades can still cancel and answer | ⚠️ (today: every market call is refused) |
-| E7 | Verification: earned once per community; a resident who moves community is not verified there | existing trades continue; new chats and listings need verifying again | ✅ (not tested) |
-| E8 | Daily limits (20 chats, 10 listings) | clear message | ✅ |
+| E1 | Scam pattern in a message | warning under the message; payment guidance line | = |
+| E2 | Listing hidden by 3 reports | no new chats or appointments; a reservation can still be cancelled or completed; both see "Under review" (Q3) | ✎ (G7) |
+| E3 | Operator removes a listing | every chat ends "Removed by the MakeCalgaryTalk team"; address erased; reminders skipped | ✎ (G7) |
+| E4 | **Block** | one block for the whole site (Q2): no chats both ways, each other's listings hidden, live chats end "No longer available", silent (Karrot faq/16) | ✎ (G10) |
+| E5 | Account deleted mid-trade | the other side's chat ends "This neighbour left"; reservation released; reminders skipped; reviews they wrote removed | ✎ (G8) |
+| E6 | Market switched off after opening | new chats and listings stop; existing chats can still cancel, complete and review | ✎ |
+| E7 | Verification is per community; a resident moves | existing chats continue; new chats and listings need verifying again | = |
+| E8 | Daily limits | clear message | = |
+| E9 | Fake trades to farm trust | no Materials to farm; trust counts only 👍 **received**, once per pair per 30 days, verified residents only; "Not me" flags; the operator view flags many 👍 inside a small group | ✎ |
 
 ### F. Notices
 
-| Event | Chat (unread) | Email | Live update |
-|---|---|---|---|
-| New message / new plan / plan accepted | ✅ | — | ✅ |
-| Agreed meeting cancelled | ✅ | one, to the other side | ✅ |
-| Sold to someone else / listing closed / removed | ⚠️ G2/G4/G7 | — | ✅ |
-| Day before / 1 h before | — | both | — |
-| After the meeting (×2) | ✅ | both, until answered | — |
+| Event | Chat (unread) | Email |
+|---|---|---|
+| New message; appointment proposed / OK'd / changed | ✅ | — |
+| Appointment cancelled | ✅ | one, to the other side |
+| Reserved for me / reservation ended | ✅ | — |
+| Sold to someone else, listing closed, removed | ✅ (once) | — |
+| "Tell me if it's available again" fires | in-app notice | — |
+| Appointment reminders | — | day before + 1 h before, both |
+| Giver's after-time prompt, "Still reserved?", "Leave a review?" | ✅ | — |
 
 ---
 
-## 7. Gaps (⚠️) — proposed fixes
+## 8. Trust, badge and stalls (no Materials)
 
-| ID | Gap | Fix |
+| Where | What | Who sees it |
 |---|---|---|
-| G2 | Closing a listing ends chats silently | set `cancelled_by = owner` + reason `listing_closed`; label "Listing closed by <owner>"; unread once |
-| G3 | Closing a listing leaves an agreed trade open | confirm dialog; then the normal cancel path (notice + email) |
-| G4 | Sold to another buyer: other chats end silently | reason `sold_elsewhere`; label "Sold to another neighbour" / kind's done label; unread once, no email |
-| G5 | Plan time passed, not accepted: stuck with a dead Accept | stage `plan_expired`; giver gets "Send a new plan"; Accept hidden |
-| G7 | Hidden/removed listing leaves trades stuck | removed: end trades with reason `removed`; hidden: see D3 |
-| G8 | Account deletion deletes the other side's trade silently | on delete, end the other side's live trades with reason `left` before the cascade (or keep the trade with a null person); skip reminders |
-| G10 | No market block | see D2 |
-| G13 | "Sold / unavailable" chip only sends text | the chip asks "End this chat?" and ends it with reason `declined` |
-| G15 | Chips, Offer/Counter, filter use owner/other | switch to giver/receiver everywhere |
-| G18 | Porch address never shared | receiver's step shows a message nudge; day-before email to the giver says to share it |
+| House Market section (M14E) | open listings; completed in the last 90 days as title + month (no price, no partner); "👍 from N different neighbours · M completed"; 👍 notes signed "A neighbour in <community> · <month>" | signed-in residents, not blocked |
+| Small badge next to the house name | 🤝 **Trusted trader** after 👍 from 5 different neighbours (Q9) | anyone who opens the house |
+| Market-hall stalls on the map | up to 5 stalls for the residents with the most 👍 from different neighbours in the last 90 days; tiers at 1 / 5 / 15 (Q9) | everyone on the map |
 
-One new column covers G2/G4/G7/G8/G13: `market.trades.end_reason` (`cancelled`, `listing_closed`,
-`sold_elsewhere`, `removed`, `left`, `declined`, `didnt_happen`), shown through one label function.
+- Counted: 👍 reviews **received**, from verified residents, one per pair per 30 days. Never counted: my own
+  actions, completions alone, 😕 (operator only), no-show reports (operator only).
+- Houses never get a stall or shop look.
+- Decoration gifts: a relationship exists after a completed trade between the two (replaces "both
+  confirmed").
 
-## 8. Decisions for the operator (❓)
+---
+
+## 9. What changes from today (v2.16)
+
+**Removed:** Deal & meet card and "Ask for a card"; the giver-sends-first rule; both-confirm credit; trade
+Materials (+10) and `market_post` (+3); the after-meeting question (👍/😕/✗) with its 48 h close and 7-day
+credit windows; undo, objection and disputes; after-meeting check-in emails; the trust formula with no-show
+penalties.
+
+**Added:** handover + preferred spot on the listing; optional appointment with OK; Reserved state set by
+the giver, with app prompts; Done with "pick who" (or outside the app) and **Not me**; "Tell me if it's
+available again"; reviews after completion (optional, 30 days, revealed when both wrote or after 7 days);
+no-show reports to the operator; 🤝 badge; stall ranking by 👍; one `end_reason` per chat (`ended`,
+`listing_closed`, `sold_elsewhere`, `removed`, `blocked`, `left`, `not_available`, `quiet`) shown through one
+label function.
+
+**Kept:** safe spots, porch address rules (one-time, share now / 1 h before, erased 24 h after), reminders,
+scam warnings, reports, verification, 18+, daily limits, chat chips, My listings, the M14E house section.
+
+**Requirement sections to update (v2.17):** §13 trade flow, credit, ratings, anti-farming and stall line;
+§11 Materials table (remove `trade` and `market_post`); §9 house Market table (😕 and no-shows no longer
+shown as counts); §14 email list (remove check-ins); metrics table ("Confirmed trades" → completed per week
+and review rate); glossary (Trust score). PLAN: M14D scope and handoff, M14E.
+
+## 10. Decisions for the operator
 
 | ID | Question | Recommendation |
 |---|---|---|
-| D1 | How the receiver asks for a plan | No separate button: a chip "📍 When & where?" in the chip row, a plain hint in the step box; the giver's "Accept offer" chip opens the plan form at that price. Rename "Deal & meet card" on screen to **"Meet-up plan"**. |
-| D2 | Blocking in the market | One block for the whole site: the guestbook block also stops market chats both ways and hides each other's listings; silent, as today. |
-| D3 | Listing hidden by reports with live trades | No new plans; an agreed meeting can still be cancelled or answered; both see "Under review". |
-| D4 | Market switched off after opening | Existing trades can still cancel and answer; only new chats and listings stop. |
-| D5 | Quiet chats | End a chat with no plan after 30 days without a message ("Ended — no reply"). |
-| D6 | Listings never expire | Keep for v1.0; listing expiry and "renew" as an [Update]. |
+| Q1 | New chats on a Reserved listing? | No; "Tell me if it's available again" instead (Karrot allows chats; we keep givers from being flooded). |
+| Q2 | Blocking in the market | One block for the whole site, silent. |
+| Q3 | Listing hidden by reports with a reservation | No new chats or appointments; the reservation can still be cancelled or completed. |
+| Q4 | No-shows | Reports to the operator only; the operator can pause market access. No automatic penalty in v1.0. |
+| Q5 | Quiet chats | End after 30 days with no message, unless reserved. |
+| Q6 | Listings never expire | Keep for v1.0; expiry and "renew" as [Update]. |
+| Q7 | 😕 in public? | Never public, not even as a count (Karrot hides negative reviews, faq/16, faq/17). |
+| Q8 | Remove `market_post` Materials too? | Yes — same reasoning as trades. |
+| Q9 | Badge and stall thresholds | Badge at 5 different neighbours; stall tiers 1 / 5 / 15; ranking window 90 days. |
+| Q10 | Show completed listings for 1 day under "Just sold" (Karrot faq/69)? | No for v1.0 (simpler). |
 
-## 9. Tests
+## 11. Tests
 
-Every row in §6 maps to at least one test before the module is marked Ready for playtest:
-server rules in `supabase/tests/database/market.test.sql` (and `notify.test.sql` for emails); screens in a
-two-person device check under `frontend/device-checks/` (Ben on iPhone WebKit, Ann on desktop) covering
-A1–A4, A7, B2, B5, C3–C5, C8, D4, D6–D7 and E4. The report lists any row that was not tested.
+Every row in §7 maps to at least one test before the module is marked Ready for playtest: server rules in
+`supabase/tests/database/market.test.sql` (and `notify.test.sql` for emails), each public call tested as
+anon too; screens in a two-person device check under `frontend/device-checks/` (Ben on iPhone WebKit, Ann on
+desktop) covering A1, A3–A5, A8–A9, B2, B5–B6, C3, C6–C8, D1–D2, D11 and E4. The report lists every row that
+was not tested.
