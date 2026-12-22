@@ -3,7 +3,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
 import {
   closeListing,
+  completeListing,
+  DONE_LABEL,
   fetchListing,
+  HANDOVER_LABEL,
   KIND_LABEL,
   priceLabel,
   REPLY_BUCKET_LABEL,
@@ -11,6 +14,7 @@ import {
   stageLabel,
   startTrade,
   trustLine,
+  watchListing,
   WARNING_TEXT,
   type ListingDetail,
   type Trade,
@@ -43,10 +47,16 @@ export function TradeCard({
       </div>
       <p className="text-[12px] text-muted">
         <span className="mr-1 rounded bg-panel px-1.5 py-0.5 text-[10.5px] font-semibold text-ink">
-          {t.role === 'owner' ? 'Selling' : 'Buying'}
+          {t.iGive ? (t.listingKind === 'sell' ? 'Selling' : 'Giving') : t.listingKind === 'sell' ? 'Buying' : 'Getting'}
         </span>
         With <b className="text-ink">{t.withName ?? 'a neighbour'}</b>
-        {t.listingPendingOther ? (t.role === 'owner' && t.pendingWithName ? ` · Pending with ${t.pendingWithName}` : ' · Pending with another') : t.meetLocal ? ` · ${t.meetLocal}` : t.pickupKind === 'porch' ? ' · Porch pickup' : ''}
+        {t.status === 'live' && t.listingState === 'reserved_other'
+          ? t.reservedWithName
+            ? ` · Reserved for ${t.reservedWithName}`
+            : ' · Reserved for another'
+          : t.status === 'live' && t.appointment && !t.appointment.expired
+            ? ` · ${t.appointment.meetLocal}`
+            : ''}
       </p>
       {t.lastMessage && (
         <p className="truncate text-[12.5px] text-ink/85">“{t.lastMessage}”</p>
@@ -82,6 +92,8 @@ export function ListingSheet({
   const [offerDollars, setOfferDollars] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionId] = useState(newActionId);
+  const [confirm, setConfirm] = useState<'close' | 'outside' | null>(null);
+  const [watching, setWatching] = useState<boolean | null>(null);
   const load = useCallback(() => {
     fetchListing(client, id)
       .then(setD)
@@ -89,8 +101,19 @@ export function ListingSheet({
   }, [client, id]);
   useEffect(load, [load]);
   const l = d?.listing;
-  const hasLiveTrade = !!d?.trades.some((t) => t.status === 'proposed' || t.status === 'confirmed');
-  const canStartChat = !!me?.signedIn && !!me.adult && me.verified && !!l && !l.mine && l.status === 'open' && !l.pending && !hasLiveTrade;
+  const hasLiveTrade = !!d?.trades.some((t) => t.status === 'live');
+  const canStartChat = !!me?.signedIn && !!me.adult && me.verified && !!l && !l.mine && l.status === 'open' && !l.reserved && !l.hidden && !hasLiveTrade;
+  const isWatching = watching ?? l?.watching ?? false;
+  const ownerAct = (work: () => Promise<unknown>, done: string) =>
+    void work()
+      .then(() => {
+        showToast(done);
+        setConfirm(null);
+        void reloadList(client);
+        void reloadTrades(client);
+        onClose();
+      })
+      .catch((e) => showToast(errorMessage(e), 'error'));
 
   const startWithText = async (textToSend: string) => {
     if (!l || !textToSend.trim() || busy) return;
@@ -138,6 +161,13 @@ export function ListingSheet({
               {KIND_LABEL[l.kind]} · {l.communityName} · {l.daysAgo === 0 ? 'today' : `${l.daysAgo} day${l.daysAgo === 1 ? '' : 's'} ago`}
             </p>
             {l.body && <p className="mt-1.5 whitespace-pre-wrap">{l.body}</p>}
+            {l.kind !== 'looking' && (
+              <p className="mt-1.5 text-[12.5px]">
+                🤝 {HANDOVER_LABEL[l.handover]}
+                {l.spot && <span className="text-muted"> · preferred: {l.spot.name}</span>}
+              </p>
+            )}
+            {l.done && <p className="mt-1 text-[12.5px] font-semibold text-muted">{DONE_LABEL[l.kind]}</p>}
           </div>
           <p>
             By <b>{l.sellerName ?? 'a neighbour'}</b>
@@ -154,7 +184,7 @@ export function ListingSheet({
             </p>
           ))}
           <p className="rounded-xl bg-chip px-3 py-2 text-[12.5px]">
-            No public comments here — message the seller privately to agree on details. Check the item before paying and never pay in advance.
+            No public comments here — message {l.kind === 'looking' ? 'them' : 'the seller'} privately to agree on details. Pay only once you have the item — never in advance.
           </p>
           {d.trades.length > 0 && (
             <section className="space-y-1.5" aria-label="Trades">
@@ -171,10 +201,29 @@ export function ListingSheet({
               ))}
             </section>
           )}
-          {!l.mine && l.pending && !hasLiveTrade && (
-            <p className="rounded-xl border border-amber-500/45 bg-amber-500/10 px-3 py-2 text-[13px]">
-              <b>Pending pickup:</b> Another neighbour already confirmed a trade on this item. Check back if it opens up again!
-            </p>
+          {!l.mine && l.reserved && !hasLiveTrade && (
+            <div className="space-y-2 rounded-xl border border-amber-500/45 bg-amber-500/10 px-3 py-2 text-[13px]">
+              <p>
+                <b>Reserved</b> for another neighbour. It may open up again.
+              </p>
+              {me?.signedIn && me.verified && (
+                <button
+                  type="button"
+                  aria-pressed={isWatching}
+                  onClick={() =>
+                    void watchListing(client, l.id, !isWatching)
+                      .then((w) => {
+                        setWatching(w);
+                        showToast(w ? 'We’ll tell you if it’s available again' : 'OK — no notice');
+                      })
+                      .catch((e) => showToast(errorMessage(e), 'error'))
+                  }
+                  className="min-h-9 rounded-full border border-line bg-panel px-3 text-[13px] font-semibold text-ink"
+                >
+                  {isWatching ? '🔔 We’ll tell you' : 'Tell me if it’s available again'}
+                </button>
+              )}
+            </div>
           )}
           {canStartChat && (
             <section className="space-y-2.5 rounded-xl border border-line bg-chip/60 p-3" aria-label="Quick message seller">
@@ -263,23 +312,48 @@ export function ListingSheet({
               )}
             </div>
           )}
+          {confirm && l.mine && (
+            <div className="space-y-2 rounded-xl border border-line bg-chip p-3 text-[13px]" role="group" aria-label="Confirm">
+              <p>
+                {confirm === 'close' ? (
+                  <>
+                    <b>Close this listing?</b> {l.reserved ? 'The reservation and every chat end; ' : 'Every chat on it ends; '}
+                    neighbours are told.
+                  </>
+                ) : (
+                  <>
+                    <b>{DONE_LABEL[l.kind]} to someone outside the app?</b> The listing leaves Browse and every chat on it ends.
+                  </>
+                )}
+              </p>
+              <div className="flex justify-end gap-1.5">
+                <button type="button" onClick={() => setConfirm(null)} className="min-h-9 rounded-full bg-panel px-3 text-[13px] font-semibold">
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    confirm === 'close'
+                      ? ownerAct(() => closeListing(client, l.id), 'Listing closed.')
+                      : ownerAct(() => completeListing(client, l.id, null), `Marked as ${DONE_LABEL[l.kind].toLowerCase()}.`)
+                  }
+                  className="min-h-9 rounded-full bg-accent px-3 text-[13px] font-semibold text-on-accent"
+                >
+                  {confirm === 'close' ? 'Yes, close' : `Yes, ${DONE_LABEL[l.kind].toLowerCase()}`}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-1.5 pt-1">
-            {l.mine && l.status === 'open' && (
-              <button
-                type="button"
-                onClick={() =>
-                  void closeListing(client, l.id)
-                    .then(() => {
-                      showToast('Listing closed.');
-                      void reloadList(client);
-                      onClose();
-                    })
-                    .catch((e) => showToast(errorMessage(e), 'error'))
-                }
-                className="min-h-9 rounded-full bg-chip px-3 text-[13px] font-semibold"
-              >
-                Close listing
-              </button>
+            {l.mine && l.status === 'open' && !confirm && (
+              <>
+                <button type="button" onClick={() => setConfirm('outside')} className="min-h-9 rounded-full bg-chip px-3 text-[13px] font-semibold">
+                  {DONE_LABEL[l.kind]} outside the app
+                </button>
+                <button type="button" onClick={() => setConfirm('close')} className="min-h-9 rounded-full bg-chip px-3 text-[13px] font-semibold">
+                  Close listing
+                </button>
+              </>
             )}
             {!l.mine && me?.signedIn && (
               <button

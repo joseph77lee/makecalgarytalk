@@ -60,14 +60,15 @@ export interface MetricsDay {
   /** Trades both sides confirmed (second answer that day). */
   trades: number;
   /** Trades closed that day (first answer or 48 hours). */
-  tradesClosed: number;
+  /** Trades reviewed that day (requirement v2.17 §20.3). */
+  tradesReviewed: number;
   writers: number;
 }
 /** A resident the operator may want to look at (requirement v2.13 §13.3). */
 export interface MarketFlag {
   key: string;
   name: string | null;
-  reason: 'disputes' | 'small_group';
+  reason: 'small_group' | 'not_me' | 'no_shows';
   count: number;
 }
 export interface Metrics {
@@ -149,7 +150,7 @@ export function parseMetrics(raw: unknown): Metrics {
     independentVillages: num(o, 'independent_villages'),
     marketFlags: arr(o.market_flags ?? [], 'market_flags').map((r) => {
       const f = obj(r, 'market flag');
-      return { key: str(f, 'key'), name: strOrNull(f, 'name'), reason: f.reason === 'small_group' ? 'small_group' : 'disputes', count: num(f, 'count') };
+      return { key: str(f, 'key'), name: strOrNull(f, 'name'), reason: f.reason === 'not_me' ? 'not_me' : f.reason === 'no_shows' ? 'no_shows' : 'small_group', count: num(f, 'count') };
     }),
     days: arr(o.days, 'days').map((r) => {
       const d = obj(r, 'metrics day');
@@ -163,7 +164,7 @@ export function parseMetrics(raw: unknown): Metrics {
         comments: num(d, 'comments'),
         marketPosts: num(d, 'market_posts'),
         trades: num(d, 'trades'),
-        tradesClosed: typeof d.trades_closed === 'number' ? d.trades_closed : 0,
+        tradesReviewed: typeof d.trades_reviewed === 'number' ? d.trades_reviewed : 0,
         writers: num(d, 'writers'),
       };
     }),

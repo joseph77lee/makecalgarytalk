@@ -2,15 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from '../common';
 import {
-  ASK_CARD_MESSAGE,
-  askedForCard,
-  cancelTrade,
+  endChat,
   fetchListing,
   fetchTradeMessages,
-  lastOfferCents,
   sendTradeMessage,
   stageLabel,
   WARNING_TEXT,
+  type ListingKind,
   type RevealMode,
   type Spot,
   type Trade,
@@ -18,6 +16,10 @@ import {
 } from './market';
 import { useMarket } from './store';
 import { TradeSteps } from './TradeSteps';
+
+/** What the other resident does in this chat ("Seller", "Buyer", "Offering", …). */
+const THEY_GIVE: Record<ListingKind, string> = { sell: 'Seller', free: 'Giving', swap: 'Swapping', looking: 'Offering' };
+const THEY_GET: Record<ListingKind, string> = { sell: 'Buyer', free: 'Taking', swap: 'Swapping', looking: 'Looking' };
 
 function dayText(daysAgo: number, day: string): string {
   if (daysAgo <= 0) return 'Today';
@@ -27,10 +29,10 @@ function dayText(daysAgo: number, day: string): string {
 
 
 /**
- * Single-window messenger-style trade chat (requirement.md v2.13 §13.3):
- * - Header carries title + quiet counterpart/status subtitle + ··· menu (Cancel with confirm)
- * - Middle is ONE chat timeline; the one step card (TradeSteps) sits right under the last message
- * - Bottom composer shows quick-reply/offer chips only while chatting, then stays a single clean input bar
+ * Single-window messenger-style trade chat (requirement.md v2.17 §13.3):
+ * - Header carries title + quiet counterpart/status subtitle + ··· menu (End chat with confirm)
+ * - Middle is ONE chat timeline; the step area (TradeSteps) sits right under the last message
+ * - Bottom composer with quick-reply/offer chips while the chat is live
  */
 export function TradeChatSheet({
   client,
@@ -51,6 +53,7 @@ export function TradeChatSheet({
   const [busy, setBusy] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmUnavailable, setConfirmUnavailable] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
   const [offerDollars, setOfferDollars] = useState('');
   const actionId = useRef(newActionId());
@@ -96,7 +99,7 @@ export function TradeChatSheet({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages?.length, trade.stage, trade.pickupNote, trade.pickupNoteLocked]);
+  }, [messages?.length, trade.status, trade.listingState, trade.appointment?.ok, trade.pickupNote, trade.pickupNoteLocked]);
 
   const runAction = async (work: () => Promise<Trade>, done?: (t: Trade) => void | Promise<void>) => {
     setBusy(true);
@@ -105,6 +108,7 @@ export function TradeChatSheet({
       onChange(updated);
       setShowMore(false);
       setConfirmCancel(false);
+      setConfirmUnavailable(false);
       await done?.(updated);
     } catch (e) {
       showToast(errorMessage(e), 'error');
@@ -151,7 +155,7 @@ export function TradeChatSheet({
       showToast('Enter a valid dollar amount (e.g. 25)', 'error');
       return;
     }
-    const label = trade.role === 'owner' ? `💵 Counter offer: $${clean}` : `💵 Offer: $${clean} — does this work?`;
+    const label = trade.iGive ? `💵 Counter offer: $${clean}` : `💵 Offer: $${clean} — does this work?`;
     setOfferDollars('');
     setOfferOpen(false);
     await sendQuick(label);
@@ -172,10 +176,12 @@ export function TradeChatSheet({
     }
   };
 
-  const live = trade.status === 'proposed' || trade.status === 'confirmed';
+  const live = trade.status === 'live';
+  // The chat the item went to stays open for messages (sorting out the handover afterwards).
+  const canWrite = trade.status !== 'ended' && !trade.withLeft;
   const other = trade.withName ?? 'neighbour';
-  const roleLabel = trade.listingKind === 'looking' ? (trade.role === 'owner' ? 'Offering' : 'Looking') : trade.role === 'owner' ? 'Buyer' : 'Seller';
-  const subtitle = `${other}${trade.withTrust.verified ? ' ✓' : ''} (${roleLabel}) · ${stageLabel(trade)}`;
+  const roleLabel = trade.iGive ? THEY_GET[trade.listingKind] : THEY_GIVE[trade.listingKind];
+  const subtitle = `${other}${trade.withTrust.verified ? ' ✓' : ''}${trade.withTrust.trusted ? ' 🤝' : ''} (${roleLabel}) · ${stageLabel(trade)}`;
   const btn = 'min-h-9 rounded-xl px-3 text-[13px] font-semibold disabled:opacity-50';
 
   const backBtn = (
@@ -204,25 +210,24 @@ export function TradeChatSheet({
     </button>
   ) : undefined;
 
-  // Quick-reply chips only during open chatting — once deal confirmation begins, the inline action card drives the flow.
-  const showChips = trade.stage === 'chatting' && !trade.listingPendingOther;
-  const quickReplies =
-    trade.role === 'owner'
-      ? [
-          { label: 'Accept offer', body: 'Sounds good — I accept your offer!' },
-          { label: 'Price is firm', body: 'Price is firm, thanks!' },
-          { label: 'Sold / unavailable', body: 'Sorry, this is sold or no longer available.' },
-        ]
-      : [
-          { label: 'Sounds good!', body: "Sounds good — let's do it!" },
-          { label: 'Can pick up today', body: 'I can pick up today if that works!' },
-        ];
+  // Quick replies while the chat is live (offers only on sale listings; direction follows giver/receiver).
+  const showChips = live && trade.listingState !== 'reserved_other';
+  const sell = trade.listingKind === 'sell';
+  const quickReplies = trade.iGive
+    ? [
+        ...(sell ? [{ label: 'Accept offer', body: 'Sounds good — I accept your offer!' }] : [{ label: 'Sounds good!', body: "Sounds good — let's do it!" }]),
+        ...(sell ? [{ label: 'Price is firm', body: 'Price is firm, thanks!' }] : []),
+      ]
+    : [
+        { label: 'Sounds good!', body: "Sounds good — let's do it!" },
+        { label: 'Can pick up today', body: 'I can pick up today if that works!' },
+      ];
 
-  const composer = live ? (
+  const composer = canWrite ? (
     <div className="space-y-1.5">
       {showChips && (
         <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Quick replies">
-          {trade.role === 'other' && (
+          {sell && !trade.iGive && (
             <button
               type="button"
               disabled={sending}
@@ -242,7 +247,7 @@ export function TradeChatSheet({
               >
                 {q.label}
               </button>
-              {trade.role === 'owner' && idx === 0 && (
+              {sell && trade.iGive && idx === 0 && (
                 <button
                   type="button"
                   disabled={sending}
@@ -254,6 +259,44 @@ export function TradeChatSheet({
               )}
             </div>
           ))}
+          {trade.iGive && (
+            <button
+              type="button"
+              disabled={sending}
+              onClick={() => setConfirmUnavailable(true)}
+              className="min-h-8 shrink-0 rounded-full border border-line bg-chip px-2.5 text-[12px] font-semibold text-ink hover:border-accent/40 disabled:opacity-50"
+            >
+              Sold / unavailable
+            </button>
+          )}
+        </div>
+      )}
+      {confirmUnavailable && (
+        <div className="space-y-1.5 rounded-xl border border-line bg-chip p-2 text-[12.5px]" role="group" aria-label="Not available">
+          <p>
+            <b>End this chat?</b> {other} is told it is no longer available.
+          </p>
+          <div className="flex justify-end gap-1.5">
+            <button type="button" onClick={() => setConfirmUnavailable(false)} className={`${btn} border border-line bg-panel text-ink`}>
+              Back
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void runAction(
+                  async () => {
+                    await sendTradeMessage(client, { actionId: newActionId(), tradeId: trade.id, body: 'Sorry, this is no longer available.' });
+                    return endChat(client, trade.id, 'not_available');
+                  },
+                  () => showToast('Chat ended'),
+                )
+              }
+              className={`${btn} bg-accent text-on-accent`}
+            >
+              Yes, end it
+            </button>
+          </div>
         </div>
       )}
       {showChips && offerOpen && (
@@ -310,25 +353,27 @@ export function TradeChatSheet({
                   onClick={() => setConfirmCancel(true)}
                   className={`${btn} border border-accent/45 bg-panel text-accent`}
                 >
-                  Cancel trade
+                  End chat
                 </button>
               </div>
             ) : (
               <div className="space-y-2">
                 <p className="text-[12.5px]">
-                  <b>Cancel this trade?</b> The listing will reopen for other neighbours and any shared pickup address will be removed.
+                  <b>End this chat?</b> {other} is told.
+                  {trade.listingState === 'reserved_me' ? ' The reservation ends and the listing opens again.' : ''}
+                  {trade.appointment?.ok ? ' The appointment is cancelled and any pickup address removed.' : ''}
                 </p>
                 <div className="flex justify-end gap-1.5">
                   <button type="button" onClick={() => setConfirmCancel(false)} className={`${btn} border border-line bg-panel text-ink`}>
-                    Keep trade
+                    Keep chatting
                   </button>
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void runAction(() => cancelTrade(client, trade.id), () => showToast('Trade cancelled — listing reopened'))}
+                    onClick={() => void runAction(() => endChat(client, trade.id), () => showToast(`Chat ended — ${other} is told`))}
                     className={`${btn} bg-accent text-on-accent`}
                   >
-                    Yes, cancel
+                    Yes, end it
                   </button>
                 </div>
               </div>
@@ -338,7 +383,7 @@ export function TradeChatSheet({
 
         {/* Quiet 1-line privacy & safety reminder at the top of the conversation */}
         <p className="rounded-xl bg-chip/60 px-3 py-1.5 text-center text-[11px] text-muted">
-          🔒 Inspect before paying · Never pay in advance · Share addresses only in the one-time pickup box after confirming · Messages clear 30d after close.
+          🔒 Pay only once you have the item · Share an address only in the one-time pickup box · Messages clear 30 days after the chat ends.
         </p>
 
         {/* Chat messages timeline */}
@@ -366,7 +411,7 @@ export function TradeChatSheet({
           ))}
         </section>
 
-        {/* The one step card — right under the last message, where the eyes are. */}
+        {/* The step area — right under the last message, where the eyes are. */}
         <section aria-label="Next step">
           <TradeSteps
             client={client}
@@ -376,9 +421,6 @@ export function TradeChatSheet({
             busy={busy}
             run={runAction}
             onAddressShared={onAddressShared}
-            lastOffer={messages ? lastOfferCents(messages) : null}
-            onAskCard={() => sendQuick(ASK_CARD_MESSAGE)}
-            askedCard={messages ? askedForCard(messages) : false}
           />
         </section>
 

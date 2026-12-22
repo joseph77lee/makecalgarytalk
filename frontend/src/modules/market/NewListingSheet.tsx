@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
-import { createListing, KIND_LABEL, LISTING_KINDS, parsePrice, type ListingKind } from './market';
+import { createListing, fetchMySpots, HANDOVER_LABEL, KIND_LABEL, LISTING_KINDS, parsePrice, type Handover, type ListingKind, type Spot } from './market';
 import { useMarket } from './store';
 
-/** Posting to the market: sell and swap for verified residents, giveaways and "looking for" for everyone. */
+/** Posting to the market (verified residents): what it is, the price, and how it is handed over (requirement v2.17 §13.3). */
 export function NewListingSheet({ client, onClose }: { client: SupabaseClient; onClose: () => void }) {
   const me = useMarket((s) => s.me);
   const reload = useMarket((s) => s.loadListings);
@@ -13,15 +13,31 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [price, setPrice] = useState('');
+  const [handover, setHandover] = useState<Handover>('meet');
+  const [spots, setSpots] = useState<Spot[]>([]);
+  const [spotId, setSpotId] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetchMySpots(client)
+      .then(setSpots)
+      .catch(() => setSpots([]));
+  }, [client]);
   const [actionId] = useState(newActionId);
   const cents = kind === 'sell' ? parsePrice(price) : null;
   const ready = title.trim().length >= 3 && (kind !== 'sell' || cents !== null);
   const post = async () => {
     setBusy(true);
     try {
-      const r = await createListing(client, { actionId, kind, title: title.trim(), body: body.trim(), priceCents: cents });
-      showToast(r.earned > 0 ? `Listed! +${r.earned} Materials` : 'Listed!', r.earned > 0 ? 'reward' : 'info');
+      await createListing(client, {
+        actionId,
+        kind,
+        title: title.trim(),
+        body: body.trim(),
+        priceCents: cents,
+        handover: kind === 'looking' ? 'meet' : handover,
+        spotId: kind === 'looking' || handover === 'porch' || !spotId ? null : spotId,
+      });
+      showToast('Listed!');
       void reload(client);
       onClose();
     } catch (e) {
@@ -66,6 +82,46 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
           <span className="text-[12.5px] text-muted">Description</span>
           <textarea value={body} maxLength={1000} rows={4} onChange={(e) => setBody(e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-panel px-2 py-1.5" />
         </label>
+        {kind !== 'looking' && (
+          <fieldset className="space-y-1.5">
+            <legend className="text-[12.5px] text-muted">How it is handed over</legend>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Handover">
+              {(['meet', 'porch', 'either'] as const).map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  aria-pressed={handover === h}
+                  onClick={() => setHandover(h)}
+                  className={`min-h-9 rounded-full px-3 text-[12.5px] font-semibold ${handover === h ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+                >
+                  {HANDOVER_LABEL[h]}
+                </button>
+              ))}
+            </div>
+            {handover !== 'porch' && spots.length > 0 && (
+              <label className="block">
+                <span className="text-[12px] text-muted">Preferred safe spot (optional)</span>
+                <select
+                  value={spotId}
+                  onChange={(e) => setSpotId(e.target.value)}
+                  className="mt-1 min-h-10 w-full rounded-lg border border-line bg-panel px-2 text-base"
+                >
+                  <option value="">Decide in the chat</option>
+                  {spots.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <p className="text-[11.5px] text-muted">
+              {handover === 'meet'
+                ? 'You meet at a public place — police district lobbies are the safest.'
+                : 'Front-door pickup: no address is shown. You share a one-time address only with the neighbour you reserve it for.'}
+            </p>
+          </fieldset>
+        )}
         <p className="text-[12.5px] text-muted">
           Not allowed: weapons, drugs, alcohol, tobacco or cannabis, animals, recalled items. Never ask for payment in advance.
         </p>

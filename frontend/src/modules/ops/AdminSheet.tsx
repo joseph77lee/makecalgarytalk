@@ -437,9 +437,9 @@ function MetricsPanel({ client }: { client: SupabaseClient }) {
         <Stat label="Daily Talk volume (today)" value={percent(today ? today.writers : 0, m.residents)} note="target 30% of residents" />
         <Stat label="Question participation (today)" value={percent(today ? today.answers : 0, today ? today.visits : 0)} note="answers ÷ visits · target 50%" />
         <Stat
-          label="Confirmed trades (7 days)"
+          label="Completed trades (7 days)"
           value={sum('trades')}
-          note={`both sides confirmed · ${percent(sum('trades'), sum('tradesClosed'))} of ${sum('tradesClosed')} closed`}
+          note={`marked done with a neighbour · ${sum('tradesReviewed')} reviewed`}
         />
         <Stat label="Independent villages" value={m.independentVillages} note="target 3 within 3 months" />
         <Stat label="Paying conversion" value="—" note="after Stripe (M14)" />
@@ -483,7 +483,11 @@ function MetricsPanel({ client }: { client: SupabaseClient }) {
             {m.marketFlags.map((f) => (
               <li key={`${f.key}-${f.reason}`}>
                 <b>{f.name ?? 'A resident'}</b> —{' '}
-                {f.reason === 'disputes' ? `${f.count} disputes` : `${f.count} confirmed trades with only 1–2 neighbours`}
+                {f.reason === 'not_me'
+                  ? `${f.count} “Not me” from the person they marked it done with`
+                  : f.reason === 'no_shows'
+                    ? `${f.count} no-show reports`
+                    : `${f.count} 👍 from only 1–2 neighbours`}
               </li>
             ))}
           </ul>

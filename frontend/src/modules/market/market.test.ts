@@ -1,89 +1,87 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ADULT_WORDING, ASK_CARD_MESSAGE, askedForCard, lastOfferCents, porchLabel, myListingState, needsMe, parseListing, parseMe, parseMyListing, parsePrice, parseStalls, parseTrade, parseTradeMessage, parseVerification, priceLabel, sortActive, stageLabel, trustLine } from './market';
+import {
+  ADULT_WORDING,
+  endLabel,
+  lastOfferCents,
+  myListingState,
+  needsMe,
+  parseListing,
+  parseMe,
+  parseMyListing,
+  parsePrice,
+  parseStalls,
+  parseTrade,
+  parseTradeMessage,
+  parseVerification,
+  payLine,
+  porchLabel,
+  priceLabel,
+  sortActive,
+  stageLabel,
+  trustLine,
+  type Trade,
+} from './market';
 
-const trust = { confirmed: 2, neighbours: 2, good: 1, bad: 1, no_shows: 1, score: 35, verified: true };
+const trust = { neighbours: 2, completed: 3, trusted: false, verified: true };
+const spot = { id: 'cps-d8-midnapore', name: 'CPS District 8', address: '450 Midpark Way SE', hours: 'Daily' };
 const listing = {
-  id: 'l1', kind: 'sell', title: 'Snow shovel', body: 'Barely used', price_cents: 1550, status: 'open', seller_name: 'Ann',
+  id: 'l1', kind: 'sell', title: 'Snow shovel', body: 'Barely used', price_cents: 1550, status: 'open', handover: 'either', spot,
+  reserved: false, done: false, done_outside: false, watching: false, seller_name: 'Ann',
   seller_trust: trust, mine: false, community_name: 'Mahogany', day: '2026-12-14', days_ago: 0, warnings: ['prepayment', 'other'], hidden: false,
+};
+// A live chat as the server sends it (requirement v2.17 trade_json).
+const chatRaw = {
+  id: 't1', listing_id: 'l1', listing_title: 'Snow shovel', listing_kind: 'sell', listing_price_cents: 1500, listing_handover: 'either',
+  listing_under_review: false, listing_state: 'open', reserved_with_name: null, done_outside: false, role: 'other', i_give: false,
+  with_name: 'Ann', with_left: false, with_trust: trust, with_reply_bucket: null, status: 'live', end_reason: null, ended_by_me: false,
+  ended_by_them: false, ended_local: null, appointment: null, appt_cancelled_by_them: false, released_by_them: false, porch_allowed: true,
+  meet_allowed: true, preferred_spot: spot, pickup_reveal_mode: 'now', pickup_note_locked: false, pickup_unlock_local: null, pickup_note: null,
+  can_share_address: false, picked_up: false, prompt: null, can_propose: true, can_reserve: false, can_release: false, can_complete: false,
+  can_not_me: false, my_review: null, my_note: null, they_reviewed: false, reviews_revealed: false, their_review: null, their_note: null,
+  can_review: false, review_until_local: null, i_reported_no_show: false, can_report_no_show: false, watching: false,
+  suggest_day: '2026-12-22', suggest_time: '14:00', message_count: 2, last_message: 'See you at 2:30!', unread: false,
 };
 
 describe('market parsers', () => {
-  it('reads a listing, keeping only known scam warnings', () => {
+  it('reads a listing with its handover, preferred spot and state, keeping only known scam warnings', () => {
     const l = parseListing(listing);
     expect(l.priceCents).toBe(1550);
     expect(l.warnings).toEqual(['prepayment']);
-    expect(l.sellerTrust.noShows).toBe(1);
+    expect(l.handover).toBe('either');
+    expect(l.spot?.id).toBe('cps-d8-midnapore');
+    expect(l.sellerTrust).toEqual({ neighbours: 2, completed: 3, trusted: false, verified: true });
+    expect(parseListing({ ...listing, handover: 'drone', spot: null }).handover).toBe('meet');
     expect(() => parseListing({ ...listing, kind: 'auction' })).toThrow();
     expect(() => parseListing({ ...listing, seller_trust: null })).toThrow();
   });
-  it('reads my state signed in and signed out', () => {
-    expect(parseMe({ open: true, signed_in: false })).toMatchObject({ open: true, signedIn: false, canPost: [], trust: null, unreadCount: 0 });
-    const me = parseMe({ open: true, signed_in: true, adult: true, verified: true, can_post: ['sell', 'free', 'swap', 'looking'], trust, community_code: 'MAH', unread_count: 2 });
+  it('reads my state signed in and signed out, with listings available again', () => {
+    expect(parseMe({ open: true, signed_in: false })).toMatchObject({ open: true, signedIn: false, canPost: [], trust: null, unreadCount: 0, availableAgain: [] });
+    const me = parseMe({
+      open: true, signed_in: true, adult: true, verified: true, can_post: ['sell', 'free', 'swap', 'looking'], trust, community_code: 'MAH',
+      unread_count: 2, available_again: [{ id: 'l9', title: 'Bike pump' }],
+    });
     expect(me.canPost).toEqual(['sell', 'free', 'swap', 'looking']);
-    expect(me.unreadCount).toBe(2);
+    expect(me.availableAgain).toEqual([{ id: 'l9', title: 'Bike pump' }]);
     expect(() => parseMe({ open: true, signed_in: true, can_post: ['steal'], trust })).toThrow();
   });
-  it('reads a trade: the card, the Calgary time, the after-meeting answers and porch fields', () => {
+  it('reads a chat: appointment, reservation, prompt, porch and reviews', () => {
     const t = parseTrade({
-      id: 't1', listing_id: 'l1', listing_title: 'Snow shovel', listing_kind: 'sell', listing_price_cents: 1500, role: 'other', i_give: false,
-      with_name: 'Ann', with_trust: trust, deal: { by_me: true, price_cents: 1200, agreed: true },
-      spot: { id: 'cps-d8-midnapore', name: 'CPS District 8', address: '450 Midpark Way SE', hours: 'Daily' },
-      meet_at: '2026-12-15T21:30:00+00:00', meet_local: 'Tue Dec 15, 2:30 PM', meet_day: '2026-12-15', meet_passed: true,
-      pickup_kind: 'safe_spot', pickup_note: null, status: 'completed', stage: 'closed',
-      my_answer: 'good', they_answered: true, ratings_revealed: true, their_answer: 'problem', their_note: 'Late',
-      closed_by_me: true, closed_by_them: false, auto_closed: false, can_answer: false, can_undo: false, can_object: false, can_relist: false,
-      answer_until_local: 'Tue Dec 22', disputed: false, credited: true, pair_limited: false, i_reported_no_show: false,
-      message_count: 2, last_message: 'See you at 2:30!', unread: true, earned: 10,
+      ...chatRaw,
+      listing_state: 'reserved_me', role: 'owner', i_give: true, prompt: 'after_meet', can_complete: true, can_release: true,
+      appointment: { by_me: false, ok: true, pickup_kind: 'porch', spot: null, meet_local: 'Tue Dec 22, 6:00 PM', meet_day: '2026-12-22', passed: true, expired: false },
+      pickup_note: '5 Auburn Bay Ave', can_share_address: true,
     });
-    expect(t).toMatchObject({ myAnswer: 'good', theirAnswer: 'problem', theirNote: 'Late', credited: true, closedByMe: true, answerUntilLocal: 'Tue Dec 22' });
-    expect(t.deal?.priceCents).toBe(1200);
-    expect(stageLabel(t)).toBe('Confirmed');
-    expect(t.meetLocal).toBe('Tue Dec 15, 2:30 PM');
-    expect(t.unread).toBe(true);
-    expect(t.messageCount).toBe(2);
-    expect(t.earned).toBe(10);
-    const chatFirstRaw = {
-      id: 't2', listing_id: 'l1', listing_title: 'Snow shovel', listing_kind: 'free', listing_price_cents: null, listing_pending_other: false,
-      role: 'owner', i_give: true, with_name: 'Ben', with_trust: trust,
-      deal: { by_me: false, price_cents: null, agreed: true },
-      spot: null, meet_at: null, meet_local: null, meet_passed: false, pickup_kind: 'porch', pickup_reveal_mode: '1h_before',
-      pickup_note_locked: true, pickup_unlock_local: 'Sat Dec 19, 2:00 PM', pickup_note: null,
-      status: 'confirmed', stage: 'agreed',
-      my_answer: null, they_answered: false, ratings_revealed: false, their_answer: null, their_note: null,
-      closed_by_me: false, closed_by_them: false, auto_closed: false, can_answer: false, can_undo: false, can_object: false, can_relist: false,
-      answer_until_local: null, disputed: false, credited: false, pair_limited: false, i_reported_no_show: false,
-      message_count: 1, last_message: 'Is it available?', unread: false,
-    };
-    const chatFirst = parseTrade(chatFirstRaw);
-    expect(chatFirst.meetLocal).toBeNull();
-    expect(chatFirst.stage).toBe('agreed');
-    expect(chatFirst.deal).toEqual({ byMe: false, priceCents: null, agreed: true });
-    expect(chatFirst.iGive).toBe(true);
-    expect(stageLabel(chatFirst)).toBe('Agreed');
-    expect(stageLabel({ ...chatFirst, stage: 'closed', myAnswer: null, canAnswer: true })).toBe('Please confirm');
-    expect(stageLabel({ ...chatFirst, stage: 'closed', myAnswer: 'good', theyAnswered: true })).toBe('Confirmed');
-    // Closed by time, then "didn't happen": the giver relisted; the receiver only sees it did not happen.
-    expect(stageLabel({ ...chatFirst, stage: 'cancelled', autoClosed: true })).toBe('Didn’t happen · relisted');
-    expect(stageLabel({ ...chatFirst, stage: 'cancelled', autoClosed: true, iGive: false })).toBe('Didn’t happen');
-    expect(stageLabel({ ...chatFirst, stage: 'cancelled', disputed: true })).toBe('Ended · disputed');
-    expect(stageLabel({ ...chatFirst, stage: 'cancelled' })).toBe('Cancelled');
-    expect(stageLabel({ ...chatFirst, stage: 'cancelled', cancelledByThem: true })).toBe('Cancelled by Ben');
-    // A relisted trade reads as didn't happen even though the giver ended it.
-    expect(stageLabel({ ...chatFirst, stage: 'cancelled', cancelledByThem: true, autoClosed: true })).toBe('Didn’t happen · relisted');
-    const cancelled = parseTrade({ ...chatFirstRaw, status: 'cancelled', stage: 'cancelled', cancelled_by_them: true, ended_local: 'Mon Dec 21, 9:05 AM', suggest_day: '2026-12-21', suggest_time: '14:00' });
-    expect(cancelled).toMatchObject({ cancelledByThem: true, cancelledByMe: false, endedLocal: 'Mon Dec 21, 9:05 AM', suggestDay: '2026-12-21', suggestTime: '14:00' });
-    expect(chatFirst.suggestDay).toBeNull();
-    expect(chatFirst.pendingWithName).toBeNull();
-    expect(parseTrade({ ...chatFirstRaw, listing_pending_other: true, pending_with_name: 'Cy' }).pendingWithName).toBe('Cy');
-    expect(() => parseTrade({ ...chatFirst, stage: 'pickup_confirmed' })).toThrow();
-    expect(chatFirst.pickupKind).toBe('porch');
-    expect(chatFirst.pickupRevealMode).toBe('1h_before');
-    expect(chatFirst.pickupNoteLocked).toBe(true);
-    expect(chatFirst.pickupUnlockLocal).toBe('Sat Dec 19, 2:00 PM');
-    expect(parseListing({ ...listing, pending: true, seller_reply_bucket: 'hour' })).toMatchObject({ pending: true, sellerReplyBucket: 'hour' });
-    expect(() => parseTrade({ id: 't1', status: 'lost' })).toThrow();
+    expect(t).toMatchObject({ listingState: 'reserved_me', iGive: true, prompt: 'after_meet', canComplete: true, pickupNote: '5 Auburn Bay Ave' });
+    expect(t.appointment).toMatchObject({ ok: true, pickupKind: 'porch', meetLocal: 'Tue Dec 22, 6:00 PM', passed: true });
+    expect(t.preferredSpot?.name).toBe('CPS District 8');
+    expect(stageLabel(t)).toBe('Your answer needed');
+    const done = parseTrade({ ...chatRaw, status: 'done', listing_state: 'done_me', can_review: true, they_reviewed: true });
+    expect(stageLabel(done)).toBe('Sold · review?');
+    expect(() => parseTrade({ ...chatRaw, status: 'proposed' })).toThrow();
+    expect(() => parseTrade({ ...chatRaw, prompt: 'answer' })).toThrow();
+    expect(() => parseTrade({ ...chatRaw, end_reason: 'disputed' })).toThrow();
   });
   it('reads trade messages and keeps known scam warnings', () => {
     const m = parseTradeMessage({
@@ -92,8 +90,8 @@ describe('market parsers', () => {
     expect(m.warnings).toEqual(['prepayment']);
     expect(m.mine).toBe(false);
   });
-  it('reads stalls and verification', () => {
-    expect(parseStalls([{ key: 'k', name: 'Ann', trades: 6, tier: 2 }])[0].tier).toBe(2);
+  it('reads stalls (👍 from different neighbours) and verification', () => {
+    expect(parseStalls([{ key: 'k', name: 'Ann', neighbours: 6, tier: 2 }])[0]).toEqual({ key: 'k', name: 'Ann', neighbours: 6, tier: 2 });
     const v = parseVerification({ open: true, verified: false, days_needed: 3, window_days: 7, days: ['2026-12-14'], checked_today: true, attempts_left: 9, inside: false });
     expect(v.inside).toBe(false);
     expect(v.newlyVerified).toBeUndefined();
@@ -101,31 +99,57 @@ describe('market parsers', () => {
 });
 
 describe('market helpers', () => {
-  const base = parseTrade({
-    id: 'x', listing_id: 'l', listing_title: 'Lamp', listing_kind: 'sell', listing_price_cents: 1000, role: 'owner', i_give: true,
-    with_name: 'Ben', with_trust: trust, deal: null, spot: null, meet_at: null, meet_local: null, meet_passed: false,
-    pickup_kind: 'safe_spot', pickup_note: null, status: 'proposed', stage: 'chatting', my_answer: null, they_answered: false,
-    ratings_revealed: false, their_answer: null, their_note: null, can_answer: false, message_count: 0, last_message: null, unread: false,
+  const base: Trade = parseTrade(chatRaw);
+  const appt = (o: Partial<NonNullable<Trade['appointment']>>) => ({
+    byMe: false, ok: false, pickupKind: 'safe_spot' as const, spot: null, meetLocal: 'Tue Dec 22, 2:00 PM', meetDay: '2026-12-22', passed: false, expired: false, ...o,
   });
-  it('puts the trades waiting for me first and keeps the rest in order', () => {
+  it('labels each chat state', () => {
+    expect(stageLabel(base)).toBe('Chatting');
+    expect(stageLabel({ ...base, appointment: appt({}) })).toBe('OK the time?');
+    expect(stageLabel({ ...base, appointment: appt({ byMe: true }) })).toBe('Waiting for OK');
+    expect(stageLabel({ ...base, appointment: appt({ ok: true }) })).toBe('Appointment set');
+    expect(stageLabel({ ...base, listingState: 'reserved_me' })).toBe('Reserved for you');
+    expect(stageLabel({ ...base, listingState: 'reserved_me', iGive: true })).toBe('Reserved');
+    expect(stageLabel({ ...base, listingState: 'reserved_other' })).toBe('Reserved for another');
+    expect(stageLabel({ ...base, status: 'done', listingKind: 'free' })).toBe('Given away');
+  });
+  it('says why a chat ended', () => {
+    const ended = (endReason: Trade['endReason'], o: Partial<Trade> = {}) => endLabel({ ...base, status: 'ended', endReason, ...o });
+    expect(ended('ended', { endedByThem: true })).toBe('Ended by Ann');
+    expect(ended('ended')).toBe('Ended');
+    expect(ended('sold_elsewhere')).toBe('Sold to another neighbour');
+    expect(ended('sold_elsewhere', { listingKind: 'looking' })).toBe('Found with another neighbour');
+    expect(ended('listing_closed')).toBe('Listing closed');
+    expect(ended('removed')).toBe('Removed by the team');
+    expect(ended('blocked')).toBe('No longer available');
+    expect(ended('left')).toBe('This neighbour left');
+    expect(ended('quiet')).toBe('Ended — no reply');
+    expect(ended('not_me')).toBe('You said “Not me”');
+    expect(ended('not_me', { iGive: true })).toBe('Ann said “Not me”');
+  });
+  it('puts the chats waiting for me first and keeps the rest in order', () => {
     const chatting = { ...base, id: 'a' };
-    const theirCard = { ...base, id: 'b', stage: 'card' as const, deal: { byMe: false, priceCents: 900, agreed: false } };
-    const myCard = { ...base, id: 'c', stage: 'card' as const, deal: { byMe: true, priceCents: 900, agreed: false } };
-    const question = { ...base, id: 'd', stage: 'check_in' as const, canAnswer: true };
-    const news = { ...base, id: 'e', status: 'cancelled' as const, stage: 'cancelled' as const, unread: true };
-    expect([theirCard, question, news].every(needsMe)).toBe(true);
-    expect([chatting, myCard].some(needsMe)).toBe(false);
-    expect(sortActive([chatting, theirCard, myCard, question, news]).map((t) => t.id)).toEqual(['b', 'd', 'e', 'a', 'c']);
+    const theirTime = { ...base, id: 'b', appointment: appt({}) };
+    const myTime = { ...base, id: 'c', appointment: appt({ byMe: true }) };
+    const question = { ...base, id: 'd', prompt: 'reserve' as const };
+    const news = { ...base, id: 'e', status: 'ended' as const, endReason: 'ended' as const, unread: true };
+    const review = { ...base, id: 'f', status: 'done' as const, canReview: true };
+    const expired = { ...base, id: 'g', appointment: appt({ expired: true }) };
+    expect([theirTime, question, news, review].every(needsMe)).toBe(true);
+    expect([chatting, myTime, expired].some(needsMe)).toBe(false);
+    expect(sortActive([chatting, theirTime, myTime, question, news]).map((t) => t.id)).toEqual(['b', 'd', 'e', 'a', 'c']);
   });
-  it('knows when I asked for the first card, and names whose front door a porch pickup is (v2.16)', () => {
-    expect(askedForCard([])).toBe(false);
-    expect(askedForCard([{ body: ASK_CARD_MESSAGE, mine: false }])).toBe(false);
-    expect(askedForCard([{ body: 'Hi', mine: true }, { body: ASK_CARD_MESSAGE, mine: true }])).toBe(true);
+  it('names whose front door a porch pickup is, and how to pay (cash or e-Transfer at the door)', () => {
     expect(porchLabel({ iGive: true, withName: 'Ben' })).toBe('Your front door');
     expect(porchLabel({ iGive: false, withName: 'Ben' })).toBe('Ben’s front door');
     expect(porchLabel({ iGive: false, withName: null })).toBe('Their front door');
+    expect(payLine({ iGive: false, withName: 'Ann', listingKind: 'sell' }, true)).toBe(
+      'Pay once you have it: leave the cash where Ann asks, or send the e-Transfer after you pick it up.',
+    );
+    expect(payLine({ iGive: false, withName: 'Ann', listingKind: 'sell' }, false)).toBe('Check the item, then pay. Never pay in advance.');
+    expect(payLine({ iGive: true, withName: 'Ben', listingKind: 'sell' }, true)).toContain('never before');
+    expect(payLine({ iGive: false, withName: 'Ann', listingKind: 'free' }, true)).toBeNull();
   });
-
   it('reads the last price offered in the chat', () => {
     expect(lastOfferCents([])).toBeNull();
     expect(lastOfferCents([{ body: 'Hi! Is it available?' }])).toBeNull();
@@ -133,16 +157,17 @@ describe('market helpers', () => {
     expect(lastOfferCents([{ body: '💵 Offer: $1,200.50 — does this work?' }])).toBe(120050);
   });
   it('describes my listings by state', () => {
-    const raw = { id: 'l', kind: 'sell', title: 'Lamp', body: '', price_cents: 1000, status: 'open', pending: false, seller_name: 'Ann', seller_trust: trust,
-      mine: true, community_name: 'Mahogany', day: '2026-12-21', days_ago: 0, warnings: [], live_chats: 2, sold: false };
+    const raw = { ...listing, mine: true, live_chats: 2, reserved_with: null, done_with: null, needs_me: false };
     expect(myListingState(parseMyListing(raw))).toBe('Open · 2 chats');
     expect(myListingState(parseMyListing({ ...raw, live_chats: 1 }))).toBe('Open · 1 chat');
     expect(myListingState(parseMyListing({ ...raw, live_chats: 0 }))).toBe('Open · no chats yet');
-    expect(myListingState(parseMyListing({ ...raw, pending: true }))).toBe('Pending');
-    expect(myListingState(parseMyListing({ ...raw, status: 'closed', sold: true }))).toBe('Sold');
+    expect(myListingState(parseMyListing({ ...raw, reserved: true, reserved_with: 'Ben' }))).toBe('Reserved · Ben');
+    expect(myListingState(parseMyListing({ ...raw, status: 'closed', done: true, done_with: 'Ben' }))).toBe('Sold · Ben');
+    expect(myListingState(parseMyListing({ ...raw, status: 'closed', done: true, done_outside: true }))).toBe('Sold · outside the app');
+    expect(myListingState(parseMyListing({ ...raw, kind: 'free', price_cents: null, status: 'closed', done: true, done_with: 'Cy' }))).toBe('Given away · Cy');
     expect(myListingState(parseMyListing({ ...raw, status: 'closed' }))).toBe('Closed');
-    expect(myListingState(parseMyListing({ ...raw, kind: 'free', price_cents: null, status: 'closed', sold: true }))).toBe('Given away');
-    expect(myListingState(parseMyListing({ ...raw, status: 'closed', unconfirmed: true }))).toBe('Did it happen?');
+    expect(myListingState(parseMyListing({ ...raw, hidden: true }))).toBe('Under review');
+    expect(parseMyListing({ ...raw, needs_me: true }).needsMe).toBe(true);
   });
   it('formats prices', () => {
     expect(priceLabel({ kind: 'sell', priceCents: 1500 })).toBe('$15');
@@ -159,11 +184,10 @@ describe('market helpers', () => {
     expect(parsePrice('abc')).toBeNull();
     expect(parsePrice('1000001')).toBeNull();
   });
-  it('describes trust', () => {
-    expect(trustLine({ confirmed: 2, neighbours: 1, good: 1, bad: 1, noShows: 1, score: 35, verified: true })).toBe(
-      'Verified resident · 2 confirmed trades with 1 neighbour · 50% good reviews · 1 no-show',
-    );
-    expect(trustLine({ confirmed: 0, neighbours: 0, good: 0, bad: 0, noShows: 0, score: 50, verified: false })).toBe('Not verified yet · 0 confirmed trades');
+  it('describes trust without 😕 or no-show counts', () => {
+    expect(trustLine({ neighbours: 6, completed: 9, trusted: true, verified: true })).toBe('Verified resident · 🤝 Trusted trader · 👍 from 6 neighbours · 9 completed');
+    expect(trustLine({ neighbours: 1, completed: 1, trusted: false, verified: true })).toBe('Verified resident · 👍 from 1 neighbour · 1 completed');
+    expect(trustLine({ neighbours: 0, completed: 0, trusted: false, verified: false })).toBe('Not verified yet · no trades yet');
   });
   it('uses the same 18+ wording version as the server', () => {
     const sql = readFileSync(resolve(__dirname, '../../../../supabase/migrations/20261214300100_market_core.sql'), 'utf8');

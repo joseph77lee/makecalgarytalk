@@ -1,6 +1,7 @@
 /**
- * The safe neighbour marketplace and location verification (requirement.md v2.6 §13): parsers for
- * the market_* and verification_* RPCs and thin calls to them. Every rule is checked on the server;
+ * The safe neighbour marketplace and location verification (requirement.md v2.17 §13): parsers for
+ * the market_* and verification_* RPCs and thin calls to them. The trade flow is Karrot-style: chat, an
+ * optional appointment, Reserved / Done set by the giver, optional reviews (docs/market-trade-workflow.md). Every rule is checked on the server;
  * these only shape what the screens show. Positions for verification go straight to the server and
  * are never kept here.
  */
@@ -25,17 +26,15 @@ export const WARNING_TEXT: Record<ScamWarning, string> = {
 
 /** The 18+ wording the server records (market.rules().adult_wording). */
 export const ADULT_WORDING = 'v1';
-export const ADULT_TEXT = 'I am 18 or older. I understand MakeCalgaryTalk is not a party to trades, and I will meet only at public places.';
+export const ADULT_TEXT = 'I am 18 or older. I understand MakeCalgaryTalk is not a party to trades, and I will meet only at public places or use one-time front-door pickup.';
 
 export interface Trust {
-  /** Trades both sides confirmed in time (outside the 30-day pair limit). */
-  confirmed: number;
-  /** Different neighbours among those trades. */
+  /** Different neighbours who left a 👍 (revealed reviews of trades that still stand). */
   neighbours: number;
-  good: number;
-  bad: number;
-  noShows: number;
-  score: number;
+  /** Trades marked done with a neighbour. */
+  completed: number;
+  /** 🤝 Trusted trader: 👍 from 5 different neighbours. */
+  trusted: boolean;
   verified: boolean;
 }
 
@@ -48,7 +47,17 @@ export interface MarketMe {
   trust: Trust | null;
   communityCode: string | null;
   unreadCount: number;
+  /** Reserved listings I asked about that are open again ("Tell me if it's available again"). */
+  availableAgain: { id: string; title: string }[];
 }
+
+/** How the item is handed over (set on the listing). */
+export type Handover = 'meet' | 'porch' | 'either';
+export const HANDOVER_LABEL: Record<Handover, string> = {
+  meet: 'Meet at a safe spot',
+  porch: 'Front-door pickup',
+  either: 'Safe spot or front-door pickup',
+};
 
 export interface Listing {
   id: string;
@@ -57,7 +66,15 @@ export interface Listing {
   body: string;
   priceCents: number | null;
   status: 'open' | 'closed';
-  pending: boolean;
+  handover: Handover;
+  /** Preferred safe spot named on the listing, if any. */
+  spot: Spot | null;
+  /** Reserved for one chat partner (still listed). */
+  reserved: boolean;
+  done: boolean;
+  doneOutside: boolean;
+  /** I asked to be told when it is available again. */
+  watching: boolean;
   sellerName: string | null;
   sellerTrust: Trust;
   sellerReplyBucket: ReplyBucket | null;
@@ -77,22 +94,29 @@ export interface Spot {
   communityName?: string | null;
 }
 
-export type TradeStatus = 'proposed' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
-/**
- * Three-step flow (requirement v2.13 §13.3): chatting → card (a Deal & meet card waits for acceptance) →
- * agreed → check_in (meeting time passed, nobody answered) → closed (first answer or 48 hours).
- */
-export type TradeStage = 'chatting' | 'card' | 'agreed' | 'check_in' | 'closed' | 'cancelled' | 'no_show';
-export type TradeAnswer = 'good' | 'problem';
-
-/** The Deal & meet card: price (null on giveaways/swaps); place and time live on the trade itself. */
-export interface DealCard {
-  byMe: boolean;
-  priceCents: number | null;
-  agreed: boolean;
-}
 export type PickupKind = 'safe_spot' | 'porch';
 export type RevealMode = 'now' | '1h_before';
+export type ChatStatus = 'live' | 'done' | 'ended';
+export type ListingState = 'open' | 'reserved_me' | 'reserved_other' | 'done_me' | 'done_other' | 'closed' | 'removed';
+export type EndReason = 'ended' | 'not_available' | 'listing_closed' | 'sold_elsewhere' | 'removed' | 'blocked' | 'left' | 'quiet' | 'not_me';
+/** A question the app asks the giver (requirement v2.17 §13.3). */
+export type Prompt = 'reserve' | 'after_meet' | 'picked_up' | 'still_reserved';
+export type Review = 'good' | 'problem';
+
+/** The optional appointment: a Calgary time and a place, proposed by one side and OK'd by the other. */
+export interface Appointment {
+  byMe: boolean;
+  ok: boolean;
+  pickupKind: PickupKind;
+  spot: Spot | null;
+  /** Calgary wall-clock time, formatted by the server. */
+  meetLocal: string;
+  meetDay: string;
+  /** The time has passed (server-evaluated). */
+  passed: boolean;
+  /** Never OK'd and its time passed. */
+  expired: boolean;
+}
 
 export interface TradeMessage {
   id: string;
@@ -104,71 +128,70 @@ export interface TradeMessage {
   warnings: ScamWarning[];
 }
 
+/** One chat on a listing, as one of its two residents sees it. */
 export interface Trade {
   id: string;
   listingId: string;
   listingTitle: string | null;
   listingKind: ListingKind;
   listingPriceCents: number | null;
-  /** True when another buyer currently holds a confirmed trade on this same listing. */
-  listingPendingOther: boolean;
-  /** Seller only: who the listing is pending with (another chat's neighbour). */
-  pendingWithName: string | null;
+  listingHandover: Handover;
+  listingUnderReview: boolean;
+  listingState: ListingState;
+  /** Giver only: who the listing is reserved for, when it is another chat. */
+  reservedWithName: string | null;
+  doneOutside: boolean;
   role: 'owner' | 'other';
-  /** I hand the item over (and may share a porch address). */
+  /** I hand the item over: I reserve, mark it done and may share my front door. */
   iGive: boolean;
   withName: string | null;
+  /** The other resident deleted their account. */
+  withLeft: boolean;
   withTrust: Trust;
   withReplyBucket: ReplyBucket | null;
-  deal: DealCard | null;
-  spot: Spot | null;
-  /** Calgary wall-clock time, formatted by the server (null until chosen). */
-  meetLocal: string | null;
-  /** Server-evaluated: true once meet_at has passed. */
-  meetPassed: boolean;
-  pickupKind: PickupKind;
-  pickupRevealMode: RevealMode;
-  /** True for the buyer when the seller chose 1h-before reveal and it is still >1h before pickup. */
-  pickupNoteLocked: boolean;
-  /** Server-formatted Calgary time when a locked porch address unlocks. */
-  pickupUnlockLocal: string | null;
-  /** One-time porch pickup note (shown only after mutual meeting confirm & unlock; auto-erased 24h after trade ends). */
-  pickupNote: string | null;
-  status: TradeStatus;
-  stage: TradeStage;
-  myAnswer: TradeAnswer | null;
-  theyAnswered: boolean;
-  /** Ratings show once both answered or 7 days after the meeting. */
-  ratingsRevealed: boolean;
-  theirAnswer: TradeAnswer | null;
-  theirNote: string | null;
-  closedByMe: boolean;
-  closedByThem: boolean;
-  autoClosed: boolean;
-  canAnswer: boolean;
-  canUndo: boolean;
-  canObject: boolean;
-  canRelist: boolean;
-  /** Server-formatted Calgary day until which answers count. */
-  answerUntilLocal: string | null;
-  disputed: boolean;
-  credited: boolean;
-  /** This pair already earned trade credit in the last 30 days. */
-  pairLimited: boolean;
-  iReportedNoShow: boolean;
-  messageCount: number;
-  lastMessage: string | null;
-  /** Who ended the trade by cancelling (requirement v2.15: the other side is always told). */
-  cancelledByMe: boolean;
-  cancelledByThem: boolean;
-  /** Server-formatted Calgary time the trade ended. */
+  status: ChatStatus;
+  endReason: EndReason | null;
+  endedByMe: boolean;
+  endedByThem: boolean;
   endedLocal: string | null;
-  /** Server-suggested start for a new card (Calgary day YYYY-MM-DD and HH:MM). */
+  appointment: Appointment | null;
+  apptCancelledByThem: boolean;
+  releasedByThem: boolean;
+  /** The giver's front door may be chosen (listing handover porch/either, or a "looking for" listing). */
+  porchAllowed: boolean;
+  /** A safe spot may be chosen. */
+  meetAllowed: boolean;
+  preferredSpot: Spot | null;
+  pickupRevealMode: RevealMode;
+  pickupNoteLocked: boolean;
+  pickupUnlockLocal: string | null;
+  /** One-time porch address (reserved receiver with an OK'd front-door appointment; erased 24 h after the chat ends). */
+  pickupNote: string | null;
+  canShareAddress: boolean;
+  pickedUp: boolean;
+  prompt: Prompt | null;
+  canPropose: boolean;
+  canReserve: boolean;
+  canRelease: boolean;
+  canComplete: boolean;
+  canNotMe: boolean;
+  myReview: Review | null;
+  myNote: string | null;
+  theyReviewed: boolean;
+  reviewsRevealed: boolean;
+  theirReview: Review | null;
+  theirNote: string | null;
+  canReview: boolean;
+  reviewUntilLocal: string | null;
+  iReportedNoShow: boolean;
+  canReportNoShow: boolean;
+  watching: boolean;
+  /** Server-suggested start for a new appointment (Calgary day YYYY-MM-DD and HH:MM). */
   suggestDay: string | null;
   suggestTime: string | null;
+  messageCount: number;
+  lastMessage: string | null;
   unread: boolean;
-  /** Set by market_answer: Materials this call earned. */
-  earned?: number;
 }
 
 export interface ListingDetail {
@@ -180,7 +203,8 @@ export interface ListingDetail {
 export interface Stall {
   key: string;
   name: string | null;
-  trades: number;
+  /** Different neighbours who left a 👍 in the last 90 days. */
+  neighbours: number;
   tier: 1 | 2 | 3;
 }
 
@@ -208,10 +232,13 @@ const strOrNull = (x: Obj, k: string) => (x[k] === null || x[k] === undefined ? 
 const num = (x: Obj, k: string) => (typeof x[k] === 'number' ? (x[k] as number) : fail(k));
 const bool = (x: Obj, k: string) => x[k] === true;
 const kind = (v: unknown): ListingKind => ((LISTING_KINDS as unknown[]).includes(v) ? (v as ListingKind) : fail('kind'));
+const oneOf = <T extends string>(v: unknown, all: readonly T[], what: string): T => ((all as readonly unknown[]).includes(v) ? (v as T) : fail(what));
+const HANDOVERS = ['meet', 'porch', 'either'] as const;
+const handover = (v: unknown): Handover => ((HANDOVERS as readonly unknown[]).includes(v) ? (v as Handover) : 'meet');
 
 export function parseTrust(raw: unknown): Trust {
   const t = obj(raw, 'trust');
-  return { confirmed: num(t, 'confirmed'), neighbours: num(t, 'neighbours'), good: num(t, 'good'), bad: num(t, 'bad'), noShows: num(t, 'no_shows'), score: num(t, 'score'), verified: bool(t, 'verified') };
+  return { neighbours: num(t, 'neighbours'), completed: num(t, 'completed'), trusted: bool(t, 'trusted'), verified: bool(t, 'verified') };
 }
 
 export function parseMe(raw: unknown): MarketMe {
@@ -226,10 +253,21 @@ export function parseMe(raw: unknown): MarketMe {
     trust: signedIn && m.trust ? parseTrust(m.trust) : null,
     communityCode: strOrNull(m, 'community_code'),
     unreadCount: typeof m.unread_count === 'number' ? m.unread_count : 0,
+    availableAgain: Array.isArray(m.available_again)
+      ? m.available_again.map((r) => {
+          const a = obj(r, 'available_again');
+          return { id: str(a, 'id'), title: str(a, 'title') };
+        })
+      : [],
   };
 }
 
 const replyBucket = (v: unknown): ReplyBucket | null => (v === 'hour' || v === 'same_day' || v === 'few_days' ? v : null);
+
+export function parseSpot(raw: unknown): Spot {
+  const s = obj(raw, 'spot');
+  return { id: str(s, 'id'), name: str(s, 'name'), address: str(s, 'address'), hours: str(s, 'hours'), communityName: strOrNull(s, 'community_name') };
+}
 
 export function parseListing(raw: unknown): Listing {
   const l = obj(raw, 'listing');
@@ -240,7 +278,12 @@ export function parseListing(raw: unknown): Listing {
     body: str(l, 'body'),
     priceCents: l.price_cents === null ? null : num(l, 'price_cents'),
     status: l.status === 'closed' ? 'closed' : 'open',
-    pending: bool(l, 'pending'),
+    handover: handover(l.handover),
+    spot: l.spot ? parseSpot(l.spot) : null,
+    reserved: bool(l, 'reserved'),
+    done: bool(l, 'done'),
+    doneOutside: bool(l, 'done_outside'),
+    watching: bool(l, 'watching'),
     sellerName: strOrNull(l, 'seller_name'),
     sellerTrust: parseTrust(l.seller_trust),
     sellerReplyBucket: replyBucket(l.seller_reply_bucket),
@@ -252,15 +295,6 @@ export function parseListing(raw: unknown): Listing {
     hidden: bool(l, 'hidden'),
   };
 }
-
-export function parseSpot(raw: unknown): Spot {
-  const s = obj(raw, 'spot');
-  return { id: str(s, 'id'), name: str(s, 'name'), address: str(s, 'address'), hours: str(s, 'hours'), communityName: strOrNull(s, 'community_name') };
-}
-
-const STATUSES: TradeStatus[] = ['proposed', 'confirmed', 'completed', 'cancelled', 'no_show'];
-const STAGES: TradeStage[] = ['chatting', 'card', 'agreed', 'check_in', 'closed', 'cancelled', 'no_show'];
-const answer = (v: unknown): TradeAnswer | null => (v === 'good' || v === 'problem' ? v : null);
 
 export function parseTradeMessage(raw: unknown): TradeMessage {
   const m = obj(raw, 'message');
@@ -275,61 +309,84 @@ export function parseTradeMessage(raw: unknown): TradeMessage {
   };
 }
 
+const STATUSES = ['live', 'done', 'ended'] as const;
+const STATES = ['open', 'reserved_me', 'reserved_other', 'done_me', 'done_other', 'closed', 'removed'] as const;
+const REASONS = ['ended', 'not_available', 'listing_closed', 'sold_elsewhere', 'removed', 'blocked', 'left', 'quiet', 'not_me'] as const;
+const PROMPTS = ['reserve', 'after_meet', 'picked_up', 'still_reserved'] as const;
+const review = (v: unknown): Review | null => (v === 'good' || v === 'problem' ? v : null);
+
+function parseAppointment(raw: unknown): Appointment {
+  const a = obj(raw, 'appointment');
+  return {
+    byMe: bool(a, 'by_me'),
+    ok: bool(a, 'ok'),
+    pickupKind: a.pickup_kind === 'porch' ? 'porch' : 'safe_spot',
+    spot: a.spot ? parseSpot(a.spot) : null,
+    meetLocal: str(a, 'meet_local'),
+    meetDay: str(a, 'meet_day'),
+    passed: bool(a, 'passed'),
+    expired: bool(a, 'expired'),
+  };
+}
+
 export function parseTrade(raw: unknown): Trade {
   const t = obj(raw, 'trade');
-  const status = STATUSES.includes(t.status as TradeStatus) ? (t.status as TradeStatus) : fail('status');
-  const stage = STAGES.includes(t.stage as TradeStage) ? (t.stage as TradeStage) : fail('stage');
-  const deal = t.deal ? obj(t.deal, 'deal') : null;
   return {
     id: str(t, 'id'),
     listingId: str(t, 'listing_id'),
     listingTitle: strOrNull(t, 'listing_title'),
     listingKind: kind(t.listing_kind),
     listingPriceCents: typeof t.listing_price_cents === 'number' ? t.listing_price_cents : null,
-    listingPendingOther: bool(t, 'listing_pending_other'),
-    pendingWithName: strOrNull(t, 'pending_with_name'),
+    listingHandover: handover(t.listing_handover),
+    listingUnderReview: bool(t, 'listing_under_review'),
+    listingState: oneOf(t.listing_state, STATES, 'listing_state'),
+    reservedWithName: strOrNull(t, 'reserved_with_name'),
+    doneOutside: bool(t, 'done_outside'),
     role: t.role === 'owner' ? 'owner' : 'other',
     iGive: bool(t, 'i_give'),
     withName: strOrNull(t, 'with_name'),
+    withLeft: bool(t, 'with_left'),
     withTrust: parseTrust(t.with_trust),
     withReplyBucket: replyBucket(t.with_reply_bucket),
-    deal: deal ? { byMe: bool(deal, 'by_me'), priceCents: typeof deal.price_cents === 'number' ? deal.price_cents : null, agreed: bool(deal, 'agreed') } : null,
-    spot: t.spot ? parseSpot(t.spot) : null,
-    meetLocal: strOrNull(t, 'meet_local'),
-    meetPassed: bool(t, 'meet_passed'),
-    pickupKind: t.pickup_kind === 'porch' ? 'porch' : 'safe_spot',
+    status: oneOf(t.status, STATUSES, 'status'),
+    endReason: t.end_reason == null ? null : oneOf(t.end_reason, REASONS, 'end_reason'),
+    endedByMe: bool(t, 'ended_by_me'),
+    endedByThem: bool(t, 'ended_by_them'),
+    endedLocal: strOrNull(t, 'ended_local'),
+    appointment: t.appointment ? parseAppointment(t.appointment) : null,
+    apptCancelledByThem: bool(t, 'appt_cancelled_by_them'),
+    releasedByThem: bool(t, 'released_by_them'),
+    porchAllowed: bool(t, 'porch_allowed'),
+    meetAllowed: bool(t, 'meet_allowed'),
+    preferredSpot: t.preferred_spot ? parseSpot(t.preferred_spot) : null,
     pickupRevealMode: t.pickup_reveal_mode === '1h_before' ? '1h_before' : 'now',
     pickupNoteLocked: bool(t, 'pickup_note_locked'),
     pickupUnlockLocal: strOrNull(t, 'pickup_unlock_local'),
     pickupNote: strOrNull(t, 'pickup_note'),
-    status,
-    stage,
-    myAnswer: answer(t.my_answer),
-    theyAnswered: bool(t, 'they_answered'),
-    ratingsRevealed: bool(t, 'ratings_revealed'),
-    theirAnswer: answer(t.their_answer),
+    canShareAddress: bool(t, 'can_share_address'),
+    pickedUp: bool(t, 'picked_up'),
+    prompt: t.prompt == null ? null : oneOf(t.prompt, PROMPTS, 'prompt'),
+    canPropose: bool(t, 'can_propose'),
+    canReserve: bool(t, 'can_reserve'),
+    canRelease: bool(t, 'can_release'),
+    canComplete: bool(t, 'can_complete'),
+    canNotMe: bool(t, 'can_not_me'),
+    myReview: review(t.my_review),
+    myNote: strOrNull(t, 'my_note'),
+    theyReviewed: bool(t, 'they_reviewed'),
+    reviewsRevealed: bool(t, 'reviews_revealed'),
+    theirReview: review(t.their_review),
     theirNote: strOrNull(t, 'their_note'),
-    closedByMe: bool(t, 'closed_by_me'),
-    closedByThem: bool(t, 'closed_by_them'),
-    autoClosed: bool(t, 'auto_closed'),
-    canAnswer: bool(t, 'can_answer'),
-    canUndo: bool(t, 'can_undo'),
-    canObject: bool(t, 'can_object'),
-    canRelist: bool(t, 'can_relist'),
-    answerUntilLocal: strOrNull(t, 'answer_until_local'),
-    disputed: bool(t, 'disputed'),
-    credited: bool(t, 'credited'),
-    pairLimited: bool(t, 'pair_limited'),
+    canReview: bool(t, 'can_review'),
+    reviewUntilLocal: strOrNull(t, 'review_until_local'),
     iReportedNoShow: bool(t, 'i_reported_no_show'),
-    messageCount: typeof t.message_count === 'number' ? t.message_count : 0,
-    lastMessage: strOrNull(t, 'last_message'),
-    cancelledByMe: bool(t, 'cancelled_by_me'),
-    cancelledByThem: bool(t, 'cancelled_by_them'),
-    endedLocal: strOrNull(t, 'ended_local'),
+    canReportNoShow: bool(t, 'can_report_no_show'),
+    watching: bool(t, 'watching'),
     suggestDay: strOrNull(t, 'suggest_day'),
     suggestTime: strOrNull(t, 'suggest_time'),
+    messageCount: typeof t.message_count === 'number' ? t.message_count : 0,
+    lastMessage: strOrNull(t, 'last_message'),
     unread: bool(t, 'unread'),
-    ...(typeof t.earned === 'number' ? { earned: t.earned } : {}),
   };
 }
 
@@ -342,7 +399,7 @@ export function parseStalls(raw: unknown): Stall[] {
   return arr(raw, 'stalls').map((r) => {
     const s = obj(r, 'stall');
     const tier = num(s, 'tier');
-    return { key: str(s, 'key'), name: strOrNull(s, 'name'), trades: num(s, 'trades'), tier: tier >= 3 ? 3 : tier === 2 ? 2 : 1 };
+    return { key: str(s, 'key'), name: strOrNull(s, 'name'), neighbours: num(s, 'neighbours'), tier: tier >= 3 ? 3 : tier === 2 ? 2 : 1 };
   });
 }
 
@@ -361,49 +418,96 @@ export function parseVerification(raw: unknown): Verification {
   };
 }
 
-/** Short status of a trade for the chat header and the inbox. */
-/** One of my listings with its state (requirement v2.15 My listings). */
+/** One of my listings with its state (requirement v2.17 My listings). */
 export interface MyListing extends Listing {
   liveChats: number;
-  /** A trade on it was confirmed (sold, given away, swapped or found). */
-  sold: boolean;
-  /** Closed after 48 hours with no answer: the seller should say whether it happened. */
-  unconfirmed: boolean;
+  reservedWith: string | null;
+  /** Who it went to; null when done with someone outside the app. */
+  doneWith: string | null;
+  /** A question from the app waits for me on one of its chats. */
+  needsMe: boolean;
 }
 
 export function parseMyListing(raw: unknown): MyListing {
   const l = obj(raw, 'listing');
-  return { ...parseListing(raw), liveChats: typeof l.live_chats === 'number' ? l.live_chats : 0, sold: bool(l, 'sold'), unconfirmed: bool(l, 'unconfirmed') };
+  return {
+    ...parseListing(raw),
+    liveChats: typeof l.live_chats === 'number' ? l.live_chats : 0,
+    reservedWith: strOrNull(l, 'reserved_with'),
+    doneWith: strOrNull(l, 'done_with'),
+    needsMe: bool(l, 'needs_me'),
+  };
 }
 
-const DONE_LABEL: Record<ListingKind, string> = { sell: 'Sold', free: 'Given away', swap: 'Swapped', looking: 'Found' };
+export const DONE_LABEL: Record<ListingKind, string> = { sell: 'Sold', free: 'Given away', swap: 'Swapped', looking: 'Found' };
+const DONE_ELSEWHERE: Record<ListingKind, string> = {
+  sell: 'Sold to another neighbour',
+  free: 'Given to another neighbour',
+  swap: 'Swapped with another neighbour',
+  looking: 'Found with another neighbour',
+};
 
-/** "Open · 2 chats", "Pending", "Sold" / "Given away", "Did it happen?", "Closed" for a listing of mine. */
+/** "Open · 2 chats", "Reserved · Ben", "Sold · Ben", "Closed" for a listing of mine. */
 export function myListingState(l: MyListing): string {
-  if (l.sold) return DONE_LABEL[l.kind];
-  if (l.unconfirmed) return 'Did it happen?';
+  if (l.done) return `${DONE_LABEL[l.kind]} · ${l.doneWith ?? 'outside the app'}`;
+  if (l.hidden && l.status === 'open') return 'Under review';
   if (l.status === 'closed') return 'Closed';
-  if (l.pending) return 'Pending';
+  if (l.reserved) return `Reserved${l.reservedWith ? ` · ${l.reservedWith}` : ''}`;
   return l.liveChats > 0 ? `Open · ${l.liveChats} chat${l.liveChats === 1 ? '' : 's'}` : 'Open · no chats yet';
 }
 
-/** The trade waits for me: a card to accept, the after-meeting question, or news I have not read. */
-export function needsMe(t: Trade): boolean {
-  return t.unread || t.canAnswer || (t.stage === 'card' && !!t.deal && !t.deal.byMe);
+/** Why a chat ended, in a few words. */
+export function endLabel(t: Pick<Trade, 'endReason' | 'endedByThem' | 'withName' | 'iGive' | 'listingKind'>): string {
+  const who = t.withName ?? 'them';
+  switch (t.endReason) {
+    case 'ended':
+      return t.endedByThem ? `Ended by ${who}` : 'Ended';
+    case 'not_available':
+      return t.iGive ? 'Ended · not available' : 'Not available';
+    case 'listing_closed':
+      return 'Listing closed';
+    case 'sold_elsewhere':
+      return DONE_ELSEWHERE[t.listingKind];
+    case 'removed':
+      return 'Removed by the team';
+    case 'blocked':
+      return 'No longer available';
+    case 'left':
+      return 'This neighbour left';
+    case 'quiet':
+      return 'Ended — no reply';
+    case 'not_me':
+      return t.iGive ? `${who} said “Not me”` : 'You said “Not me”';
+    default:
+      return 'Ended';
+  }
 }
 
-/** Active trades with the ones waiting for me first; otherwise the server order is kept. */
+/** Short status of a chat for the chat header and the inbox. */
+export function stageLabel(t: Trade): string {
+  if (t.status === 'ended') return endLabel(t);
+  if (t.status === 'done') return t.canReview ? `${DONE_LABEL[t.listingKind]} · review?` : DONE_LABEL[t.listingKind];
+  if (t.prompt) return 'Your answer needed';
+  if (t.listingState === 'reserved_other') return 'Reserved for another';
+  if (t.appointment && !t.appointment.ok && !t.appointment.expired) return t.appointment.byMe ? 'Waiting for OK' : 'OK the time?';
+  if (t.listingState === 'reserved_me') return t.iGive ? 'Reserved' : 'Reserved for you';
+  if (t.appointment?.ok) return 'Appointment set';
+  return 'Chatting';
+}
+
+/** The chat waits for me: news, a question from the app, an appointment to OK, a review to write. */
+export function needsMe(t: Trade): boolean {
+  return (
+    t.unread ||
+    t.prompt !== null ||
+    (t.status === 'live' && !!t.appointment && !t.appointment.ok && !t.appointment.byMe && !t.appointment.expired) ||
+    t.canReview
+  );
+}
+
+/** Active chats with the ones waiting for me first; otherwise the server order is kept. */
 export function sortActive(trades: Trade[]): Trade[] {
   return [...trades.filter(needsMe), ...trades.filter((t) => !needsMe(t))];
-}
-
-/** The last price offered in the chat ("💵 Offer: $25 …" / "💵 Counter offer: $28"), in cents. */
-/** The chat message the receiver sends to ask the giver for the first Deal & meet card (requirement v2.16). */
-export const ASK_CARD_MESSAGE = '📋 Could you send a Deal & meet card with a place and time that work for you?';
-
-/** True once I have asked for a card in this chat (the button then shows that I am waiting). */
-export function askedForCard(messages: { body: string; mine: boolean }[]): boolean {
-  return messages.some((m) => m.mine && m.body === ASK_CARD_MESSAGE);
 }
 
 /** Whose front door a porch pickup is: always the person handing the item over. */
@@ -412,34 +516,23 @@ export function porchLabel(t: Pick<Trade, 'iGive' | 'withName'>): string {
   return t.withName ? `${t.withName}’s front door` : 'Their front door';
 }
 
+/** How to pay (requirement v2.17): only once you have the item; at the door, cash or e-Transfer. */
+export function payLine(t: Pick<Trade, 'iGive' | 'withName' | 'listingKind'>, porch: boolean): string | null {
+  if (t.listingKind === 'free' || t.listingKind === 'swap') return null;
+  if (t.iGive) return porch ? 'Ask for the cash to be left where you say, or an e-Transfer after pickup — never before.' : 'Take payment when you hand it over.';
+  const who = t.withName ?? 'the giver';
+  return porch
+    ? `Pay once you have it: leave the cash where ${who} asks, or send the e-Transfer after you pick it up.`
+    : 'Check the item, then pay. Never pay in advance.';
+}
+
+/** The last price offered in the chat ("💵 Offer: $25 …" / "💵 Counter offer: $28"), in cents. */
 export function lastOfferCents(messages: { body: string }[]): number | null {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = /💵\s*(?:Counter offer|Offer):\s*\$([\d,]+(?:\.\d{1,2})?)/.exec(messages[i].body);
     if (m) return parsePrice(m[1]);
   }
   return null;
-}
-
-export function stageLabel(t: Trade): string {
-  switch (t.stage) {
-    case 'chatting':
-      return 'Chatting';
-    case 'card':
-      return 'Card sent';
-    case 'agreed':
-      return 'Agreed';
-    case 'check_in':
-      return 'How did it go?';
-    case 'closed':
-      return t.myAnswer && t.theyAnswered ? 'Confirmed' : t.canAnswer ? 'Please confirm' : 'Closed';
-    case 'no_show':
-      return 'No-show';
-    case 'cancelled':
-      // A trade closed by time and then marked "didn't happen" (the giver relists).
-      if (t.autoClosed) return t.iGive ? 'Didn’t happen · relisted' : 'Didn’t happen';
-      if (t.disputed) return 'Ended · disputed';
-      return t.cancelledByThem ? `Cancelled by ${t.withName ?? 'them'}` : 'Cancelled';
-  }
 }
 
 /** "$15" or "$15.50". */
@@ -462,15 +555,12 @@ export function parsePrice(text: string): number | null {
   return cents >= 1 && cents <= 100_000_000 ? cents : null;
 }
 
-/** "Verified resident · 3 confirmed trades with 2 neighbours · 80% good reviews · 1 no-show" for a trader. */
+/** "Verified resident · 🤝 Trusted trader · 👍 from 6 neighbours · 9 completed" for a trader. */
 export function trustLine(t: Trust): string {
-  const trades = `${t.confirmed} confirmed trade${t.confirmed === 1 ? '' : 's'}`;
-  const parts = [
-    t.verified ? 'Verified resident' : 'Not verified yet',
-    t.confirmed > 0 ? `${trades} with ${t.neighbours} neighbour${t.neighbours === 1 ? '' : 's'}` : trades,
-  ];
-  if (t.good + t.bad > 0) parts.push(`${Math.round((t.good / (t.good + t.bad)) * 100)}% good reviews`);
-  if (t.noShows > 0) parts.push(`${t.noShows} no-show${t.noShows === 1 ? '' : 's'}`);
+  const parts = [t.verified ? 'Verified resident' : 'Not verified yet'];
+  if (t.trusted) parts.push('🤝 Trusted trader');
+  if (t.neighbours > 0) parts.push(`👍 from ${t.neighbours} neighbour${t.neighbours === 1 ? '' : 's'}`);
+  parts.push(t.completed > 0 ? `${t.completed} completed` : 'no trades yet');
   return parts.join(' · ');
 }
 
@@ -487,44 +577,55 @@ export const fetchListings = (c: SupabaseClient, scope: 'near' | 'calgary', kind
 export const fetchListing = (c: SupabaseClient, id: string) => rpc(c, 'market_listing', { listing_id: id }, parseDetail);
 export const fetchMyTrades = (c: SupabaseClient) => rpc(c, 'market_my_trades', undefined, (r) => arr(r, 'trades').map(parseTrade));
 export const fetchMyListings = (c: SupabaseClient) => rpc(c, 'market_my_listings', undefined, (r) => arr(r, 'listings').map(parseMyListing));
+export const fetchMySpots = (c: SupabaseClient) => rpc(c, 'market_my_spots', undefined, (r) => arr(r, 'spots').map(parseSpot));
 export const fetchStalls = (c: SupabaseClient) => rpc(c, 'market_stalls', undefined, parseStalls);
 export const declareAdult = (c: SupabaseClient) => rpc(c, 'market_declare_adult', { wording_version: ADULT_WORDING }, parseMe);
-export const createListing = (c: SupabaseClient, a: { actionId: string; kind: ListingKind; title: string; body: string; priceCents: number | null }) =>
-  rpc(c, 'market_create_listing', { action_id: a.actionId, kind: a.kind, title: a.title, body: a.body, price_cents: a.priceCents }, (r) => {
-    const o = obj(r, 'created');
-    return { listing: parseListing(o.listing), earned: num(o, 'earned') };
-  });
+export const createListing = (
+  c: SupabaseClient,
+  a: { actionId: string; kind: ListingKind; title: string; body: string; priceCents: number | null; handover: Handover; spotId: string | null },
+) =>
+  rpc(
+    c,
+    'market_create_listing',
+    { action_id: a.actionId, kind: a.kind, title: a.title, body: a.body, price_cents: a.priceCents, handover: a.handover, spot_id: a.spotId },
+    (r) => parseListing(obj(r, 'created').listing),
+  );
 export const closeListing = (c: SupabaseClient, id: string) => rpc(c, 'market_close_listing', { listing_id: id }, parseListing);
-/** Start a 1:1 trade chat on a listing (verified 18+ only). */
+/** "Tell me if it's available again" (on) or stop / seen (off). */
+export const watchListing = (c: SupabaseClient, id: string, watch: boolean) =>
+  rpc(c, 'market_watch', { listing_id: id, watch }, (r) => bool(obj(r, 'watch'), 'watching'));
+/** Start a 1:1 chat on a listing (verified 18+ only). */
 export const startTrade = (c: SupabaseClient, a: { actionId: string; listingId: string; message: string }) =>
   rpc(c, 'market_start_trade', { action_id: a.actionId, listing_id: a.listingId, message: a.message }, parseTrade);
 export const fetchTradeMessages = (c: SupabaseClient, tradeId: string) =>
   rpc(c, 'market_trade_messages', { trade_id: tradeId }, (r) => arr(r, 'messages').map(parseTradeMessage));
 export const sendTradeMessage = (c: SupabaseClient, a: { actionId: string; tradeId: string; body: string }) =>
   rpc(c, 'market_send_message', { action_id: a.actionId, trade_id: a.tradeId, body: a.body }, parseTradeMessage);
-/** Step 2: the Deal & meet card (requirement v2.13 §13.3). `meetLocal` is the Calgary wall-clock time as typed
- * ("2026-12-20T14:30"); the server turns it into an instant. */
-export const proposeDeal = (
-  c: SupabaseClient,
-  a: { tradeId: string; priceCents: number | null; pickupKind: PickupKind; spotId: string | null; meetLocal: string },
-) =>
-  rpc(
-    c,
-    'market_propose_deal',
-    { trade_id: a.tradeId, price_cents: a.priceCents, pickup_kind: a.pickupKind, spot_id: a.spotId, meet_local: a.meetLocal },
-    parseTrade,
-  );
-export const acceptDeal = (c: SupabaseClient, id: string) => rpc(c, 'market_accept_deal', { trade_id: id }, parseTrade);
+/** End a chat: 'ended' (either side) or 'not_available' (the giver). */
+export const endChat = (c: SupabaseClient, id: string, reason: 'ended' | 'not_available' = 'ended') =>
+  rpc(c, 'market_end_chat', { trade_id: id, reason }, parseTrade);
+/** The optional appointment. `meetLocal` is the Calgary wall-clock time as typed ("2026-12-20T14:30"); the server turns it into an instant. */
+export const proposeAppointment = (c: SupabaseClient, a: { tradeId: string; pickupKind: PickupKind; spotId: string | null; meetLocal: string }) =>
+  rpc(c, 'market_propose_appointment', { trade_id: a.tradeId, pickup_kind: a.pickupKind, spot_id: a.spotId, meet_local: a.meetLocal }, parseTrade);
+export const okAppointment = (c: SupabaseClient, id: string) => rpc(c, 'market_ok_appointment', { trade_id: id }, parseTrade);
+export const cancelAppointment = (c: SupabaseClient, id: string) => rpc(c, 'market_cancel_appointment', { trade_id: id }, parseTrade);
 export const sharePickupAddress = (c: SupabaseClient, id: string, pickupNote: string, revealMode: RevealMode = 'now') =>
   rpc(c, 'market_share_pickup_address', { trade_id: id, pickup_note: pickupNote, reveal_mode: revealMode }, parseTrade);
-export const cancelTrade = (c: SupabaseClient, id: string) => rpc(c, 'market_cancel', { trade_id: id }, parseTrade);
-/** Step 3: the after-meeting question. */
-export const answerTrade = (c: SupabaseClient, id: string, a: TradeAnswer, note = '') =>
-  rpc(c, 'market_answer', { trade_id: id, answer: a, note }, parseTrade);
-export const undoAnswer = (c: SupabaseClient, id: string) => rpc(c, 'market_undo_answer', { trade_id: id }, parseTrade);
-/** "Didn't meet" on a closed trade: objection (reopens) or, after a time-close, relist. */
-export const didntMeet = (c: SupabaseClient, id: string) => rpc(c, 'market_didnt_meet', { trade_id: id }, parseTrade);
-export const reportNoShow = (c: SupabaseClient, id: string) => rpc(c, 'market_no_show', { trade_id: id }, parseTrade);
+export const reserveFor = (c: SupabaseClient, id: string) => rpc(c, 'market_reserve', { trade_id: id }, parseTrade);
+/** The giver opens the listing again, or the receiver can't make it. */
+export const releaseReservation = (c: SupabaseClient, id: string) => rpc(c, 'market_release', { trade_id: id }, parseTrade);
+export const didntHappen = (c: SupabaseClient, id: string) => rpc(c, 'market_didnt_happen', { trade_id: id }, parseTrade);
+export const keepReserved = (c: SupabaseClient, id: string) => rpc(c, 'market_keep_reserved', { trade_id: id }, parseTrade);
+export const markPickedUp = (c: SupabaseClient, id: string) => rpc(c, 'market_picked_up', { trade_id: id }, parseTrade);
+/** Done: with this chat, or with someone outside the app (tradeId null). */
+export const completeListing = (c: SupabaseClient, listingId: string, tradeId: string | null) =>
+  rpc(c, 'market_complete', { listing_id: listingId, trade_id: tradeId }, (r) => {
+    const o = obj(r, 'completed');
+    return { listing: parseListing(o.listing), trade: o.trade ? parseTrade(o.trade) : null };
+  });
+export const notMe = (c: SupabaseClient, id: string) => rpc(c, 'market_not_me', { trade_id: id }, parseTrade);
+export const reviewTrade = (c: SupabaseClient, id: string, good: boolean, note = '') => rpc(c, 'market_review', { trade_id: id, good, note }, parseTrade);
+export const reportNoShow = (c: SupabaseClient, id: string, note = '') => rpc(c, 'market_report_no_show', { trade_id: id, note }, parseTrade);
 export const reportListing = (c: SupabaseClient, id: string, reason: string) => rpc(c, 'market_report', { listing_id: id, reason }, () => true);
 export const fetchVerification = (c: SupabaseClient) => rpc(c, 'verification_status', undefined, parseVerification);
 export const checkLocation = (c: SupabaseClient, p: { lat: number; lng: number; accuracy: number }) =>

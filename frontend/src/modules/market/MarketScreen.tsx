@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast, SkeletonLines } from '../common';
-import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, myListingState, priceLabel, REPLY_BUCKET_LABEL, sortActive, type Listing, type MyListing, type Trade } from './market';
+import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, myListingState, priceLabel, REPLY_BUCKET_LABEL, sortActive, watchListing, type Listing, type MyListing, type Trade } from './market';
 import { useMarket } from './store';
 import { VerifyCard } from './VerifyCard';
 import { ListingSheet, TradeCard } from './ListingSheet';
@@ -18,15 +18,16 @@ function ListingRow({ l, onOpen }: { l: Listing; onOpen: () => void }) {
             {l.mine && (
               <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[10px] font-bold text-accent">Yours</span>
             )}
-            {l.pending && (
+            {l.reserved && (
               <span className="shrink-0 rounded-full border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
-                Pending
+                Reserved
               </span>
             )}
           </span>
           <span className="block text-[12px] text-muted">
             {l.communityName} · {l.sellerName ?? 'a neighbour'}
             {l.sellerTrust.verified ? ' ✓' : ''}
+            {l.sellerTrust.trusted ? ' 🤝' : ''}
             {l.daysAgo === 0 ? ' · today' : ` · ${l.daysAgo}d`}
             {l.warnings.length > 0 ? ' · ⚠︎ careful' : ''}
           </span>
@@ -40,10 +41,10 @@ function ListingRow({ l, onOpen }: { l: Listing; onOpen: () => void }) {
   );
 }
 
-/** One of my listings in My trades (requirement v2.15): title, price and where it stands. */
+/** One of my listings in My trades (requirement v2.17): title, price and where it stands. */
 function MyListingRow({ l, onOpen }: { l: MyListing; onOpen: () => void }) {
   const state = myListingState(l);
-  const done = l.sold || (l.status === 'closed' && !l.unconfirmed);
+  const done = l.status === 'closed';
   return (
     <li>
       <button
@@ -52,12 +53,15 @@ function MyListingRow({ l, onOpen }: { l: MyListing; onOpen: () => void }) {
         className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left ${done ? 'bg-chip/60 text-muted' : 'bg-chip'}`}
       >
         <span className="min-w-0">
-          <b className={`block truncate text-[13.5px] ${done ? '' : 'text-ink'}`}>{l.title}</b>
+          <span className="flex items-center gap-1.5">
+            {l.needsMe && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Waiting for you" />}
+            <b className={`block truncate text-[13.5px] ${done ? '' : 'text-ink'}`}>{l.title}</b>
+          </span>
           <span className="block text-[12px] text-muted">{priceLabel(l)}</span>
         </span>
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-            l.pending || l.unconfirmed ? 'border border-amber-500/45 bg-amber-500/15 text-amber-800 dark:text-amber-200' : 'bg-panel text-muted'
+            l.reserved || l.needsMe ? 'border border-amber-500/45 bg-amber-500/15 text-amber-800 dark:text-amber-200' : 'bg-panel text-muted'
           }`}
         >
           {state}
@@ -145,12 +149,10 @@ export function MarketScreen({
   const shownTrade = activeTrade ? (s.trades.find((t) => t.id === activeTrade.id) ?? activeTrade) : null;
 
   const me = s.me;
-  const matchesRole = (t: Trade) =>
-    tradeFilter === 'all' ? true : tradeFilter === 'selling' ? t.role === 'owner' : t.role === 'other';
-  // Unread news on an ended trade (the other side cancelled) stays in Active until it is opened (v2.15).
-  const allLive = s.trades.filter(
-    (t) => t.status === 'proposed' || t.status === 'confirmed' || (t.status === 'completed' && t.canAnswer) || t.unread,
-  );
+  // Selling = I hand the item over (on a "looking for" listing that is the responder).
+  const matchesRole = (t: Trade) => (tradeFilter === 'all' ? true : tradeFilter === 'selling' ? t.iGive : !t.iGive);
+  // Live chats, done ones still waiting for my review, and unread news on ended ones stay in Active until opened.
+  const allLive = s.trades.filter((t) => t.status === 'live' || (t.status === 'done' && t.canReview) || t.unread);
   const live = sortActive(allLive.filter(matchesRole));
   const mine = s.myListings ?? [];
   const MINE_SHOWN = 3;
@@ -237,6 +239,23 @@ export function MarketScreen({
             </button>
           </div>
         )}
+
+        {/* "Tell me if it's available again": one notice per listing, gone once opened. */}
+        {signedIn &&
+          me?.availableAgain.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => {
+                s.open(a.id);
+                void watchListing(client, a.id, false).finally(() => void loadMe(client));
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-3 py-2 text-left text-[13px] font-semibold text-ink"
+            >
+              <span>🔔 {a.title} is available again</span>
+              <span className="text-accent">Open →</span>
+            </button>
+          ))}
 
         {/* Compact 1-line unread nudge on Browse so new messages are never missed without crowding listings. */}
         {signedIn && me?.adult && marketTab === 'browse' && unreadLive > 0 && (
@@ -418,7 +437,7 @@ export function MarketScreen({
             s.patchTrade(updated);
             setActiveTrade(updated);
             void loadTrades(client);
-            // A trade change can reopen or close its listing (cancel, relist, first answer): refresh Browse too.
+            // A chat change can reserve, reopen or close its listing: refresh Browse and My listings too.
             void loadListings(client);
             void loadMyListings(client);
           }}
