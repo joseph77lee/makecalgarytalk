@@ -11,6 +11,20 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v3.23
+**Changed:** Based on `requirement.md` v2.17. M14D gets the Karrot-style trade flow (handover + preferred spot on the listing, optional appointment with OK, Reserved / Done set by the giver with app prompts, "Not me", "Tell me if it's available again", optional reviews after Done, no market Materials, trust from 👍 received, no-show reports to the operator, block/close/remove/hide end chats). M14E's scope follows the new trust record (completed listings instead of both-confirmed trades, no 😕 or no-show counts, 🤝 Trusted trader badge).
+
+**Why:** Operator review on 2026-12-21/22 approved `docs/market-trade-workflow.md` draft v2 (requirement v2.17).
+
+**Previous (verbatim):**
+- `| Plan version | v3.22 |`, `| Last updated | 2026-12-21 |`, `| Based on | `requirement.md` v2.16 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: three-step trade flow, requirement v2.16; M14A–M14D 🟨; next M14E, then M15) |`
+- M14E: `**Goal:** one place on the house for a trader's market record (requirement v2.16 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.`
+- M14E: `- [ ] Public RPC for another resident's house market section: open listings (Browse visibility), trades both sides confirmed in the last 90 days as title + month (no price, no partner), trust summary (confirmed trades, different neighbours, 👍 count; 😕 and no-shows as counts), 👍 notes signed "A neighbour in <community> · <month>" (only notes written after v2.16); history and notes for signed-in residents only, hidden from people the owner blocked in the market`
+- M14E: `- [ ] 👍 note box says the note is shown on the other person's house; store a consent/version flag on each review so older notes stay private`
+- M14E: `- [ ] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, unconfirmed/one-sided trades excluded, old notes excluded, 😕 notes never returned, no times/places/prices/partners in the payload; device checks of both views`
+- M14E: `**Done when:** a resident can open their own house and see all their listings and trades, and another resident's house shows their open listings and trust record without prices, partners, times or private notes.`
+
 ### 2026-12-21 — v3.22
 **Changed:** Based on `requirement.md` v2.16. M14D gets the card rule (the person handing over sends the first card, "Ask for a card" chat button, front-door pickup only by the giver and named "<name>'s front door"). New module **M14E — House Market Section** (owner and public views of listings, confirmed trades, trust and 👍 notes on the house) after M14D and before M15; M15 now depends on M10–M14E.
 

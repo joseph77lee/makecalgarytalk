@@ -1,6 +1,6 @@
 # Market trade workflow — every scenario
 
-Status: **draft v2 for operator review (2026-12-22)**. Replaces the draft of 2026-12-21 (Deal & meet card,
+Status: **approved by the operator (2026-12-22)** with one change: front-door pickup is paid by cash or e-Transfer. Requirement v2.17. Replaces the draft of 2026-12-21 (Deal & meet card,
 both-confirm credit). Based on the operator's decisions in the 2026-12-21/22 review:
 
 1. **No Materials from the market.** Trades and listings earn nothing (requirement principle: growth comes
@@ -11,7 +11,7 @@ both-confirm credit). Based on the operator's decisions in the 2026-12-21/22 rev
    app asks at the right moments so it is not forgotten. Reviews after the trade are optional.
 3. **Two ways to hand over:** **meet at a public safe spot** (Karrot's flow almost as-is) and **front-door
    (porch) pickup** (common in Calgary: the giver leaves the item out, the receiver picks it up and pays by
-   e-Transfer). Porch pickup needs one extra consent so a home address only ever goes to one agreed person.
+   cash or e-Transfer). Porch pickup needs one extra consent so a home address only ever goes to one agreed person.
 4. **The house stays a house.** No stall or shop look at a resident's house. Trust shows as a small badge
    and in the house's Market section (M14E).
 
@@ -133,7 +133,7 @@ the only market emails are the appointment reminders and the cancelled-appointme
   is a message; the app does not lock the price (Karrot does not either). The agreed price is never shown
   publicly.
 - Scam warnings under messages stay as today. Payment guidance in the chat: **"Pay when you have the item.
-  For front-door pickup, send the e-Transfer after you pick it up."**
+  For front-door pickup, leave the cash where the giver asks, or send the e-Transfer after you pick it up."**
 
 ---
 
@@ -169,7 +169,7 @@ mark as given?" (one tap). Completion is still the giver's tap.
 | A6 | **Free item.** Ann gives away boxes | same flow, label "Given away" | = |
 | A7 | **Swap.** | same flow, label "Swapped" | = |
 | A8 | **Looking for.** Ann posts "Looking for a crib". Ben has one: Ben is the giver. He proposes a place (his front door allowed), reserves and marks Found in **his** chat. Ann's listing shows Reserved / Found. | other partners' chats end "Found with another neighbour" | ✎ (G15) |
-| A9 | **Front-door pickup.** Ann's lamp, "Either". Ben proposes "Ann's front door" 6 p.m.; Ann OKs → reserves → shares the address "1 h before". Ben picks up at 6:20, sends the e-Transfer, taps "I picked it up"; Ann taps Picked up. | §6; address erased 24 h later | ✎ |
+| A9 | **Front-door pickup.** Ann's lamp, "Either". Ben proposes "Ann's front door" 6 p.m.; Ann OKs → reserves → shares the address "1 h before". Ben picks up at 6:20, leaves the cash in the mailbox as Ann asked (or sends an e-Transfer), taps "I picked it up"; Ann taps Picked up. | §6; address erased 24 h later | ✎ |
 | A10 | Receiver proposes the giver's front door | not possible — only the giver can choose it; the receiver sees "Front-door pickup is Ann's choice" | = |
 | A11 | Appointment changed after OK | needs OK again; reminders re-queued; porch address hidden until the new reveal time | = |
 

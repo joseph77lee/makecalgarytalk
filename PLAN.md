@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.22 |
+| Plan version | v3.23 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-21 |
-| Based on | `requirement.md` v2.16 |
-| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: three-step trade flow, requirement v2.16; M14A–M14D 🟨; next M14E, then M15) |
+| Last updated | 2026-12-22 |
+| Based on | `requirement.md` v2.17 |
+| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟦 In progress: Karrot-style trade flow, requirement v2.17; M14A–M14C 🟨; next M14E, then M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -71,7 +71,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | 🟨 |
 | 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | 🟨 |
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | 🟨 |
-| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟨 |
+| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟦 |
 | 4 | M14E | House Market Section | BE + FE | M14D | ⬜ |
 | 4 | M15 | Launch Readiness | all | M10–M14E | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
@@ -637,7 +637,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** live verified-resident `✓ Verified` badge in browser (local reset starts Ann unverified; verified conditional rendering is unit/type-checked), real email OTP delivery through Mailpit, Google/Apple OAuth (keys configured in M15), Playwright e2e locally (runs in CI on branch push).
 - **Follow-ups:** After operator playtest and merge of M14A–M14C, proceed to M15 Launch Readiness (including production OAuth/Stripe/Sentry setup and QA/security audit).
 
-### M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards 🟨
+### M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards 🟦
 **Goal:** deliver a realistic, safe neighbour-to-neighbour marketplace trade flow with 1:1 listing-bound messaging, unread alerts, and verified-only participation, plus self-serve guestbook unblocking and day-one daily question rewards.
 
 **Branch:** `module/m14d-market-chat-blocks`
@@ -654,6 +654,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Live trade chat (requirement v2.12): messages, deal/meeting steps and unread badges update while the chat is open, through a Supabase Realtime private Broadcast signal per resident (`market:user:<id>`, trade id only) and RPC re-reads
 - [x] Card rule (requirement v2.16): the person handing over sends the first Deal & meet card; the other side gets an "Ask for a card" chat button, then accepts or sends a changed card; only the giver can choose front-door pickup, shown as "<name>'s front door" / "Your front door"
 - [x] Three-step trade flow (requirement v2.13): one Deal & meet card (price + place + time, either side proposes), one after-meeting question (👍 Went well / 😕 Had a problem / ✗ Didn't meet) instead of the completion button and separate review, first confirmation closes the trade (48h objection/undo, 48h auto-close + seller Sold?/Relist), Materials and trust only when both confirm within 7 days, ratings hidden until both answer or 7 days, once per 30 days per pair, trust shows different neighbours, no-show against a confirmer becomes a dispute, at most two post-meeting reminder emails
+- [ ] Karrot-style trade flow (requirement v2.17, `docs/market-trade-workflow.md`): handover + preferred safe spot on the listing; optional appointment (either side proposes, the other OKs; reminders to both; front door only by the giver); Reserved and Done set by the giver with app prompts (reserve after OK, after the appointment time, still reserved after 7 days); Done picks who (or outside the app) and the picked resident can tap "Not me"; "Tell me if it's available again"; porch address only for the reserved receiver who OK'd a front-door appointment; optional reviews after Done (30 days, revealed when both wrote or after 7 days, 😕 operator-only); no market Materials; trust = 👍 received from different neighbours (once per pair per 30 days), 🤝 badge at 5, stalls by 👍 in 90 days; no-show reports to the operator; end reasons for closing, removal, hiding, blocking, leaving and quiet chats; every scenario A–F of the workflow doc tested
 
 **Out of scope:** Google/Apple OAuth production credentials (M15), general non-market 1:1 DMs ([Update]).
 **Done when:** verified neighbours can message on a listing, see an unread badge on the Market tab, confirm a trade, share a one-time porch pickup note (never saved to profile, auto-erased 24h after close), unverified residents are cleanly gated to browse-only, newcomers earn Materials for both Welcome and Today's question, and blocked neighbours can be viewed and unblocked in Account.
@@ -674,16 +675,16 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Follow-ups:** After operator playtest of M14A–M14D on real phone and merge to `main`, proceed to M15 Launch Readiness (including Google & Apple OAuth production developer registration).
 
 ### M14E — House Market Section ⬜
-**Goal:** one place on the house for a trader's market record (requirement v2.16 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.
+**Goal:** one place on the house for a trader's market record (requirement v2.17 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.
 
 **Scope**
-- [ ] Public RPC for another resident's house market section: open listings (Browse visibility), trades both sides confirmed in the last 90 days as title + month (no price, no partner), trust summary (confirmed trades, different neighbours, 👍 count; 😕 and no-shows as counts), 👍 notes signed "A neighbour in <community> · <month>" (only notes written after v2.16); history and notes for signed-in residents only, hidden from people the owner blocked in the market
+- [ ] Public RPC for another resident's house market section: open listings (Browse visibility), listings completed in the last 90 days as title + month (no price, no partner), trust summary ("👍 from N different neighbours · M completed", 🤝 Trusted trader at 5; no 😕 or no-show counts), 👍 notes signed "A neighbour in <community> · <month>" (only notes written after v2.16); history and notes for signed-in residents only, hidden from people the owner blocked
 - [ ] Owner RPC/view: all my listings with state, completed trades, received 👍 notes, trust details; My trades → My listings "Show all" opens it
-- [ ] 👍 note box says the note is shown on the other person's house; store a consent/version flag on each review so older notes stay private
+- [ ] 👍 note box says the note is shown on the other person's house (done in M14D v2.17); store a consent/version flag on each review so older notes stay private
 - [ ] Notes with address- or phone-like text are not published (warning to the writer); report button on a public note
-- [ ] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, unconfirmed/one-sided trades excluded, old notes excluded, 😕 notes never returned, no times/places/prices/partners in the payload; device checks of both views
+- [ ] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, "Not me" completions excluded, old notes excluded, 😕 notes and counts never returned, no times/places/prices/partners in the payload; device checks of both views; the 🤝 badge next to the house name
 
-**Done when:** a resident can open their own house and see all their listings and trades, and another resident's house shows their open listings and trust record without prices, partners, times or private notes.
+**Done when:** a resident can open their own house and see all their listings and trades, and another resident's house shows their open listings and trust record without prices, partners, times, 😕 or private notes.
 
 ### M15 — Launch Readiness ⬜
 **Goal:** open the finished v1.0 to the public.

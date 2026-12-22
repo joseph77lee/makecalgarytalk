@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.16 |
+| Document version | v2.17 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-21 |
+| Last updated | 2026-12-22 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
 
 **How this document changes:** follow `CLAUDE.md` (changelog entry at the top of `changelog/requirement.md` first, with the previous text, then edit the body and bump the version). The full v1 text (v1.65) is kept verbatim in `changelog/requirement-v1.65.md` and at git tag `v1-final`.
@@ -270,8 +270,8 @@ House **level** comes from my cumulative Materials; house **style** follows the 
 
 - **Placement:** each house sits in its community's area (§10.2) at a spot **derived deterministically from the resident ID**, so it is in the same place on every load and every device.
 - Tapping a house shows recent Talk, badges, and a **Market** section (trust signal for the market); role history [Update].
-  - **My own house:** all my listings with their state (open with N chats / Pending / Sold / Did it happen? / Closed), my completed trades, the 👍 notes I received, and my trust details. My trades → My listings links here for the full list.
-  - **Another resident's house:** their open listings (already public on Browse); the trades both sides confirmed in the last 90 days, as title and month only (no price, no partner); the trust summary ("N confirmed trades with M different neighbours · 👍 X", 😕 and no-shows as counts only); and 👍 notes signed only as "A neighbour in <community> · <month>".
+  - **My own house:** all my listings with their state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), my completed trades, the 👍 notes I received, and my trust details. My trades → My listings links here for the full list.
+  - **Another resident's house:** their open listings (already public on Browse); their listings completed in the last 90 days, as title and month only (no price, no partner); the trust summary ("👍 from N different neighbours · M completed", and the 🤝 Trusted trader badge at 5 neighbours; 😕 reviews and no-show reports are never shown, not even as counts); and 👍 notes signed only as "A neighbour in <community> · <month>". The house itself never gets a stall or shop look.
   - Open listings follow Browse visibility; trade history and notes are shown to **signed-in residents only**, and never to people the owner blocked in the market. No meeting times, places or exact dates are shown.
 - **Decorations:** earned (badges, Hold the Wall, NPC journal, construction contribution) in v1.0; paid skins in supporter packs (§17). Paid items never change level.
 - **Dormant houses:** after 30 days with no Talk, vines grow on the house (visual only, no loss). One Talk removes them.
@@ -312,7 +312,7 @@ Communities are the real City of Calgary communities. They are not pre-placed; t
 
 ## 11. Reward economy (Materials) [v1.0]
 
-Materials come only from Talk and reactions. Each Material counts for me, my community and Calgary. Numbers are starting values. All caps reset at Calgary midnight and are enforced on the server.
+Materials come only from Talk and reactions. Each Material counts for me, my community and Calgary. Numbers are starting values. All caps reset at Calgary midnight and are enforced on the server. The market gives no Materials (§13.3).
 
 | Action | Materials | Daily cap |
 | --- | --- | --- |
@@ -322,8 +322,6 @@ Materials come only from Talk and reactions. Each Material counts for me, my com
 | "Helpful" received on my post | 1 per reaction | 30 |
 | Give "Helpful" to another resident's post | 1 | 5 (once per author per day) |
 | Comment | 1 | 10 |
-| Market post | 3 | 2 posts |
-| Trade confirmed by both sides (max once per 30 days per pair) | 10 | 3 |
 | Community event post | 5 | 1 post |
 | Guestbook entry (both writer and owner) | 1 | 5 (once per person per day) |
 | Invited friend writes first Talk | 20 | 10 per month |
@@ -370,24 +368,25 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 ### 13.3 Marketplace rules [v1.0]
 - **18+ only** (§6.1).
 - **Verified residents only** can post listings (sell, free, swap, looking for) and start trade messages or requests. Unverified residents and visitors can browse listings.
-- **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Messages, cards and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.
-- **Three-step trade flow:**
-  1. **Chat** freely, with 1-tap quick replies and price offers/counter-offers.
-  2. **Deal & meet card:** the person **handing the item over** (the seller; on a "looking for" listing, the responder who brings it) sends the **first** card with the **price**, the **place** (a **public safe spot** or **their own front door / porch**, no address yet) and the **time**; the other side can ask for a card with one chat button, then accepts or sends a changed card (time, price or another public safe spot). Only the person handing over can choose front-door pickup, and the card says whose front door it is ("Ben's front door"). Delivery to the receiver's home is not part of v1.0. The card starts from the last price offered in the chat and from the next sensible meeting time the server suggests (never a time already past). Acceptance makes the trade **agreed**: the listing shows **Pending** to other buyers, appointment reminders are queued, and it reopens if the trade is cancelled or ends in a no-show. After acceptance the seller may share a one-time porch pickup address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles, auto-erased 24 hours after the trade ends). Either side can cancel an agreed trade before the meeting (listing reopens, address hidden at once, reminders cancelled, no trust penalty). The other side is always told: the chat shows who cancelled, the trade is marked unread, and for an agreed trade one email goes out (trade-reminder setting).
-  3. **After the meeting time, one question** (no completion button before then): "How did the trade with <name> go?" — **👍 Went well** (confirms and rates good), **😕 Had a problem** (confirms and rates not good, optional note), **✗ Didn't meet** (no-show / cancelled / pick a new time, which sends a new Deal & meet card).
-- **Closing the trade:** the first confirmation closes the trade at once (listing leaves Browse, other inquiries close). Until 48 hours after the meeting time the other side can answer "Didn't meet" (the trade reopens as agreed, to reschedule, cancel or report) and the confirmer can undo while the other side has not confirmed. With no answer from anyone, the trade auto-closes 48 hours after the meeting time and the seller sees one "Sold? / Relist" choice.
-- **Credit only when both confirm:** trade Materials (§11) and trust count only when **both sides confirm** (👍 or 😕) by **7 days after the meeting time**. After one side confirms, the other sees "<name> confirmed — confirm so you both get +10 Materials and a confirmed trade". At most **two reminders** per trade after the meeting (email, within the §14 daily email limit: right after the meeting time and the next Calgary day); after that only the chat card. A trade closed by one side or by time alone earns nothing and costs nothing.
-- **My trades** lists the trades waiting for me first (a card to accept, the after-meeting question, unread news), then the rest; above them, **My listings** shows each of my listings with its state (open with N chats / Pending / Sold / Closed), and my own listings on Browse are marked **Yours**.
-- **Ratings** are hidden until both sides have answered or 7 days after the meeting time. Once revealed, a 👍 answer is shown to the other side with its note, and the note is shown on that person's house (§9; the note box says so before it is written, and notes written before v2.16 stay private); a 😕 answer shows only "had a problem", and its note goes to the operator and the trust record, never to the person it is about.
-- **Anti-farming:** the same two residents earn trade Materials and trust at most **once per 30 days**; trust shows "N confirmed trades with M different neighbours"; the operator view flags repeated trades inside a small group and repeated disputes.
-- **No-show reports:** only for an agreed trade after its meeting time; if the reported resident already confirmed, it becomes a dispute without a penalty.
+- **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Messages, appointments, listing states and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the chat ends, except chats with an open report or no-show report, which are held until resolved. A chat with no message for 30 days ends by itself ("Ended — no reply") unless its listing is reserved for it.
+- **Listing:** kind, title, description, price (sell), the **handover** — *meet at a public safe spot* (default), *front-door pickup*, or *either* — and an optional **preferred safe spot**. No date, and never an address (only the community name is shown). "Looking for" listings have no handover choice: the person who brings the item offers it in the chat.
+- **Karrot-style flow, the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose front door) follows giver/receiver.
+  1. **Chat** freely, with 1-tap quick replies and price offers/counter-offers. The app does not lock a price, and the agreed price is never public.
+  2. **Optional appointment:** either side proposes a Calgary day and time (server-checked: in the future and within 30 days; the server suggests the next sensible time) and a place — any public safe spot, or the **giver's front door** (only when the listing allows front-door pickup, only the giver can choose it, shown as "<name>'s front door"). The other side taps **OK** or proposes another. An OK'd appointment queues email reminders to both (the day before and 1 hour before). Changing it needs OK again; cancelling an OK'd appointment tells the other side in the chat and by one email. A trade can also be arranged with no appointment (no reminders). Delivery to the receiver's home is not part of v1.0.
+  3. **Reserved:** the giver reserves the listing for one chat partner (the app asks "Reserve this for <name>?" once an appointment is OK'd). Everyone else sees **Reserved**; it takes no new chats, and residents can tap **"Tell me if it's available again"** (one in-app notice when it reopens). The giver can open it again at any time and the receiver can tap **"I can't make it"**; the other side is told either way.
+  4. **Done:** the giver marks the listing **Sold / Given away / Swapped / Found** and picks who it went to (prefilled with the reserved partner, or "someone outside the app"). Every other chat ends as "Sold to another neighbour" (or the kind's word). The picked resident is told and can tap **"Not me"** within 7 days, which reopens the listing and flags it to the operator.
+- **The app asks at the right moments** (a line in the chat and a badge on My listings, never an email): after an OK'd appointment's time — meet: "Did the trade with <name> happen?" (Done / Didn't happen → open again / change the time); front-door: "Did <name> pick it up?" (Picked up / Not picked up → open again, address hidden at once). The receiver can also tap "I picked it up", which asks the giver to mark it done. A reservation with no appointment ahead for 7 days gets one "Still reserved for <name>?".
+- **Front-door (porch) pickup:** the receiver's OK on a front-door appointment is the consent to receive the address. Only then, and only while the listing is reserved for that receiver, the giver may share a one-time address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles; hidden at once on cancel, un-reserve, a new appointment or "not picked up"; erased 24 hours after the chat ends). If it is not shared, the day-before reminder to the giver says so. Payment is cash or e-Transfer; the chat says to pay once you have the item (for front-door pickup: leave the cash where the giver asks, or send the e-Transfer after picking it up).
+- **Ending chats:** either side can end a chat (the other side is told, unread mark; a reserved listing opens again). The giver's "Sold / unavailable" chip asks first, then ends that chat. Closing a listing ends all its chats ("Listing closed"; with a reservation the owner confirms first, and the reserved partner also gets an email if an appointment was OK'd). Operator removal ends every chat ("Removed by the MakeCalgaryTalk team"). A listing hidden by reports takes no new chats or appointments; an existing reservation can still be cancelled or completed. If the operator switches the market off, existing chats can still end, complete and review.
+- **Reviews (optional):** after Done, each side may leave **👍** (with an optional note shown on that person's house, §9; the note box says so before it is written) or **😕** (its note goes to the operator only — never public, never shown to the person it is about, not even as a count) within **30 days**. Reviews are revealed when both have written or 7 days after Done.
+- **No Materials from the market** (§11). **Trust** counts only 👍 reviews **received** from verified residents, once per pair per 30 days: "👍 from N different neighbours · M completed". With 👍 from 5 different neighbours a resident gets a small 🤝 **Trusted trader** badge by their name. The market-hall stalls on the map go to the residents with the most 👍 from different neighbours in the last 90 days (tiers at 1 / 5 / 15). The operator view flags many 👍 inside a small group, "Not me" taps and repeated no-show reports.
+- **No-show reports:** after an OK'd appointment's time, either side can report a no-show (optional note); it goes to the operator, who may pause someone's market access. Nothing is automatic in v1.0.
+- **Blocking:** the guestbook block (§14) applies to the market too: no chats in either direction, each other's listings are hidden, and live chats between them end silently ("No longer available").
+- **My trades** lists chats waiting for me first (unread news, an appointment to OK, a question from the app, a review to write), then the rest; above them, **My listings** shows each of my listings with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), and my own listings on Browse are marked **Yours**.
 - Categories: sell, free/giveaway, swap, looking for.
 - Default scope: my community + neighbouring communities; search can widen to all of Calgary.
-- **Appointment confirm + no-show record:** trade time confirmed on the site; email reminders the day before and 1 hour before; no-show reports affect a trust score.
 - **Safe exchange spots** on the map (public places; prioritise official safe exchange zones if Calgary has them).
 - **Scam pattern warnings** (prepayment requests, overpay-and-refund requests) shown automatically.
-- The seller's stall on the map gets decorations with completed trades.
-- Ratings come from the after-meeting question (above).
 - Terms state the site is not a party to trades.
 - Market boost (paid) [Update].
 
@@ -401,7 +400,7 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 - **Return summary card** [v1.0]: after an absence, one card shows new buildings, visitor counts, reactions on my posts, open votes, new market items.
 - **"The town moved while you were away"** [v1.0]: e.g. "Village hall 72% complete, +14% since yesterday" (from real Talk only).
 - **Hold the Wall** [v1.0]: on severe-weather days (blizzard, hail, storm) a 10-second "Hold the Wall" button; the defence is the number of participants; reward is a badge/decoration only.
-- **Email notifications** [v1.0]: new guestbook entry, trade appointment reminders. Each type can be turned off; max 3 per day. Web push [Update]; weekly digest email [Update].
+- **Email notifications** [v1.0]: new guestbook entry, trade appointment reminders and cancelled appointments. Each type can be turned off; max 3 per day. Web push [Update]; weekly digest email [Update].
 - **Ticker** [v1.0] (in the map's top card): current Calgary weather and temperature, residents who visited today (count), residents left until the next era.
 - **Shareable era card** [v1.0]: auto-generated image "Calgary: 23 residents until the Railway Era" with my invite link; OG previews for shared links.
 - **PWA** [v1.0]: "Add to Home Screen" with a one-time prompt after sign-up.
@@ -570,7 +569,7 @@ City boundary, community boundaries and map base are per-city data. A new city =
 | 7-day return | Back 7 days after sign-up | 25% |
 | Daily Talk volume | Posts + answers + comments + market posts | 30% of residents |
 | Daily question participation | Visitors who answered | 50% |
-| Confirmed trades | Weekly trades confirmed by both sides, and the share of closed trades both sides confirmed | Track after the market opens; if the share stays low, consider half credit for an undisputed one-sided confirmation after 7 days |
+| Completed trades | Weekly listings marked Done with a neighbour, and the share of those with at least one review | Track after the market opens |
 | Independent villages | Communities over 25 active | 3 within 3 months |
 | Paying conversion | Residents who paid at least once | 2–3% |
 
@@ -657,7 +656,7 @@ Era 3+ models and features (role elections, events calendar, league, help board)
 | NPC journal | Record of NPC jobs met; completing an era gives a badge |
 | Marketplace switch | Operator switch that opens the marketplace and verification (default: at 50 total residents) |
 | Safe exchange spot | A public place on the map suggested for trades |
-| Trust score | A trader's record: trades confirmed by both sides, the number of different neighbours, ratings and no-shows |
+| Trust score | A trader's record: 👍 reviews received from different neighbours (once per pair per 30 days) and completed trades; 😕 reviews and no-show reports go to the operator only |
 | Asset key | The name a game object is drawn by; maps to a model in the rendering layer |
 | Snapshot | Pre-computed JSON of map state, counts and tallies served via CDN |
 | Calgary day | The date in America/Edmonton, computed on the server |

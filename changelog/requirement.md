@@ -11,6 +11,56 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v2.17
+**Changed:**
+- §13.3 Trade flow rewritten Karrot-style: the listing names the handover (meet at a public safe spot / front-door pickup / either) and an optional preferred safe spot; times are set in the chat with an **optional appointment** (either side proposes, the other taps OK; reminders to both); the giver changes the listing state by hand (**Open → Reserved → Sold**) and the app asks at the right moments ("Reserve this for <name>?", "Did the trade happen?" / "Did <name> pick it up?", "Still reserved?"); Done picks who it went to (or someone outside the app) and the picked resident can tap "Not me". Removed: the Deal & meet card, "Ask for a card", the after-meeting question, 48-hour close, undo/objection/disputes, both-confirm credit, after-meeting check-in emails.
+- §13.3 Front-door pickup: the receiver's OK on a front-door appointment is the consent for the one-time address; the address can be shared only while the listing is reserved for that receiver; payment by cash or e-Transfer after pickup.
+- §13.3 / §11: **no Materials from the market** (market posts and trades removed from the Materials table).
+- §13.3 Reviews optional after Done (30 days; revealed when both wrote or after 7 days); 😕 never public, not even as a count. Trust counts only 👍 received from different neighbours (once per pair per 30 days); 🤝 Trusted trader badge at 5 neighbours; market-hall stalls ranked by 👍 from different neighbours in 90 days; no stall or shop look on houses.
+- §13.3 No-show reports go to the operator only (no automatic penalty); reserved listings take no new chats ("Tell me if it's available again" instead); quiet chats end after 30 days; the guestbook block applies to the market; closing, removing or hiding a listing and blocking end chats with a clear label.
+- §9 house Market section: states Open / Reserved / Sold / Closed; others see completed listings (title and month), "👍 from N different neighbours · M completed", the badge, and 👍 notes; no 😕 or no-show counts.
+- §14 email: cancelled appointments added to trade emails. §20.3 metric "Confirmed trades" → "Completed trades". §23 Trust score redefined.
+
+**Why:** Operator review on 2026-12-21/22: the market workflow kept being patched; the operator asked for one complete scenario map first (`docs/market-trade-workflow.md`, draft v2). Comparing with Karrot showed most of the weight came from rewards (both-confirm credit to stop farmed +10 Materials), which also broke the principle that growth comes only from Talk. Without rewards a Karrot-style flow is enough; front-door pickup (common in Calgary) keeps one extra consent step so a home address only goes to one agreed person. Payment at the door can be cash or e-Transfer (operator, 2026-12-22).
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.16 |`, `| Last updated | 2026-12-21 |`
+- §9:
+```
+  - **My own house:** all my listings with their state (open with N chats / Pending / Sold / Did it happen? / Closed), my completed trades, the 👍 notes I received, and my trust details. My trades → My listings links here for the full list.
+  - **Another resident's house:** their open listings (already public on Browse); the trades both sides confirmed in the last 90 days, as title and month only (no price, no partner); the trust summary ("N confirmed trades with M different neighbours · 👍 X", 😕 and no-shows as counts only); and 👍 notes signed only as "A neighbour in <community> · <month>".
+```
+- §11: `Materials come only from Talk and reactions. Each Material counts for me, my community and Calgary. Numbers are starting values. All caps reset at Calgary midnight and are enforced on the server.`
+```
+| Market post | 3 | 2 posts |
+| Trade confirmed by both sides (max once per 30 days per pair) | 10 | 3 |
+```
+- §13.3 (from the messaging line to the line before "Market boost"):
+```
+- **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Messages, cards and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.
+- **Three-step trade flow:**
+  1. **Chat** freely, with 1-tap quick replies and price offers/counter-offers.
+  2. **Deal & meet card:** the person **handing the item over** (the seller; on a "looking for" listing, the responder who brings it) sends the **first** card with the **price**, the **place** (a **public safe spot** or **their own front door / porch**, no address yet) and the **time**; the other side can ask for a card with one chat button, then accepts or sends a changed card (time, price or another public safe spot). Only the person handing over can choose front-door pickup, and the card says whose front door it is ("Ben's front door"). Delivery to the receiver's home is not part of v1.0. The card starts from the last price offered in the chat and from the next sensible meeting time the server suggests (never a time already past). Acceptance makes the trade **agreed**: the listing shows **Pending** to other buyers, appointment reminders are queued, and it reopens if the trade is cancelled or ends in a no-show. After acceptance the seller may share a one-time porch pickup address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles, auto-erased 24 hours after the trade ends). Either side can cancel an agreed trade before the meeting (listing reopens, address hidden at once, reminders cancelled, no trust penalty). The other side is always told: the chat shows who cancelled, the trade is marked unread, and for an agreed trade one email goes out (trade-reminder setting).
+  3. **After the meeting time, one question** (no completion button before then): "How did the trade with <name> go?" — **👍 Went well** (confirms and rates good), **😕 Had a problem** (confirms and rates not good, optional note), **✗ Didn't meet** (no-show / cancelled / pick a new time, which sends a new Deal & meet card).
+- **Closing the trade:** the first confirmation closes the trade at once (listing leaves Browse, other inquiries close). Until 48 hours after the meeting time the other side can answer "Didn't meet" (the trade reopens as agreed, to reschedule, cancel or report) and the confirmer can undo while the other side has not confirmed. With no answer from anyone, the trade auto-closes 48 hours after the meeting time and the seller sees one "Sold? / Relist" choice.
+- **Credit only when both confirm:** trade Materials (§11) and trust count only when **both sides confirm** (👍 or 😕) by **7 days after the meeting time**. After one side confirms, the other sees "<name> confirmed — confirm so you both get +10 Materials and a confirmed trade". At most **two reminders** per trade after the meeting (email, within the §14 daily email limit: right after the meeting time and the next Calgary day); after that only the chat card. A trade closed by one side or by time alone earns nothing and costs nothing.
+- **My trades** lists the trades waiting for me first (a card to accept, the after-meeting question, unread news), then the rest; above them, **My listings** shows each of my listings with its state (open with N chats / Pending / Sold / Closed), and my own listings on Browse are marked **Yours**.
+- **Ratings** are hidden until both sides have answered or 7 days after the meeting time. Once revealed, a 👍 answer is shown to the other side with its note, and the note is shown on that person's house (§9; the note box says so before it is written, and notes written before v2.16 stay private); a 😕 answer shows only "had a problem", and its note goes to the operator and the trust record, never to the person it is about.
+- **Anti-farming:** the same two residents earn trade Materials and trust at most **once per 30 days**; trust shows "N confirmed trades with M different neighbours"; the operator view flags repeated trades inside a small group and repeated disputes.
+- **No-show reports:** only for an agreed trade after its meeting time; if the reported resident already confirmed, it becomes a dispute without a penalty.
+- Categories: sell, free/giveaway, swap, looking for.
+- Default scope: my community + neighbouring communities; search can widen to all of Calgary.
+- **Appointment confirm + no-show record:** trade time confirmed on the site; email reminders the day before and 1 hour before; no-show reports affect a trust score.
+- **Safe exchange spots** on the map (public places; prioritise official safe exchange zones if Calgary has them).
+- **Scam pattern warnings** (prepayment requests, overpay-and-refund requests) shown automatically.
+- The seller's stall on the map gets decorations with completed trades.
+- Ratings come from the after-meeting question (above).
+- Terms state the site is not a party to trades.
+```
+- §14: `- **Email notifications** [v1.0]: new guestbook entry, trade appointment reminders. Each type can be turned off; max 3 per day. Web push [Update]; weekly digest email [Update].`
+- §20.3: `| Confirmed trades | Weekly trades confirmed by both sides, and the share of closed trades both sides confirmed | Track after the market opens; if the share stays low, consider half credit for an undisputed one-sided confirmation after 7 days |`
+- §23: `| Trust score | A trader's record: trades confirmed by both sides, the number of different neighbours, ratings and no-shows |`
+
 ### 2026-12-21 — v2.16
 **Changed:**
 - §13.3 Deal & meet card: the person handing the item over (the seller, or the responder on a "looking for" listing) sends the first card; the other side can ask for one with a chat button, then accept or send a changed card. Only the person handing over can choose front-door pickup, and the card names whose front door it is. Delivery to the receiver's home is not part of v1.0.
