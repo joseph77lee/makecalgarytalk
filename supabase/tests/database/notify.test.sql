@@ -1,11 +1,11 @@
 -- Module: notify — email notifications (requirement §14): a guestbook entry queues an email for the
--- house owner (not for their own entries); an agreed trade queues reminders the day before and one
--- hour before for both sides (only those still ahead) and two after-meeting check-ins (v2.13); an answer
--- stops that resident's check-ins; cancelling drops them; turning a kind off drops queued ones and stops
--- new ones (trade reminders include check-ins); at most 3 sent a Calgary day; the sender is
--- service-role only; failures retry, then give up; stale reminders and check-ins are skipped.
+-- house owner (not for their own entries); an OK'd trade appointment queues reminders the day before and
+-- one hour before for both sides (only those still ahead; no check-ins since v2.17); ending the chat drops
+-- them and emails the other side once; a deleted chat sends nothing; turning a kind off drops queued ones
+-- and stops new ones; at most 3 sent a Calgary day; the sender is service-role only; failures retry, then
+-- give up; stale reminders and legacy check-ins are skipped.
 begin;
-select plan(31);
+select plan(32);
 
 delete from notify.outbox; delete from notify.prefs;
 delete from market.reviews; delete from market.trades; delete from market.listings;
@@ -44,34 +44,29 @@ insert into market.trades (id, listing_id, owner_id, other_id, action_id, spot_i
    gen_random_uuid(), 'cps-d8-midnapore', now() + interval '2 days', common.calgary_day(now())),
   ('f0000000-0000-4000-8000-0000000002f2', 'e0000000-0000-4000-8000-0000000002e2', 'a0000000-0000-4000-8000-0000000002a1', 'b0000000-0000-4000-8000-0000000002b1',
    gen_random_uuid(), 'cps-d8-midnapore', now() + interval '3 hours', common.calgary_day(now()));
-select is((select count(*)::int from notify.outbox where kind = 'trade_reminder'), 0, 'nothing before the trade is confirmed');
-update market.trades set status = 'confirmed' where id = 'f0000000-0000-4000-8000-0000000002f1';
-select is((select count(*)::int from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f1'), 0, 'nothing until the card is agreed');
-update market.trades set deal_proposed_at = now(), deal_agreed_at = now() where id = 'f0000000-0000-4000-8000-0000000002f1';
+select is((select count(*)::int from notify.outbox where kind = 'trade_reminder'), 0, 'nothing for a chat without an appointment');
+update market.trades set appt_by = 'b0000000-0000-4000-8000-0000000002b1', appt_proposed_at = now() where id = 'f0000000-0000-4000-8000-0000000002f1';
+select is((select count(*)::int from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f1'), 0, 'nothing until the appointment is OK''d');
+update market.trades set appt_ok_at = now() where id = 'f0000000-0000-4000-8000-0000000002f1';
 select is((select count(*)::int from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f1'), 4, 'two reminders for each side');
 select is((select min(send_after) from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f1'), now() + interval '1 day', 'the day before');
 select is((select max(send_after) from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f1'), now() + interval '2 days' - interval '1 hour', 'and one hour before');
 select ok((select bool_and(body like '%Calgary time%' and body like '%CPS District 8%') from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f1'),
   'with the Calgary time and the safe spot');
-select is((select count(*)::int from notify.outbox where kind = 'trade_checkin' and ref = 'f0000000-0000-4000-8000-0000000002f1'), 4, 'and two after-meeting check-ins for each side');
-update market.trades set status = 'confirmed', deal_proposed_at = now(), deal_agreed_at = now() where id = 'f0000000-0000-4000-8000-0000000002f2';
+select is((select count(*)::int from notify.outbox where kind = 'trade_checkin'), 0, 'and no after-meeting check-ins (v2.17)');
+update market.trades set appt_by = 'a0000000-0000-4000-8000-0000000002a1', appt_proposed_at = now(), appt_ok_at = now() where id = 'f0000000-0000-4000-8000-0000000002f2';
 select is((select count(*)::int from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f2'), 2, 'a trade in 3 hours gets only the one-hour reminders');
-update market.trades set status = 'cancelled', ended_at = now(), cancelled_by = 'a0000000-0000-4000-8000-0000000002a1' where id = 'f0000000-0000-4000-8000-0000000002f2';
-select is((select count(*)::int from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f2' and kind in ('trade_reminder', 'trade_checkin') and status = 'pending'),
-  0, 'cancelling drops its reminders and check-ins');
+update market.trades set status = 'cancelled', ended_at = now(), end_reason = 'ended', ended_by = 'a0000000-0000-4000-8000-0000000002a1' where id = 'f0000000-0000-4000-8000-0000000002f2';
+select is((select count(*)::int from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f2' and kind = 'trade_reminder' and status = 'pending'),
+  0, 'ending the chat drops its reminders');
 select is((select string_agg(user_id::text, ',') from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f2' and kind = 'trade_cancelled' and status = 'pending'),
   'b0000000-0000-4000-8000-0000000002b1', 'the other side gets one cancel email at once');
-select ok((select bool_and(subject like '%Garden pots%' and body like '%do not need to go%') from notify.outbox where kind = 'trade_cancelled'),
-  'naming the item and saying they do not need to go');
--- Answering the after-meeting question stops that resident's check-ins only.
-insert into market.reviews (trade_id, author_id, subject_id, good, calgary_day)
-values ('f0000000-0000-4000-8000-0000000002f1', 'a0000000-0000-4000-8000-0000000002a1', 'b0000000-0000-4000-8000-0000000002b1', true, common.calgary_day(now()));
-select is((select string_agg(user_id::text || ':' || status, ',' order by user_id) from notify.outbox
-           where kind = 'trade_checkin' and ref = 'f0000000-0000-4000-8000-0000000002f1' and status = 'pending'),
-  'b0000000-0000-4000-8000-0000000002b1:pending,b0000000-0000-4000-8000-0000000002b1:pending', 'an answer stops that resident''s check-ins');
-delete from market.reviews;
+select ok((select bool_and(subject like '%Garden pots%' and body like '%do not need to go%' and body like 'Ann ended the chat%') from notify.outbox where kind = 'trade_cancelled'),
+  'naming the item, who ended it, and saying they do not need to go');
 
 -- Settings
+select is((select count(*)::int from notify.outbox where user_id = 'b0000000-0000-4000-8000-0000000002b1' and kind = 'trade_reminder' and status = 'pending'), 2,
+  'test setup: Ben has two reminders queued');
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-0000000002b1');
 select is(public.notify_prefs(), '{"guestbook": true, "trade_reminder": true, "daily_cap": 3}'::jsonb, 'everything is on by default');
@@ -79,7 +74,11 @@ select is((public.notify_set('trade_reminder', false) ->> 'trade_reminder')::boo
 select throws_ok($$ select public.notify_set('newsletter', true) $$, '22023', 'unknown notification', 'only known kinds');
 select throws_ok($$ select public.notify_claim() $$, '42501', null, 'residents cannot run the sender');
 reset role;
-select is((select count(*)::int from notify.outbox where user_id = 'b0000000-0000-4000-8000-0000000002b1' and status = 'pending'), 0, 'his queued reminders and check-ins are dropped');
+select is((select count(*)::int from notify.outbox where user_id = 'b0000000-0000-4000-8000-0000000002b1' and status = 'pending'), 0, 'his queued reminders and cancel emails are dropped');
+-- A chat deleted with its listing (the owner deleted their account) sends nothing it had queued.
+delete from market.listings where id = 'e0000000-0000-4000-8000-0000000002e1';
+select is((select count(*)::int from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f1' and status = 'pending'), 0,
+  'a deleted chat''s reminders are skipped');
 select is(notify.enabled('b0000000-0000-4000-8000-0000000002b1', 'trade_checkin'), false, 'check-ins follow the trade reminders setting');
 set local role anon;
 select set_config('request.jwt.claims', '{"role": "anon"}', true);
@@ -90,7 +89,7 @@ reset role;
 -- Make everything due (still distinct times, a few minutes back).
 update notify.outbox set send_after = now() - interval '1 minute' - (send_after - now()) / 1000 where status = 'pending';
 insert into notify.outbox (user_id, kind, ref, send_after, subject, body)
-select 'a0000000-0000-4000-8000-0000000002a1', 'guestbook', gen_random_uuid(), now() - interval '1 minute', 'Extra ' || i, 'x' from generate_series(1, 3) i;
+select 'a0000000-0000-4000-8000-0000000002a1', 'guestbook', gen_random_uuid(), now() - interval '1 minute', 'Extra ' || i, 'x' from generate_series(1, 5) i;
 set local role service_role;
 create temporary table claimed on commit drop as select public.notify_claim(20) as j;
 reset role;
