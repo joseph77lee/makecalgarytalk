@@ -51,6 +51,13 @@ These rules apply to every task in this repository. Read this file and `requirem
 - Get the user's approval before any requirement change.
 - The v1 (voxel island) project is archived at git tag `v1-final`. Look there only when the user asks; do not carry v1 designs into v2 by default.
 
+### UX & wording (every user action)
+Follow [`docs/ux-guidelines.md`](docs/ux-guidelines.md). In short:
+- Decide every button, menu item, chip, flow step and confirm **from a first-time user's point of view first**: a plain verb that says the result, no words with a second meaning or bare icons, the same name for the same action on both sides, one place per job, at most one or two next-step buttons (the rest in a labelled menu), and no feature that repeats what people do anyway.
+- Say what happens after the tap (confirm or short grey hint); ask first for anything others see or that ends something.
+- **Names:** never put a user's name in a button, menu item or hint; shorten names in one-line titles (`shortName()`), show the full name in panels and details. Display names can be 24 characters with no spaces — screen-check that case on `iphone-se`.
+- Put the proposed labels (with the long-name case) and a small mock in the plan before coding (Rule 1).
+
 ### Language
 - **Always talk with the user in Korean** (every reply, report, question and plan in the conversation, including long reports and after context summaries). Only what goes into the repository is English.
 - All code, comments, commit messages, docs, and identifiers in **English**. No Korean in code or comments.

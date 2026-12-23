@@ -37,13 +37,13 @@ BASE_URL=http://localhost:5173 npm run check:devices -- --project=iphone-se
 
 A skipped test is not a pass: read the skip reason (usually the market seed is missing).
 
-The market part opens a listing, an agreed trade chat ("Oak bookshelf"), the after-meeting question
-("Desk lamp") and the open Deal & meet form ("Cast-iron skillet", opened with Change).
+The market part opens a listing, a reserved trade chat with its More panel ("Oak bookshelf") and the
+app's "Did you sell it to Ann?" question in the deal strip ("Coffee table", reserved 25 hours ago).
 
 `frontend/device-checks/live-chat.spec.ts` runs once (iphone-13 project) with two people: Ben on the
 phone page and Ann in a desktop page, both chats open; it fails unless each side's messages, Ann's
-Deal & meet card and Ben's acceptance appear live. Re-run the market seed before it (it moves "Kids
-hockey skates" forward).
+reservation and her sent address (Ben's "🏠 Address" button) appear live. Re-run the market seed before
+it (it moves "Kids hockey skates" forward).
 
 ### Device matrix
 
@@ -71,6 +71,10 @@ tablet portrait (`ipad-mini`), one tablet landscape (`ipad-mini-landscape`) and 
 - [ ] Nothing important sits under the top card, the bottom navigation, the notch or the home bar
 - [ ] Text is not cut off in a way that hides meaning (long titles truncate with …, buttons do not wrap
       into two lines)
+- [ ] Labels follow [`ux-guidelines.md`](ux-guidelines.md): a first-time user can tell what each button
+      and menu item does; no names in buttons, menu items or hints
+- [ ] Anything that shows a user's name was checked with a 24-character, no-space name on `iphone-se`
+      and one tablet (no sideways scroll, no button pushed off, no question cut)
 - [ ] Tap targets are at least about 36px high and not crowded together
 - [ ] Phones (< 768px): sheet over a dimmed backdrop, full width with small gutters
 - [ ] Tablets/desktop (≥ 768px): sheet docked left, map and bottom navigation usable beside it
