@@ -6,7 +6,8 @@ import {
   completeListing,
   DONE_LABEL,
   fetchListing,
-  HANDOVER_LABEL,
+  handoverText,
+  paymentLabel,
   KIND_LABEL,
   priceLabel,
   REPLY_BUCKET_LABEL,
@@ -163,8 +164,10 @@ export function ListingSheet({
             {l.body && <p className="mt-1.5 whitespace-pre-wrap">{l.body}</p>}
             {l.kind !== 'looking' && (
               <p className="mt-1.5 text-[12.5px]">
-                🤝 {HANDOVER_LABEL[l.handover]}
-                {l.spot && <span className="text-muted"> · preferred: {l.spot.name}</span>}
+                {handoverText(l.handover, l.sellerName, l.mine)}
+                {l.kind === 'sell' && paymentLabel(l.payCash, l.payEtransfer) && (
+                  <span className="block text-muted">💵 {paymentLabel(l.payCash, l.payEtransfer)}</span>
+                )}
               </p>
             )}
             {l.done && <p className="mt-1 text-[12.5px] font-semibold text-muted">{DONE_LABEL[l.kind]}</p>}

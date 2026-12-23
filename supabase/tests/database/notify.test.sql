@@ -39,11 +39,11 @@ select is((select count(*)::int from notify.outbox where kind = 'guestbook'), 1,
 insert into market.listings (id, seller_id, action_id, kind, title, body, community_code, calgary_day)
 values ('e0000000-0000-4000-8000-0000000002e1', 'a0000000-0000-4000-8000-0000000002a1', gen_random_uuid(), 'free', 'Moving boxes', '', 'MAH', common.calgary_day(now())),
        ('e0000000-0000-4000-8000-0000000002e2', 'a0000000-0000-4000-8000-0000000002a1', gen_random_uuid(), 'free', 'Garden pots', '', 'MAH', common.calgary_day(now()));
-insert into market.trades (id, listing_id, owner_id, other_id, action_id, spot_id, meet_at, calgary_day) values
+insert into market.trades (id, listing_id, owner_id, other_id, action_id, pickup_kind, place, meet_at, calgary_day) values
   ('f0000000-0000-4000-8000-0000000002f1', 'e0000000-0000-4000-8000-0000000002e1', 'a0000000-0000-4000-8000-0000000002a1', 'b0000000-0000-4000-8000-0000000002b1',
-   gen_random_uuid(), 'cps-d8-midnapore', now() + interval '2 days', common.calgary_day(now())),
+   gen_random_uuid(), 'meet', 'Seton library entrance', now() + interval '2 days', common.calgary_day(now())),
   ('f0000000-0000-4000-8000-0000000002f2', 'e0000000-0000-4000-8000-0000000002e2', 'a0000000-0000-4000-8000-0000000002a1', 'b0000000-0000-4000-8000-0000000002b1',
-   gen_random_uuid(), 'cps-d8-midnapore', now() + interval '3 hours', common.calgary_day(now()));
+   gen_random_uuid(), 'meet', 'Seton library entrance', now() + interval '3 hours', common.calgary_day(now()));
 select is((select count(*)::int from notify.outbox where kind = 'trade_reminder'), 0, 'nothing for a chat without an appointment');
 update market.trades set appt_by = 'b0000000-0000-4000-8000-0000000002b1', appt_proposed_at = now() where id = 'f0000000-0000-4000-8000-0000000002f1';
 select is((select count(*)::int from notify.outbox where ref = 'f0000000-0000-4000-8000-0000000002f1'), 0, 'nothing until the appointment is OK''d');
@@ -51,8 +51,8 @@ update market.trades set appt_ok_at = now() where id = 'f0000000-0000-4000-8000-
 select is((select count(*)::int from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f1'), 4, 'two reminders for each side');
 select is((select min(send_after) from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f1'), now() + interval '1 day', 'the day before');
 select is((select max(send_after) from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f1'), now() + interval '2 days' - interval '1 hour', 'and one hour before');
-select ok((select bool_and(body like '%Calgary time%' and body like '%CPS District 8%') from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f1'),
-  'with the Calgary time and the safe spot');
+select ok((select bool_and(body like '%Calgary time%' and body like '%at Seton library entrance%') from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f1'),
+  'with the Calgary time and the typed place');
 select is((select count(*)::int from notify.outbox where kind = 'trade_checkin'), 0, 'and no after-meeting check-ins (v2.17)');
 update market.trades set appt_by = 'a0000000-0000-4000-8000-0000000002a1', appt_proposed_at = now(), appt_ok_at = now() where id = 'f0000000-0000-4000-8000-0000000002f2';
 select is((select count(*)::int from notify.outbox where kind = 'trade_reminder' and ref = 'f0000000-0000-4000-8000-0000000002f2'), 2, 'a trade in 3 hours gets only the one-hour reminders');

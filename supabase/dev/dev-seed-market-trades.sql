@@ -1,4 +1,4 @@
--- LOCAL DEVELOPMENT ONLY (never production): market playtest data for the Karrot-style flow (requirement v2.17).
+-- LOCAL DEVELOPMENT ONLY (never production): market playtest data for the Karrot-style flow (requirement v2.18).
 -- Opens the market, verifies the two dev users (Ann = ?devuser=1, Mahogany; Ben = ?devuser=2, Auburn Bay)
 -- plus a non-login helper "Cy", and puts one listing at every step so each part of the chat can be opened
 -- directly. Safe to re-run: it first deletes all market data of these three users (listings, chats, messages,
@@ -10,16 +10,16 @@
 --   S1  Snow shovel            no chat yet                          → Ben runs the whole flow from Browse
 --   S2  Kids hockey skates     chatting with offers                 → either side can set a time & place
 --   S3  Cast-iron skillet      Ben suggested a time                 → Ann: OK / Other time…; Ben: Change
---   S4  Brass storm lanterns   Ann suggested her front door         → Ben: OK / Other time…
---   S5  Oak bookshelf          front door OK'd, not reserved        → Ann: "Reserve this for Ben?"
---   S6  Rocking chair          reserved, address saved (1h before)  → Ben sees the locked address
+--   S4  Brass storm lanterns   Ann suggested her place              → Ben: OK / Other time…
+--   S5  Oak bookshelf          pickup at Ann's OK'd, not reserved   → Ann: "Reserve this for Ben?"
+--   S6  Rocking chair          reserved, address sent               → Ben sees the address at once
 --   S7  Desk lamp              reserved, meeting 2 hours ago        → Ann: "Did the trade with Ben happen?"
 --   S8  Winter tires           sold to Ben                          → both: review; Ben: "Not me"
 --   S9  Board games bundle     sold to Cy, both reviewed            → Ann sees Cy's 👍 note; trust 👍 1
 --   S10 Garden tools           Ben chats, reserved for Cy           → Ben: "Reserved for another" + Tell me
 --   S11 Coffee table (Ben)     reserved for Ann, meeting 2 h ago    → Ben: "Did the trade with Ann happen?"
---   S12 Bird feeder (Ben)      front door, Ann says picked up       → Ben: "Ann says she picked it up"
---   S13 Looking for a crib (Ben) Ann has one (Ann is the giver)     → Ann suggests her front door, reserves
+--   S12 Bird feeder (Ben)      pickup at Ben's, Ann says picked up  → Ben: "Ann says she picked it up"
+--   S13 Looking for a crib (Ben) Ann has one (Ann is the giver)     → Ann suggests her place, reserves, sends address
 --   S14 Snow tubes (Ben)       reserved for Cy 8 days ago           → Ben: "Still reserved for Cy?"
 
 \set ann 'd0000000-0000-4000-8000-00000000de01'
@@ -54,13 +54,12 @@ on conflict do nothing;
 insert into market.adults (user_id, wording_version) values (:'ann', 'v1'), (:'ben', 'v1'), (:'cy', 'v1')
 on conflict do nothing;
 
-select id as spot from market.spots order by name limit 1 \gset
 select ((common.calgary_day(now()) + 1) + time '14:00')::text as tomorrow \gset
 select ((common.calgary_day(now()) + 2) + time '11:00')::text as later \gset
 
 create or replace function pg_temp.as_user(u text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, false) $$;
-create or replace function pg_temp.listing(seller text, kind text, title text, body text, cents integer, handover text default 'meet') returns uuid language sql as $$
+create or replace function pg_temp.listing(seller text, kind text, title text, body text, cents integer, handover text default 'either') returns uuid language sql as $$
   select pg_temp.as_user(seller);
   select (public.market_create_listing(gen_random_uuid(), kind, title, body, cents, handover) -> 'listing' ->> 'id')::uuid $$;
 create or replace function pg_temp.start(buyer text, lid uuid, msg text) returns uuid language sql as $$
@@ -70,9 +69,9 @@ create or replace function pg_temp.say(who text, tid uuid, msg text) returns voi
   select pg_temp.as_user(who);
   select public.market_send_message(gen_random_uuid(), tid, msg);
   select null::void $$;
-create or replace function pg_temp.appt(who text, tid uuid, kind text, spot text, meet text) returns text language sql as $$
+create or replace function pg_temp.appt(who text, tid uuid, kind text, place text, meet text) returns text language sql as $$
   select pg_temp.as_user(who);
-  select public.market_propose_appointment(tid, kind, spot, meet::timestamp) ->> 'status' $$;
+  select public.market_propose_appointment(tid, kind, place, meet::timestamp) ->> 'status' $$;
 create or replace function pg_temp.ok(who text, tid uuid) returns text language sql as $$
   select pg_temp.as_user(who);
   select public.market_ok_appointment(tid) -> 'appointment' ->> 'ok' $$;
@@ -97,45 +96,45 @@ select pg_temp.start(:'ben', :'l2', 'Hi! Are these still available?') as t2 \gse
 select pg_temp.say(:'ben', :'t2', '💵 Offer: $30 — does this work?');
 select pg_temp.say(:'ann', :'t2', 'Could you do $35?');
 
--- S3: Ben suggests a time at the safe spot; it waits for Ann.
+-- S3: Ben suggests a time at a typed place; it waits for Ann.
 select pg_temp.listing(:'ann', 'sell', 'Cast-iron skillet', '12-inch skillet, seasoned and ready.', 2500) as l3 \gset
 select pg_temp.start(:'ben', :'l3', 'Is the skillet still for sale?') as t3 \gset
 select pg_temp.say(:'ann', :'t3', 'Yes it is!');
-select pg_temp.appt(:'ben', :'t3', 'safe_spot', :'spot', :'tomorrow');
+select pg_temp.appt(:'ben', :'t3', 'meet', 'Seton library entrance', :'tomorrow');
 
--- S4: Ann suggests her front door; it waits for Ben.
+-- S4: Ann suggests her place; it waits for Ben.
 select pg_temp.listing(:'ann', 'sell', 'Set of 4 Brass Storm Lanterns', 'Work great, a bit of patina.', 3000, 'either') as l4 \gset
 select pg_temp.start(:'ben', :'l4', 'Hi! Are these still available?') as t4 \gset
 select pg_temp.say(:'ben', :'t4', '💵 Offer: $25 — does this work?');
 select pg_temp.say(:'ann', :'t4', 'Sounds good — I accept your offer!');
-select pg_temp.appt(:'ann', :'t4', 'porch', null, :'tomorrow');
+select pg_temp.appt(:'ann', :'t4', 'home', null, :'tomorrow');
 
--- S5: front door OK'd, not reserved yet (Ann is asked to reserve).
-select pg_temp.listing(:'ann', 'sell', 'Oak bookshelf', 'Five shelves, 180 cm tall. You carry it.', 6000, 'porch') as l5 \gset
+-- S5: pickup at Ann's place OK'd, not reserved yet (Ann is asked to reserve).
+select pg_temp.listing(:'ann', 'sell', 'Oak bookshelf', 'Five shelves, 180 cm tall. You carry it.', 6000, 'home') as l5 \gset
 select pg_temp.start(:'ben', :'l5', 'I would love the bookshelf.') as t5 \gset
-select pg_temp.appt(:'ann', :'t5', 'porch', null, :'tomorrow');
+select pg_temp.appt(:'ann', :'t5', 'home', null, :'tomorrow');
 select pg_temp.ok(:'ben', :'t5');
 
--- S6: reserved front-door pickup, address saved to reveal 1 hour before.
-select pg_temp.listing(:'ann', 'sell', 'Rocking chair', 'Solid wood rocking chair with cushion.', 8000, 'porch') as l6 \gset
+-- S6: reserved pickup at Ann's place, address sent (shown at once, removed after 48 hours).
+select pg_temp.listing(:'ann', 'sell', 'Rocking chair', 'Solid wood rocking chair with cushion.', 8000, 'home') as l6 \gset
 select pg_temp.start(:'ben', :'l6', 'Is the rocking chair available?') as t6 \gset
-select pg_temp.appt(:'ann', :'t6', 'porch', null, :'later');
+select pg_temp.appt(:'ann', :'t6', 'home', null, :'later');
 select pg_temp.ok(:'ben', :'t6');
 select pg_temp.reserve(:'ann', :'t6');
 select pg_temp.as_user(:'ann');
-select public.market_share_pickup_address(:'t6', '14 Mahogany Way SE — blue porch bin; cash under the mat', '1h_before') ->> 'pickup_reveal_mode' as s6_mode;
+select public.market_share_pickup_address(:'t6', '14 Mahogany Way SE — blue porch bin') ->> 'address_sent' as s6_sent;
 
--- S7: reserved safe-spot meeting (moved to 2 hours ago below).
+-- S7: reserved meeting at a typed place (moved to 2 hours ago below).
 select pg_temp.listing(:'ann', 'sell', 'Desk lamp', 'LED desk lamp with dimmer.', 1200) as l7 \gset
 select pg_temp.start(:'ben', :'l7', 'Can I get the lamp?') as t7 \gset
-select pg_temp.appt(:'ann', :'t7', 'safe_spot', :'spot', :'tomorrow');
+select pg_temp.appt(:'ann', :'t7', 'meet', 'Seton library entrance', :'tomorrow');
 select pg_temp.ok(:'ben', :'t7');
 select pg_temp.reserve(:'ann', :'t7');
 
 -- S8: sold to Ben today; nobody reviewed yet.
 select pg_temp.listing(:'ann', 'sell', 'Winter tires (set of 4)', '205/55R16 on rims, two seasons left.', 30000) as l8 \gset
 select pg_temp.start(:'ben', :'l8', 'Do the tires fit a Civic?') as t8 \gset
-select pg_temp.say(:'ann', :'t8', 'They do — come by the police station tomorrow?');
+select pg_temp.say(:'ann', :'t8', 'They do — meet at the Seton library tomorrow?');
 select pg_temp.done(:'ann', :'l8', :'t8');
 
 -- S9: sold to Cy; both reviewed (Cy left a 👍 note for Ann).
@@ -155,18 +154,18 @@ select pg_temp.reserve(:'ann', :'t10c') as s10_state;
 select pg_temp.listing(:'ben', 'sell', 'Coffee table', 'Round pine coffee table, 90 cm.', 4500) as l11 \gset
 select pg_temp.start(:'ann', :'l11', 'Hi Ben, is the coffee table available?') as t11 \gset
 select pg_temp.say(:'ben', :'t11', 'Yes! Happy to sell it to you.');
-select pg_temp.appt(:'ann', :'t11', 'safe_spot', :'spot', :'tomorrow');
+select pg_temp.appt(:'ann', :'t11', 'meet', 'Seton library entrance', :'tomorrow');
 select pg_temp.ok(:'ben', :'t11');
 select pg_temp.reserve(:'ben', :'t11');
 
--- S12: Ben gives away a bird feeder at his front door; Ann picked it up.
-select pg_temp.listing(:'ben', 'free', 'Bird feeder', 'Cedar feeder, hangs from a branch.', null, 'porch') as l12 \gset
+-- S12: Ben gives away a bird feeder from his place; Ann picked it up.
+select pg_temp.listing(:'ben', 'free', 'Bird feeder', 'Cedar feeder, hangs from a branch.', null, 'home') as l12 \gset
 select pg_temp.start(:'ann', :'l12', 'Could I have the bird feeder?') as t12 \gset
-select pg_temp.appt(:'ben', :'t12', 'porch', null, :'tomorrow');
+select pg_temp.appt(:'ben', :'t12', 'home', null, :'tomorrow');
 select pg_temp.ok(:'ann', :'t12');
 select pg_temp.reserve(:'ben', :'t12');
 select pg_temp.as_user(:'ben');
-select public.market_share_pickup_address(:'t12', '8 Auburn Bay Ave SE — feeder on the porch bench', 'now') ->> 'can_share_address' as s12_shared;
+select public.market_share_pickup_address(:'t12', '8 Auburn Bay Ave SE — feeder on the porch bench') ->> 'address_sent' as s12_sent;
 select pg_temp.as_user(:'ann');
 select public.market_picked_up(:'t12') ->> 'picked_up' as s12_picked;
 

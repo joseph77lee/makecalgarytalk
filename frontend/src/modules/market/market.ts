@@ -51,13 +51,23 @@ export interface MarketMe {
   availableAgain: { id: string; title: string }[];
 }
 
-/** How the item is handed over (set on the listing). */
-export type Handover = 'meet' | 'porch' | 'either';
-export const HANDOVER_LABEL: Record<Handover, string> = {
-  meet: 'Meet at a safe spot',
-  porch: 'Front-door pickup',
-  either: 'Safe spot or front-door pickup',
-};
+/** How the item is handed over (requirement v2.18): pickup at the giver's place and/or meeting somewhere else. */
+export type Handover = 'home' | 'meet' | 'either';
+/** The listing's handover in words: whose place, and/or meeting somewhere ("Ann" → "Pickup at Ann’s place"). */
+export function handoverText(h: Handover, name: string | null, mine: boolean): string {
+  const place = mine ? '🏠 Pickup at your place' : `🏠 Pickup at ${name ? `${name}’s` : 'their'} place`;
+  if (h === 'home') return place;
+  if (h === 'meet') return '📍 Meet somewhere';
+  return `${place} or 📍 meet somewhere`;
+}
+
+/** The payment a sale accepts, in words ("Cash", "e-Transfer", "Cash or e-Transfer"). */
+export function paymentLabel(cash: boolean, etransfer: boolean): string | null {
+  if (cash && etransfer) return 'Cash or e-Transfer';
+  if (cash) return 'Cash';
+  if (etransfer) return 'e-Transfer';
+  return null;
+}
 
 export interface Listing {
   id: string;
@@ -67,8 +77,9 @@ export interface Listing {
   priceCents: number | null;
   status: 'open' | 'closed';
   handover: Handover;
-  /** Preferred safe spot named on the listing, if any. */
-  spot: Spot | null;
+  /** Sale listings: the payment accepted (always false for other kinds). */
+  payCash: boolean;
+  payEtransfer: boolean;
   /** Reserved for one chat partner (still listed). */
   reserved: boolean;
   done: boolean;
@@ -86,16 +97,8 @@ export interface Listing {
   hidden: boolean;
 }
 
-export interface Spot {
-  id: string;
-  name: string;
-  address: string;
-  hours: string;
-  communityName?: string | null;
-}
-
-export type PickupKind = 'safe_spot' | 'porch';
-export type RevealMode = 'now' | '1h_before';
+/** Where an appointment is: the giver's place, or a place typed in. */
+export type PickupKind = 'home' | 'meet';
 export type ChatStatus = 'live' | 'done' | 'ended';
 export type ListingState = 'open' | 'reserved_me' | 'reserved_other' | 'done_me' | 'done_other' | 'closed' | 'removed';
 export type EndReason = 'ended' | 'not_available' | 'listing_closed' | 'sold_elsewhere' | 'removed' | 'blocked' | 'left' | 'quiet' | 'not_me';
@@ -108,7 +111,8 @@ export interface Appointment {
   byMe: boolean;
   ok: boolean;
   pickupKind: PickupKind;
-  spot: Spot | null;
+  /** The typed place (meet only). */
+  place: string | null;
   /** Calgary wall-clock time, formatted by the server. */
   meetLocal: string;
   meetDay: string;
@@ -136,13 +140,15 @@ export interface Trade {
   listingKind: ListingKind;
   listingPriceCents: number | null;
   listingHandover: Handover;
+  listingPayCash: boolean;
+  listingPayEtransfer: boolean;
   listingUnderReview: boolean;
   listingState: ListingState;
   /** Giver only: who the listing is reserved for, when it is another chat. */
   reservedWithName: string | null;
   doneOutside: boolean;
   role: 'owner' | 'other';
-  /** I hand the item over: I reserve, mark it done and may share my front door. */
+  /** I hand the item over: I reserve, mark it done and may send my address. */
   iGive: boolean;
   withName: string | null;
   /** The other resident deleted their account. */
@@ -157,16 +163,15 @@ export interface Trade {
   appointment: Appointment | null;
   apptCancelledByThem: boolean;
   releasedByThem: boolean;
-  /** The giver's front door may be chosen (listing handover porch/either, or a "looking for" listing). */
-  porchAllowed: boolean;
-  /** A safe spot may be chosen. */
+  /** The giver's place may be chosen (listing handover home/either, or a "looking for" listing). */
+  homeAllowed: boolean;
+  /** Meeting somewhere else may be chosen. */
   meetAllowed: boolean;
-  preferredSpot: Spot | null;
-  pickupRevealMode: RevealMode;
-  pickupNoteLocked: boolean;
-  pickupUnlockLocal: string | null;
-  /** One-time porch address (reserved receiver with an OK'd front-door appointment; erased 24 h after the chat ends). */
+  /** The pickup address, while the listing is reserved for this chat (48 h from sending) and 24 h after Done. */
   pickupNote: string | null;
+  /** Giver only: the address is out, and until when it stays (Calgary time, formatted by the server). */
+  addressSent: boolean;
+  addressUntilLocal: string | null;
   canShareAddress: boolean;
   pickedUp: boolean;
   prompt: Prompt | null;
@@ -196,7 +201,6 @@ export interface Trade {
 
 export interface ListingDetail {
   listing: Listing;
-  spots: Spot[];
   trades: Trade[];
 }
 
@@ -233,8 +237,8 @@ const num = (x: Obj, k: string) => (typeof x[k] === 'number' ? (x[k] as number) 
 const bool = (x: Obj, k: string) => x[k] === true;
 const kind = (v: unknown): ListingKind => ((LISTING_KINDS as unknown[]).includes(v) ? (v as ListingKind) : fail('kind'));
 const oneOf = <T extends string>(v: unknown, all: readonly T[], what: string): T => ((all as readonly unknown[]).includes(v) ? (v as T) : fail(what));
-const HANDOVERS = ['meet', 'porch', 'either'] as const;
-const handover = (v: unknown): Handover => ((HANDOVERS as readonly unknown[]).includes(v) ? (v as Handover) : 'meet');
+const HANDOVERS = ['home', 'meet', 'either'] as const;
+const handover = (v: unknown): Handover => ((HANDOVERS as readonly unknown[]).includes(v) ? (v as Handover) : 'home');
 
 export function parseTrust(raw: unknown): Trust {
   const t = obj(raw, 'trust');
@@ -264,11 +268,6 @@ export function parseMe(raw: unknown): MarketMe {
 
 const replyBucket = (v: unknown): ReplyBucket | null => (v === 'hour' || v === 'same_day' || v === 'few_days' ? v : null);
 
-export function parseSpot(raw: unknown): Spot {
-  const s = obj(raw, 'spot');
-  return { id: str(s, 'id'), name: str(s, 'name'), address: str(s, 'address'), hours: str(s, 'hours'), communityName: strOrNull(s, 'community_name') };
-}
-
 export function parseListing(raw: unknown): Listing {
   const l = obj(raw, 'listing');
   return {
@@ -279,7 +278,8 @@ export function parseListing(raw: unknown): Listing {
     priceCents: l.price_cents === null ? null : num(l, 'price_cents'),
     status: l.status === 'closed' ? 'closed' : 'open',
     handover: handover(l.handover),
-    spot: l.spot ? parseSpot(l.spot) : null,
+    payCash: bool(l, 'pay_cash'),
+    payEtransfer: bool(l, 'pay_etransfer'),
     reserved: bool(l, 'reserved'),
     done: bool(l, 'done'),
     doneOutside: bool(l, 'done_outside'),
@@ -320,8 +320,8 @@ function parseAppointment(raw: unknown): Appointment {
   return {
     byMe: bool(a, 'by_me'),
     ok: bool(a, 'ok'),
-    pickupKind: a.pickup_kind === 'porch' ? 'porch' : 'safe_spot',
-    spot: a.spot ? parseSpot(a.spot) : null,
+    pickupKind: a.pickup_kind === 'home' ? 'home' : 'meet',
+    place: strOrNull(a, 'place'),
     meetLocal: str(a, 'meet_local'),
     meetDay: str(a, 'meet_day'),
     passed: bool(a, 'passed'),
@@ -338,6 +338,8 @@ export function parseTrade(raw: unknown): Trade {
     listingKind: kind(t.listing_kind),
     listingPriceCents: typeof t.listing_price_cents === 'number' ? t.listing_price_cents : null,
     listingHandover: handover(t.listing_handover),
+    listingPayCash: bool(t, 'listing_pay_cash'),
+    listingPayEtransfer: bool(t, 'listing_pay_etransfer'),
     listingUnderReview: bool(t, 'listing_under_review'),
     listingState: oneOf(t.listing_state, STATES, 'listing_state'),
     reservedWithName: strOrNull(t, 'reserved_with_name'),
@@ -356,13 +358,11 @@ export function parseTrade(raw: unknown): Trade {
     appointment: t.appointment ? parseAppointment(t.appointment) : null,
     apptCancelledByThem: bool(t, 'appt_cancelled_by_them'),
     releasedByThem: bool(t, 'released_by_them'),
-    porchAllowed: bool(t, 'porch_allowed'),
+    homeAllowed: bool(t, 'home_allowed'),
     meetAllowed: bool(t, 'meet_allowed'),
-    preferredSpot: t.preferred_spot ? parseSpot(t.preferred_spot) : null,
-    pickupRevealMode: t.pickup_reveal_mode === '1h_before' ? '1h_before' : 'now',
-    pickupNoteLocked: bool(t, 'pickup_note_locked'),
-    pickupUnlockLocal: strOrNull(t, 'pickup_unlock_local'),
     pickupNote: strOrNull(t, 'pickup_note'),
+    addressSent: bool(t, 'address_sent'),
+    addressUntilLocal: strOrNull(t, 'address_until_local'),
     canShareAddress: bool(t, 'can_share_address'),
     pickedUp: bool(t, 'picked_up'),
     prompt: t.prompt == null ? null : oneOf(t.prompt, PROMPTS, 'prompt'),
@@ -392,7 +392,7 @@ export function parseTrade(raw: unknown): Trade {
 
 export function parseDetail(raw: unknown): ListingDetail {
   const d = obj(raw, 'detail');
-  return { listing: parseListing(d.listing), spots: arr(d.spots, 'spots').map(parseSpot), trades: arr(d.trades, 'trades').map(parseTrade) };
+  return { listing: parseListing(d.listing), trades: arr(d.trades, 'trades').map(parseTrade) };
 }
 
 export function parseStalls(raw: unknown): Stall[] {
@@ -510,20 +510,19 @@ export function sortActive(trades: Trade[]): Trade[] {
   return [...trades.filter(needsMe), ...trades.filter((t) => !needsMe(t))];
 }
 
-/** Whose front door a porch pickup is: always the person handing the item over. */
-export function porchLabel(t: Pick<Trade, 'iGive' | 'withName'>): string {
-  if (t.iGive) return 'Your front door';
-  return t.withName ? `${t.withName}’s front door` : 'Their front door';
+/** Whose place a pickup is: always the person handing the item over. */
+export function placeLabel(t: Pick<Trade, 'iGive' | 'withName'>): string {
+  if (t.iGive) return 'Your place';
+  return t.withName ? `${t.withName}’s place` : 'Their place';
 }
 
-/** How to pay (requirement v2.17): only once you have the item; at the door, cash or e-Transfer. */
-export function payLine(t: Pick<Trade, 'iGive' | 'withName' | 'listingKind'>, porch: boolean): string | null {
-  if (t.listingKind === 'free' || t.listingKind === 'swap') return null;
-  if (t.iGive) return porch ? 'Ask for the cash to be left where you say, or an e-Transfer after pickup — never before.' : 'Take payment when you hand it over.';
-  const who = t.withName ?? 'the giver';
-  return porch
-    ? `Pay once you have it: leave the cash where ${who} asks, or send the e-Transfer after you pick it up.`
-    : 'Check the item, then pay. Never pay in advance.';
+/** How to pay (requirement v2.18): what the sale accepts; the details are agreed in the chat. */
+export function payLine(t: Pick<Trade, 'iGive' | 'listingKind' | 'listingPayCash' | 'listingPayEtransfer'>): string | null {
+  const how = t.listingKind === 'sell' ? paymentLabel(t.listingPayCash, t.listingPayEtransfer) : null;
+  if (!how) return null;
+  return t.iGive
+    ? `You take ${how.replace('Cash', 'cash')}. Agree the details in the chat.`
+    : `${how}, once you have the item. Never pay in advance.`;
 }
 
 /** The last price offered in the chat ("💵 Offer: $25 …" / "💵 Counter offer: $28"), in cents. */
@@ -577,17 +576,34 @@ export const fetchListings = (c: SupabaseClient, scope: 'near' | 'calgary', kind
 export const fetchListing = (c: SupabaseClient, id: string) => rpc(c, 'market_listing', { listing_id: id }, parseDetail);
 export const fetchMyTrades = (c: SupabaseClient) => rpc(c, 'market_my_trades', undefined, (r) => arr(r, 'trades').map(parseTrade));
 export const fetchMyListings = (c: SupabaseClient) => rpc(c, 'market_my_listings', undefined, (r) => arr(r, 'listings').map(parseMyListing));
-export const fetchMySpots = (c: SupabaseClient) => rpc(c, 'market_my_spots', undefined, (r) => arr(r, 'spots').map(parseSpot));
 export const fetchStalls = (c: SupabaseClient) => rpc(c, 'market_stalls', undefined, parseStalls);
 export const declareAdult = (c: SupabaseClient) => rpc(c, 'market_declare_adult', { wording_version: ADULT_WORDING }, parseMe);
 export const createListing = (
   c: SupabaseClient,
-  a: { actionId: string; kind: ListingKind; title: string; body: string; priceCents: number | null; handover: Handover; spotId: string | null },
+  a: {
+    actionId: string;
+    kind: ListingKind;
+    title: string;
+    body: string;
+    priceCents: number | null;
+    handover: Handover;
+    payCash: boolean;
+    payEtransfer: boolean;
+  },
 ) =>
   rpc(
     c,
     'market_create_listing',
-    { action_id: a.actionId, kind: a.kind, title: a.title, body: a.body, price_cents: a.priceCents, handover: a.handover, spot_id: a.spotId },
+    {
+      action_id: a.actionId,
+      kind: a.kind,
+      title: a.title,
+      body: a.body,
+      price_cents: a.priceCents,
+      handover: a.handover,
+      pay_cash: a.payCash,
+      pay_etransfer: a.payEtransfer,
+    },
     (r) => parseListing(obj(r, 'created').listing),
   );
 export const closeListing = (c: SupabaseClient, id: string) => rpc(c, 'market_close_listing', { listing_id: id }, parseListing);
@@ -605,12 +621,13 @@ export const sendTradeMessage = (c: SupabaseClient, a: { actionId: string; trade
 export const endChat = (c: SupabaseClient, id: string, reason: 'ended' | 'not_available' = 'ended') =>
   rpc(c, 'market_end_chat', { trade_id: id, reason }, parseTrade);
 /** The optional appointment. `meetLocal` is the Calgary wall-clock time as typed ("2026-12-20T14:30"); the server turns it into an instant. */
-export const proposeAppointment = (c: SupabaseClient, a: { tradeId: string; pickupKind: PickupKind; spotId: string | null; meetLocal: string }) =>
-  rpc(c, 'market_propose_appointment', { trade_id: a.tradeId, pickup_kind: a.pickupKind, spot_id: a.spotId, meet_local: a.meetLocal }, parseTrade);
+export const proposeAppointment = (c: SupabaseClient, a: { tradeId: string; pickupKind: PickupKind; place: string | null; meetLocal: string }) =>
+  rpc(c, 'market_propose_appointment', { trade_id: a.tradeId, pickup_kind: a.pickupKind, place: a.place, meet_local: a.meetLocal }, parseTrade);
 export const okAppointment = (c: SupabaseClient, id: string) => rpc(c, 'market_ok_appointment', { trade_id: id }, parseTrade);
 export const cancelAppointment = (c: SupabaseClient, id: string) => rpc(c, 'market_cancel_appointment', { trade_id: id }, parseTrade);
-export const sharePickupAddress = (c: SupabaseClient, id: string, pickupNote: string, revealMode: RevealMode = 'now') =>
-  rpc(c, 'market_share_pickup_address', { trade_id: id, pickup_note: pickupNote, reveal_mode: revealMode }, parseTrade);
+/** The giver sends the pickup address (only after reserving for this chat). */
+export const sharePickupAddress = (c: SupabaseClient, id: string, pickupNote: string) =>
+  rpc(c, 'market_share_pickup_address', { trade_id: id, pickup_note: pickupNote }, parseTrade);
 export const reserveFor = (c: SupabaseClient, id: string) => rpc(c, 'market_reserve', { trade_id: id }, parseTrade);
 /** The giver opens the listing again, or the receiver can't make it. */
 export const releaseReservation = (c: SupabaseClient, id: string) => rpc(c, 'market_release', { trade_id: id }, parseTrade);

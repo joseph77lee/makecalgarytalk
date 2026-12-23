@@ -12,7 +12,7 @@ import {
   notMe,
   okAppointment,
   payLine,
-  porchLabel,
+  placeLabel,
   proposeAppointment,
   releaseReservation,
   reportNoShow,
@@ -21,8 +21,6 @@ import {
   sharePickupAddress,
   watchListing,
   type PickupKind,
-  type RevealMode,
-  type Spot,
   type Trade,
 } from './market';
 
@@ -31,13 +29,12 @@ type Run = (work: () => Promise<Trade>, done?: (t: Trade) => void | Promise<void
 interface StepsProps {
   client: SupabaseClient;
   trade: Trade;
-  spots: Spot[];
   /** Today's Calgary day from the server (YYYY-MM-DD). */
   today: string;
   busy: boolean;
   run: Run;
-  /** After the giver saves a porch address: posts the notice bubble (never the address itself). */
-  onAddressShared: (t: Trade, mode: RevealMode) => Promise<void>;
+  /** After the giver sends the pickup address: posts the notice bubble (never the address itself). */
+  onAddressShared: (t: Trade) => Promise<void>;
 }
 
 const btn = 'min-h-9 rounded-xl px-3 text-[13px] font-semibold disabled:opacity-50';
@@ -46,10 +43,10 @@ const note = 'rounded-2xl border px-3 py-2.5 text-[12.5px]';
 const amber = 'border-amber-500/45 bg-amber-500/10';
 
 /**
- * The step area under the chat (requirement v2.17 §13.3): what changed, the app's question to the giver,
+ * The step area under the chat (requirement v2.18 §13.3): what changed, the app's question to the giver,
  * the optional appointment, the reservation and Done, then reviews. Every rule is checked on the server.
  */
-export function TradeSteps({ client, trade, spots, today, busy, run, onAddressShared }: StepsProps) {
+export function TradeSteps({ client, trade, today, busy, run, onAddressShared }: StepsProps) {
   const [formOpen, setFormOpen] = useState(false);
   const other = trade.withName ?? 'your neighbour';
 
@@ -60,7 +57,6 @@ export function TradeSteps({ client, trade, spots, today, busy, run, onAddressSh
     return (
       <AppointmentForm
         trade={trade}
-        spots={spots}
         today={today}
         busy={busy}
         onCancel={() => setFormOpen(false)}
@@ -77,14 +73,14 @@ export function TradeSteps({ client, trade, spots, today, busy, run, onAddressSh
     );
   }
 
-  const porch = trade.appointment?.pickupKind === 'porch';
-  const pay = payLine(trade, porch);
+  const pay = payLine(trade);
   return (
     <div className="space-y-2">
       <Notices client={client} trade={trade} busy={busy} />
       <Question client={client} trade={trade} busy={busy} run={run} onNewTime={() => setFormOpen(true)} />
-      <AppointmentBlock client={client} trade={trade} busy={busy} run={run} onAddressShared={onAddressShared} onEdit={() => setFormOpen(true)} />
+      <AppointmentBlock client={client} trade={trade} busy={busy} run={run} onEdit={() => setFormOpen(true)} />
       <ReserveRow client={client} trade={trade} busy={busy} run={run} />
+      <AddressBlock client={client} trade={trade} busy={busy} run={run} onAddressShared={onAddressShared} />
       {(pay || trade.canReportNoShow || trade.iReportedNoShow) && (
         <div className="space-y-1 px-1 text-[11.5px] text-muted">
           {pay && <p>💵 {pay}</p>}
@@ -195,7 +191,7 @@ function Question({ client, trade, busy, run, onNewTime }: { client: SupabaseCli
       () => showToast(`${done} — ${other} can leave you a review`),
     );
   if (!trade.prompt || hidden === trade.prompt) return null;
-  const porch = trade.appointment?.pickupKind === 'porch';
+  const atHome = trade.appointment?.pickupKind === 'home';
 
   if (trade.prompt === 'reserve') {
     return (
@@ -221,11 +217,11 @@ function Question({ client, trade, busy, run, onNewTime }: { client: SupabaseCli
   if (trade.prompt === 'after_meet') {
     return (
       <div className={`${card} border-accent/40`} role="group" aria-label="Did it happen">
-        <p className="text-[13.5px] font-bold">{porch ? `Did ${other} pick it up?` : `Did the trade with ${other} happen?`}</p>
+        <p className="text-[13.5px] font-bold">{atHome ? `Did ${other} pick it up?` : `Did the trade with ${other} happen?`}</p>
         {trade.appointment && <p className="text-[11.5px] text-muted">{trade.appointment.meetLocal} (Calgary time)</p>}
         <div className="grid grid-cols-2 gap-1.5">
           <button type="button" disabled={busy} onClick={() => void complete()} className={`${btn} col-span-2 min-h-10 bg-accent text-on-accent`}>
-            {porch ? `✓ Picked up — ${done.toLowerCase()}` : `✓ Yes — ${done.toLowerCase()} to ${other}`}
+            {atHome ? `✓ Picked up — ${done.toLowerCase()}` : `✓ Yes — ${done.toLowerCase()} to ${other}`}
           </button>
           <button
             type="button"
@@ -233,13 +229,13 @@ function Question({ client, trade, busy, run, onNewTime }: { client: SupabaseCli
             onClick={() => void run(() => didntHappen(client, trade.id), () => showToast('The listing is open again'))}
             className={`${btn} border border-line bg-panel text-ink`}
           >
-            {porch ? 'Not picked up' : 'Didn’t happen'}
+            {atHome ? 'Not picked up' : 'Didn’t happen'}
           </button>
           <button type="button" disabled={busy} onClick={onNewTime} className={`${btn} border border-line bg-panel text-ink`}>
             New time
           </button>
         </div>
-        <p className="text-[11px] text-muted">“{porch ? 'Not picked up' : 'Didn’t happen'}” opens the listing again for other neighbours.</p>
+        <p className="text-[11px] text-muted">“{atHome ? 'Not picked up' : 'Didn’t happen'}” opens the listing again for other neighbours.</p>
       </div>
     );
   }
@@ -289,8 +285,7 @@ function AppointmentSummary({ trade }: { trade: Trade }) {
   return (
     <div className="rounded-xl bg-panel px-3 py-2 text-[13px]">
       <p>
-        📍 {a.pickupKind === 'porch' ? porchLabel(trade) : (a.spot?.name ?? 'Public safe spot')}
-        {a.pickupKind === 'safe_spot' && a.spot?.address && <span className="text-muted"> · {a.spot.address}</span>}
+        {a.pickupKind === 'home' ? `🏠 ${placeLabel(trade)}` : `📍 ${a.place ?? 'A place you agreed on'}`}
       </p>
       <p className="text-muted">🕑 {a.meetLocal} (Calgary time)</p>
     </div>
@@ -302,14 +297,12 @@ function AppointmentBlock({
   trade,
   busy,
   run,
-  onAddressShared,
   onEdit,
 }: {
   client: SupabaseClient;
   trade: Trade;
   busy: boolean;
   run: Run;
-  onAddressShared: (t: Trade, mode: RevealMode) => Promise<void>;
   onEdit: () => void;
 }) {
   const other = trade.withName ?? 'your neighbour';
@@ -382,7 +375,6 @@ function AppointmentBlock({
     <div className={`${card} border-emerald-500/35`}>
       <p className="text-[13px] font-bold">✓ Appointment set</p>
       <AppointmentSummary trade={trade} />
-      {a.pickupKind === 'porch' && <AddressBlock client={client} trade={trade} busy={busy} run={run} onAddressShared={onAddressShared} />}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2">
         <p className="text-[11.5px] text-muted">Reminders go to you both the day before and 1 hour before.</p>
         <span className="flex items-center gap-3">
@@ -476,7 +468,8 @@ function ReserveRow({ client, trade, busy, run }: { client: SupabaseClient; trad
     );
   }
   if (trade.listingState !== 'reserved_me') return null;
-  const porchOk = trade.appointment?.ok && trade.appointment.pickupKind === 'porch';
+  // Picking up at the giver's place: once the address is here, or a pickup time at their place is set.
+  const canPickUp = trade.homeAllowed && (trade.pickupNote !== null || trade.appointment?.pickupKind === 'home');
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-chip/60 px-3 py-2.5 text-[12.5px]">
       <p>
@@ -484,7 +477,7 @@ function ReserveRow({ client, trade, busy, run }: { client: SupabaseClient; trad
         {trade.pickedUp && <span className="text-muted"> · you said you picked it up</span>}
       </p>
       <span className="flex flex-wrap gap-1.5">
-        {porchOk && !trade.pickedUp && (
+        {canPickUp && !trade.pickedUp && (
           <button
             type="button"
             disabled={busy}
@@ -636,29 +629,24 @@ function Done({ client, trade, busy, run }: { client: SupabaseClient; trade: Tra
 
 function AppointmentForm({
   trade,
-  spots,
   today,
   busy,
   onSubmit,
   onCancel,
 }: {
   trade: Trade;
-  spots: Spot[];
   today: string;
   busy: boolean;
-  onSubmit: (a: { pickupKind: PickupKind; spotId: string | null; meetLocal: string }) => Promise<void>;
+  onSubmit: (a: { pickupKind: PickupKind; place: string | null; meetLocal: string }) => Promise<void>;
   onCancel: () => void;
 }) {
   const other = trade.withName ?? 'your neighbour';
-  // The giver's own front door: only the giver chooses it; the other side may keep it while changing the time.
-  const canPorch = trade.porchAllowed && (trade.iGive || trade.appointment?.pickupKind === 'porch');
-  const canMeet = trade.meetAllowed || !canPorch;
-  const first = trade.appointment?.pickupKind ?? (canMeet ? 'safe_spot' : 'porch');
-  const [pickupKind, setPickupKind] = useState<PickupKind>(first === 'porch' && !canPorch ? 'safe_spot' : first);
-  // Start from the current appointment's spot, then the listing's preferred spot, then the nearest.
-  const startSpot = trade.appointment?.spot ?? trade.preferredSpot ?? null;
-  const choices = startSpot && !spots.some((s) => s.id === startSpot.id) ? [startSpot, ...spots] : spots;
-  const [spotId, setSpotId] = useState(startSpot?.id ?? spots[0]?.id ?? '');
+  // The giver's own place: only the giver chooses it; the other side may keep it while changing the time.
+  const canHome = trade.homeAllowed && (trade.iGive || trade.appointment?.pickupKind === 'home');
+  const canMeet = trade.meetAllowed || !canHome;
+  const first = trade.appointment?.pickupKind ?? (canHome ? 'home' : 'meet');
+  const [pickupKind, setPickupKind] = useState<PickupKind>(first === 'home' && !canHome ? 'meet' : first);
+  const [place, setPlace] = useState(trade.appointment?.place ?? '');
   // The server suggests the next sensible time (never one already past); the client does no Calgary date math.
   const [day, setDay] = useState(trade.suggestDay ?? today);
   const [time, setTime] = useState(trade.suggestTime ?? '14:00');
@@ -669,62 +657,50 @@ function AppointmentForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const chosenSpot = spotId || choices[0]?.id || '';
-    if (pickupKind === 'safe_spot' && !chosenSpot) {
-      showToast('Choose a safe spot', 'error');
+    const typed = place.trim().replace(/\s+/g, ' ');
+    if (pickupKind === 'meet' && typed.length < 2) {
+      showToast('Type where you will meet', 'error');
       return;
     }
-    await onSubmit({ pickupKind, spotId: pickupKind === 'safe_spot' ? chosenSpot : null, meetLocal: `${day || today}T${time || '14:00'}` });
+    await onSubmit({ pickupKind, place: pickupKind === 'meet' ? typed : null, meetLocal: `${day || today}T${time || '14:00'}` });
   };
 
+  const chip = (on: boolean) => `min-h-9 rounded-xl px-2 text-xs font-semibold ${on ? 'bg-accent text-on-accent' : 'bg-panel text-ink'}`;
   return (
     <form ref={formRef} onSubmit={submit} className={`${card} scroll-mt-2 border-line`} aria-label="Appointment">
       <p className="text-[13.5px] font-bold">📅 Time &amp; place</p>
-      {(canPorch || canMeet) && (
-        <div className={`grid gap-1.5 ${canPorch && canMeet ? 'grid-cols-2' : 'grid-cols-1'}`} role="group" aria-label="Place">
-          {canMeet && (
-            <button
-              type="button"
-              aria-pressed={pickupKind === 'safe_spot'}
-              onClick={() => setPickupKind('safe_spot')}
-              className={`min-h-9 rounded-xl px-2 text-xs font-semibold ${pickupKind === 'safe_spot' ? 'bg-accent text-on-accent' : 'bg-panel text-ink'}`}
-            >
-              Public safe spot
-            </button>
-          )}
-          {canPorch && (
-            <button
-              type="button"
-              aria-pressed={pickupKind === 'porch'}
-              onClick={() => setPickupKind('porch')}
-              className={`min-h-9 rounded-xl px-2 text-xs font-semibold ${pickupKind === 'porch' ? 'bg-accent text-on-accent' : 'bg-panel text-ink'}`}
-            >
-              {porchLabel(trade)}
-            </button>
-          )}
+      {canHome && canMeet && (
+        <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Place">
+          <button type="button" aria-pressed={pickupKind === 'home'} onClick={() => setPickupKind('home')} className={chip(pickupKind === 'home')}>
+            🏠 {placeLabel(trade)}
+          </button>
+          <button type="button" aria-pressed={pickupKind === 'meet'} onClick={() => setPickupKind('meet')} className={chip(pickupKind === 'meet')}>
+            📍 Somewhere else
+          </button>
         </div>
       )}
-      {trade.porchAllowed && !canPorch && <p className="text-[11px] text-muted">Front-door pickup is {other}’s choice, so suggest a public safe spot.</p>}
-      {pickupKind === 'safe_spot' && choices.length > 0 && (
-        <fieldset className="space-y-1">
-          <legend className="text-[11.5px] text-muted">Public police district lobbies (safest option)</legend>
-          {choices.map((s) => (
-            <label key={s.id} className="flex gap-2 rounded-lg px-1 py-0.5 text-[12.5px]">
-              <input type="radio" name="appt-spot" value={s.id} checked={(spotId || choices[0]?.id) === s.id} onChange={() => setSpotId(s.id)} />
-              <span>
-                <b>{s.name}</b> <span className="text-muted">· {s.address}</span>
-                {trade.preferredSpot?.id === s.id && <span className="ml-1 rounded bg-panel px-1 text-[10.5px] font-semibold">listing’s spot</span>}
-              </span>
-            </label>
-          ))}
-        </fieldset>
+      {canHome && !canMeet && <p className="text-[12.5px]">🏠 {placeLabel(trade)}</p>}
+      {trade.homeAllowed && !canHome && <p className="text-[11px] text-muted">Pickup at {other}’s place is {other}’s choice, so suggest a place to meet.</p>}
+      {pickupKind === 'meet' && (
+        <label className="block">
+          <span className="text-[11.5px] text-muted">Where</span>
+          <input
+            value={place}
+            maxLength={80}
+            onChange={(e) => setPlace(e.target.value)}
+            placeholder="e.g. Sobeys parking lot, Auburn Bay"
+            className="mt-0.5 block min-h-10 w-full rounded-lg border border-line bg-panel px-2 text-base text-ink placeholder:text-muted"
+          />
+          <span className="mt-0.5 block text-[11px] text-muted">
+            A public place. Don’t type a home address here — for pickup at home, reserve and send it with 🏠 Send address. For bigger
+            amounts, a Calgary Police district office lobby is a good public place.
+          </span>
+        </label>
       )}
-      {pickupKind === 'porch' && (
+      {pickupKind === 'home' && (
         <p className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11.5px] text-emerald-900 dark:text-emerald-200">
           <b>Privacy first:</b> no address is sent now.{' '}
-          {trade.iGive
-            ? `Once ${other} OKs and you reserve it for them, you can share a one-time address.`
-            : `Once you OK and it is reserved for you, ${other} shares a one-time address.`}
+          {trade.iGive ? `Reserve it for ${other}, then send your address.` : `${other} sends the address once it is reserved for you.`}
         </p>
       )}
       <div className="flex flex-col gap-2 min-[360px]:flex-row">
@@ -761,7 +737,10 @@ function AppointmentForm({
   );
 }
 
-/** The one-time porch address: the giver writes it, the receiver sees it (or when it unlocks). */
+/**
+ * The pickup address (requirement v2.18): the giver sends it only after reserving for this chat; it shows at
+ * once and is removed 48 hours after sending (24 hours after Done). The address never goes into the messages.
+ */
 function AddressBlock({
   client,
   trade,
@@ -773,105 +752,79 @@ function AddressBlock({
   trade: Trade;
   busy: boolean;
   run: Run;
-  onAddressShared: (t: Trade, mode: RevealMode) => Promise<void>;
+  onAddressShared: (t: Trade) => Promise<void>;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState(trade.pickupNote ?? '');
-  const [mode, setMode] = useState<RevealMode>(trade.pickupNote ? trade.pickupRevealMode : '1h_before');
   const other = trade.withName ?? 'your neighbour';
+  if (!trade.homeAllowed) return null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
     await run(
-      () => sharePickupAddress(client, trade.id, text, mode),
+      () => sharePickupAddress(client, trade.id, text),
       async (updated) => {
-        setEditing(false);
-        showToast(mode === '1h_before' ? `Address saved — unlocks for ${other} 1 hour before pickup` : 'One-time pickup address shared (erased 24h after the trade ends)');
-        await onAddressShared(updated, mode);
+        setOpen(false);
+        showToast(`Address sent to ${other}`);
+        await onAddressShared(updated);
       },
     );
   };
 
-  if (trade.listingState !== 'reserved_me') {
+  if (trade.pickupNote && !open) {
     return (
-      <p className="rounded-xl bg-panel px-3 py-2 text-[12px] text-muted">
-        {trade.iGive ? `Reserve it for ${other} to share your one-time address.` : `${other} shares a one-time address once it is reserved for you.`}
-      </p>
-    );
-  }
-  if (trade.pickupNoteLocked) {
-    return (
-      <div className="rounded-xl border border-emerald-500/35 bg-panel px-3 py-2 text-[12.5px]">
-        <p className="font-semibold text-ink">🔒 Pickup address saved — unlocks 1 hour before pickup</p>
-        {trade.pickupUnlockLocal && <p className="text-[11.5px] text-muted">Available at {trade.pickupUnlockLocal} (Calgary time).</p>}
-        <p className="mt-1 text-[10.5px] text-muted">Never saved to profiles · erased 24h after the trade ends.</p>
-      </div>
-    );
-  }
-  if (trade.pickupNote && !editing) {
-    return (
-      <div className="rounded-xl border border-emerald-500/35 bg-panel px-3 py-2 text-[12.5px]">
+      <div className="rounded-2xl border border-emerald-500/35 bg-panel px-3 py-2.5 text-[12.5px]">
+        <p className="text-[11.5px] font-semibold text-muted">🏠 {trade.iGive ? `Address sent to ${other}` : `Pickup address from ${other}`}</p>
         <div className="flex items-start justify-between gap-2">
           <p className="whitespace-pre-wrap font-medium text-ink">{trade.pickupNote}</p>
-          {trade.iGive && (
-            <button type="button" onClick={() => setEditing(true)} className="shrink-0 text-xs font-semibold text-accent underline">
+          {trade.iGive && trade.canShareAddress && (
+            <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-xs font-semibold text-accent underline">
               Edit
             </button>
           )}
         </div>
         <p className="mt-1 text-[10.5px] text-muted">
-          {trade.iGive && trade.pickupRevealMode === '1h_before'
-            ? `Hidden from ${other} until 1 hour before pickup · erased 24h after the trade ends.`
-            : 'One-time pickup address · never saved to profiles · erased 24h after the trade ends.'}
+          {trade.addressUntilLocal ? `Removed ${trade.addressUntilLocal} (Calgary time), or as soon as the reservation ends.` : 'Removed 24 hours after the trade.'}
         </p>
       </div>
     );
   }
-  if (!trade.canShareAddress) {
-    return <p className="rounded-xl bg-panel px-3 py-2 text-[12px] text-muted">Waiting for {other} to share the one-time pickup address…</p>;
+  if (trade.status !== 'live' || trade.listingState !== 'reserved_me') {
+    if (!trade.iGive || !trade.canReserve || trade.appointment?.pickupKind !== 'home') return null;
+    return <p className="px-1 text-[11.5px] text-muted">Reserve it for {other} first — then you can send your address.</p>;
+  }
+  if (!trade.iGive) return <p className="px-1 text-[11.5px] text-muted">🏠 If you pick it up at {other}’s place, the address shows here.</p>;
+  if (!trade.canShareAddress) return null;
+  if (!open) {
+    return (
+      <button type="button" disabled={busy} onClick={() => setOpen(true)} className={`${btn} w-full border border-emerald-500/45 bg-panel text-ink`}>
+        🏠 Send address to {other}
+      </button>
+    );
   }
   return (
-    <form onSubmit={submit} className="space-y-2 rounded-xl border border-emerald-500/35 bg-panel p-2.5">
+    <form onSubmit={submit} className="space-y-2 rounded-2xl border border-emerald-500/35 bg-panel p-2.5" aria-label="Send address">
       <p className="text-[11.5px] text-emerald-900 dark:text-emerald-200">
-        Share your one-time pickup address with {other} (never saved to your profile, erased 24h after the trade ends).
+        Only {other} sees it, at once. It is removed 48 hours after you send it, or as soon as the reservation ends — but once {other} has
+        seen it, it can’t be taken back.
       </p>
-      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Address reveal timing">
-        <button
-          type="button"
-          aria-pressed={mode === '1h_before'}
-          onClick={() => setMode('1h_before')}
-          className={`min-h-8 rounded-lg px-2 text-[11.5px] font-semibold ${mode === '1h_before' ? 'bg-accent text-on-accent' : 'bg-chip text-ink'}`}
-        >
-          🔒 Reveal 1h before
-        </button>
-        <button
-          type="button"
-          aria-pressed={mode === 'now'}
-          onClick={() => setMode('now')}
-          className={`min-h-8 rounded-lg px-2 text-[11.5px] font-semibold ${mode === 'now' ? 'bg-accent text-on-accent' : 'bg-chip text-ink'}`}
-        >
-          Share now
-        </button>
-      </div>
       <textarea
         rows={2}
         maxLength={300}
-        aria-label="One-time pickup address"
-        placeholder="e.g. 14 Mahogany Way SE — blue bin by the front door; cash under the mat"
+        aria-label="Pickup address"
+        placeholder="e.g. 14 Mahogany Way SE — blue bin by the garage"
         value={text}
         onChange={(e) => setText(e.target.value)}
         className="w-full rounded-lg border border-line bg-chip px-2.5 py-1.5 text-base text-ink placeholder:text-muted"
       />
       <div className="flex gap-1.5">
         <button type="submit" disabled={busy || !text.trim()} className={`${btn} flex-1 bg-accent text-on-accent`}>
-          {mode === '1h_before' ? 'Save (reveals 1h before)' : 'Share address now'}
+          Send to {other}
         </button>
-        {editing && (
-          <button type="button" onClick={() => setEditing(false)} className={`${btn} border border-line bg-chip text-ink`}>
-            Cancel
-          </button>
-        )}
+        <button type="button" onClick={() => setOpen(false)} className={`${btn} border border-line bg-chip text-ink`}>
+          Cancel
+        </button>
       </div>
     </form>
   );

@@ -3,14 +3,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from '../common';
 import {
   endChat,
-  fetchListing,
   fetchTradeMessages,
   sendTradeMessage,
   stageLabel,
   WARNING_TEXT,
   type ListingKind,
-  type RevealMode,
-  type Spot,
   type Trade,
   type TradeMessage,
 } from './market';
@@ -47,7 +44,6 @@ export function TradeChatSheet({
 }) {
   const today = useServerTime((s) => s.value?.calgaryDay ?? '');
   const [messages, setMessages] = useState<TradeMessage[] | null>(null);
-  const [spots, setSpots] = useState<Spot[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,14 +88,8 @@ export function TradeChatSheet({
   }, [client, trade.id, trade.messageCount, liveTick]);
 
   useEffect(() => {
-    fetchListing(client, trade.listingId)
-      .then((d) => setSpots(d.spots))
-      .catch(() => setSpots([]));
-  }, [client, trade.listingId]);
-
-  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages?.length, trade.status, trade.listingState, trade.appointment?.ok, trade.pickupNote, trade.pickupNoteLocked]);
+  }, [messages?.length, trade.status, trade.listingState, trade.appointment?.ok, trade.pickupNote]);
 
   const runAction = async (work: () => Promise<Trade>, done?: (t: Trade) => void | Promise<void>) => {
     setBusy(true);
@@ -161,13 +151,13 @@ export function TradeChatSheet({
     await sendQuick(label);
   };
 
-  // The porch address itself never goes into the 30-day messages; a short notice bubble drives the unread badge.
-  const onAddressShared = async (updated: Trade, mode: RevealMode) => {
+  // The pickup address itself never goes into the 30-day messages; a short notice bubble marks it in the chat.
+  const onAddressShared = async (updated: Trade) => {
     try {
       const msg = await sendTradeMessage(client, {
         actionId: newActionId(),
         tradeId: updated.id,
-        body: mode === '1h_before' ? '🔒 Porch pickup address saved (unlocks 1h before pickup).' : '🏠 One-time porch pickup address shared.',
+        body: '🏠 Pickup address sent (shown below the chat, removed after 48 hours).',
       });
       setMessages((prev) => [...(prev ?? []), msg]);
       onChange({ ...updated, messageCount: updated.messageCount + 1, lastMessage: msg.body, unread: false });
@@ -383,7 +373,7 @@ export function TradeChatSheet({
 
         {/* Quiet 1-line privacy & safety reminder at the top of the conversation */}
         <p className="rounded-xl bg-chip/60 px-3 py-1.5 text-center text-[11px] text-muted">
-          🔒 Pay only once you have the item · Share an address only in the one-time pickup box · Messages clear 30 days after the chat ends.
+          🔒 Pay only once you have the item · Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends.
         </p>
 
         {/* Chat messages timeline */}
@@ -416,7 +406,6 @@ export function TradeChatSheet({
           <TradeSteps
             client={client}
             trade={trade}
-            spots={spots}
             today={today}
             busy={busy}
             run={runAction}
