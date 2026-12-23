@@ -179,6 +179,8 @@ test('Places sheet', async ({ page }, info) => {
 });
 
 test('Market listing and trade chat sheets (needs the market seed)', async ({ page }, info) => {
+  // Four sheets on one page: about 1 minute alone, but over 2 minutes on a tablet under the full parallel run.
+  test.setTimeout(180_000);
   await enter(page);
   const market = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Market/ });
   // The market tab appears once the era status loads; under parallel load that can take a while.

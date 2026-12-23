@@ -146,7 +146,8 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
     if (trade.canReportNoShow) items.push({ label: `${other} didn’t come? Report a no-show`, onClick: () => open('noShow') });
   }
 
-  const tone = line.attention ? 'border-accent/60 bg-accent/5' : 'border-line bg-chip/60';
+  // A full-width strip, set apart from the composer below (v2.22): tinted, with a left accent line.
+  const tone = line.attention ? 'border-l-accent bg-accent/10' : 'border-l-accent/40 bg-chip';
   const text = line.sub ? `${line.title} · ${line.sub}` : line.title;
   return (
     <div className="space-y-1.5" role="region" aria-label="Deal">
@@ -269,28 +270,31 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
           {panel === 'noShow' && <NoShowForm trade={trade} busy={busy} onCancel={() => setPanel(null)} onSend={(text) => act(() => reportNoShow(client, trade.id, text), 'Reported — thank you')} />}
         </div>
       )}
-      <div className={`flex items-center gap-1.5 rounded-xl border ${tone} px-2.5 py-1.5`}>
-        <p className="line-clamp-2 min-w-0 flex-1 text-[12.5px] text-muted" title={text}>
+      <div className={`-mx-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-l-[3px] border-b-line ${tone} ${panel ? '' : '-mt-2'} px-3 py-1.5`}>
+        {/* The sentence keeps at least ~11rem; on a narrow phone the buttons move to the line below. */}
+        <p className="line-clamp-2 min-w-[11rem] flex-1 text-[12.5px] text-muted" title={text}>
           {line.attention && <span className="mr-1 inline-block size-2 rounded-full bg-accent align-middle" aria-hidden="true" />}
           <b className="text-ink">{line.title}</b>
           {line.sub && <span> · {line.sub}</span>}
         </p>
-        {buttons.map((b) => (
-          <button key={b.label} type="button" disabled={busy} onClick={b.onClick} className={`${b.main ? primary : secondary} shrink-0 whitespace-nowrap`}>
-            {b.label}
-          </button>
-        ))}
-        {items.length > 0 && (
-          <button
-            type="button"
-            aria-label="More trade options"
-            aria-expanded={panel === 'menu'}
-            onClick={() => open('menu')}
-            className={`${secondary} shrink-0 whitespace-nowrap`}
-          >
-            {panel === 'menu' ? 'Close ▾' : 'More ▴'}
-          </button>
-        )}
+        <div className="ml-auto flex shrink-0 gap-1.5">
+          {buttons.map((b) => (
+            <button key={b.label} type="button" disabled={busy} onClick={b.onClick} className={`${b.main ? primary : secondary} whitespace-nowrap`}>
+              {b.label}
+            </button>
+          ))}
+          {items.length > 0 && (
+            <button
+              type="button"
+              aria-label="More trade options"
+              aria-expanded={panel === 'menu'}
+              onClick={() => open('menu')}
+              className={`${secondary} whitespace-nowrap`}
+            >
+              {panel === 'menu' ? 'Close ▾' : 'More ▴'}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

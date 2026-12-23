@@ -50,11 +50,11 @@ test('messages and deal steps arrive live while both chats are open', async ({ b
 
   const fromBen = `Live from Ben ${Date.now()}`;
   await send(page, fromBen);
-  await expect(ann.page.getByText(fromBen), 'Ann sees Ben’s message without reopening').toBeVisible({ timeout: 5000 });
+  await expect(ann.page.getByText(fromBen, { exact: true }), 'Ann sees Ben’s message without reopening').toBeVisible({ timeout: 5000 });
 
   const fromAnn = `Live from Ann ${Date.now()}`;
   await send(ann.page, fromAnn);
-  await expect(page.getByText(fromAnn), 'Ben sees Ann’s message without reopening').toBeVisible({ timeout: 5000 });
+  await expect(page.getByText(fromAnn, { exact: true }), 'Ben sees Ann’s message without reopening').toBeVisible({ timeout: 5000 });
 
   // Ann reserves it for Ben from the deal bar (v2.20); Ben's bar changes live. Then Ben sets a reminder time
   // from ⋯ and Ann's bar shows it live.
