@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v3.31
+**Changed:** Based on `requirement.md` v2.25 ("Not me" removed; confirmed trades only).
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.25).
+
+**Previous (verbatim):**
+- `| Plan version | v3.30 |`, `| Based on | `requirement.md` v2.24 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: no pickup time, Cancel reservation, requirement v2.23; M14A–M14D 🟨; next M14E, then M15) |`
+
 ### 2026-12-22 — v3.30
 **Changed:** Based on `requirement.md` v2.24 (wording only).
 

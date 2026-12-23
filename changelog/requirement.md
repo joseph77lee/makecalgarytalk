@@ -11,6 +11,22 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v2.25
+**Changed:**
+- §13.3 "Not me" is removed. A completed trade counts in trust ("M completed") only once the receiver confirmed it ("I received the item" or a review). The operator flags no longer list "Not me" taps. Glossary: Trust score.
+
+**Why:** Playtest on 2026-12-22: "Not me" showed to every receiver for 7 days after a normal trade, though it was only meant for a giver who picked the wrong person; counting only confirmed trades stops inflated counts without a button most people never need.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.24 |`
+- §13.3 / Glossary:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box, drawn as its own full-width tinted strip with a divider so it reads apart from the writing area (highlighted when something changed or the app asks) — one short line saying where the trade is, the next step's button (giver: Reserve → 🏠 Send address → ✓ Sold; receiver: 🏠 Address, Tell me if it's available again, Review; buttons never carry a name) and a **More** button. The strip keeps only a short title (long names shortened) and at most one short fact; More starts with the guidance and details (payment, address expiry, reviews, the full name) and lists everything else: giver — Change the address, Cancel reservation, report a no-show, End chat; receiver — ✓ I received the item (asks the giver to mark it done), Cancel reservation, report a no-show, End chat; after Done — Not me. Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+  4. **Done:** the giver marks the listing **Sold / Given away / Swapped / Found** and picks who it went to (prefilled with the reserved partner, or "someone outside the app"). Every other chat ends as "Sold to another neighbour" (or the kind's word). The picked resident is told and can tap **"Not me"** within 7 days, which reopens the listing and flags it to the operator.
+- **No Materials from the market** (§11). **Trust** counts only 👍 reviews **received** from verified residents, once per pair per 30 days: "👍 from N different neighbours · M completed". With 👍 from 5 different neighbours a resident gets a small 🤝 **Trusted trader** badge by their name. The market-hall stalls on the map go to the residents with the most 👍 from different neighbours in the last 90 days (tiers at 1 / 5 / 15). The operator view flags many 👍 inside a small group, "Not me" taps and repeated no-show reports.
+| Trust score | A trader's record: 👍 reviews received from different neighbours (once per pair per 30 days) and completed trades; 😕 reviews and no-show reports go to the operator only |
+```
+
 ### 2026-12-22 — v2.24
 **Changed:**
 - §13.3 The receiver's More item "✓ I got it" is renamed "✓ I received the item".
