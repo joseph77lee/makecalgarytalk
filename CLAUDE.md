@@ -53,7 +53,7 @@ These rules apply to every task in this repository. Read this file and `requirem
 
 ### UX & wording (every user action)
 Follow [`docs/ux-guidelines.md`](docs/ux-guidelines.md). In short:
-- Decide every button, menu item, chip, flow step and confirm **from a first-time user's point of view first**: a plain verb that says the result, no words with a second meaning or bare icons, the same name for the same action on both sides, one place per job, at most one or two next-step buttons (the rest in a labelled menu), and no feature that repeats what people do anyway.
+- Decide every button, menu item, chip, flow step and confirm **from a first-time user's point of view first**: a plain verb that says the result, no words with a second meaning, icons alone only when almost everyone reads them the same way (✕ ← › ▾ ✓; not "⋯"), the same name for the same action on both sides, one place per job, at most one or two next-step buttons (the rest in a labelled menu), and no feature that repeats what people do anyway.
 - Say what happens after the tap (confirm or short grey hint); ask first for anything others see or that ends something.
 - **Names:** never put a user's name in a button, menu item or hint; shorten names in one-line titles (`shortName()`), show the full name in panels and details. Display names can be 24 characters with no spaces — screen-check that case on `iphone-se`.
 - Put the proposed labels (with the long-name case) and a small mock in the plan before coding (Rule 1).

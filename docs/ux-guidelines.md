@@ -14,8 +14,10 @@ Answer these in the plan (CLAUDE.md Rule 1) and show a small mock of the screen:
    the top and the bottom of a screen.
 2. **Can they tell what it does from the words on the screen alone?** Use a plain verb that says the
    result ("Cancel reservation", "Send address", "I received the item"). Avoid words with a second
-   meaning ("I got it" reads as "I understand"), internal names ("handover", "prompt", "reminder time")
-   and bare icons with no text (a header "⋯" was not understood).
+   meaning ("I got it" reads as "I understand") and internal names ("handover", "prompt", "reminder time").
+   **Icons on their own are fine when almost everyone reads them the same way**: ✕ close, ← back,
+   › / > go to, ▾ ▴ open / close, 🔍 search, ✓ done, a trash can for delete. Use text (or icon + text)
+   when the icon could mean several things: "⋯" in the header was not understood, so it became "More".
 3. **What happens after the tap, and is it reversible?** Say it in the confirm or in a short grey hint
    ("The listing opens for others; the chat goes on"). Ask first for anything others will see or that
    ends something (sell, cancel, end chat, send an address).
