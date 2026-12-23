@@ -3,6 +3,12 @@
 Status: **approved by the operator (2026-12-22)** with one change: front-door pickup is paid by cash or e-Transfer. Requirement v2.17. Replaces the draft of 2026-12-21 (Deal & meet card,
 both-confirm credit). Based on the operator's decisions in the 2026-12-21/22 review:
 
+> **Changed in requirement v2.23 (playtest, 2026-12-22)** — there is **no pickup time** in the app any more: times and
+> places are agreed in the chat; no reminder emails. "Did you sell it to <name>?" is asked a day after reserving
+> (Not yet → 2 days later). Both sides use **Cancel reservation**; End chat asks why (seller). One email goes to the
+> other side when a reservation ends. No-show reports while reserved or 30 days after. The deal strip sits at the
+> bottom, above the chips and the message box, with **More** (v2.21–v2.22).
+>
 > **Changed in requirement v2.20 (playtest step 2, 2026-12-22)** — the flow is **chat → reserved → done**. The
 > appointment with an OK step is replaced by an optional **reminder time** that either side sets only after the
 > listing is reserved for that chat (no OK; either side changes or removes it; removing it keeps the reservation).

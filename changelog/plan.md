@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v3.29
+**Changed:** Based on `requirement.md` v2.23. M14D gets the scope item "No pickup time" (done in the same step).
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.23).
+
+**Previous (verbatim):**
+- `| Plan version | v3.28 |`, `| Based on | `requirement.md` v2.22 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: deal line at the bottom with More, requirement v2.21; M14A–M14D 🟨; next M14E, then M15) |`
+
 ### 2026-12-22 — v3.28
 **Changed:** Based on `requirement.md` v2.22. M14D gets the scope item "Deal strip" (done in the same step).
 
