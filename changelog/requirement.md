@@ -11,6 +11,20 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-23 — v2.27
+**Changed:**
+- §13.3 Right after reserving, the receiver's strip no longer shows "✓ I received the item"; it is in More ("Tap once you have it"). A day after reserving, until they confirm, the strip asks "Did you get the item?" with ✓ Yes, I received it — quietly (no badge on My listings or trades, no email). With one button, More stays beside it; with two on a narrow phone, More stays on the title's line.
+
+**Why:** Playtest on 2026-12-23: the moment the seller tapped Reserve, the buyer saw a red "I received the item" before they had even agreed a time, which read as "say you got it now".
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.26 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box, drawn as its own full-width tinted strip with a divider so it reads apart from the writing area (highlighted when something changed or the app asks) — one short line saying where the trade is, the next step's button (giver: Reserve → 🏠 Send address → ✓ Sold; receiver: 🏠 See address and ✓ I received the item while reserved, Tell me if it's available again, Review; buttons never carry a name; on a narrow phone the buttons move to the line under the title) and a **More** button. The strip keeps only a short title (long names shortened) and at most one short fact; More starts with the guidance and details (payment, address expiry, reviews, the full name) and lists everything else: giver — Change the address, Cancel reservation, report a no-show, End chat; receiver — Cancel reservation, report a no-show, End chat. Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+- **The app asks at the right moments**, in the giver's deal strip (never in the chat, never by email; a badge on My listings): **a day after reserving** — "Did you sell it to <name>?" (✓ Sold, asked first / Not yet → keep it reserved, asked again 2 days later, or Cancel reservation, which removes the address). The receiver can tap "✓ I received the item" in the strip, which asks first and then asks the giver to mark it done.
+```
+
 ### 2026-12-23 — v2.26
 **Changed:**
 - §13.3 The receiver's address button is named "🏠 See address" (was "🏠 Address"; the body said "View address"). "✓ I received the item" moves out of More into the deal strip next to it while reserved, and asks first. On a narrow phone the strip's buttons move to the line under the title.

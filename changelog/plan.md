@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-23 — v3.33
+**Changed:** Based on `requirement.md` v2.27 (the receiver is asked "Did you get the item?" a day after reserving).
+
+**Why:** Operator playtest on 2026-12-23 (requirement v2.27).
+
+**Previous (verbatim):**
+- `| Plan version | v3.32 |`, `| Based on | `requirement.md` v2.26 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: market trade flow through requirement v2.26; M14A–M14D 🟨; next M14E, then M15) |`
+
 ### 2026-12-23 — v3.32
 **Changed:** Based on `requirement.md` v2.26 (receiver strip: 🏠 See address + ✓ I received the item).
 
