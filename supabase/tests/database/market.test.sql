@@ -5,7 +5,7 @@
 -- if it's available again", pickup addresses (v2.18), optional reviews, trust without Materials, no-show reports,
 -- end reasons (closed, sold elsewhere, removed, blocked, left, quiet), stalls, retention, live signals.
 begin;
-select plan(246);
+select plan(254);
 
 delete from market.reports; delete from market.watchers; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -465,6 +465,32 @@ select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select throws_ok($$ select public.market_report_no_show(pg_temp.v('t_lamp')) $$, '22023', 'you can report a no-show after an agreed appointment time',
   'no report once the appointment is cleared');
 reset role;
+-- v2.19: cancelling the appointment of a reserved chat opens the listing again (either side).
+set local role authenticated;
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select public.market_reserve(pg_temp.v('t_lamp'));
+select public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, pg_temp.at(2, '17:00'));
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select public.market_ok_appointment(pg_temp.v('t_lamp'));
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select public.market_share_pickup_address(pg_temp.v('t_lamp'), '5 Auburn Bay Ave');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_cancel_appointment(pg_temp.v('t_lamp')) ->> 'listing_state'), 'open', 'the receiver cancels: the reservation goes too');
+reset role;
+select is((select pickup_note from market.trades where id = pg_temp.v('t_lamp')), null, 'and the address is removed');
+select is((pg_temp.tj('t_lamp', pg_temp.ben()) ->> 'released_by_them')::boolean, true, 'Ben is told the listing is open again');
+select is((pg_temp.tj('t_lamp', pg_temp.ben()) ->> 'appt_cancelled_by_them')::boolean, true, 'and that the appointment was cancelled');
+select ok((select body from notify.outbox where kind = 'trade_cancelled' and ref = pg_temp.v('t_lamp') and user_id = pg_temp.ben() order by created_at desc limit 1)
+  like '%Your listing is open again for other neighbours.%', 'Ben''s email says his listing is open again');
+set local role authenticated;
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select public.market_reserve(pg_temp.v('t_lamp'));
+select public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, pg_temp.at(2, '17:00'));
+select is((public.market_cancel_appointment(pg_temp.v('t_lamp')) ->> 'listing_state'), 'open', 'the giver cancels: the reservation goes too');
+select public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, pg_temp.at(2, '17:00'));
+select is((public.market_cancel_appointment(pg_temp.v('t_lamp')) ->> 'listing_state'), 'open', 'cancelling with no reservation only cancels the time');
+reset role;
+select is((pg_temp.tj('t_lamp', pg_temp.cy()) ->> 'released_by_them')::boolean, true, 'Cy is told the listing is open again');
 
 -- =============================================================================================
 -- B: two chat partners on Ann's bike pump.

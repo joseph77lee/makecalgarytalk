@@ -4,6 +4,7 @@ import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from
 import {
   endChat,
   fetchTradeMessages,
+  lastOfferCents,
   sendTradeMessage,
   stageLabel,
   WARNING_TEXT,
@@ -203,9 +204,11 @@ export function TradeChatSheet({
   // Quick replies while the chat is live (offers only on sale listings; direction follows giver/receiver).
   const showChips = live && trade.listingState !== 'reserved_other';
   const sell = trade.listingKind === 'sell';
+  const offered = lastOfferCents(messages ?? []) !== null;
   const quickReplies = trade.iGive
     ? [
-        ...(sell ? [{ label: 'Accept offer', body: 'Sounds good — I accept your offer!' }] : [{ label: 'Sounds good!', body: "Sounds good — let's do it!" }]),
+        // "Accept offer" only once someone has offered a price in the chat.
+        ...(sell && offered ? [{ label: 'Accept offer', body: 'Sounds good — I accept your offer!' }] : [{ label: 'Sounds good!', body: "Sounds good — let's do it!" }]),
         ...(sell ? [{ label: 'Price is firm', body: 'Price is firm, thanks!' }] : []),
       ]
     : [

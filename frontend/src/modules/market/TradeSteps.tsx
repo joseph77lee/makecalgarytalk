@@ -155,7 +155,20 @@ function Notices({ client, trade, busy }: { client: SupabaseClient; trade: Trade
             </button>
           </div>
         ))}
-      {trade.releasedByThem && trade.listingState === 'open' && (
+      {trade.releasedByThem && trade.apptCancelledByThem && trade.listingState === 'open' && !trade.appointment && (
+        <p className={`${note} ${amber}`}>
+          {trade.iGive ? (
+            <>
+              <b>{other} cancelled the appointment</b> — the listing is open again for other neighbours.
+            </>
+          ) : (
+            <>
+              <b>{other} cancelled the appointment</b> and opened the listing again. You don’t need to go.
+            </>
+          )}
+        </p>
+      )}
+      {trade.releasedByThem && !trade.apptCancelledByThem && trade.listingState === 'open' && (
         <p className={`${note} ${amber}`}>
           {trade.iGive ? (
             <>
@@ -168,7 +181,7 @@ function Notices({ client, trade, busy }: { client: SupabaseClient; trade: Trade
           )}
         </p>
       )}
-      {trade.apptCancelledByThem && !trade.appointment && (
+      {trade.apptCancelledByThem && !trade.releasedByThem && !trade.appointment && (
         <p className={`${note} ${amber}`}>
           <b>{other} cancelled the appointment.</b> You don’t need to go. {trade.canPropose ? 'You can suggest another time.' : ''}
         </p>
@@ -305,18 +318,50 @@ function AppointmentBlock({
   run: Run;
   onEdit: () => void;
 }) {
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const other = trade.withName ?? 'your neighbour';
   const a = trade.appointment;
+  const reserved = trade.listingState === 'reserved_me';
+  const doCancel = () =>
+    run(
+      () => cancelAppointment(client, trade.id),
+      () => {
+        setConfirmCancel(false);
+        showToast(reserved ? `Cancelled — the listing is open again, ${other} is told` : `Appointment cancelled — ${other} is told`);
+      },
+    );
+  // With a reservation, a cancel also opens the listing again (requirement v2.19), so it asks first.
   const cancel = (
     <button
       type="button"
       disabled={busy}
-      onClick={() => void run(() => cancelAppointment(client, trade.id), () => showToast(`Appointment cancelled — ${other} is told`))}
+      onClick={() => (reserved ? setConfirmCancel(true) : void doCancel())}
       className="text-[12px] font-semibold text-muted underline disabled:opacity-50"
     >
       Cancel appointment
     </button>
   );
+  if (a && confirmCancel) {
+    return (
+      <div className={`${card} border-accent/40`} role="group" aria-label="Cancel appointment">
+        <p className="text-[13.5px] font-bold">Cancel the appointment?</p>
+        <p className="text-[12px]">
+          {trade.iGive
+            ? `The reservation for ${other} ends too and the listing opens for other neighbours.${trade.pickupNote ? ' The address you sent is removed.' : ''}`
+            : `Your reservation ends too and ${other}’s listing opens for other neighbours.`}{' '}
+          <span className="text-muted">To just move the time, use Change.</span>
+        </p>
+        <div className="flex justify-end gap-1.5">
+          <button type="button" onClick={() => setConfirmCancel(false)} className={`${btn} border border-line bg-panel text-ink`}>
+            Back
+          </button>
+          <button type="button" disabled={busy} onClick={() => void doCancel()} className={`${btn} bg-accent text-on-accent`}>
+            Cancel and open again
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (!a) {
     if (!trade.canPropose) return null;
     return (
