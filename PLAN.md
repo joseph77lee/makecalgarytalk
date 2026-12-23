@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.25 |
+| Plan version | v3.26 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-22 |
-| Based on | `requirement.md` v2.19 |
-| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: handover and pickup address rework, requirement v2.18; M14A–M14D 🟨; next M14E, then M15) |
+| Based on | `requirement.md` v2.20 |
+| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟦 In progress: deal bar and three-step trade flow, requirement v2.20, from playtest step 2; M14A–M14C 🟨; next M14E, then M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -657,6 +657,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Karrot-style trade flow (requirement v2.17, `docs/market-trade-workflow.md`): handover + preferred safe spot on the listing; optional appointment (either side proposes, the other OKs; reminders to both; front door only by the giver); Reserved and Done set by the giver with app prompts (reserve after OK, after the appointment time, still reserved after 7 days); Done picks who (or outside the app) and the picked resident can tap "Not me"; "Tell me if it's available again"; porch address only for the reserved receiver who OK'd a front-door appointment; optional reviews after Done (30 days, revealed when both wrote or after 7 days, 😕 operator-only); no market Materials; trust = 👍 received from different neighbours (once per pair per 30 days), 🤝 badge at 5, stalls by 👍 in 90 days; no-show reports to the operator; end reasons for closing, removal, hiding, blocking, leaving and quiet chats; every scenario A–F of the workflow doc tested
 - [x] Handover rework (requirement v2.18, first playtest step): listing ticks *pickup at my place* / *meet somewhere else* and the payment accepted (cash / e-Transfer); no preferred safe spot and no safe-spot list (police lobbies only in the safety tips); appointment place is "<giver>'s place" or typed text; pickup address only after reserving, shows at once, removed 48 hours after sending unless done, kept when the appointment changes; DB, unit and device checks updated
 - [x] Cancel releases (requirement v2.19, playtest step 3): cancelling the appointment of a reserved chat also opens the listing again and removes the pickup address (confirm first; "Change" keeps both); "Accept offer" shows only after a price offer in the chat
+- [ ] Deal bar (requirement v2.20, playtest step 2): chat → reserved → done; one deal bar at the top of the chat with the state sentence and next-step buttons; other actions in ⋯; messages only in the chat; the reminder time (no OK) only after reserving; removing a time keeps the reservation (v2.19 withdrawn)
 
 **Out of scope:** Google/Apple OAuth production credentials (M15), general non-market 1:1 DMs ([Update]).
 **Done when:** verified neighbours can message on a listing, see an unread badge on the Market tab, confirm a trade, share a one-time porch pickup note (never saved to profile, auto-erased 24h after close), unverified residents are cleanly gated to browse-only, newcomers earn Materials for both Welcome and Today's question, and blocked neighbours can be viewed and unblocked in Account.

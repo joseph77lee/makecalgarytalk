@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v3.26
+**Changed:** Based on `requirement.md` v2.20. M14D gets the scope item "Deal bar" and goes back to 🟦 In progress.
+
+**Why:** Operator playtest step 2 on 2026-12-22 (requirement v2.20).
+
+**Previous (verbatim):**
+- `| Plan version | v3.25 |`, `| Based on | `requirement.md` v2.19 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: handover and pickup address rework, requirement v2.18; M14A–M14D 🟨; next M14E, then M15) |`
+
 ### 2026-12-22 — v3.25
 **Changed:** Based on `requirement.md` v2.19. M14D gets the scope item "Cancel releases" (cancelling a reserved chat's appointment opens the listing again; "Accept offer" only after an offer).
 
