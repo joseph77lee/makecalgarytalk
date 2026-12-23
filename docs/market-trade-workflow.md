@@ -3,6 +3,13 @@
 Status: **approved by the operator (2026-12-22)** with one change: front-door pickup is paid by cash or e-Transfer. Requirement v2.17. Replaces the draft of 2026-12-21 (Deal & meet card,
 both-confirm credit). Based on the operator's decisions in the 2026-12-21/22 review:
 
+> **Changed in requirement v2.20 (playtest step 2, 2026-12-22)** — the flow is **chat → reserved → done**. The
+> appointment with an OK step is replaced by an optional **reminder time** that either side sets only after the
+> listing is reserved for that chat (no OK; either side changes or removes it; removing it keeps the reservation).
+> The chat shows messages only; a **deal bar** at the top says where the trade is and holds the next step's
+> button(s); everything else is in ⋯; the app's questions appear in the deal bar. (v2.19's "cancel opens it again"
+> is withdrawn: ending the trade with someone is the explicit Open again / I can't make it.)
+>
 > **Changed in requirement v2.18 (first playtest step, 2026-12-22)** — where this document says otherwise, these win:
 > - **Handover ticks:** a listing ticks *🏠 pickup at my place* (door, porch, garage; on by default) and/or *📍 meet
 >   somewhere*; sale listings also tick the payment accepted (*cash* on by default, *e-Transfer*, or both). No preferred
