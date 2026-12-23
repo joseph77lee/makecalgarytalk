@@ -11,6 +11,20 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v2.19
+**Changed:**
+- §13.3 Reserved / Pickup address: cancelling the appointment of a reserved chat (either side, after a confirm that points to "Change" for moving the time) also opens the listing again, which removes the pickup address. Changing the appointment still keeps both.
+
+**Why:** Playtest step 3 on 2026-12-22: the operator cancelled an appointment and the listing stayed "Reserved for Ben". A real seller who cancels (rather than changes) usually means the trade with that person is off, so the listing should open for others and the address should go.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.18 |`
+- §13.3:
+```
+  3. **Reserved:** the giver reserves the listing for one chat partner (the app asks "Reserve this for <name>?" once an appointment is OK'd). Everyone else sees **Reserved**; it takes no new chats, and residents can tap **"Tell me if it's available again"** (one in-app notice when it reopens). The giver can open it again at any time and the receiver can tap **"I can't make it"**; the other side is told either way.
+- **Pickup address:** only the giver can send it, only to the chat partner the listing is **reserved** for (reserve first; the **Send address** button appears after that), and only when the listing allows pickup at the giver's place. It shows at once (no time lock), never goes into the message history or a profile, and is removed **48 hours after it was sent** unless the item is done by then (the giver can send it again); it is also removed at once on un-reserve, "Not picked up", an ended chat, a block, a removed listing or a deleted account, and 24 hours after Done. Changing or cancelling the appointment keeps it. The giver's chat shows "Address sent to <name>" and until when. Before sending, the app says that someone who has seen an address cannot be made to forget it. If no address has been sent, the day-before reminder to the giver says so. Payment is what the listing accepts (cash and/or e-Transfer); the chat says to check the item and pay once you have it, never in advance.
+```
+
 ### 2026-12-22 — v2.18
 **Changed:**
 - §13.3 Listing: the handover is two ticks — *pickup at my place* (default) and/or *meet somewhere else* — and sale listings tick the payment accepted (*cash* default, *e-Transfer*, or both). The preferred safe spot is removed.

@@ -11,6 +11,14 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v3.25
+**Changed:** Based on `requirement.md` v2.19. M14D gets the scope item "Cancel releases" (cancelling a reserved chat's appointment opens the listing again; "Accept offer" only after an offer).
+
+**Why:** Operator playtest step 3 on 2026-12-22 (requirement v2.19).
+
+**Previous (verbatim):**
+- `| Plan version | v3.24 |`, `| Based on | `requirement.md` v2.18 |`
+
 ### 2026-12-22 — v3.24
 **Changed:** Based on `requirement.md` v2.18. M14D gets a new scope item "Handover rework" (two handover ticks and payment ticks on the listing, typed meeting place, reserve-then-send pickup address with a 48-hour expiry) and goes back to 🟦 In progress until it is ready for playtest again.
 
