@@ -11,6 +11,19 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v2.21
+**Changed:**
+- §13.3 The deal bar moves from the top of the chat to the bottom, as one group with the quick-reply chips and the message box (a one-line deal line with the next step's button and a **More** button); the header's ⋯ menu is replaced by More; panels open above the deal line, chips hide while one is open, and focusing the message box closes it.
+
+**Why:** Playtest on 2026-12-22: with the bar at the top, the eyes jumped between the top bar, the messages and the composer; the operator also did not understand the ⋯ icon in the header.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.20 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one deal bar at the top of the chat** — one sentence saying where the trade is, and at most the one or two buttons for the next step (giver: Reserve for <name> → 🏠 Send address → ✓ Sold; receiver: View address, Tell me if it's available again, Leave a review). Everything else (reminder time, open again / I can't make it, not available, end chat, report a no-show, Not me) is in the chat's **⋯ menu**. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+```
+
 ### 2026-12-22 — v2.20
 **Changed:**
 - §13.3 The trade flow has three steps — chat → reserved → done. The appointment with an OK step is replaced by an **optional reminder time** that either side can set only once the listing is reserved for that chat (no OK; either side can change or remove it; reminders to both).

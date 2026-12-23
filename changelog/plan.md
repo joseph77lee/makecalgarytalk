@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v3.27
+**Changed:** Based on `requirement.md` v2.21. M14D gets the scope item "Deal line at the bottom" and goes back to 🟦 In progress.
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.21).
+
+**Previous (verbatim):**
+- `| Plan version | v3.26 |`, `| Based on | `requirement.md` v2.20 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: deal bar and three-step trade flow, requirement v2.20; M14A–M14D 🟨; next M14E, then M15) |`
+
 ### 2026-12-22 — v3.26
 **Changed:** Based on `requirement.md` v2.20. M14D gets the scope item "Deal bar" and goes back to 🟦 In progress.
 

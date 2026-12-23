@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.26 |
+| Plan version | v3.27 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-22 |
-| Based on | `requirement.md` v2.20 |
-| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: deal bar and three-step trade flow, requirement v2.20; M14A–M14D 🟨; next M14E, then M15) |
+| Based on | `requirement.md` v2.21 |
+| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟦 In progress: deal line at the bottom with More, requirement v2.21; M14A–M14C 🟨; next M14E, then M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -658,6 +658,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Handover rework (requirement v2.18, first playtest step): listing ticks *pickup at my place* / *meet somewhere else* and the payment accepted (cash / e-Transfer); no preferred safe spot and no safe-spot list (police lobbies only in the safety tips); appointment place is "<giver>'s place" or typed text; pickup address only after reserving, shows at once, removed 48 hours after sending unless done, kept when the appointment changes; DB, unit and device checks updated
 - [x] Cancel releases (requirement v2.19, playtest step 3): cancelling the appointment of a reserved chat also opens the listing again and removes the pickup address (confirm first; "Change" keeps both); "Accept offer" shows only after a price offer in the chat
 - [x] Deal bar (requirement v2.20, playtest step 2): chat → reserved → done; one deal bar at the top of the chat with the state sentence and next-step buttons; other actions in ⋯; messages only in the chat; the reminder time (no OK) only after reserving; removing a time keeps the reservation (v2.19 withdrawn)
+- [ ] Deal line at the bottom (requirement v2.21): the deal bar joins the chips and the message box as one bottom group; More replaces the header ⋯; panels open above the deal line; chips hide while a panel is open; focusing the message box closes it
 
 **Out of scope:** Google/Apple OAuth production credentials (M15), general non-market 1:1 DMs ([Update]).
 **Done when:** verified neighbours can message on a listing, see an unread badge on the Market tab, confirm a trade, share a one-time porch pickup note (never saved to profile, auto-erased 24h after close), unverified residents are cleanly gated to browse-only, newcomers earn Materials for both Welcome and Today's question, and blocked neighbours can be viewed and unblocked in Account.
