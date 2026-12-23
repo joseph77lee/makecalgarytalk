@@ -11,6 +11,14 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v3.30
+**Changed:** Based on `requirement.md` v2.24 (wording only).
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.24).
+
+**Previous (verbatim):**
+- `| Plan version | v3.29 |`, `| Based on | `requirement.md` v2.23 |`
+
 ### 2026-12-22 — v3.29
 **Changed:** Based on `requirement.md` v2.23. M14D gets the scope item "No pickup time" (done in the same step).
 

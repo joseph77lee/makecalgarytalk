@@ -11,6 +11,20 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v2.24
+**Changed:**
+- §13.3 The receiver's More item "✓ I got it" is renamed "✓ I received the item".
+
+**Why:** Playtest on 2026-12-22: "I got it" reads as "I understand"; the operator found it unclear.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.23 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box, drawn as its own full-width tinted strip with a divider so it reads apart from the writing area (highlighted when something changed or the app asks) — one short line saying where the trade is, the next step's button (giver: Reserve → 🏠 Send address → ✓ Sold; receiver: 🏠 Address, Tell me if it's available again, Review; buttons never carry a name) and a **More** button. The strip keeps only a short title (long names shortened) and at most one short fact; More starts with the guidance and details (payment, address expiry, reviews, the full name) and lists everything else: giver — Change the address, Cancel reservation, report a no-show, End chat; receiver — ✓ I got it (asks the giver to mark it done), Cancel reservation, report a no-show, End chat; after Done — Not me. Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+- **The app asks at the right moments**, in the giver's deal strip (never in the chat, never by email; a badge on My listings): **a day after reserving** — "Did you sell it to <name>?" (✓ Sold, asked first / Not yet → keep it reserved, asked again 2 days later, or Cancel reservation, which removes the address). The receiver can tap "✓ I got it", which asks the giver to mark it done.
+```
+
 ### 2026-12-22 — v2.23
 **Changed:**
 - §13.3 The optional reminder time is removed: times and places are agreed in the chat; no appointment, no reminder emails.
