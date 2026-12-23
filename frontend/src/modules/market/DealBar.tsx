@@ -109,9 +109,10 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
         },
       ];
     } else if (reserved) {
-      // The receiver's two steps sit side by side (v2.26): see the address, then say the item arrived.
-      if (trade.pickupNote) buttons.push({ label: '🏠 See address', onClick: () => open('address'), main: true });
-      if (canGotIt) buttons.push({ label: '✓ I received the item', onClick: () => open('received'), main: !trade.pickupNote });
+      // The receiver (v2.27): the address while reserved; "Did you get the item?" only a day after reserving.
+      const asked = canGotIt && trade.prompt === 'received_check';
+      if (trade.pickupNote) buttons.push({ label: '🏠 See address', onClick: () => open('address'), main: !asked });
+      if (asked) buttons.push({ label: '✓ Yes, I received it', onClick: () => open('received'), main: true });
     }
   }
 
@@ -122,6 +123,7 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
   if (live) {
     if (trade.iGive && trade.addressSent && trade.canShareAddress) items.push({ label: '🏠 Change the address', onClick: () => open('sendAddress') });
     if (trade.iGive && trade.canComplete && !buttons.some((b) => b.label.startsWith('✓'))) items.push({ label: `✓ Mark as ${done.toLowerCase()}`, onClick: () => open('done') });
+    if (canGotIt && trade.prompt !== 'received_check') items.push({ label: '✓ I received the item', hint: 'Tap once you have it', onClick: () => open('received') });
     if (trade.canRelease) items.push({ label: 'Cancel reservation', hint: 'The listing opens for others; the chat goes on', onClick: () => open('release') });
     if (trade.canReportNoShow) items.push(noShow);
     items.push({ label: 'End chat', onClick: () => open('end'), danger: true });
@@ -131,6 +133,17 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
 
   // A full-width strip, set apart from the composer below (v2.22): tinted, with a left accent line.
   const pair = buttons.length > 1;
+  const more = (items.length > 0 || line.info.length > 0) && (
+    <button
+      type="button"
+      aria-label="More trade options"
+      aria-expanded={panel === 'menu'}
+      onClick={() => open('menu')}
+      className={`${secondary} whitespace-nowrap ${pair ? 'order-2 sm:order-3' : ''}`}
+    >
+      {panel === 'menu' ? 'Close ▾' : 'More ▴'}
+    </button>
+  );
   const tone = line.attention ? 'border-l-accent bg-accent/10' : 'border-l-accent/40 bg-chip';
   const text = line.sub ? `${line.title} · ${line.sub}` : line.title;
   return (
@@ -280,24 +293,16 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
         </p>
         {/* Two next-step buttons do not fit beside the title on a phone: there More stays on the title's line
             and the two buttons get their own line (v2.26); from sm up everything is one line. */}
+        {/* With one button, More stays right beside it. */}
         <div className={`flex justify-end gap-1.5 ${pair ? 'order-3 basis-full sm:order-2 sm:basis-auto' : 'ml-auto'}`}>
           {buttons.map((b) => (
             <button key={b.label} type="button" disabled={busy} onClick={b.onClick} className={`${b.main ? primary : secondary} whitespace-nowrap`}>
               {b.label}
             </button>
           ))}
+          {!pair && more}
         </div>
-        {(items.length > 0 || line.info.length > 0) && (
-          <button
-            type="button"
-            aria-label="More trade options"
-            aria-expanded={panel === 'menu'}
-            onClick={() => open('menu')}
-            className={`${secondary} whitespace-nowrap ${pair ? 'order-2 sm:order-3' : ''}`}
-          >
-            {panel === 'menu' ? 'Close ▾' : 'More ▴'}
-          </button>
-        )}
+        {pair && more}
       </div>
     </div>
   );

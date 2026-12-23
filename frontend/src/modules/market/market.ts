@@ -103,7 +103,7 @@ export type ChatStatus = 'live' | 'done' | 'ended';
 export type ListingState = 'open' | 'reserved_me' | 'reserved_other' | 'done_me' | 'done_other' | 'closed' | 'removed';
 export type EndReason = 'ended' | 'not_available' | 'listing_closed' | 'sold_elsewhere' | 'removed' | 'blocked' | 'left' | 'quiet' | 'not_me';
 /** A question the app asks the giver in the deal bar (requirement v2.20 §13.3). */
-export type Prompt = 'sold_check' | 'picked_up';
+export type Prompt = 'sold_check' | 'picked_up' | 'received_check';
 export type Review = 'good' | 'problem';
 
 /** The optional appointment: a Calgary time and a place, proposed by one side and OK'd by the other. */
@@ -311,7 +311,7 @@ export function parseTradeMessage(raw: unknown): TradeMessage {
 const STATUSES = ['live', 'done', 'ended'] as const;
 const STATES = ['open', 'reserved_me', 'reserved_other', 'done_me', 'done_other', 'closed', 'removed'] as const;
 const REASONS = ['ended', 'not_available', 'listing_closed', 'sold_elsewhere', 'removed', 'blocked', 'left', 'quiet', 'not_me'] as const;
-const PROMPTS = ['sold_check', 'picked_up'] as const;
+const PROMPTS = ['sold_check', 'picked_up', 'received_check'] as const;
 const review = (v: unknown): Review | null => (v === 'good' || v === 'problem' ? v : null);
 
 function parseAppointment(raw: unknown): Appointment {
@@ -485,15 +485,16 @@ export function endLabel(t: Pick<Trade, 'endReason' | 'endedByThem' | 'withName'
 export function stageLabel(t: Trade): string {
   if (t.status === 'ended') return endLabel(t);
   if (t.status === 'done') return t.canReview ? `${DONE_LABEL[t.listingKind]} · review?` : DONE_LABEL[t.listingKind];
-  if (t.prompt) return 'Your answer needed';
+  if (t.prompt && t.prompt !== 'received_check') return 'Your answer needed';
   if (t.listingState === 'reserved_other') return 'Reserved for another';
   if (t.listingState === 'reserved_me') return t.iGive ? 'Reserved' : 'Reserved for you';
   return 'Chatting';
 }
 
-/** The chat waits for me: news, a question from the app, a review to write. */
+/** The chat waits for me: news, a question from the app, a review to write. The receiver's
+ * "Did you get the item?" (v2.27) is quiet: it shows only in the deal strip. */
 export function needsMe(t: Trade): boolean {
-  return t.unread || t.prompt !== null || t.canReview;
+  return t.unread || (t.prompt !== null && t.prompt !== 'received_check') || t.canReview;
 }
 
 /** Why a chat ended, in a full sentence (the deal bar of an ended chat). */
@@ -578,6 +579,14 @@ function dealLineFull(t: Trade): DealLine {
     };
   }
   if (t.iGive && t.prompt === 'picked_up') return { title: `${o} says they received it`, sub: null, info: ['Mark it done to finish the trade.'], attention: true };
+  if (!t.iGive && t.prompt === 'received_check') {
+    return {
+      title: 'Did you get the item?',
+      sub: null,
+      info: list(`Tap “Yes, I received it” once you have it — ${o} is asked to mark it done.`, addressInfo, pay),
+      attention: true,
+    };
+  }
   if (t.listingState === 'reserved_other') {
     return t.iGive
       ? { title: `Reserved for ${t.reservedWithName ?? 'another neighbour'}`, sub: null, info: [`Cancel that reservation in their chat to reserve it for ${o}.`], attention: false }

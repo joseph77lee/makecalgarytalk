@@ -5,7 +5,7 @@
 -- if it's available again", pickup addresses (v2.18), optional reviews, trust without Materials, no-show reports,
 -- end reasons (closed, sold elsewhere, removed, blocked, left, quiet), stalls, retention, live signals.
 begin;
-select plan(219);
+select plan(223);
 
 delete from market.reports; delete from market.watchers; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -212,7 +212,7 @@ select is(pg_temp.tj('t_shovel', pg_temp.ann()) ->> 'prompt', null, 'no question
 select is((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'can_release')::boolean, true, 'Ben may tap "I can''t make it"');
 update market.listings set reserved_at = now() - interval '25 hours' where id = pg_temp.v('shovel');
 select is(pg_temp.tj('t_shovel', pg_temp.ann()) ->> 'prompt', 'sold_check', 'a day after reserving: "Did you sell it to Ben?" (v2.23)');
-select is(pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'prompt', null, 'the buyer gets no question');
+select is(pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'prompt', 'received_check', 'and the buyer is asked "Did you get the item?" (v2.27)');
 set local role authenticated;
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select is((select (x ->> 'needs_me')::boolean from jsonb_array_elements(public.market_my_listings()) x where x ->> 'title' = 'Snow shovel'), true,
@@ -333,13 +333,22 @@ select is((public.market_share_pickup_address(pg_temp.v('t_crib'), '12 Mahogany 
   'Ann sends her address once the listing is reserved for Ben');
 reset role;
 select is(pg_temp.tj('t_crib', pg_temp.ben()) ->> 'pickup_note', '12 Mahogany Way SE, side door', 'Ben sees it at once (no time lock)');
+select is(pg_temp.tj('t_crib', pg_temp.ben()) ->> 'prompt', null, 'right after reserving the receiver is asked nothing (v2.27)');
 select is((pg_temp.tj('t_crib', pg_temp.ben()) ->> 'address_sent')::boolean, false, '"Address sent" is only on the giver''s side');
 select isnt(pg_temp.tj('t_crib', pg_temp.ann()) ->> 'address_until_local', null, 'Ann sees until when it stays');
 select is((pg_temp.lj('crib', pg_temp.cy()) ->> 'reserved')::boolean, true, 'the looking-for listing shows Reserved');
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+reset role;
+update market.listings set reserved_at = now() - interval '25 hours' where id = pg_temp.v('crib');
+select is(pg_temp.tj('t_crib', pg_temp.ben()) ->> 'prompt', 'received_check', 'a day after reserving: "Did you get the item?"');
+set local role authenticated;
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select is((select (x ->> 'needs_me')::boolean from jsonb_array_elements(public.market_my_listings()) x where x ->> 'title' = 'Looking for a crib'), false,
+  'the receiver''s question is quiet: it does not mark My listings');
 select is((public.market_picked_up(pg_temp.v('t_crib')) ->> 'picked_up')::boolean, true, 'Ben taps "I picked it up"');
 reset role;
+select is(pg_temp.tj('t_crib', pg_temp.ben()) ->> 'prompt', null, 'once confirmed the question goes away');
 select is(pg_temp.tj('t_crib', pg_temp.ann()) ->> 'prompt', 'picked_up', 'Ann is asked to mark it done');
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
@@ -390,7 +399,7 @@ select is((select pickup_note from market.trades where id = pg_temp.v('t_lamp'))
 -- D11: a day after reserving Ben is asked; "Not yet" asks again two days later.
 update market.listings set reserved_at = now() - interval '25 hours' where id = pg_temp.v('lamp');
 select is(pg_temp.tj('t_lamp', pg_temp.ben()) ->> 'prompt', 'sold_check', 'a day after reserving: "Did you give it to Cy?"');
-select is(pg_temp.tj('t_lamp', pg_temp.cy()) ->> 'prompt', null, 'the receiver gets no question');
+select is(pg_temp.tj('t_lamp', pg_temp.cy()) ->> 'prompt', 'received_check', 'the receiver is asked "Did you get the item?"');
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select is((public.market_keep_reserved(pg_temp.v('t_lamp')) ->> 'prompt'), null, '"Not yet": the question goes away for now');

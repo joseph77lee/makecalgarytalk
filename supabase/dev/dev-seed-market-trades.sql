@@ -12,9 +12,9 @@
 --   S3  Cast-iron skillet      Ben asks to pick it up tomorrow      → Ann's deal bar: Reserve for Ben
 --   S4  Brass storm lanterns   reserved for Ben, nothing else yet   → Ann's deal bar: 🏠 Send address
 --   S5  Oak bookshelf          reserved for Ben today               → Ann's strip: 🏠 Send address
---   S6  Rocking chair          reserved, address sent               → Ben: 🏠 See address + ✓ I received the item
---   S7  Desk lamp              reserved for Ben 25 hours ago        → Ann: "Did you sell it to Ben?"
---   S8  Winter tires           sold to Ben                          → both: review; Ben: "Not me"
+--   S6  Rocking chair          reserved, address sent               → Ben: 🏠 See address · More
+--   S7  Desk lamp              reserved for Ben 25 hours ago        → Ann: "Did you sell it to Ben?"; Ben: "Did you get the item?"
+--   S8  Winter tires           sold to Ben                          → both: review
 --   S9  Board games bundle     sold to Cy, both reviewed            → Ann sees Cy's 👍 note; trust 👍 1
 --   S10 Garden tools           Ben chats, reserved for Cy           → Ben: "Reserved for another" + Tell me
 --   S11 Coffee table (Ben)     reserved for Ann 25 hours ago        → Ben: "Did you sell it to Ann?"

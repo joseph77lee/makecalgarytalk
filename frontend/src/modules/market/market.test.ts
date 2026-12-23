@@ -228,6 +228,12 @@ describe('deal strip (requirement v2.23: no pickup times)', () => {
     expect(dealLine(base)).toMatchObject({ sub: null, info: ['Agree on a time and place in the chat.', 'Cash or e-Transfer, once you have the item. Never pay in advance.'] });
     expect(dealLine({ ...base, listingState: 'reserved_me', pickupNote: '14 Mahogany Way' }).sub).toBeNull();
     expect(dealLine({ ...base, listingState: 'reserved_me', pickedUp: true }).sub).toBe('✓ You said you received it');
+    // v2.27: a day after reserving the receiver is asked, quietly (strip only, no badge).
+    const asked: Trade = { ...base, listingState: 'reserved_me', prompt: 'received_check' };
+    expect(dealLine(asked)).toMatchObject({ title: 'Did you get the item?', sub: null, attention: true });
+    expect(dealLine(asked).info[0]).toBe('Tap “Yes, I received it” once you have it — Ann is asked to mark it done.');
+    expect(needsMe(asked)).toBe(false);
+    expect(stageLabel(asked)).toBe('Reserved for you');
     expect(dealLine({ ...base, releasedByThem: true })).toMatchObject({ title: 'Ann cancelled the reservation', info: ['It is no longer reserved for you.'] });
     expect(dealLine({ ...base, listingState: 'reserved_other' }).title).toBe('Reserved for another neighbour');
     expect(dealLine({ ...base, status: 'done', listingState: 'done_me', canReview: true })).toMatchObject({ title: '✓ Ann marked this as sold to you', sub: null, attention: true });
