@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-23 — v3.32
+**Changed:** Based on `requirement.md` v2.26 (receiver strip: 🏠 See address + ✓ I received the item).
+
+**Why:** Operator playtest on 2026-12-23 (requirement v2.26).
+
+**Previous (verbatim):**
+- `| Plan version | v3.31 |`, `| Last updated | 2026-12-22 |`, `| Based on | `requirement.md` v2.25 |`
+- Current module: `🟨 Ready for playtest: market trade flow through requirement v2.25; M14A–M14D 🟨; next M14E, then M15`
+
 ### 2026-12-22 — v3.31
 **Changed:** Based on `requirement.md` v2.25 ("Not me" removed; confirmed trades only).
 
