@@ -11,6 +11,19 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v2.22
+**Changed:**
+- §13.3 The deal line stays right above the chips and the message box but is drawn as its own full-width tinted strip with a divider (highlighted when something changed or the app asks), so it reads apart from the writing area.
+
+**Why:** Playtest on 2026-12-22: the operator kept the order deal line → chips → message box (input stays at the very bottom, as in Karrot and messengers) and asked for the deal line to look like its own section.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.21 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box — one short line saying where the trade is, the next step's button (giver: Reserve for <name> → 🏠 Send address → ✓ Sold; receiver: 🏠 Address, Tell me if it's available again, Leave a review) and a **More** button. More lists everything else (reminder time, open again / I can't make it, not available, end chat, report a no-show, Not me). Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+```
+
 ### 2026-12-22 — v2.21
 **Changed:**
 - §13.3 The deal bar moves from the top of the chat to the bottom, as one group with the quick-reply chips and the message box (a one-line deal line with the next step's button and a **More** button); the header's ⋯ menu is replaced by More; panels open above the deal line, chips hide while one is open, and focusing the message box closes it.

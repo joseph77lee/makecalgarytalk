@@ -11,6 +11,14 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v3.28
+**Changed:** Based on `requirement.md` v2.22. M14D gets the scope item "Deal strip" (done in the same step).
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.22).
+
+**Previous (verbatim):**
+- `| Plan version | v3.27 |`, `| Based on | `requirement.md` v2.21 |`
+
 ### 2026-12-22 — v3.27
 **Changed:** Based on `requirement.md` v2.21. M14D gets the scope item "Deal line at the bottom" and goes back to 🟦 In progress.
 
