@@ -198,11 +198,10 @@ test('Market listing and trade chat sheets (needs the market seed)', async ({ pa
   await page.getByRole('tab', { name: /trades/i }).click();
   await page.getByText('Oak bookshelf', { exact: true }).first().click();
   await checkSheet(page, info, 'Oak bookshelf', 'trade-chat');
-  // The deal bar (requirement v2.20): the app's question after the reminder time, and the ⋯ menu's time form.
+  // The deal strip (requirement v2.23): More with its guidance and options, and the app's question a day after reserving.
   await page.getByRole('dialog', { name: 'Oak bookshelf' }).getByRole('button', { name: 'More trade options' }).click();
-  await page.getByRole('menuitem', { name: /Change reminder time/ }).click();
-  await expect(page.getByRole('form', { name: 'Reminder time' })).toBeVisible();
-  await checkSheet(page, info, 'Oak bookshelf', 'appointment-form');
+  await expect(page.getByRole('menuitem', { name: 'Cancel reservation' })).toBeVisible();
+  await checkSheet(page, info, 'Oak bookshelf', 'trade-more');
   await page.getByRole('dialog', { name: 'Oak bookshelf' }).getByRole('button', { name: 'Back to market' }).click();
   await page.getByText('Coffee table', { exact: true }).first().click();
   await expect(page.getByRole('region', { name: 'Deal' }).getByText('Did you sell it to Ann?')).toBeVisible();

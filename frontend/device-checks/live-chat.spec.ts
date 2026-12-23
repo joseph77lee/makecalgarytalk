@@ -56,18 +56,14 @@ test('messages and deal steps arrive live while both chats are open', async ({ b
   await send(ann.page, fromAnn);
   await expect(page.getByText(fromAnn, { exact: true }), 'Ben sees Ann’s message without reopening').toBeVisible({ timeout: 5000 });
 
-  // Ann reserves it for Ben from the deal bar (v2.20); Ben's bar changes live. Then Ben sets a reminder time
-  // from ⋯ and Ann's bar shows it live.
+  // Ann reserves it for Ben from the deal strip (v2.23); Ben's strip changes live. Then Ann sends her
+  // address and Ben's strip shows the Address button live.
   await ann.page.getByRole('region', { name: 'Deal' }).getByRole('button', { name: 'Reserve', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Deal' }).getByText('🔖 Reserved for you'), 'Ben’s deal bar changes live').toBeVisible({ timeout: 5000 });
-  await page.getByRole('button', { name: 'More trade options' }).click();
-  await page.getByRole('menuitem', { name: /Set a reminder time/ }).click();
-  const dayInput = page.getByLabel('Day (Calgary)');
-  const today = await dayInput.inputValue();
-  const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  await dayInput.fill(tomorrow);
-  await page.getByRole('button', { name: 'Save time' }).click();
-  await expect(ann.page.getByRole('region', { name: 'Deal' }).getByText(/📅/), 'Ann’s deal bar shows the time live').toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole('region', { name: 'Deal' }).getByText('🔖 Reserved for you'), 'Ben’s deal strip changes live').toBeVisible({ timeout: 5000 });
+  await ann.page.getByRole('region', { name: 'Deal' }).getByRole('button', { name: '🏠 Send address' }).click();
+  await ann.page.getByRole('textbox', { name: 'Pickup address' }).fill('14 Mahogany Way SE');
+  await ann.page.getByRole('form', { name: 'Send address' }).getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Deal' }).getByRole('button', { name: '🏠 Address' }), 'Ben sees the address button live').toBeVisible({ timeout: 5000 });
 
   await page.screenshot({ path: `../.playwright-mcp/device-checks/${info.project.name}/live-chat-ben.png` });
   await ann.page.screenshot({ path: `../.playwright-mcp/device-checks/${info.project.name}/live-chat-ann.png` });

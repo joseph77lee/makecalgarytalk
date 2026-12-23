@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, showToast, useServerTime } from '../common';
+import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
 import {
   fetchTradeMessages,
   lastOfferCents,
@@ -41,7 +41,6 @@ export function TradeChatSheet({
   onChange: (t: Trade) => void;
   onClose: () => void;
 }) {
-  const today = useServerTime((s) => s.value?.calgaryDay ?? '');
   const [messages, setMessages] = useState<TradeMessage[] | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -185,7 +184,7 @@ export function TradeChatSheet({
 
   // One bottom group (requirement v2.21): deal line (with its panels above it) → chips → message box.
   const dealLine = (
-    <DealBar client={client} trade={trade} today={today} busy={busy} run={runAction} panel={dealPanel} setPanel={setDealPanel} />
+    <DealBar client={client} trade={trade} busy={busy} run={runAction} panel={dealPanel} setPanel={setDealPanel} />
   );
   const composer = canWrite ? (
     <div className="space-y-1.5">

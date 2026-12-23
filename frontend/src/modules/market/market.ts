@@ -103,7 +103,7 @@ export type ChatStatus = 'live' | 'done' | 'ended';
 export type ListingState = 'open' | 'reserved_me' | 'reserved_other' | 'done_me' | 'done_other' | 'closed' | 'removed';
 export type EndReason = 'ended' | 'not_available' | 'listing_closed' | 'sold_elsewhere' | 'removed' | 'blocked' | 'left' | 'quiet' | 'not_me';
 /** A question the app asks the giver in the deal bar (requirement v2.20 §13.3). */
-export type Prompt = 'after_meet' | 'picked_up' | 'still_reserved';
+export type Prompt = 'sold_check' | 'picked_up';
 export type Review = 'good' | 'problem';
 
 /** The optional appointment: a Calgary time and a place, proposed by one side and OK'd by the other. */
@@ -312,7 +312,7 @@ export function parseTradeMessage(raw: unknown): TradeMessage {
 const STATUSES = ['live', 'done', 'ended'] as const;
 const STATES = ['open', 'reserved_me', 'reserved_other', 'done_me', 'done_other', 'closed', 'removed'] as const;
 const REASONS = ['ended', 'not_available', 'listing_closed', 'sold_elsewhere', 'removed', 'blocked', 'left', 'quiet', 'not_me'] as const;
-const PROMPTS = ['after_meet', 'picked_up', 'still_reserved'] as const;
+const PROMPTS = ['sold_check', 'picked_up'] as const;
 const review = (v: unknown): Review | null => (v === 'good' || v === 'problem' ? v : null);
 
 function parseAppointment(raw: unknown): Appointment {
@@ -531,12 +531,6 @@ export interface DealLine {
   attention: boolean;
 }
 
-/** "Thu Dec 24, 11:00 AM" (server-formatted) → "Thu 11:00 AM": text trimming only, no date math. */
-export function shortWhen(meetLocal: string): string {
-  const m = /^(\S+)\s+\S+\s+\d+,\s*(.+)$/.exec(meetLocal);
-  return m ? `${m[1]} ${m[2]}` : meetLocal;
-}
-
 /** A name shortened for one-line titles (names may be 24 characters with no spaces). */
 export function shortName(name: string, max = 12): string {
   const chars = [...name];
@@ -553,9 +547,6 @@ export function dealLine(t: Trade): DealLine {
 
 function dealLineFull(t: Trade): DealLine {
   const o = t.withName ?? 'your neighbour';
-  const a = t.appointment;
-  const fullWhen = a ? `📅 ${a.meetLocal} (Calgary time) · ${a.pickupKind === 'home' ? placeLabel(t) : (a.place ?? 'place agreed')}` : null;
-  const when = a ? `📅 ${shortWhen(a.meetLocal)}` : null;
   const join = (...parts: (string | null | false)[]) => parts.filter(Boolean).join(' · ') || null;
   const list = (...parts: (string | null | false | undefined)[]) => parts.filter((x): x is string => !!x);
   const pay = payLine(t);
@@ -580,36 +571,32 @@ function dealLineFull(t: Trade): DealLine {
       attention: t.canReview || t.unread,
     };
   }
-  if (t.iGive && t.prompt === 'after_meet') {
+  if (t.iGive && t.prompt === 'sold_check') {
     return {
-      title: a?.pickupKind === 'home' ? `Did ${o} pick it up?` : `Did you ${VERB[t.listingKind]} it to ${o}?`,
+      title: `Did you ${VERB[t.listingKind]} it to ${o}?`,
       sub: null,
-      info: list(fullWhen, '“Not yet” lets you keep it reserved with a new time, or open it again.'),
+      info: list('“Not yet” keeps it reserved — we ask again in 2 days. Or cancel the reservation to open it for others.', addressInfo),
       attention: true,
     };
   }
-  if (t.iGive && t.prompt === 'picked_up') return { title: `${o} says they picked it up`, sub: null, info: ['Mark it done to finish the trade.'], attention: true };
-  if (t.iGive && t.prompt === 'still_reserved') {
-    return { title: `Still reserved for ${o}?`, sub: null, info: ['It has been a week with no time set.'], attention: true };
-  }
+  if (t.iGive && t.prompt === 'picked_up') return { title: `${o} says they got it`, sub: null, info: ['Mark it done to finish the trade.'], attention: true };
   if (t.listingState === 'reserved_other') {
     return t.iGive
-      ? { title: `Reserved for ${t.reservedWithName ?? 'another neighbour'}`, sub: null, info: [`Open it again in their chat to reserve it for ${o}.`], attention: false }
+      ? { title: `Reserved for ${t.reservedWithName ?? 'another neighbour'}`, sub: null, info: [`Cancel that reservation in their chat to reserve it for ${o}.`], attention: false }
       : { title: 'Reserved for another neighbour', sub: null, info: ['You can keep chatting. Tap 🔔 Tell me to hear if it is available again.'], attention: t.unread };
   }
-  const removed = t.apptCancelledByThem && !a ? `${o} removed the reminder time` : null;
   if (t.listingState === 'reserved_me') {
     return {
       title: t.iGive ? `🔖 Reserved for ${o}` : '🔖 Reserved for you',
-      sub: join(when, t.iGive && t.addressSent && '🏠 Address sent'),
-      info: list(review, removed, fullWhen, addressInfo, pay),
+      sub: join(t.iGive && t.addressSent && '🏠 Address sent', !t.iGive && t.pickedUp && '✓ You said you got it'),
+      info: list(review, addressInfo, pay),
       attention: t.unread,
     };
   }
   if (t.releasedByThem) {
     return t.iGive
-      ? { title: `${o} can’t make it`, sub: null, info: ['The listing is open for other neighbours again.'], attention: true }
-      : { title: `${o} opened it again`, sub: null, info: ['It is no longer reserved for you.'], attention: true };
+      ? { title: `${o} cancelled the reservation`, sub: null, info: ['The listing is open for other neighbours again.'], attention: true }
+      : { title: `${o} cancelled the reservation`, sub: null, info: ['It is no longer reserved for you.'], attention: true };
   }
   return {
     title: `Chatting with ${o}`,
@@ -734,17 +721,12 @@ export const sendTradeMessage = (c: SupabaseClient, a: { actionId: string; trade
 /** End a chat: 'ended' (either side) or 'not_available' (the giver). */
 export const endChat = (c: SupabaseClient, id: string, reason: 'ended' | 'not_available' = 'ended') =>
   rpc(c, 'market_end_chat', { trade_id: id, reason }, parseTrade);
-/** The reminder time of a reserved chat (no OK). `meetLocal` is the Calgary wall-clock time as typed ("2026-12-20T14:30"); the server turns it into an instant. */
-export const proposeAppointment = (c: SupabaseClient, a: { tradeId: string; pickupKind: PickupKind; place: string | null; meetLocal: string }) =>
-  rpc(c, 'market_propose_appointment', { trade_id: a.tradeId, pickup_kind: a.pickupKind, place: a.place, meet_local: a.meetLocal }, parseTrade);
-export const cancelAppointment = (c: SupabaseClient, id: string) => rpc(c, 'market_cancel_appointment', { trade_id: id }, parseTrade);
 /** The giver sends the pickup address (only after reserving for this chat). */
 export const sharePickupAddress = (c: SupabaseClient, id: string, pickupNote: string) =>
   rpc(c, 'market_share_pickup_address', { trade_id: id, pickup_note: pickupNote }, parseTrade);
 export const reserveFor = (c: SupabaseClient, id: string) => rpc(c, 'market_reserve', { trade_id: id }, parseTrade);
 /** The giver opens the listing again, or the receiver can't make it. */
 export const releaseReservation = (c: SupabaseClient, id: string) => rpc(c, 'market_release', { trade_id: id }, parseTrade);
-export const didntHappen = (c: SupabaseClient, id: string) => rpc(c, 'market_didnt_happen', { trade_id: id }, parseTrade);
 export const keepReserved = (c: SupabaseClient, id: string) => rpc(c, 'market_keep_reserved', { trade_id: id }, parseTrade);
 export const markPickedUp = (c: SupabaseClient, id: string) => rpc(c, 'market_picked_up', { trade_id: id }, parseTrade);
 /** Done: with this chat, or with someone outside the app (tradeId null). */

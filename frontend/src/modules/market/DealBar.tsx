@@ -1,18 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { newActionId, showToast } from '../common';
 import {
-  cancelAppointment,
   completeListing,
   dealLine,
-  didntHappen,
   DONE_LABEL,
   endChat,
   keepReserved,
   markPickedUp,
   notMe,
-  placeLabel,
-  proposeAppointment,
   releaseReservation,
   reportNoShow,
   reserveFor,
@@ -20,18 +16,15 @@ import {
   sendTradeMessage,
   sharePickupAddress,
   watchListing,
-  type PickupKind,
   type Trade,
 } from './market';
 
 type Run = (work: () => Promise<Trade>, done?: (t: Trade) => void | Promise<void>) => Promise<void>;
-export type DealPanel = 'menu' | 'time' | 'sendAddress' | 'address' | 'review' | 'done' | 'release' | 'end' | 'unavailable' | 'noShow' | 'notYet';
+export type DealPanel = 'menu' | 'sendAddress' | 'address' | 'review' | 'done' | 'release' | 'end' | 'noShow' | 'notYet';
 
 interface DealBarProps {
   client: SupabaseClient;
   trade: Trade;
-  /** Today's Calgary day from the server (YYYY-MM-DD). */
-  today: string;
   busy: boolean;
   run: Run;
   /** The open panel (More, a form, a confirm), owned by the chat so the composer can close it. */
@@ -46,26 +39,25 @@ const menuItem = 'block w-full rounded-lg px-2.5 py-2 text-left text-[13px] font
 
 const PANEL_TITLE: Record<DealPanel, string> = {
   menu: 'More',
-  time: '📅 Reminder time',
   sendAddress: '🏠 Send your address',
   address: '🏠 Pickup address',
   review: 'Review',
   done: 'Mark it done',
-  release: 'End the reservation',
+  release: 'Cancel reservation',
   end: 'End chat',
-  unavailable: 'Not available',
   noShow: 'Report a no-show',
   notYet: 'Not yet',
 };
 
 /**
- * The deal line in the chat's bottom group (requirement v2.21 §13.3), right above the quick-reply chips and
- * the message box: where the trade is, the next step's button and More. Panels open right above it. The
- * chat above shows messages only. Every rule is checked on the server.
+ * The deal strip in the chat's bottom group (requirement v2.23 §13.3), right above the quick-reply chips and
+ * the message box: where the trade is, the next step's button and More. Panels open right above it. Times
+ * and places are agreed in the chat. Every rule is checked on the server.
  */
-export function DealBar({ client, trade, today, busy, run, panel, setPanel }: DealBarProps) {
+export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarProps) {
   const [watchChoice, setWatching] = useState<boolean | null>(null);
   const watching = watchChoice ?? trade.watching;
+  const [endWhy, setEndWhy] = useState<'gone' | 'stop'>('stop');
   const other = trade.withName ?? 'your neighbour';
   const done = DONE_LABEL[trade.listingKind];
   const line = dealLine(trade);
@@ -80,25 +72,21 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
     });
   const complete = () =>
     act(async () => (await completeListing(client, trade.listingId, trade.id)).trade ?? trade, `${done} — ${other} can leave you a review`);
-  const canPickUp = !trade.iGive && reserved && trade.homeAllowed && !trade.pickedUp && (trade.pickupNote !== null || trade.appointment?.pickupKind === 'home');
+  const gotIt = () => act(() => markPickedUp(client, trade.id), `Thanks — ${other} is asked to mark it done`);
+  const canGotIt = !trade.iGive && reserved && !trade.pickedUp;
 
   // The next step: at most two buttons.
   let buttons: { label: string; onClick: () => void; main?: boolean }[] = [];
   if (trade.status === 'done') {
     if (trade.canReview) buttons = [{ label: 'Review', onClick: () => open('review'), main: true }];
   } else if (live && trade.iGive) {
-    if (trade.prompt === 'after_meet' && trade.canComplete) {
+    if (trade.prompt === 'sold_check' && trade.canComplete) {
       buttons = [
-        { label: `✓ ${done}`, onClick: () => void complete(), main: true },
+        { label: `✓ ${done}`, onClick: () => open('done'), main: true },
         { label: 'Not yet', onClick: () => open('notYet') },
       ];
     } else if (trade.prompt === 'picked_up' && trade.canComplete) {
-      buttons = [{ label: `✓ ${done}`, onClick: () => void complete(), main: true }];
-    } else if (trade.prompt === 'still_reserved') {
-      buttons = [
-        { label: 'Keep', onClick: () => void act(() => keepReserved(client, trade.id), `Still reserved for ${other}`), main: true },
-        { label: 'Open again', onClick: () => open('release') },
-      ];
+      buttons = [{ label: `✓ ${done}`, onClick: () => open('done'), main: true }];
     } else if (reserved && trade.canShareAddress && !trade.addressSent) {
       buttons = [{ label: '🏠 Send address', onClick: () => open('sendAddress'), main: true }];
     } else if (reserved && trade.canComplete) {
@@ -128,22 +116,15 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
   // More: everything that is not the next step.
   const items: { label: string; onClick: () => void; danger?: boolean }[] = [];
   if (live) {
-    if (trade.canPropose) items.push({ label: trade.appointment ? '📅 Change reminder time' : '📅 Set a reminder time', onClick: () => open('time') });
-    if (trade.canPropose && trade.appointment) {
-      items.push({ label: 'Remove reminder time', onClick: () => void act(() => cancelAppointment(client, trade.id), `Reminder time removed — ${other} is told`) });
-    }
     if (trade.iGive && trade.addressSent && trade.canShareAddress) items.push({ label: '🏠 Change the address', onClick: () => open('sendAddress') });
-    if (trade.iGive && trade.canComplete && !buttons.some((b) => b.label.startsWith('✓'))) {
-      items.push({ label: `✓ ${done} to ${other}`, onClick: () => open('done') });
-    }
-    if (canPickUp) items.push({ label: 'I picked it up', onClick: () => void act(() => markPickedUp(client, trade.id), `Thanks — ${other} will mark it done`) });
-    if (trade.canRelease) items.push({ label: trade.iGive ? 'Open it again (end the reservation)' : 'I can’t make it (end the reservation)', onClick: () => open('release') });
-    if (trade.canReportNoShow) items.push({ label: `${other} didn’t come? Report a no-show`, onClick: () => open('noShow') });
-    if (trade.iGive && !trade.withLeft) items.push({ label: 'Not available — end this chat', onClick: () => open('unavailable'), danger: true });
+    if (trade.iGive && trade.canComplete && !buttons.some((b) => b.label.startsWith('✓'))) items.push({ label: `✓ ${done} to ${other}`, onClick: () => open('done') });
+    if (canGotIt) items.push({ label: `✓ I got it — ask ${other} to mark it done`, onClick: () => void gotIt() });
+    if (trade.canRelease) items.push({ label: 'Cancel reservation', onClick: () => open('release') });
+    if (trade.canReportNoShow) items.push({ label: `${other} didn’t show up? Report a no-show`, onClick: () => open('noShow') });
     items.push({ label: 'End chat', onClick: () => open('end'), danger: true });
   } else if (trade.status === 'done') {
     if (trade.canNotMe) items.push({ label: 'Not me — I didn’t get it', onClick: () => void act(() => notMe(client, trade.id), 'Thanks — the listing is open again') });
-    if (trade.canReportNoShow) items.push({ label: `${other} didn’t come? Report a no-show`, onClick: () => open('noShow') });
+    if (trade.canReportNoShow) items.push({ label: `${other} didn’t show up? Report a no-show`, onClick: () => open('noShow') });
   }
 
   // A full-width strip, set apart from the composer below (v2.22): tinted, with a left accent line.
@@ -175,15 +156,6 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
               ))}
             </div>
           )}
-          {panel === 'time' && (
-            <TimeForm
-              trade={trade}
-              today={today}
-              busy={busy}
-              onCancel={() => setPanel(null)}
-              onSubmit={(a) => act(() => proposeAppointment(client, { tradeId: trade.id, ...a }), `Reminder set — ${other} sees it too`)}
-            />
-          )}
           {panel === 'sendAddress' && (
             <AddressForm
               trade={trade}
@@ -200,14 +172,9 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
                   ? `Removed ${trade.addressUntilLocal} (Calgary time), or as soon as the reservation ends.`
                   : 'Removed 24 hours after the trade.'}
               </p>
-              {canPickUp && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void act(() => markPickedUp(client, trade.id), `Thanks — ${other} will mark it done`)}
-                  className={primary}
-                >
-                  I picked it up
+              {canGotIt && (
+                <button type="button" disabled={busy} onClick={() => void gotIt()} className={primary}>
+                  ✓ I got it
                 </button>
               )}
             </div>
@@ -225,15 +192,15 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
           {panel === 'notYet' && (
             <div className="space-y-1.5">
               <p>
-                Keep it reserved for {other} and set a new time, or open it again for other neighbours
+                Keep it reserved for {other} — we ask again in 2 days. Or cancel the reservation to open it for other neighbours
                 {trade.addressSent ? ' (your address is removed)' : ''}.
               </p>
               <div className="flex flex-wrap justify-end gap-1.5">
-                <button type="button" onClick={() => setPanel('time')} className={secondary}>
-                  New time
+                <button type="button" onClick={() => setPanel('release')} className={secondary}>
+                  Cancel reservation
                 </button>
-                <button type="button" disabled={busy} onClick={() => void act(() => didntHappen(client, trade.id), 'The listing is open again')} className={primary}>
-                  Open it again
+                <button type="button" disabled={busy} onClick={() => void act(() => keepReserved(client, trade.id), `Still reserved for ${other}`)} className={primary}>
+                  Keep it reserved
                 </button>
               </div>
             </div>
@@ -242,37 +209,56 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
             <Confirm
               text={
                 trade.iGive
-                  ? `Open it again? The reservation for ${other} ends${trade.appointment ? ', the reminder time goes' : ''}${trade.addressSent ? ' and your address is removed' : ''}. ${other} is told.`
-                  : `Can’t make it? Your reservation ends and ${other}’s listing opens for other neighbours. ${other} is told.`
+                  ? `Cancel the reservation for ${other}? ${other} is told${trade.addressSent ? ' and your address is removed' : ''}. The listing opens for other neighbours, and you can keep chatting.`
+                  : `Cancel your reservation? ${other} is told and the listing opens for other neighbours. You can keep chatting.`
               }
-              yes={trade.iGive ? 'Open it again' : 'End my reservation'}
+              yes="Cancel reservation"
               busy={busy}
               onNo={() => setPanel(null)}
-              onYes={() => void act(() => releaseReservation(client, trade.id), trade.iGive ? `Open again — ${other} is told` : `${other} is told you can’t make it`)}
+              onYes={() => void act(() => releaseReservation(client, trade.id), `Reservation cancelled — ${other} is told`)}
             />
           )}
           {panel === 'end' && (
-            <Confirm
-              text={`End this chat? ${other} is told.${reserved ? ' The reservation ends and the listing opens again.' : ''}`}
-              yes="Yes, end it"
-              busy={busy}
-              onNo={() => setPanel(null)}
-              onYes={() => void act(() => endChat(client, trade.id), `Chat ended — ${other} is told`)}
-            />
-          )}
-          {panel === 'unavailable' && (
-            <Confirm
-              text={`End this chat? ${other} is told it is no longer available.`}
-              yes="Yes, end it"
-              busy={busy}
-              onNo={() => setPanel(null)}
-              onYes={() =>
-                void act(async () => {
-                  await sendTradeMessage(client, { actionId: newActionId(), tradeId: trade.id, body: 'Sorry, this is no longer available.' });
-                  return endChat(client, trade.id, 'not_available');
-                }, 'Chat ended')
-              }
-            />
+            <div className="space-y-1.5" role="group" aria-label="Confirm">
+              {trade.iGive ? (
+                <fieldset className="space-y-1">
+                  <legend className="mb-0.5">Why?</legend>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="end-why" checked={endWhy === 'gone'} onChange={() => setEndWhy('gone')} />
+                    It’s no longer available
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="end-why" checked={endWhy === 'stop'} onChange={() => setEndWhy('stop')} />
+                    Just end this chat
+                  </label>
+                </fieldset>
+              ) : null}
+              <p>
+                End this chat? {other} is told{trade.iGive && endWhy === 'gone' ? ' it is no longer available' : ''}.
+                {reserved ? ' The reservation ends and the listing opens again.' : ''}
+              </p>
+              <div className="flex justify-end gap-1.5">
+                <button type="button" onClick={() => setPanel(null)} className={secondary}>
+                  Back
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(async () => {
+                      if (trade.iGive && endWhy === 'gone') {
+                        await sendTradeMessage(client, { actionId: newActionId(), tradeId: trade.id, body: 'Sorry, this is no longer available.' });
+                        return endChat(client, trade.id, 'not_available');
+                      }
+                      return endChat(client, trade.id);
+                    }, `Chat ended — ${other} is told`)
+                  }
+                  className={primary}
+                >
+                  End chat
+                </button>
+              </div>
+            </div>
           )}
           {panel === 'noShow' && <NoShowForm trade={trade} busy={busy} onCancel={() => setPanel(null)} onSend={(text) => act(() => reportNoShow(client, trade.id, text), 'Reported — thank you')} />}
         </div>
@@ -320,103 +306,6 @@ function Confirm({ text, yes, busy, onNo, onYes }: { text: string; yes: string; 
         </button>
       </div>
     </div>
-  );
-}
-
-function TimeForm({
-  trade,
-  today,
-  busy,
-  onSubmit,
-  onCancel,
-}: {
-  trade: Trade;
-  today: string;
-  busy: boolean;
-  onSubmit: (a: { pickupKind: PickupKind; place: string | null; meetLocal: string }) => Promise<void>;
-  onCancel: () => void;
-}) {
-  const canHome = trade.homeAllowed;
-  const canMeet = trade.meetAllowed || !canHome;
-  const first = trade.appointment?.pickupKind ?? (canHome ? 'home' : 'meet');
-  const [pickupKind, setPickupKind] = useState<PickupKind>(first === 'home' && !canHome ? 'meet' : first);
-  const [place, setPlace] = useState(trade.appointment?.place ?? '');
-  // The server suggests the next sensible time (never one already past); the client does no Calgary date math.
-  const [day, setDay] = useState(trade.suggestDay ?? today);
-  const [time, setTime] = useState(trade.suggestTime ?? '14:00');
-  const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => formRef.current?.querySelector('input')?.focus({ preventScroll: true }), []);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const typed = place.trim().replace(/\s+/g, ' ');
-    if (pickupKind === 'meet' && typed.length < 2) {
-      showToast('Type where you will meet', 'error');
-      return;
-    }
-    await onSubmit({ pickupKind, place: pickupKind === 'meet' ? typed : null, meetLocal: `${day || today}T${time || '14:00'}` });
-  };
-  const chip = (on: boolean) => `min-h-9 rounded-xl px-2 text-xs font-semibold ${on ? 'bg-accent text-on-accent' : 'bg-chip text-ink'}`;
-  return (
-    <form ref={formRef} onSubmit={submit} className="space-y-2" aria-label="Reminder time">
-      <p className="text-[11.5px] text-muted">For reminders only — you both get one the day before and 1 hour before. Either of you can change it.</p>
-      {canHome && canMeet && (
-        <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Place">
-          <button type="button" aria-pressed={pickupKind === 'home'} onClick={() => setPickupKind('home')} className={chip(pickupKind === 'home')}>
-            🏠 {placeLabel(trade)}
-          </button>
-          <button type="button" aria-pressed={pickupKind === 'meet'} onClick={() => setPickupKind('meet')} className={chip(pickupKind === 'meet')}>
-            📍 Somewhere else
-          </button>
-        </div>
-      )}
-      {canHome && !canMeet && <p>🏠 {placeLabel(trade)}</p>}
-      {pickupKind === 'meet' && (
-        <label className="block">
-          <span className="text-[11.5px] text-muted">Where</span>
-          <input
-            value={place}
-            maxLength={80}
-            onChange={(e) => setPlace(e.target.value)}
-            placeholder="e.g. Sobeys parking lot, Auburn Bay"
-            className="mt-0.5 block min-h-10 w-full rounded-lg border border-line bg-chip px-2 text-base text-ink placeholder:text-muted"
-          />
-          <span className="mt-0.5 block text-[11px] text-muted">
-            A public place — not a home address. For bigger amounts, a Calgary Police district office lobby is a good public place.
-          </span>
-        </label>
-      )}
-      <div className="flex flex-col gap-2 min-[360px]:flex-row">
-        <label className="min-w-0 flex-1">
-          <span className="text-[11.5px] text-muted">Day (Calgary)</span>
-          <input
-            type="date"
-            min={today}
-            value={day || today}
-            onChange={(e) => setDay(e.target.value)}
-            className="mt-0.5 block min-h-10 w-full rounded-lg border border-line bg-chip px-2 text-base text-ink"
-          />
-        </label>
-        <label className="min-[360px]:w-32 min-[360px]:shrink-0">
-          <span className="text-[11.5px] text-muted">Time</span>
-          <input
-            type="time"
-            step={900}
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            className="mt-0.5 block min-h-10 w-full rounded-lg border border-line bg-chip px-2 text-base text-ink"
-          />
-        </label>
-      </div>
-      <div className="flex justify-end gap-1.5">
-        <button type="button" onClick={onCancel} className={secondary}>
-          Cancel
-        </button>
-        <button type="submit" disabled={busy} className={primary}>
-          Save time
-        </button>
-      </div>
-    </form>
   );
 }
 
