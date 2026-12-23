@@ -63,7 +63,7 @@ test('messages and deal steps arrive live while both chats are open', async ({ b
   await ann.page.getByRole('region', { name: 'Deal' }).getByRole('button', { name: '🏠 Send address' }).click();
   await ann.page.getByRole('textbox', { name: 'Pickup address' }).fill('14 Mahogany Way SE');
   await ann.page.getByRole('form', { name: 'Send address' }).getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Deal' }).getByRole('button', { name: '🏠 Address' }), 'Ben sees the address button live').toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole('region', { name: 'Deal' }).getByRole('button', { name: '🏠 See address' }), 'Ben sees the address button live').toBeVisible({ timeout: 5000 });
 
   await page.screenshot({ path: `../.playwright-mcp/device-checks/${info.project.name}/live-chat-ben.png` });
   await ann.page.screenshot({ path: `../.playwright-mcp/device-checks/${info.project.name}/live-chat-ann.png` });
