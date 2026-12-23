@@ -558,7 +558,7 @@ export function dealLine(t: Trade): DealLine {
   if (t.listingState === 'reserved_me') {
     return {
       title: t.iGive ? `🔖 Reserved for ${o}` : '🔖 Reserved for you',
-      sub: join(review, when, removed, t.iGive && t.addressSent && '🏠 Address sent', !t.iGive && !!t.pickupNote && '🏠 Address received'),
+      sub: join(review, when, removed, t.iGive && t.addressSent && '🏠 Address sent'),
       attention: t.unread,
     };
   }

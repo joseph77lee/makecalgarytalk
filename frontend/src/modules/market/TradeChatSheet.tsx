@@ -5,14 +5,13 @@ import {
   fetchTradeMessages,
   lastOfferCents,
   sendTradeMessage,
-  stageLabel,
   WARNING_TEXT,
   type ListingKind,
   type Trade,
   type TradeMessage,
 } from './market';
 import { useMarket } from './store';
-import { DealBar } from './DealBar';
+import { DealBar, type DealPanel } from './DealBar';
 
 /** What the other resident does in this chat ("Seller", "Buyer", "Offering", …). */
 const THEY_GIVE: Record<ListingKind, string> = { sell: 'Seller', free: 'Giving', swap: 'Swapping', looking: 'Offering' };
@@ -26,10 +25,10 @@ function dayText(daysAgo: number, day: string): string {
 
 
 /**
- * Messenger-style trade chat (requirement.md v2.20 §13.3):
- * - Header: title, counterpart and state, and the ⋯ menu (its items are listed in the deal bar)
- * - The deal bar sits at the top: the trade's state in one sentence and the next step's buttons
- * - The timeline shows messages only; the composer's chips only shorten typing
+ * Messenger-style trade chat (requirement.md v2.21 §13.3):
+ * - Header: Back, the item, the other person, Close
+ * - The timeline shows messages only
+ * - One bottom group: the deal line (state, next step, More; panels open above it), chips, message box
  */
 export function TradeChatSheet({
   client,
@@ -47,7 +46,12 @@ export function TradeChatSheet({
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [showMore, setShowMore] = useState(false);
+  // The deal line's open panel belongs to the trade state it was opened in: a changed state (e.g. the other
+  // side opened it again) closes it without an effect.
+  const stateKey = `${trade.status}|${trade.listingState}`;
+  const [opened, setOpened] = useState<{ key: string; panel: DealPanel | null }>({ key: stateKey, panel: null });
+  const dealPanel = opened.key === stateKey ? opened.panel : null;
+  const setDealPanel = (p: DealPanel | null) => setOpened({ key: stateKey, panel: p });
   const [offerOpen, setOfferOpen] = useState(false);
   const [offerDollars, setOfferDollars] = useState('');
   const actionId = useRef(newActionId());
@@ -94,7 +98,6 @@ export function TradeChatSheet({
     try {
       const updated = await work();
       onChange(updated);
-      setShowMore(false);
       await done?.(updated);
     } catch (e) {
       showToast(errorMessage(e), 'error');
@@ -152,7 +155,7 @@ export function TradeChatSheet({
   const canWrite = trade.status !== 'ended' && !trade.withLeft;
   const other = trade.withName ?? 'neighbour';
   const roleLabel = trade.iGive ? THEY_GET[trade.listingKind] : THEY_GIVE[trade.listingKind];
-  const subtitle = `${other}${trade.withTrust.verified ? ' ✓' : ''}${trade.withTrust.trusted ? ' 🤝' : ''} (${roleLabel}) · ${stageLabel(trade)}`;
+  const subtitle = `${other}${trade.withTrust.verified ? ' ✓' : ''}${trade.withTrust.trusted ? ' 🤝' : ''} (${roleLabel})`;
 
   const backBtn = (
     <button
@@ -165,20 +168,8 @@ export function TradeChatSheet({
     </button>
   );
 
-  const moreBtn = live || trade.status === 'done' ? (
-    <button
-      type="button"
-      aria-expanded={showMore}
-      aria-label="More trade options"
-      onClick={() => setShowMore((v) => !v)}
-      className="grid size-9 place-items-center rounded-full border border-line bg-chip text-sm font-bold text-muted hover:border-accent/40 hover:text-ink"
-    >
-      ···
-    </button>
-  ) : undefined;
-
   // Quick replies while the chat is live (offers only on sale listings; direction follows giver/receiver).
-  const showChips = live && trade.listingState !== 'reserved_other';
+  const showChips = live && trade.listingState !== 'reserved_other' && !dealPanel;
   const sell = trade.listingKind === 'sell';
   const offered = lastOfferCents(messages ?? []) !== null;
   const quickReplies = trade.iGive
@@ -192,8 +183,13 @@ export function TradeChatSheet({
         { label: 'Can pick up today', body: 'I can pick up today if that works!' },
       ];
 
+  // One bottom group (requirement v2.21): deal line (with its panels above it) → chips → message box.
+  const dealLine = (
+    <DealBar client={client} trade={trade} today={today} busy={busy} run={runAction} panel={dealPanel} setPanel={setDealPanel} />
+  );
   const composer = canWrite ? (
     <div className="space-y-1.5">
+      {dealLine}
       {showChips && (
         <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]" role="group" aria-label="Quick replies">
           {sell && !trade.iGive && (
@@ -257,6 +253,7 @@ export function TradeChatSheet({
           placeholder={`Message ${other}…`}
           maxLength={1000}
           value={text}
+          onFocus={() => setDealPanel(null)}
           onChange={(e) => setText(e.target.value)}
         />
         <button
@@ -268,21 +265,13 @@ export function TradeChatSheet({
         </button>
       </form>
     </div>
-  ) : undefined;
+  ) : (
+    dealLine
+  );
 
   return (
-    <BottomSheet title={trade.listingTitle ?? 'Trade chat'} subtitle={subtitle} size="tall" headerLeft={backBtn} headerRight={moreBtn} footer={composer} onClose={onClose}>
+    <BottomSheet title={trade.listingTitle ?? 'Trade chat'} subtitle={subtitle} size="tall" headerLeft={backBtn} footer={composer} onClose={onClose}>
       <div className="space-y-3 text-sm">
-        <DealBar
-          client={client}
-          trade={trade}
-          today={today}
-          busy={busy}
-          run={runAction}
-          menuOpen={showMore}
-          onMenuClose={() => setShowMore(false)}
-        />
-
         {/* Quiet 1-line privacy & safety reminder at the top of the conversation */}
         <p className="rounded-xl bg-chip/60 px-3 py-1.5 text-center text-[11px] text-muted">
           🔒 Pay only once you have the item · Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends.

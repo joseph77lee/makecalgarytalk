@@ -219,7 +219,7 @@ describe('deal bar sentence (requirement v2.20)', () => {
   });
   it('says where the trade is for the receiver', () => {
     expect(dealLine(base).sub).toBe('Agree on a time and place in the chat · Cash or e-Transfer, once you have the item. Never pay in advance.');
-    expect(dealLine({ ...base, listingState: 'reserved_me', pickupNote: '14 Mahogany Way' }).sub).toBe('🏠 Address received');
+    expect(dealLine({ ...base, listingState: 'reserved_me', pickupNote: '14 Mahogany Way' }).sub).toBeNull();
     expect(dealLine({ ...base, listingState: 'reserved_me', apptCancelledByThem: true }).sub).toBe('Ann removed the reminder time');
     expect(dealLine({ ...base, releasedByThem: true })).toMatchObject({ title: 'Ann opened it again', sub: 'It is no longer reserved for you.' });
     expect(dealLine({ ...base, listingState: 'reserved_other' }).title).toBe('Reserved for another neighbour');

@@ -25,7 +25,7 @@ import {
 } from './market';
 
 type Run = (work: () => Promise<Trade>, done?: (t: Trade) => void | Promise<void>) => Promise<void>;
-type Panel = 'time' | 'sendAddress' | 'address' | 'review' | 'done' | 'release' | 'end' | 'unavailable' | 'noShow' | 'notYet';
+export type DealPanel = 'menu' | 'time' | 'sendAddress' | 'address' | 'review' | 'done' | 'release' | 'end' | 'unavailable' | 'noShow' | 'notYet';
 
 interface DealBarProps {
   client: SupabaseClient;
@@ -34,9 +34,9 @@ interface DealBarProps {
   today: string;
   busy: boolean;
   run: Run;
-  /** The chat header's ⋯ menu is open: the bar lists the other actions. */
-  menuOpen: boolean;
-  onMenuClose: () => void;
+  /** The open panel (More, a form, a confirm), owned by the chat so the composer can close it. */
+  panel: DealPanel | null;
+  setPanel: (p: DealPanel | null) => void;
 }
 
 const btn = 'min-h-9 rounded-xl px-3 text-[13px] font-semibold disabled:opacity-50';
@@ -44,18 +44,26 @@ const primary = `${btn} bg-accent text-on-accent`;
 const secondary = `${btn} border border-line bg-panel text-ink`;
 const menuItem = 'block w-full rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold text-ink hover:bg-chip disabled:opacity-50';
 
+const PANEL_TITLE: Record<DealPanel, string> = {
+  menu: 'More',
+  time: '📅 Reminder time',
+  sendAddress: '🏠 Send your address',
+  address: '🏠 Pickup address',
+  review: 'Review',
+  done: 'Mark it done',
+  release: 'End the reservation',
+  end: 'End chat',
+  unavailable: 'Not available',
+  noShow: 'Report a no-show',
+  notYet: 'Not yet',
+};
+
 /**
- * The deal bar at the top of a trade chat (requirement v2.20 §13.3): one sentence saying where the trade is
- * and the button(s) for the next step; everything else is in the ⋯ menu. The chat below shows messages only.
- * Every rule is checked on the server.
+ * The deal line in the chat's bottom group (requirement v2.21 §13.3), right above the quick-reply chips and
+ * the message box: where the trade is, the next step's button and More. Panels open right above it. The
+ * chat above shows messages only. Every rule is checked on the server.
  */
-export function DealBar({ client, trade, today, busy, run, menuOpen, onMenuClose }: DealBarProps) {
-  // A panel belongs to the state it was opened in: a changed state (e.g. the other side opened it again)
-  // closes it without an effect.
-  const stateKey = `${trade.status}|${trade.listingState}`;
-  const [opened, setOpened] = useState<{ key: string; panel: Panel | null }>({ key: stateKey, panel: null });
-  const panel = opened.key === stateKey ? opened.panel : null;
-  const setPanel = (p: Panel | null) => setOpened({ key: stateKey, panel: p });
+export function DealBar({ client, trade, today, busy, run, panel, setPanel }: DealBarProps) {
   const [watchChoice, setWatching] = useState<boolean | null>(null);
   const watching = watchChoice ?? trade.watching;
   const other = trade.withName ?? 'your neighbour';
@@ -64,14 +72,10 @@ export function DealBar({ client, trade, today, busy, run, menuOpen, onMenuClose
   const live = trade.status === 'live';
   const reserved = trade.listingState === 'reserved_me';
 
-  const open = (p: Panel) => {
-    onMenuClose();
-    setPanel(panel === p ? null : p);
-  };
+  const open = (p: DealPanel) => setPanel(panel === p ? null : p);
   const act = (work: () => Promise<Trade>, toast: string) =>
     run(work, () => {
       setPanel(null);
-      onMenuClose();
       showToast(toast);
     });
   const complete = () =>
@@ -81,7 +85,7 @@ export function DealBar({ client, trade, today, busy, run, menuOpen, onMenuClose
   // The next step: at most two buttons.
   let buttons: { label: string; onClick: () => void; main?: boolean }[] = [];
   if (trade.status === 'done') {
-    if (trade.canReview) buttons = [{ label: 'Leave a review', onClick: () => open('review'), main: true }];
+    if (trade.canReview) buttons = [{ label: 'Review', onClick: () => open('review'), main: true }];
   } else if (live && trade.iGive) {
     if (trade.prompt === 'after_meet' && trade.canComplete) {
       buttons = [
@@ -89,7 +93,7 @@ export function DealBar({ client, trade, today, busy, run, menuOpen, onMenuClose
         { label: 'Not yet', onClick: () => open('notYet') },
       ];
     } else if (trade.prompt === 'picked_up' && trade.canComplete) {
-      buttons = [{ label: `✓ Mark as ${done.toLowerCase()}`, onClick: () => void complete(), main: true }];
+      buttons = [{ label: `✓ ${done}`, onClick: () => void complete(), main: true }];
     } else if (trade.prompt === 'still_reserved') {
       buttons = [
         { label: 'Keep', onClick: () => void act(() => keepReserved(client, trade.id), `Still reserved for ${other}`), main: true },
@@ -106,7 +110,7 @@ export function DealBar({ client, trade, today, busy, run, menuOpen, onMenuClose
     if (trade.listingState === 'reserved_other') {
       buttons = [
         {
-          label: watching ? '🔔 We’ll tell you' : 'Tell me if it’s available again',
+          label: watching ? '🔔 On' : '🔔 Tell me',
           onClick: () =>
             void watchListing(client, trade.listingId, !watching)
               .then((w) => {
@@ -117,11 +121,11 @@ export function DealBar({ client, trade, today, busy, run, menuOpen, onMenuClose
         },
       ];
     } else if (reserved && trade.pickupNote) {
-      buttons = [{ label: '🏠 View address', onClick: () => open('address'), main: true }];
+      buttons = [{ label: '🏠 Address', onClick: () => open('address'), main: true }];
     }
   }
 
-  // The ⋯ menu: everything that is not the next step.
+  // More: everything that is not the next step.
   const items: { label: string; onClick: () => void; danger?: boolean }[] = [];
   if (live) {
     if (trade.canPropose) items.push({ label: trade.appointment ? '📅 Change reminder time' : '📅 Set a reminder time', onClick: () => open('time') });
@@ -142,40 +146,27 @@ export function DealBar({ client, trade, today, busy, run, menuOpen, onMenuClose
     if (trade.canReportNoShow) items.push({ label: `${other} didn’t come? Report a no-show`, onClick: () => open('noShow') });
   }
 
-  const tone = line.attention ? 'border-accent/50 bg-panel-solid' : 'border-line bg-panel-solid';
+  const tone = line.attention ? 'border-accent/60 bg-accent/5' : 'border-line bg-chip/60';
+  const text = line.sub ? `${line.title} · ${line.sub}` : line.title;
   return (
-    <div className={`sticky top-0 z-10 rounded-2xl border ${tone} p-2.5 shadow-md`} role="region" aria-label="Deal">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[13.5px] font-bold text-ink">
-            {line.attention && <span className="size-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />}
-            {line.title}
-          </p>
-          {line.sub && <p className="text-[11.5px] text-muted">{line.sub}</p>}
-        </div>
-        {buttons.length > 0 && (
-          <div className="flex shrink-0 gap-1.5">
-            {buttons.map((b) => (
-              <button key={b.label} type="button" disabled={busy} onClick={b.onClick} className={b.main ? primary : secondary}>
-                {b.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {menuOpen && items.length > 0 && (
-        <div className="mt-2 border-t border-line/70 pt-1.5" role="menu" aria-label="Trade options">
-          {items.map((i) => (
-            <button key={i.label} type="button" role="menuitem" disabled={busy} onClick={i.onClick} className={`${menuItem} ${i.danger ? 'text-accent' : ''}`}>
-              {i.label}
+    <div className="space-y-1.5" role="region" aria-label="Deal">
+      {panel && (
+        <div className="max-h-[55vh] overflow-y-auto rounded-xl border border-line bg-panel-solid p-2.5 text-[12.5px] shadow-md">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <p className="text-[12.5px] font-bold text-ink">{PANEL_TITLE[panel]}</p>
+            <button type="button" aria-label="Close" onClick={() => setPanel(null)} className="grid size-7 place-items-center rounded-full text-muted hover:bg-chip">
+              ✕
             </button>
-          ))}
-        </div>
-      )}
-
-      {panel && !menuOpen && (
-        <div className="mt-2 max-h-[50vh] overflow-y-auto border-t border-line/70 pt-2 text-[12.5px]">
+          </div>
+          {panel === 'menu' && (
+            <div role="menu" aria-label="Trade options">
+              {items.map((i) => (
+                <button key={i.label} type="button" role="menuitem" disabled={busy} onClick={i.onClick} className={`${menuItem} ${i.danger ? 'text-accent' : ''}`}>
+                  {i.label}
+                </button>
+              ))}
+            </div>
+          )}
           {panel === 'time' && (
             <TimeForm
               trade={trade}
@@ -278,6 +269,29 @@ export function DealBar({ client, trade, today, busy, run, menuOpen, onMenuClose
           {panel === 'noShow' && <NoShowForm trade={trade} busy={busy} onCancel={() => setPanel(null)} onSend={(text) => act(() => reportNoShow(client, trade.id, text), 'Reported — thank you')} />}
         </div>
       )}
+      <div className={`flex items-center gap-1.5 rounded-xl border ${tone} px-2.5 py-1.5`}>
+        <p className="line-clamp-2 min-w-0 flex-1 text-[12.5px] text-muted" title={text}>
+          {line.attention && <span className="mr-1 inline-block size-2 rounded-full bg-accent align-middle" aria-hidden="true" />}
+          <b className="text-ink">{line.title}</b>
+          {line.sub && <span> · {line.sub}</span>}
+        </p>
+        {buttons.map((b) => (
+          <button key={b.label} type="button" disabled={busy} onClick={b.onClick} className={`${b.main ? primary : secondary} shrink-0 whitespace-nowrap`}>
+            {b.label}
+          </button>
+        ))}
+        {items.length > 0 && (
+          <button
+            type="button"
+            aria-label="More trade options"
+            aria-expanded={panel === 'menu'}
+            onClick={() => open('menu')}
+            className={`${secondary} shrink-0 whitespace-nowrap`}
+          >
+            {panel === 'menu' ? 'Close ▾' : 'More ▴'}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
