@@ -179,7 +179,6 @@ export interface Trade {
   canReserve: boolean;
   canRelease: boolean;
   canComplete: boolean;
-  canNotMe: boolean;
   myReview: Review | null;
   myNote: string | null;
   theyReviewed: boolean;
@@ -370,7 +369,6 @@ export function parseTrade(raw: unknown): Trade {
     canReserve: bool(t, 'can_reserve'),
     canRelease: bool(t, 'can_release'),
     canComplete: bool(t, 'can_complete'),
-    canNotMe: bool(t, 'can_not_me'),
     myReview: review(t.my_review),
     myNote: strOrNull(t, 'my_note'),
     theyReviewed: bool(t, 'they_reviewed'),
@@ -735,7 +733,6 @@ export const completeListing = (c: SupabaseClient, listingId: string, tradeId: s
     const o = obj(r, 'completed');
     return { listing: parseListing(o.listing), trade: o.trade ? parseTrade(o.trade) : null };
   });
-export const notMe = (c: SupabaseClient, id: string) => rpc(c, 'market_not_me', { trade_id: id }, parseTrade);
 export const reviewTrade = (c: SupabaseClient, id: string, good: boolean, note = '') => rpc(c, 'market_review', { trade_id: id, good, note }, parseTrade);
 export const reportNoShow = (c: SupabaseClient, id: string, note = '') => rpc(c, 'market_report_no_show', { trade_id: id, note }, parseTrade);
 export const reportListing = (c: SupabaseClient, id: string, reason: string) => rpc(c, 'market_report', { listing_id: id, reason }, () => true);

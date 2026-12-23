@@ -43,7 +43,7 @@ const chatRaw = {
   ended_by_them: false, ended_local: null, appointment: null, appt_cancelled_by_them: false, released_by_them: false, home_allowed: true,
   meet_allowed: true, pickup_note: null, address_sent: false, address_until_local: null,
   can_share_address: false, picked_up: false, prompt: null, can_propose: true, can_reserve: false, can_release: false, can_complete: false,
-  can_not_me: false, my_review: null, my_note: null, they_reviewed: false, reviews_revealed: false, their_review: null, their_note: null,
+  my_review: null, my_note: null, they_reviewed: false, reviews_revealed: false, their_review: null, their_note: null,
   can_review: false, review_until_local: null, i_reported_no_show: false, can_report_no_show: false, watching: false,
   suggest_day: '2026-12-22', suggest_time: '14:00', message_count: 2, last_message: 'See you at 2:30!', unread: false,
 };

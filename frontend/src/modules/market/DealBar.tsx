@@ -8,7 +8,6 @@ import {
   endChat,
   keepReserved,
   markPickedUp,
-  notMe,
   releaseReservation,
   reportNoShow,
   reserveFor,
@@ -125,7 +124,6 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
     if (trade.canReportNoShow) items.push(noShow);
     items.push({ label: 'End chat', onClick: () => open('end'), danger: true });
   } else if (trade.status === 'done') {
-    if (trade.canNotMe) items.push({ label: 'Not me', hint: 'I didn’t receive it — the listing opens again', onClick: () => void act(() => notMe(client, trade.id), 'Thanks — the listing is open again') });
     if (trade.canReportNoShow) items.push(noShow);
   }
 

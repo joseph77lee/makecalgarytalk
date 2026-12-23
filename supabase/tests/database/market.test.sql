@@ -1,11 +1,11 @@
 -- Module: market — the safe marketplace (requirement §13, §11, §6.1): closed until the switch, 18+
 -- declaration, verified-only posting and trading, prohibited items refused, scam warnings, near/Calgary
 -- scope, and the Karrot-style trade flow of v2.17 (docs/market-trade-workflow.md scenarios A–F): handover on
--- the listing, optional appointments, Reserved / Done set by the giver with app prompts, "Not me", "Tell me
+-- the listing, optional appointments, Reserved / Done set by the giver with app prompts, "Tell me
 -- if it's available again", pickup addresses (v2.18), optional reviews, trust without Materials, no-show reports,
 -- end reasons (closed, sold elsewhere, removed, blocked, left, quiet), stalls, retention, live signals.
 begin;
-select plan(223);
+select plan(219);
 
 delete from market.reports; delete from market.watchers; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -227,7 +227,8 @@ select is((select count(*)::int from market.watchers where listing_id = pg_temp.
 select is(pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'listing_state', 'done_me', 'Ben sees it went to him');
 select is((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'unread')::boolean, true, 'which is news for Ben');
 select is((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'can_review')::boolean, true, 'Ben may review');
-select is((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'can_not_me')::boolean, true, 'and could say "Not me"');
+select ok(not (pg_temp.tj('t_shovel', pg_temp.ben()) ? 'can_not_me'), 'there is no "Not me" any more (v2.25)');
+select is((market.trust_json(pg_temp.ann()) ->> 'completed')::int, 0, 'a trade marked done counts only once the receiver confirms it (v2.25)');
 select is((select count(*)::int from notify.outbox where ref = pg_temp.v('t_shovel') and kind = 'trade_reminder' and status = 'pending'), 0,
   'reminders stop once it is done');
 set local role authenticated;
@@ -280,11 +281,6 @@ update market.listings set done_at = now() - interval '8 days' where id = pg_tem
 select is(pg_temp.tj('t_skates', pg_temp.ann()) ->> 'their_review', 'good', 'a one-sided review is revealed after 7 days');
 select is((market.trust_json(pg_temp.ann()) ->> 'neighbours')::int, 1, 'two 👍 from the same neighbour count once');
 select is((market.trust_json(pg_temp.ann()) ->> 'completed')::int, 2, 'two completed trades');
-select is((pg_temp.tj('t_skates', pg_temp.ben()) ->> 'can_not_me')::boolean, false, '"Not me" only within 7 days');
-set local role authenticated;
-select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select throws_ok($$ select public.market_not_me(pg_temp.v('t_skates')) $$, '22023', 'the time to say this has passed', 'and the server agrees');
-reset role;
 update market.listings set done_at = now() - interval '31 days' where id = pg_temp.v('skates');
 set local role authenticated;
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
@@ -356,15 +352,8 @@ select is(pg_temp.tj('t_crib', pg_temp.ben()) ->> 'pickup_note', '12 Mahogany Wa
 update market.listings set done_at = now() - interval '25 hours' where id = pg_temp.v('crib');
 select is(pg_temp.tj('t_crib', pg_temp.ben()) ->> 'pickup_note', null, 'and is gone after that');
 update market.listings set done_at = now() where id = pg_temp.v('crib');
-set local role authenticated;
--- B6: Ben says "Not me" (here: as if Ann had picked the wrong person).
-select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select is((public.market_not_me(pg_temp.v('t_crib')) ->> 'end_reason'), 'not_me', 'Ben taps "Not me"');
-reset role;
-select is((select status from market.listings where id = pg_temp.v('crib')), 'open', 'the listing opens again');
-select is((select reason from jsonb_to_recordset(market.trade_flags()) as f(reason text, name text) where name = 'Ann'), 'not_me',
-  'the operator sees a "Not me" flag on the giver');
-select is((pg_temp.tj('t_crib', pg_temp.ann()) ->> 'unread')::boolean, true, '"Not me" is news for Ann');
+-- "I received the item" counts the crib as completed for Ann without a review (v2.25).
+select is((select count(*)::int from market.trades t where t.id = pg_temp.v('t_crib') and t.picked_up_at is not null), 1, 'Ben confirmed he received it');
 
 -- =============================================================================================
 -- A9 + A10 + A11: pickup at the giver's place, a giveaway. Ben gives Cy a lamp (handover "either").
