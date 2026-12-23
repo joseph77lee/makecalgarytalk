@@ -2,8 +2,8 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /**
- * Live trade chat (requirement v2.12 §13.3): with the chat open on both sides, the other side's
- * messages and deal steps appear without reopening anything. Needs the local Realtime service and
+ * Live trade chat (requirement v2.12 / v2.20 §13.3): with the chat open on both sides, the other side's
+ * messages and deal bar changes appear without reopening anything. Needs the local Realtime service and
  * the market seed (supabase/dev/dev-seed-market-trades.sql; re-run it before each run, this test moves
  * "Kids hockey skates" forward). Runs once, on the iphone-13 project (Ben in Safari's engine) with Ann
  * in a desktop-sized page of the same browser.
@@ -56,17 +56,18 @@ test('messages and deal steps arrive live while both chats are open', async ({ b
   await send(ann.page, fromAnn);
   await expect(page.getByText(fromAnn), 'Ben sees Ann’s message without reopening').toBeVisible({ timeout: 5000 });
 
-  // Ann suggests a time for tomorrow (v2.17); Ben's step area changes live, then Ann's after Ben's OK.
-  await ann.page.getByRole('button', { name: /Set time & place/ }).click();
-  const dayInput = ann.page.getByLabel('Day (Calgary)');
+  // Ann reserves it for Ben from the deal bar (v2.20); Ben's bar changes live. Then Ben sets a reminder time
+  // from ⋯ and Ann's bar shows it live.
+  await ann.page.getByRole('region', { name: 'Deal' }).getByRole('button', { name: 'Reserve for Ben' }).click();
+  await expect(page.getByRole('region', { name: 'Deal' }).getByText('🔖 Reserved for you'), 'Ben’s deal bar changes live').toBeVisible({ timeout: 5000 });
+  await page.getByRole('button', { name: 'More trade options' }).click();
+  await page.getByRole('menuitem', { name: /Set a reminder time/ }).click();
+  const dayInput = page.getByLabel('Day (Calgary)');
   const today = await dayInput.inputValue();
   const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   await dayInput.fill(tomorrow);
-  await ann.page.getByRole('button', { name: /^Send to / }).click();
-  await expect(page.getByRole('button', { name: 'OK', exact: true }), 'Ben’s step area changes live').toBeVisible({ timeout: 5000 });
-  await page.getByRole('button', { name: 'OK', exact: true }).click();
-  await expect(ann.page.getByText('✓ Appointment set'), 'Ann’s step area changes live').toBeVisible({ timeout: 5000 });
-  await expect(ann.page.getByRole('group', { name: 'Reserve' }), 'Ann is asked to reserve it for Ben').toBeVisible({ timeout: 5000 });
+  await page.getByRole('button', { name: 'Save time' }).click();
+  await expect(ann.page.getByRole('region', { name: 'Deal' }).getByText(/📅/), 'Ann’s deal bar shows the time live').toBeVisible({ timeout: 5000 });
 
   await page.screenshot({ path: `../.playwright-mcp/device-checks/${info.project.name}/live-chat-ben.png` });
   await ann.page.screenshot({ path: `../.playwright-mcp/device-checks/${info.project.name}/live-chat-ann.png` });

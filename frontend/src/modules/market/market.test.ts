@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   ADULT_WORDING,
+  dealLine,
   endLabel,
   handoverText,
   lastOfferCents,
@@ -109,9 +110,7 @@ describe('market helpers', () => {
   });
   it('labels each chat state', () => {
     expect(stageLabel(base)).toBe('Chatting');
-    expect(stageLabel({ ...base, appointment: appt({}) })).toBe('OK the time?');
-    expect(stageLabel({ ...base, appointment: appt({ byMe: true }) })).toBe('Waiting for OK');
-    expect(stageLabel({ ...base, appointment: appt({ ok: true }) })).toBe('Appointment set');
+    expect(stageLabel({ ...base, prompt: 'after_meet' })).toBe('Your answer needed');
     expect(stageLabel({ ...base, listingState: 'reserved_me' })).toBe('Reserved for you');
     expect(stageLabel({ ...base, listingState: 'reserved_me', iGive: true })).toBe('Reserved');
     expect(stageLabel({ ...base, listingState: 'reserved_other' })).toBe('Reserved for another');
@@ -133,15 +132,13 @@ describe('market helpers', () => {
   });
   it('puts the chats waiting for me first and keeps the rest in order', () => {
     const chatting = { ...base, id: 'a' };
-    const theirTime = { ...base, id: 'b', appointment: appt({}) };
-    const myTime = { ...base, id: 'c', appointment: appt({ byMe: true }) };
-    const question = { ...base, id: 'd', prompt: 'reserve' as const };
+    const timeSet = { ...base, id: 'b', listingState: 'reserved_me' as const, appointment: appt({ ok: true }) };
+    const question = { ...base, id: 'd', prompt: 'after_meet' as const };
     const news = { ...base, id: 'e', status: 'ended' as const, endReason: 'ended' as const, unread: true };
     const review = { ...base, id: 'f', status: 'done' as const, canReview: true };
-    const expired = { ...base, id: 'g', appointment: appt({ expired: true }) };
-    expect([theirTime, question, news, review].every(needsMe)).toBe(true);
-    expect([chatting, myTime, expired].some(needsMe)).toBe(false);
-    expect(sortActive([chatting, theirTime, myTime, question, news]).map((t) => t.id)).toEqual(['b', 'd', 'e', 'a', 'c']);
+    expect([question, news, review].every(needsMe)).toBe(true);
+    expect([chatting, timeSet].some(needsMe)).toBe(false);
+    expect(sortActive([chatting, timeSet, question, news]).map((t) => t.id)).toEqual(['d', 'e', 'a', 'b']);
   });
   it('names whose place a pickup is, the handover and the payment accepted', () => {
     expect(placeLabel({ iGive: true, withName: 'Ben' })).toBe('Your place');
@@ -201,5 +198,33 @@ describe('market helpers', () => {
     const sql = readFileSync(resolve(__dirname, '../../../../supabase/migrations/20261214300100_market_core.sql'), 'utf8');
     expect(sql).toContain(`'${ADULT_WORDING}'`);
     expect(sql).toMatch(new RegExp(`select 10, 20, 20, 3, 100000000, 30, '${ADULT_WORDING}'`));
+  });
+});
+
+describe('deal bar sentence (requirement v2.20)', () => {
+  const base: Trade = parseTrade(chatRaw);
+  const giver: Trade = { ...base, iGive: true, role: 'owner', withName: 'Ben' };
+  const time = { byMe: false, ok: true, pickupKind: 'home' as const, place: null, meetLocal: 'Wed Dec 23, 2:00 PM', meetDay: '2026-12-23', passed: false, expired: false };
+  it('says where the trade is for the giver', () => {
+    expect(dealLine(giver)).toMatchObject({ title: 'Chatting with Ben', attention: false });
+    expect(dealLine(giver).sub).toContain('Reserve it for them once you agree');
+    expect(dealLine({ ...giver, listingState: 'reserved_me' }).title).toBe('🔖 Reserved for Ben');
+    expect(dealLine({ ...giver, listingState: 'reserved_me', appointment: time, addressSent: true }).sub).toBe('📅 Wed Dec 23, 2:00 PM · Your place · 🏠 Address sent');
+    expect(dealLine({ ...giver, listingState: 'reserved_me', prompt: 'after_meet', appointment: { ...time, passed: true } })).toMatchObject({ title: 'Did Ben pick it up?', attention: true });
+    expect(dealLine({ ...giver, listingState: 'reserved_me', prompt: 'after_meet', appointment: { ...time, pickupKind: 'meet', place: 'Sobeys' } }).title).toBe('Did you sell it to Ben?');
+    expect(dealLine({ ...giver, listingKind: 'free', listingState: 'reserved_me', prompt: 'after_meet', appointment: null }).title).toBe('Did you give it to Ben?');
+    expect(dealLine({ ...giver, prompt: 'still_reserved', listingState: 'reserved_me' }).title).toBe('Still reserved for Ben?');
+    expect(dealLine({ ...giver, releasedByThem: true })).toMatchObject({ title: 'Ben can’t make it', attention: true });
+    expect(dealLine({ ...giver, listingState: 'reserved_other', reservedWithName: 'Cy' }).title).toBe('Reserved for Cy');
+  });
+  it('says where the trade is for the receiver', () => {
+    expect(dealLine(base).sub).toBe('Agree on a time and place in the chat · Cash or e-Transfer, once you have the item. Never pay in advance.');
+    expect(dealLine({ ...base, listingState: 'reserved_me', pickupNote: '14 Mahogany Way' }).sub).toBe('🏠 Address received');
+    expect(dealLine({ ...base, listingState: 'reserved_me', apptCancelledByThem: true }).sub).toBe('Ann removed the reminder time');
+    expect(dealLine({ ...base, releasedByThem: true })).toMatchObject({ title: 'Ann opened it again', sub: 'It is no longer reserved for you.' });
+    expect(dealLine({ ...base, listingState: 'reserved_other' }).title).toBe('Reserved for another neighbour');
+    expect(dealLine({ ...base, status: 'done', listingState: 'done_me', canReview: true })).toMatchObject({ title: '✓ Ann marked this as sold to you', attention: true });
+    expect(dealLine({ ...base, status: 'done', reviewsRevealed: true, theirReview: 'good', theirNote: 'Quick and kind', myReview: 'good' }).sub).toBe('You left 👍 · 👍 from Ann: “Quick and kind”');
+    expect(dealLine({ ...base, status: 'ended', endReason: 'sold_elsewhere' })).toMatchObject({ title: 'Sold to another neighbour', sub: 'It went to another neighbour.' });
   });
 });

@@ -196,15 +196,13 @@ test('Market listing and trade chat sheets (needs the market seed)', async ({ pa
   await page.getByRole('tab', { name: /trades/i }).click();
   await page.getByText('Oak bookshelf', { exact: true }).first().click();
   await checkSheet(page, info, 'Oak bookshelf', 'trade-chat');
-  // The app's question after the meeting time and the appointment form (requirement v2.17).
+  // The deal bar (requirement v2.20): the app's question after the reminder time, and the ⋯ menu's time form.
+  await page.getByRole('dialog', { name: 'Oak bookshelf' }).getByRole('button', { name: 'More trade options' }).click();
+  await page.getByRole('menuitem', { name: /Change reminder time/ }).click();
+  await expect(page.getByRole('form', { name: 'Reminder time' })).toBeVisible();
+  await checkSheet(page, info, 'Oak bookshelf', 'appointment-form');
   await page.getByRole('dialog', { name: 'Oak bookshelf' }).getByRole('button', { name: 'Back to market' }).click();
   await page.getByText('Coffee table', { exact: true }).first().click();
-  await expect(page.getByRole('group', { name: 'Did it happen' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Deal' }).getByText('Did you sell it to Ann?')).toBeVisible();
   await checkSheet(page, info, 'Coffee table', 'trade-question');
-  await page.getByRole('dialog', { name: 'Coffee table' }).getByRole('button', { name: 'Back to market' }).click();
-  // Ben's own suggested time on the skillet: Change opens the form (the live-chat check uses the skates, not this one).
-  await page.getByText('Cast-iron skillet', { exact: true }).first().click();
-  await page.getByRole('button', { name: 'Change', exact: true }).click();
-  await expect(page.getByRole('form', { name: 'Appointment' })).toBeVisible();
-  await checkSheet(page, info, 'Cast-iron skillet', 'appointment-form');
 });

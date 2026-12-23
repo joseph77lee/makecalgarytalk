@@ -102,8 +102,8 @@ export type PickupKind = 'home' | 'meet';
 export type ChatStatus = 'live' | 'done' | 'ended';
 export type ListingState = 'open' | 'reserved_me' | 'reserved_other' | 'done_me' | 'done_other' | 'closed' | 'removed';
 export type EndReason = 'ended' | 'not_available' | 'listing_closed' | 'sold_elsewhere' | 'removed' | 'blocked' | 'left' | 'quiet' | 'not_me';
-/** A question the app asks the giver (requirement v2.17 §13.3). */
-export type Prompt = 'reserve' | 'after_meet' | 'picked_up' | 'still_reserved';
+/** A question the app asks the giver in the deal bar (requirement v2.20 §13.3). */
+export type Prompt = 'after_meet' | 'picked_up' | 'still_reserved';
 export type Review = 'good' | 'problem';
 
 /** The optional appointment: a Calgary time and a place, proposed by one side and OK'd by the other. */
@@ -312,7 +312,7 @@ export function parseTradeMessage(raw: unknown): TradeMessage {
 const STATUSES = ['live', 'done', 'ended'] as const;
 const STATES = ['open', 'reserved_me', 'reserved_other', 'done_me', 'done_other', 'closed', 'removed'] as const;
 const REASONS = ['ended', 'not_available', 'listing_closed', 'sold_elsewhere', 'removed', 'blocked', 'left', 'quiet', 'not_me'] as const;
-const PROMPTS = ['reserve', 'after_meet', 'picked_up', 'still_reserved'] as const;
+const PROMPTS = ['after_meet', 'picked_up', 'still_reserved'] as const;
 const review = (v: unknown): Review | null => (v === 'good' || v === 'problem' ? v : null);
 
 function parseAppointment(raw: unknown): Appointment {
@@ -489,20 +489,89 @@ export function stageLabel(t: Trade): string {
   if (t.status === 'done') return t.canReview ? `${DONE_LABEL[t.listingKind]} · review?` : DONE_LABEL[t.listingKind];
   if (t.prompt) return 'Your answer needed';
   if (t.listingState === 'reserved_other') return 'Reserved for another';
-  if (t.appointment && !t.appointment.ok && !t.appointment.expired) return t.appointment.byMe ? 'Waiting for OK' : 'OK the time?';
   if (t.listingState === 'reserved_me') return t.iGive ? 'Reserved' : 'Reserved for you';
-  if (t.appointment?.ok) return 'Appointment set';
   return 'Chatting';
 }
 
-/** The chat waits for me: news, a question from the app, an appointment to OK, a review to write. */
+/** The chat waits for me: news, a question from the app, a review to write. */
 export function needsMe(t: Trade): boolean {
-  return (
-    t.unread ||
-    t.prompt !== null ||
-    (t.status === 'live' && !!t.appointment && !t.appointment.ok && !t.appointment.byMe && !t.appointment.expired) ||
-    t.canReview
-  );
+  return t.unread || t.prompt !== null || t.canReview;
+}
+
+/** Why a chat ended, in a full sentence (the deal bar of an ended chat). */
+export function endDetail(t: Trade): string {
+  const other = t.withName ?? 'Your neighbour';
+  const detail: Record<EndReason, string> = {
+    ended: t.endedByThem ? `${other} ended this chat.${t.iGive ? ' Your listing is open for other neighbours.' : ''}` : 'You ended this chat.',
+    not_available: t.iGive ? 'You told them it is not available.' : `${other} said it is not available any more.`,
+    listing_closed: t.iGive ? 'You closed the listing.' : `${other} closed the listing.`,
+    sold_elsewhere: 'It went to another neighbour.',
+    removed: 'The MakeCalgaryTalk team removed this listing.',
+    blocked: 'This chat is no longer available.',
+    left: 'This neighbour deleted their account.',
+    quiet: 'No messages for 30 days, so the chat ended.',
+    not_me: t.iGive ? `${other} said they did not get it. The listing is open again.` : 'You said this was not you. The listing is open again for others.',
+  };
+  return detail[t.endReason ?? 'ended'];
+}
+
+const VERB: Record<ListingKind, string> = { sell: 'sell', free: 'give', swap: 'swap', looking: 'give' };
+
+/** The deal bar's sentence (requirement v2.20 §13.3): where the trade is, in plain words. */
+export interface DealLine {
+  title: string;
+  sub: string | null;
+  /** Something changed or the app asks: the bar is highlighted. */
+  attention: boolean;
+}
+
+export function dealLine(t: Trade): DealLine {
+  const o = t.withName ?? 'your neighbour';
+  const a = t.appointment;
+  const when = a ? `📅 ${a.meetLocal} · ${a.pickupKind === 'home' ? placeLabel(t) : (a.place ?? 'place agreed')}` : null;
+  const join = (...parts: (string | null | false)[]) => parts.filter(Boolean).join(' · ') || null;
+  if (t.status === 'ended') return { title: endLabel(t), sub: endDetail(t), attention: t.unread };
+  if (t.status === 'done') {
+    const done = DONE_LABEL[t.listingKind];
+    const title = t.iGive ? `✓ ${done} to ${o}` : `✓ ${o} marked this as ${done.toLowerCase()} to you`;
+    const theirs =
+      t.reviewsRevealed && t.theirReview === 'good' ? `👍 from ${o}${t.theirNote ? `: “${t.theirNote}”` : ''}` : null;
+    const sub = t.canReview
+      ? `How was it? A review is optional${t.reviewUntilLocal ? ` (until ${t.reviewUntilLocal})` : ''}.`
+      : join(t.myReview ? `You left ${t.myReview === 'good' ? '👍' : '😕'}` : null, theirs);
+    return { title, sub, attention: t.canReview || t.unread };
+  }
+  const review = t.listingUnderReview ? 'Under review — no new reservations for now' : null;
+  if (t.iGive && t.prompt === 'after_meet') {
+    return { title: a?.pickupKind === 'home' ? `Did ${o} pick it up?` : `Did you ${VERB[t.listingKind]} it to ${o}?`, sub: when, attention: true };
+  }
+  if (t.iGive && t.prompt === 'picked_up') return { title: `${o} says they picked it up`, sub: 'Mark it done to finish.', attention: true };
+  if (t.iGive && t.prompt === 'still_reserved') {
+    return { title: `Still reserved for ${o}?`, sub: 'It has been a week with no time set.', attention: true };
+  }
+  if (t.listingState === 'reserved_other') {
+    return t.iGive
+      ? { title: `Reserved for ${t.reservedWithName ?? 'another neighbour'}`, sub: `Open it again in their chat to reserve it for ${o}.`, attention: false }
+      : { title: 'Reserved for another neighbour', sub: 'You can keep chatting.', attention: t.unread };
+  }
+  const removed = t.apptCancelledByThem && !a ? `${o} removed the reminder time` : null;
+  if (t.listingState === 'reserved_me') {
+    return {
+      title: t.iGive ? `🔖 Reserved for ${o}` : '🔖 Reserved for you',
+      sub: join(review, when, removed, t.iGive && t.addressSent && '🏠 Address sent', !t.iGive && !!t.pickupNote && '🏠 Address received'),
+      attention: t.unread,
+    };
+  }
+  if (t.releasedByThem) {
+    return t.iGive
+      ? { title: `${o} can’t make it`, sub: 'The listing is open for other neighbours again.', attention: true }
+      : { title: `${o} opened it again`, sub: 'It is no longer reserved for you.', attention: true };
+  }
+  return {
+    title: `Chatting with ${o}`,
+    sub: join(review, t.iGive ? 'Reserve it for them once you agree' : 'Agree on a time and place in the chat', payLine(t)),
+    attention: false,
+  };
 }
 
 /** Active chats with the ones waiting for me first; otherwise the server order is kept. */
@@ -620,10 +689,9 @@ export const sendTradeMessage = (c: SupabaseClient, a: { actionId: string; trade
 /** End a chat: 'ended' (either side) or 'not_available' (the giver). */
 export const endChat = (c: SupabaseClient, id: string, reason: 'ended' | 'not_available' = 'ended') =>
   rpc(c, 'market_end_chat', { trade_id: id, reason }, parseTrade);
-/** The optional appointment. `meetLocal` is the Calgary wall-clock time as typed ("2026-12-20T14:30"); the server turns it into an instant. */
+/** The reminder time of a reserved chat (no OK). `meetLocal` is the Calgary wall-clock time as typed ("2026-12-20T14:30"); the server turns it into an instant. */
 export const proposeAppointment = (c: SupabaseClient, a: { tradeId: string; pickupKind: PickupKind; place: string | null; meetLocal: string }) =>
   rpc(c, 'market_propose_appointment', { trade_id: a.tradeId, pickup_kind: a.pickupKind, place: a.place, meet_local: a.meetLocal }, parseTrade);
-export const okAppointment = (c: SupabaseClient, id: string) => rpc(c, 'market_ok_appointment', { trade_id: id }, parseTrade);
 export const cancelAppointment = (c: SupabaseClient, id: string) => rpc(c, 'market_cancel_appointment', { trade_id: id }, parseTrade);
 /** The giver sends the pickup address (only after reserving for this chat). */
 export const sharePickupAddress = (c: SupabaseClient, id: string, pickupNote: string) =>

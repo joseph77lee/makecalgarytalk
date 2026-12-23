@@ -5,7 +5,7 @@
 -- if it's available again", pickup addresses (v2.18), optional reviews, trust without Materials, no-show reports,
 -- end reasons (closed, sold elsewhere, removed, blocked, left, quiet), stalls, retention, live signals.
 begin;
-select plan(254);
+select plan(252);
 
 delete from market.reports; delete from market.watchers; delete from market.no_shows; delete from market.reviews; delete from market.trades;
 delete from market.listings; delete from market.adults;
@@ -188,6 +188,21 @@ select ok((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'suggest_day' || ' ' || (pg
   at time zone 'America/Edmonton' > now() + interval '1 hour 58 minutes', 'the suggested time is about two hours ahead or later');
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select throws_ok($$ select public.market_propose_appointment(pg_temp.v('t_shovel'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(3, '15:00')) $$,
+  '22023', 'reserve the listing for this chat first', 'a reminder time only once the listing is reserved for this chat (v2.20)');
+select throws_ok($$ select public.market_reserve(pg_temp.v('t_shovel')) $$, '42501', 'only the person handing over the item reserves it', 'the buyer cannot reserve');
+select throws_ok($$ select public.market_complete(pg_temp.v('shovel'), pg_temp.v('t_shovel')) $$, '42501', 'only the person handing over the item marks it done', 'the buyer cannot mark it done');
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select throws_ok($$ select public.market_end_chat(pg_temp.v('t_shovel')) $$, 'P0002', 'trade not found', 'others cannot touch the chat');
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select is((public.market_reserve(pg_temp.v('t_shovel')) ->> 'listing_state'), 'reserved_me', 'Ann reserves it for Ben');
+select throws_ok($$ select public.market_share_pickup_address(pg_temp.v('t_shovel'), '1 Mahogany Blvd') $$,
+  '22023', 'this listing is for meeting somewhere else', 'no address on a meet-only listing');
+reset role;
+select is((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'unread')::boolean, true, 'Ben sees it reserved for him (unread)');
+select is((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'can_propose')::boolean, true, 'now either side may set a reminder time');
+set local role authenticated;
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select throws_ok($$ select public.market_propose_appointment(pg_temp.v('t_shovel'), 'home', null, pg_temp.at(3, '15:00')) $$,
   '22023', 'this listing is for meeting somewhere else', 'no pickup at the giver''s place on a meet-only listing');
 select throws_ok($$ select public.market_propose_appointment(pg_temp.v('t_shovel'), 'meet', ' x ', pg_temp.at(3, '15:00')) $$,
@@ -197,28 +212,13 @@ select throws_ok($$ select public.market_propose_appointment(pg_temp.v('t_shovel
 select throws_ok($$ select public.market_propose_appointment(pg_temp.v('t_shovel'), 'meet', 'Midnapore Co-op parking lot', (now() + interval '31 days') at time zone 'America/Edmonton') $$,
   '22023', 'choose a time within the next 30 days', 'not beyond 30 days');
 select is((public.market_propose_appointment(pg_temp.v('t_shovel'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(3, '15:00')) -> 'appointment' ->> 'meet_local'),
-  to_char(pg_temp.at(3, '15:00'), 'Dy Mon FMDD, ') || '3:00 PM', 'the buyer may propose the appointment, shown in Calgary time');
-select throws_ok($$ select public.market_ok_appointment(pg_temp.v('t_shovel')) $$, '22023', 'the other side OKs your appointment', 'nobody OKs their own appointment');
-select throws_ok($$ select public.market_reserve(pg_temp.v('t_shovel')) $$, '42501', 'only the person handing over the item reserves it', 'the buyer cannot reserve');
-select throws_ok($$ select public.market_complete(pg_temp.v('shovel'), pg_temp.v('t_shovel')) $$, '42501', 'only the person handing over the item marks it done', 'the buyer cannot mark it done');
-select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
-select throws_ok($$ select public.market_end_chat(pg_temp.v('t_shovel')) $$, 'P0002', 'trade not found', 'others cannot touch the chat');
+  to_char(pg_temp.at(3, '15:00'), 'Dy Mon FMDD, ') || '3:00 PM', 'the buyer sets the reminder time, shown in Calgary time');
 reset role;
-select is((pg_temp.tj('t_shovel', pg_temp.ann()) -> 'appointment' ->> 'ok')::boolean, false, 'Ann sees an appointment to OK');
-select is((pg_temp.tj('t_shovel', pg_temp.ann()) ->> 'unread')::boolean, true, 'which is unread');
-set local role authenticated;
-select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
-select is((public.market_ok_appointment(pg_temp.v('t_shovel')) -> 'appointment' ->> 'ok')::boolean, true, 'Ann OKs it');
-reset role;
-select is(pg_temp.reminders('t_shovel'), 4, 'an OK''d appointment queues day-before and hour-before reminders for both');
+select is((pg_temp.tj('t_shovel', pg_temp.ann()) -> 'appointment' ->> 'ok')::boolean, true, 'no OK step: the time counts at once');
+select is((pg_temp.tj('t_shovel', pg_temp.ann()) ->> 'unread')::boolean, true, 'a time set by Ben is news for Ann');
+select is(pg_temp.reminders('t_shovel'), 4, 'reminders the day before and the hour before, for both');
 select is((select count(*)::int from notify.outbox where kind = 'trade_checkin'), 0, 'and no after-meeting check-ins (v2.17)');
-select is(pg_temp.tj('t_shovel', pg_temp.ann()) ->> 'prompt', 'reserve', 'the app asks Ann to reserve it for Ben');
-select is((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'unread')::boolean, true, 'Ben sees his appointment OK''d (unread)');
 set local role authenticated;
-select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
-select is((public.market_reserve(pg_temp.v('t_shovel')) ->> 'listing_state'), 'reserved_me', 'Ann reserves it for Ben');
-select throws_ok($$ select public.market_share_pickup_address(pg_temp.v('t_shovel'), '1 Mahogany Blvd') $$,
-  '22023', 'this listing is for meeting somewhere else', 'no address on a meet-only listing');
 select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
 select is((public.market_listing(pg_temp.v('shovel')) -> 'listing' ->> 'reserved')::boolean, true, 'others see Reserved');
 select throws_ok($$ select public.market_start_trade(gen_random_uuid(), pg_temp.v('shovel'), 'Is it still there?') $$,
@@ -228,7 +228,7 @@ select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select throws_ok($$ select public.market_watch(pg_temp.v('shovel'), true) $$, '22023', 'this is your own listing', 'not on my own listing');
 reset role;
 select is(pg_temp.tj('t_shovel', pg_temp.ann()) ->> 'prompt', null, 'no question while the appointment is ahead');
-select is((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'unread')::boolean, true, 'reserved for Ben is news for Ben');
+select is((pg_temp.tj('t_shovel', pg_temp.ben()) ->> 'can_release')::boolean, true, 'Ben may tap "I can''t make it"');
 update market.trades set meet_at = now() - interval '1 hour', owner_read_at = now() - interval '2 hours', other_read_at = now() - interval '2 hours'
  where id = pg_temp.v('t_shovel');
 select is(pg_temp.tj('t_shovel', pg_temp.ann()) ->> 'prompt', 'after_meet', 'after the time: "Did the trade with Ben happen?"');
@@ -348,19 +348,16 @@ select is((pg_temp.tj('t_crib', pg_temp.ann()) ->> 'i_give')::boolean, true, 'on
 select is((pg_temp.tj('t_crib', pg_temp.ann()) ->> 'home_allowed')::boolean, true, 'and may offer their own place');
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select throws_ok($$ select public.market_propose_appointment(pg_temp.v('t_crib'), 'home', null, pg_temp.at(2, '18:00')) $$,
-  '42501', 'only the person handing over the item can choose their place', 'the receiver (the listing owner) cannot pick the giver''s place');
-select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
-select is((public.market_propose_appointment(pg_temp.v('t_crib'), 'home', null, pg_temp.at(2, '18:00')) -> 'appointment' ->> 'pickup_kind'), 'home',
-  'Ann proposes her place');
-select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select public.market_ok_appointment(pg_temp.v('t_crib'));
 select throws_ok($$ select public.market_reserve(pg_temp.v('t_crib')) $$, '42501', 'only the person handing over the item reserves it',
   'the listing owner is the receiver here and cannot reserve');
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select throws_ok($$ select public.market_share_pickup_address(pg_temp.v('t_crib'), '12 Mahogany Way SE, side door') $$,
   '22023', 'reserve the listing for this neighbour first', 'no address before the listing is reserved for that receiver');
 select is((public.market_reserve(pg_temp.v('t_crib')) ->> 'listing_state'), 'reserved_me', 'the giver reserves in her own chat');
+select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+select is((public.market_propose_appointment(pg_temp.v('t_crib'), 'home', null, pg_temp.at(2, '18:00')) -> 'appointment' ->> 'pickup_kind'), 'home',
+  'once reserved, the receiver may set a pickup time at the giver''s place');
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select is((public.market_share_pickup_address(pg_temp.v('t_crib'), '12 Mahogany Way SE, side door') ->> 'address_sent')::boolean, true,
   'Ann sends her address once the listing is reserved for Ben');
 reset role;
@@ -409,20 +406,17 @@ insert into ids values ('t_lamp', pg_temp.trade_of('lamp', pg_temp.cy()));
 set local role authenticated;
 select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
 select throws_ok($$ select public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, pg_temp.at(2, '18:00')) $$,
-  '42501', 'only the person handing over the item can choose their place', 'the receiver cannot choose the giver''s place');
+  '22023', 'reserve the listing for this chat first', 'no reminder time before the listing is reserved');
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, pg_temp.at(2, '18:00'));
 select throws_ok($$ select public.market_share_pickup_address(pg_temp.v('t_lamp'), '5 Auburn Bay Ave') $$,
-  '22023', 'reserve the listing for this neighbour first', 'no address before reserving, even with an appointment');
-select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
-select public.market_ok_appointment(pg_temp.v('t_lamp'));
-select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
+  '22023', 'reserve the listing for this neighbour first', 'no address before reserving');
 select public.market_reserve(pg_temp.v('t_lamp'));
 select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
 select throws_ok($$ select public.market_share_pickup_address(pg_temp.v('t_lamp'), 'my place') $$, '42501',
   'only the person handing over the item sends the address', 'only the giver sends an address');
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select public.market_share_pickup_address(pg_temp.v('t_lamp'), '5 Auburn Bay Ave — lamp by the garage');
+select public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, pg_temp.at(2, '18:00'));
 reset role;
 select is(pg_temp.tj('t_lamp', pg_temp.cy()) ->> 'pickup_note', '5 Auburn Bay Ave — lamp by the garage', 'Cy sees the address at once');
 select is(pg_temp.reminders('t_lamp'), 4, 'reminders for the pickup at Ben''s place');
@@ -435,13 +429,8 @@ select is((public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, 
 reset role;
 select is(pg_temp.tj('t_lamp', pg_temp.cy()) ->> 'pickup_note', '5 Auburn Bay Ave — lamp by the garage', 'a new time keeps the address (it belongs to the reservation)');
 select isnt((select pickup_note from market.trades where id = pg_temp.v('t_lamp')), null, 'and it stays in the database');
-select is(pg_temp.reminders('t_lamp'), 0, 'the old reminders are dropped');
+select is(pg_temp.reminders('t_lamp'), 4, 'a new time replaces the reminders at once (no OK)');
 select is((select count(*)::int from notify.outbox where kind = 'trade_cancelled' and ref = pg_temp.v('t_lamp')), 0, 'a change is not a cancellation (no email)');
-set local role authenticated;
-select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select public.market_ok_appointment(pg_temp.v('t_lamp'));
-reset role;
-select is(pg_temp.reminders('t_lamp'), 4, 'OK''d again: reminders for the new time');
 -- 48 hours after sending, the address goes (unless the item is done).
 update market.trades set pickup_note_at = now() - interval '49 hours' where id = pg_temp.v('t_lamp');
 select is(pg_temp.tj('t_lamp', pg_temp.cy()) ->> 'pickup_note', null, '48 hours after sending, the address is no longer shown');
@@ -465,32 +454,34 @@ select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select throws_ok($$ select public.market_report_no_show(pg_temp.v('t_lamp')) $$, '22023', 'you can report a no-show after an agreed appointment time',
   'no report once the appointment is cleared');
 reset role;
--- v2.19: cancelling the appointment of a reserved chat opens the listing again (either side).
+-- v2.20: removing the reminder time removes only the time; opening it again ends the reservation and the time.
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select public.market_reserve(pg_temp.v('t_lamp'));
 select public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, pg_temp.at(2, '17:00'));
-select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
-select public.market_ok_appointment(pg_temp.v('t_lamp'));
-select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select public.market_share_pickup_address(pg_temp.v('t_lamp'), '5 Auburn Bay Ave');
 select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
-select is((public.market_cancel_appointment(pg_temp.v('t_lamp')) ->> 'listing_state'), 'open', 'the receiver cancels: the reservation goes too');
+select is((public.market_cancel_appointment(pg_temp.v('t_lamp')) ->> 'listing_state'), 'reserved_me', 'Cy removes the time: still reserved for Cy');
+reset role;
+select isnt((select pickup_note from market.trades where id = pg_temp.v('t_lamp')), null, 'and the address stays');
+select is((pg_temp.tj('t_lamp', pg_temp.ben()) ->> 'appt_cancelled_by_them')::boolean, true, 'Ben is told Cy removed the time');
+select is((select count(*)::int from notify.outbox where kind = 'trade_cancelled' and ref = pg_temp.v('t_lamp') and user_id = pg_temp.ben()), 1,
+  'and gets one email, since the time was still ahead');
+set local role authenticated;
+select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
+select is((public.market_release(pg_temp.v('t_lamp')) ->> 'listing_state'), 'open', '"I can''t make it": the listing opens again');
 reset role;
 select is((select pickup_note from market.trades where id = pg_temp.v('t_lamp')), null, 'and the address is removed');
 select is((pg_temp.tj('t_lamp', pg_temp.ben()) ->> 'released_by_them')::boolean, true, 'Ben is told the listing is open again');
-select is((pg_temp.tj('t_lamp', pg_temp.ben()) ->> 'appt_cancelled_by_them')::boolean, true, 'and that the appointment was cancelled');
-select ok((select body from notify.outbox where kind = 'trade_cancelled' and ref = pg_temp.v('t_lamp') and user_id = pg_temp.ben() order by created_at desc limit 1)
-  like '%Your listing is open again for other neighbours.%', 'Ben''s email says his listing is open again');
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select public.market_reserve(pg_temp.v('t_lamp'));
 select public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, pg_temp.at(2, '17:00'));
-select is((public.market_cancel_appointment(pg_temp.v('t_lamp')) ->> 'listing_state'), 'open', 'the giver cancels: the reservation goes too');
-select public.market_propose_appointment(pg_temp.v('t_lamp'), 'home', null, pg_temp.at(2, '17:00'));
-select is((public.market_cancel_appointment(pg_temp.v('t_lamp')) ->> 'listing_state'), 'open', 'cancelling with no reservation only cancels the time');
+select is((public.market_release(pg_temp.v('t_lamp')) -> 'appointment'), 'null'::jsonb, 'Ben opens it again: the reminder time goes too');
 reset role;
-select is((pg_temp.tj('t_lamp', pg_temp.cy()) ->> 'released_by_them')::boolean, true, 'Cy is told the listing is open again');
+select is((pg_temp.tj('t_lamp', pg_temp.cy()) ->> 'released_by_them')::boolean, true, 'Cy is told it is no longer reserved for Cy');
+select ok((select body from notify.outbox where kind = 'trade_cancelled' and ref = pg_temp.v('t_lamp') and user_id = pg_temp.cy() order by send_after desc limit 1)
+  like '%It is no longer reserved for you.%', 'Cy''s email says it is no longer reserved');
 
 -- =============================================================================================
 -- B: two chat partners on Ann's bike pump.
@@ -518,7 +509,7 @@ select is(pg_temp.tj('t_pump_ben', pg_temp.ann()) ->> 'reserved_with_name', 'Cy'
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select throws_ok($$ select public.market_propose_appointment(pg_temp.v('t_pump_ben'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(2, '12:00')) $$,
-  '22023', 'this listing is reserved for another neighbour', 'no appointments while it is reserved for someone else');
+  '22023', 'reserve the listing for this chat first', 'no reminder time while it is reserved for someone else');
 select ok((public.market_send_message(gen_random_uuid(), pg_temp.v('t_pump_ben'), 'Let me know if it falls through') ->> 'id') is not null,
   'but Ben can still message Ann');
 select public.market_watch(pg_temp.v('pump'), true);
@@ -558,33 +549,22 @@ reset role;
 insert into ids values ('t_desk', pg_temp.trade_of('desk', pg_temp.ben()));
 set local role authenticated;
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_reserve(pg_temp.v('t_desk'));
 select public.market_propose_appointment(pg_temp.v('t_desk'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(2, '13:00'));
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select public.market_ok_appointment(pg_temp.v('t_desk'));
--- C2: Ben cancels the OK'd appointment; Ann is told by email; the listing stays as it is.
-select is((public.market_cancel_appointment(pg_temp.v('t_desk')) -> 'appointment'), 'null'::jsonb, 'Ben cancels the appointment');
+-- C2: Ben removes the reminder time; Ann is told by email; the reservation stays.
+select is((public.market_cancel_appointment(pg_temp.v('t_desk')) -> 'appointment'), 'null'::jsonb, 'Ben removes the reminder time');
 reset role;
 select is(pg_temp.cancel_mails('t_desk', pg_temp.ann()), 1, 'Ann gets one "meeting cancelled" email');
 select is(pg_temp.cancel_mails('t_desk', pg_temp.ben()), 0, 'Ben does not');
 select is(pg_temp.reminders('t_desk'), 0, 'the reminders are dropped');
 select is((pg_temp.tj('t_desk', pg_temp.ann()) ->> 'appt_cancelled_by_them')::boolean, true, 'Ann''s chat says Ben cancelled');
 select is((pg_temp.tj('t_desk', pg_temp.ann()) ->> 'status'), 'live', 'the chat goes on');
--- C8: an appointment nobody OKs and whose time passes.
-set local role authenticated;
-select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
-select public.market_propose_appointment(pg_temp.v('t_desk'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(1, '13:00'));
-reset role;
-update market.trades set meet_at = now() - interval '5 minutes' where id = pg_temp.v('t_desk');
-select is((pg_temp.tj('t_desk', pg_temp.ben()) -> 'appointment' ->> 'expired')::boolean, true, 'an un-OK''d appointment whose time passed shows as expired');
+select is((pg_temp.tj('t_desk', pg_temp.ann()) ->> 'listing_state'), 'reserved_me', 'still reserved for Ben');
+-- C1 with a reservation: Ben ends the chat while reserved with a reminder time ahead.
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select throws_ok($$ select public.market_ok_appointment(pg_temp.v('t_desk')) $$, '22023', 'that time has passed — propose another', 'and cannot be OK''d');
--- C1 with a reservation: Ben ends the chat while reserved with an OK'd appointment ahead.
 select public.market_propose_appointment(pg_temp.v('t_desk'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(2, '13:00'));
-select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
-select public.market_ok_appointment(pg_temp.v('t_desk'));
-select public.market_reserve(pg_temp.v('t_desk'));
-select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
 select throws_ok($$ select public.market_end_chat(pg_temp.v('t_desk'), 'not_available') $$, '42501',
   'only the person handing over the item can say it is not available', '"not available" is the giver''s word');
 select is((public.market_end_chat(pg_temp.v('t_desk')) ->> 'end_reason'), 'ended', 'Ben ends the chat');
@@ -603,11 +583,8 @@ reset role;
 insert into ids values ('t_tires_ben', pg_temp.trade_of('tires', pg_temp.ben())), ('t_tires_cy', pg_temp.trade_of('tires', pg_temp.cy()));
 set local role authenticated;
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
-select public.market_propose_appointment(pg_temp.v('t_tires_cy'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(2, '16:00'));
-select pg_temp.as_user('c0000000-0000-4000-8000-00000000fc01');
-select public.market_ok_appointment(pg_temp.v('t_tires_cy'));
-select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select public.market_reserve(pg_temp.v('t_tires_cy'));
+select public.market_propose_appointment(pg_temp.v('t_tires_cy'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(2, '16:00'));
 select is((public.market_close_listing(pg_temp.v('tires')) ->> 'status'), 'closed', 'Ann closes the listing');
 reset role;
 select is(pg_temp.tj('t_tires_ben', pg_temp.ben()) ->> 'end_reason', 'listing_closed', 'every chat ends: listing closed');
@@ -649,7 +626,6 @@ select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
 select is((public.market_keep_reserved(pg_temp.v('t_tob')) ->> 'prompt'), null, 'Keep: asked only once');
 select public.market_propose_appointment(pg_temp.v('t_tob'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(1, '10:00'));
 select pg_temp.as_user('b0000000-0000-4000-8000-00000000fb01');
-select public.market_ok_appointment(pg_temp.v('t_tob'));
 select throws_ok($$ select public.market_report_no_show(pg_temp.v('t_tob')) $$, '22023', 'you can report a no-show after an agreed appointment time',
   'no no-show report before the time');
 reset role;
@@ -843,14 +819,6 @@ select case when (select on_ from rt_on)
   then is(pg_temp.rt_count('c0000000-0000-4000-8000-00000000fc01', pg_temp.v('live_cy'), 'trade_update'), (select n from rt_before), 'reading messages (read receipt only) sends no signal')
   else skip('Realtime not running', 1) end;
 
-set local role authenticated;
-select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
-select public.market_propose_appointment(pg_temp.v('live_cy'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(2, '11:00'));
-reset role;
-select case when (select on_ from rt_on)
-  then cmp_ok(pg_temp.rt_count('c0000000-0000-4000-8000-00000000fc01', pg_temp.v('live_cy'), 'trade_update'), '>', (select n from rt_before), 'the buyer gets a live signal when the seller proposes an appointment')
-  else skip('Realtime not running', 1) end;
-
 create temp table rt_ben_before as select pg_temp.rt_count('b0000000-0000-4000-8000-00000000fb01', pg_temp.v('live_ben'), 'trade_update') as n;
 set local role authenticated;
 select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
@@ -858,6 +826,15 @@ select public.market_reserve(pg_temp.v('live_cy'));
 reset role;
 select case when (select on_ from rt_on)
   then cmp_ok(pg_temp.rt_count('b0000000-0000-4000-8000-00000000fb01', pg_temp.v('live_ben'), 'trade_update'), '>', (select n from rt_ben_before), 'another chat partner gets a live signal when the listing is reserved')
+  else skip('Realtime not running', 1) end;
+
+create temp table rt_cy_before as select pg_temp.rt_count('c0000000-0000-4000-8000-00000000fc01', pg_temp.v('live_cy'), 'trade_update') as n;
+set local role authenticated;
+select pg_temp.as_user('a0000000-0000-4000-8000-00000000fa01');
+select public.market_propose_appointment(pg_temp.v('live_cy'), 'meet', 'Midnapore Co-op parking lot', pg_temp.at(2, '11:00'));
+reset role;
+select case when (select on_ from rt_on)
+  then cmp_ok(pg_temp.rt_count('c0000000-0000-4000-8000-00000000fc01', pg_temp.v('live_cy'), 'trade_update'), '>', (select n from rt_cy_before), 'the buyer gets a live signal when the seller sets a reminder time')
   else skip('Realtime not running', 1) end;
 
 set local role authenticated;
