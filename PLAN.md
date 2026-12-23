@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-23 |
 | Based on | `requirement.md` v2.27 |
-| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: market trade flow through requirement v2.27; M14A–M14D 🟨; next M14E, then M15) |
+| Current module | M14E House Market Section (🟦 In progress; M14A–M14D ✅ 2026-12-23; then M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -68,11 +68,11 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M12 | Operations | BE + FE | M11 | ✅ |
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | ✅ |
 | 4 | M14 | Payments & Legal | BE + FE | M12 | ✅ |
-| 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | 🟨 |
-| 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | 🟨 |
-| 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | 🟨 |
-| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟨 |
-| 4 | M14E | House Market Section | BE + FE | M14D | ⬜ |
+| 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | ✅ |
+| 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | ✅ |
+| 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ✅ |
+| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | ✅ |
+| 4 | M14E | House Market Section | BE + FE | M14D | 🟦 |
 | 4 | M15 | Launch Readiness | all | M10–M14E | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -570,7 +570,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** webhook end to end locally with the real Stripe SDK — bad signature 400, first event recorded (purchase, Pioneer badge), the same event again reported duplicate; checkout function locally up to the Stripe call (prepare row created, amount < $3 refused; Stripe refused the dummy key → 502 message); support card, data panel and privacy page on a phone. Unit 370, pgTAP 791 (`payments` 42), e2e 2.
 - **Not done / not tested / for the operator:** no real Stripe test-mode run (needs the operator's test keys and webhook endpoint — launch.md §2c lists the steps); Stripe Tax registration and the tax code need an accountant's check; the legal pages are plain-language drafts for professional review (§18); refunds of monthly invoices are not matched on newer Stripe API versions (no payment intent on the invoice) — recorded only for one-time payments; "within 30 days from backups" in the Privacy Policy depends on the Supabase plan's backup retention (check); account deletion was tested in pgTAP, not clicked through in the browser; the 18+ wording shared with the market mentions trades.
 
-### M14A — Map HUD, Controls & Loading 🟨
+### M14A — Map HUD, Controls & Loading ✅
 **Goal:** declutter the phone map screen so the 3D city breathes, give residents control over map overlays, explain the site & era ladder on tap, and show clear loading progress.
 
 **Branch:** `module/m14a-hud-loading`
@@ -593,7 +593,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** Playwright e2e locally (runs in GitHub CI on branch push), real phone touch/FPS (operator playtest on `dev:phone`), dark-mode visual check of the new About sheet & loader.
 - **Follow-ups:** M14B removes `EraCountdown` duplication from Fort Calgary board top (now accessible from `EraAboutSheet`), adds `Safety` category, server search, in-sheet List↔Detail navigation, sticky comment composer, and re-voting/hiding on votes.
 
-### M14B — Talk Boards, Safety & Votes UX 🟨
+### M14B — Talk Boards, Safety & Votes UX ✅
 **Goal:** make reading, searching, commenting, and voting effortless on a phone — removing nested modals and visual clutter from Fort Calgary and community halls.
 
 **Branch:** `module/m14b-boards-votes`
@@ -615,7 +615,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** Playwright e2e locally (runs in CI on branch push), real phone touch/keyboard behavior (operator playtest on `dev:phone`).
 - **Follow-ups:** M14C tackles Visitor CTAs, sign-in OTP/social UX, Market `Near <community>` clarity & Verified header badge, VerifyCard alert styling & dismiss, and Home `×` close + sub-tabs (`My Talk` & `Guestbook`).
 
-### M14C — Visitor, Home & Market Flows 🟨
+### M14C — Visitor, Home & Market Flows ✅
 **Goal:** polish sign-in conversion, Market locality clarity, verification visibility, and Home navigation across Ann, Ben, and Visitor journeys.
 
 **Branch:** `module/m14c-home-market-ux`
@@ -637,7 +637,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** live verified-resident `✓ Verified` badge in browser (local reset starts Ann unverified; verified conditional rendering is unit/type-checked), real email OTP delivery through Mailpit, Google/Apple OAuth (keys configured in M15), Playwright e2e locally (runs in CI on branch push).
 - **Follow-ups:** After operator playtest and merge of M14A–M14C, proceed to M15 Launch Readiness (including production OAuth/Stripe/Sentry setup and QA/security audit).
 
-### M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards 🟨
+### M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards ✅
 **Goal:** deliver a realistic, safe neighbour-to-neighbour marketplace trade flow with 1:1 listing-bound messaging, unread alerts, and verified-only participation, plus self-serve guestbook unblocking and day-one daily question rewards.
 
 **Branch:** `module/m14d-market-chat-blocks`
@@ -694,7 +694,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** live 2-verified-resident confirm + porch-pickup UI round-trip in browser (verified end-to-end in pgTAP + component typecheck/unit tests), Playwright e2e locally (runs in CI on branch push), real phone keyboard/touch playtest on `dev:phone`.
 - **Follow-ups:** After operator playtest of M14A–M14D on real phone and merge to `main`, proceed to M15 Launch Readiness (including Google & Apple OAuth production developer registration).
 
-### M14E — House Market Section ⬜
+### M14E — House Market Section 🟦
 **Goal:** one place on the house for a trader's market record (requirement v2.17 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.
 
 **Scope**
