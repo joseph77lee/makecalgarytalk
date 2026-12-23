@@ -104,7 +104,7 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
     } else if (reserved && trade.canComplete) {
       buttons = [{ label: `✓ ${done}`, onClick: () => open('done'), main: true }];
     } else if (trade.canReserve) {
-      buttons = [{ label: `Reserve for ${other}`, onClick: () => void act(() => reserveFor(client, trade.id), `Reserved for ${other}`), main: true }];
+      buttons = [{ label: 'Reserve', onClick: () => void act(() => reserveFor(client, trade.id), `Reserved for ${other}`), main: true }];
     }
   } else if (live) {
     if (trade.listingState === 'reserved_other') {
@@ -152,7 +152,7 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
   return (
     <div className="space-y-1.5" role="region" aria-label="Deal">
       {panel && (
-        <div className="max-h-[55vh] overflow-y-auto rounded-xl border border-line bg-panel-solid p-2.5 text-[12.5px] shadow-md">
+        <div className="max-h-[55vh] overflow-y-auto rounded-xl border border-line bg-panel-solid p-2.5 text-[12.5px] shadow-md [overflow-wrap:anywhere]">
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <p className="text-[12.5px] font-bold text-ink">{PANEL_TITLE[panel]}</p>
             <button type="button" aria-label="Close" onClick={() => setPanel(null)} className="grid size-7 place-items-center rounded-full text-muted hover:bg-chip">
@@ -279,7 +279,7 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
       )}
       <div className={`-mx-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-l-[3px] border-b-line ${tone} ${panel ? '' : '-mt-2'} px-3 py-1.5`}>
         {/* The sentence keeps at least ~11rem; on a narrow phone the buttons move to the line below. */}
-        <p className="line-clamp-2 min-w-[11rem] flex-1 text-[12.5px] text-muted" title={text}>
+        <p className="line-clamp-2 min-w-[11rem] flex-1 text-[12.5px] text-muted [overflow-wrap:anywhere]" title={text}>
           {line.attention && <span className="mr-1 inline-block size-2 rounded-full bg-accent align-middle" aria-hidden="true" />}
           <b className="text-ink">{line.title}</b>
           {line.sub && <span> · {line.sub}</span>}
@@ -450,7 +450,7 @@ function AddressForm({ trade, busy, onSubmit, onCancel }: { trade: Trade; busy: 
           Cancel
         </button>
         <button type="submit" disabled={busy || !text.trim()} className={primary}>
-          Send to {other}
+          Send
         </button>
       </div>
     </form>

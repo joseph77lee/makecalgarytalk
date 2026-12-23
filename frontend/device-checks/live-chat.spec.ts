@@ -58,7 +58,7 @@ test('messages and deal steps arrive live while both chats are open', async ({ b
 
   // Ann reserves it for Ben from the deal bar (v2.20); Ben's bar changes live. Then Ben sets a reminder time
   // from ⋯ and Ann's bar shows it live.
-  await ann.page.getByRole('region', { name: 'Deal' }).getByRole('button', { name: 'Reserve for Ben' }).click();
+  await ann.page.getByRole('region', { name: 'Deal' }).getByRole('button', { name: 'Reserve', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Deal' }).getByText('🔖 Reserved for you'), 'Ben’s deal bar changes live').toBeVisible({ timeout: 5000 });
   await page.getByRole('button', { name: 'More trade options' }).click();
   await page.getByRole('menuitem', { name: /Set a reminder time/ }).click();

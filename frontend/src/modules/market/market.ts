@@ -537,7 +537,21 @@ export function shortWhen(meetLocal: string): string {
   return m ? `${m[1]} ${m[2]}` : meetLocal;
 }
 
+/** A name shortened for one-line titles (names may be 24 characters with no spaces). */
+export function shortName(name: string, max = 12): string {
+  const chars = [...name];
+  return chars.length > max ? `${chars.slice(0, max).join('')}…` : name;
+}
+
 export function dealLine(t: Trade): DealLine {
+  const line = dealLineFull({ ...t, withName: t.withName ? shortName(t.withName) : null });
+  // The strip shows the short name; More shows the whole name first when it was shortened.
+  const full = t.withName;
+  if (full && shortName(full) !== full && t.status !== 'ended') line.info = [`Trading with ${full}`, ...line.info.map((x) => x.split(shortName(full)).join(full))];
+  return line;
+}
+
+function dealLineFull(t: Trade): DealLine {
   const o = t.withName ?? 'your neighbour';
   const a = t.appointment;
   const fullWhen = a ? `📅 ${a.meetLocal} (Calgary time) · ${a.pickupKind === 'home' ? placeLabel(t) : (a.place ?? 'place agreed')}` : null;

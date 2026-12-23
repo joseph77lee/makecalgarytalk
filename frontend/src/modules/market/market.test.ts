@@ -5,6 +5,7 @@ import {
   ADULT_WORDING,
   dealLine,
   shortWhen,
+  shortName,
   endLabel,
   handoverText,
   lastOfferCents,
@@ -241,5 +242,19 @@ describe('deal strip (requirement v2.22)', () => {
     expect(dealLine({ ...base, status: 'done', listingState: 'done_me', canReview: true })).toMatchObject({ title: '✓ Ann marked this as sold to you', sub: null, attention: true });
     expect(dealLine({ ...base, status: 'done', reviewsRevealed: true, theirReview: 'good', theirNote: 'Quick and kind', myReview: 'good' }).info).toEqual(['You left 👍', '👍 from Ann: “Quick and kind”']);
     expect(dealLine({ ...base, status: 'ended', endReason: 'sold_elsewhere' })).toMatchObject({ title: 'Sold to another neighbour', sub: 'It went to another neighbour.', info: [] });
+  });
+});
+
+describe('long names (24 characters, no spaces)', () => {
+  const long = 'ChristopherAlexanderSmit';
+  it('shortens the name in the strip title and shows it whole in More', () => {
+    expect(shortName(long)).toBe('ChristopherA…');
+    expect(shortName('Ben')).toBe('Ben');
+    const t: Trade = { ...parseTrade(chatRaw), iGive: true, withName: long };
+    const line = dealLine(t);
+    expect(line.title).toBe('Chatting with ChristopherA…');
+    expect(line.info[0]).toBe(`Trading with ${long}`);
+    expect(line.info[1]).toBe(`Reserve it for ${long} once you agree.`);
+    expect(dealLine({ ...t, listingState: 'reserved_me', prompt: 'after_meet', appointment: null }).title).toBe('Did you sell it to ChristopherA…?');
   });
 });
