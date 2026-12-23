@@ -3,6 +3,17 @@
 Status: **approved by the operator (2026-12-22)** with one change: front-door pickup is paid by cash or e-Transfer. Requirement v2.17. Replaces the draft of 2026-12-21 (Deal & meet card,
 both-confirm credit). Based on the operator's decisions in the 2026-12-21/22 review:
 
+> **Changed in requirement v2.18 (first playtest step, 2026-12-22)** — where this document says otherwise, these win:
+> - **Handover ticks:** a listing ticks *🏠 pickup at my place* (door, porch, garage; on by default) and/or *📍 meet
+>   somewhere*; sale listings also tick the payment accepted (*cash* on by default, *e-Transfer*, or both). No preferred
+>   safe spot. In person or left out, and exactly how to pay, are agreed in the chat.
+> - **No safe-spot list:** an appointment's place is "<giver>'s place" or a typed place (2–80 characters). The police
+>   district lobbies appear only as a safety tip for bigger amounts.
+> - **Pickup address:** the giver reserves first, then a **Send address** button appears; the address shows at once
+>   (no 1-hour lock), is removed **48 hours after sending** unless the item is done (24 hours after Done), and stays
+>   when the appointment changes. It goes at once on un-reserve, "Not picked up", an ended chat, a block, a removed
+>   listing or a deleted account. The receiver's OK on a front-door appointment is no longer required.
+
 1. **No Materials from the market.** Trades and listings earn nothing (requirement principle: growth comes
    only from Talk). The market is useful on its own; the game link is a small trust badge and the market-hall
    stalls, both earned only from 👍 reviews **written by other neighbours**.

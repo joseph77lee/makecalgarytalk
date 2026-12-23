@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v3.24
+**Changed:** Based on `requirement.md` v2.18. M14D gets a new scope item "Handover rework" (two handover ticks and payment ticks on the listing, typed meeting place, reserve-then-send pickup address with a 48-hour expiry) and goes back to 🟦 In progress until it is ready for playtest again.
+
+**Why:** The operator's first playtest step on 2026-12-22 found the safe-spot list impractical and the 1-hour address lock wrong for quick pickups (requirement v2.18).
+
+**Previous (verbatim):**
+- `| Plan version | v3.23 |`, `| Based on | `requirement.md` v2.17 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: Karrot-style trade flow, requirement v2.17; M14A–M14D 🟨; next M14E, then M15) |`
+
 ### 2026-12-22 — v3.23
 **Changed:** Based on `requirement.md` v2.17. M14D gets the Karrot-style trade flow (handover + preferred spot on the listing, optional appointment with OK, Reserved / Done set by the giver with app prompts, "Not me", "Tell me if it's available again", optional reviews after Done, no market Materials, trust from 👍 received, no-show reports to the operator, block/close/remove/hide end chats). M14E's scope follows the new trust record (completed listings instead of both-confirmed trades, no 😕 or no-show counts, 🤝 Trusted trader badge).
 

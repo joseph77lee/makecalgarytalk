@@ -11,6 +11,29 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-22 — v2.18
+**Changed:**
+- §13.3 Listing: the handover is two ticks — *pickup at my place* (default) and/or *meet somewhere else* — and sale listings tick the payment accepted (*cash* default, *e-Transfer*, or both). The preferred safe spot is removed.
+- §13.3 Appointment place: "<giver>'s place" or a place typed in (up to 80 characters); no suggested-place list. In person or left out, and how to pay, are agreed in the chat.
+- §13.3 Pickup address: sent only after reserving (the Send address button appears then), shows at once (no 1-hour lock), removed 48 hours after sending unless done, kept when the appointment changes; the giver sees "Address sent to <name>".
+- §13.3 Safe exchange spots on the map replaced by "no suggested meeting-place list in v1.0" (police lobbies only in the safety tips). §22 open item and Glossary updated.
+
+**Why:** First playtest step on 2026-12-22: the operator found the safe-spot list (8 police district lobbies) impractical, expects most people to pick up at the seller's place, and wants the details (in person or left out, cash or e-Transfer) left to the chat. A 1-hour address lock breaks a trade arranged 15 minutes ahead; the operator chose reserve-then-send over auto-reserve and a 48-hour expiry. A suggested-place list was dropped because the data has no usable trade places and far trades have no sensible middle point.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.17 |`
+- §13.3:
+```
+- **Listing:** kind, title, description, price (sell), the **handover** — *meet at a public safe spot* (default), *front-door pickup*, or *either* — and an optional **preferred safe spot**. No date, and never an address (only the community name is shown). "Looking for" listings have no handover choice: the person who brings the item offers it in the chat.
+- **Karrot-style flow, the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose front door) follows giver/receiver.
+  2. **Optional appointment:** either side proposes a Calgary day and time (server-checked: in the future and within 30 days; the server suggests the next sensible time) and a place — any public safe spot, or the **giver's front door** (only when the listing allows front-door pickup, only the giver can choose it, shown as "<name>'s front door"). The other side taps **OK** or proposes another. An OK'd appointment queues email reminders to both (the day before and 1 hour before). Changing it needs OK again; cancelling an OK'd appointment tells the other side in the chat and by one email. A trade can also be arranged with no appointment (no reminders). Delivery to the receiver's home is not part of v1.0.
+- **The app asks at the right moments** (a line in the chat and a badge on My listings, never an email): after an OK'd appointment's time — meet: "Did the trade with <name> happen?" (Done / Didn't happen → open again / change the time); front-door: "Did <name> pick it up?" (Picked up / Not picked up → open again, address hidden at once). The receiver can also tap "I picked it up", which asks the giver to mark it done. A reservation with no appointment ahead for 7 days gets one "Still reserved for <name>?".
+- **Front-door (porch) pickup:** the receiver's OK on a front-door appointment is the consent to receive the address. Only then, and only while the listing is reserved for that receiver, the giver may share a one-time address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles; hidden at once on cancel, un-reserve, a new appointment or "not picked up"; erased 24 hours after the chat ends). If it is not shared, the day-before reminder to the giver says so. Payment is cash or e-Transfer; the chat says to pay once you have the item (for front-door pickup: leave the cash where the giver asks, or send the e-Transfer after picking it up).
+- **Safe exchange spots** on the map (public places; prioritise official safe exchange zones if Calgary has them).
+```
+- §22: `- Whether Calgary has official safe exchange zones.`
+- Glossary: `| Safe exchange spot | A public place on the map suggested for trades |`
+
 ### 2026-12-22 — v2.17
 **Changed:**
 - §13.3 Trade flow rewritten Karrot-style: the listing names the handover (meet at a public safe spot / front-door pickup / either) and an optional preferred safe spot; times are set in the chat with an **optional appointment** (either side proposes, the other taps OK; reminders to both); the giver changes the listing state by hand (**Open → Reserved → Sold**) and the app asks at the right moments ("Reserve this for <name>?", "Did the trade happen?" / "Did <name> pick it up?", "Still reserved?"); Done picks who it went to (or someone outside the app) and the picked resident can tap "Not me". Removed: the Deal & meet card, "Ask for a card", the after-meeting question, 48-hour close, undo/objection/disputes, both-confirm credit, after-meeting check-in emails.
