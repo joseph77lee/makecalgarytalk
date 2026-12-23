@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import {
   ADULT_WORDING,
   dealLine,
+  shortWhen,
   endLabel,
   handoverText,
   lastOfferCents,
@@ -201,30 +202,44 @@ describe('market helpers', () => {
   });
 });
 
-describe('deal bar sentence (requirement v2.20)', () => {
+describe('deal strip (requirement v2.22)', () => {
   const base: Trade = parseTrade(chatRaw);
   const giver: Trade = { ...base, iGive: true, role: 'owner', withName: 'Ben' };
-  const time = { byMe: false, ok: true, pickupKind: 'home' as const, place: null, meetLocal: 'Wed Dec 23, 2:00 PM', meetDay: '2026-12-23', passed: false, expired: false };
-  it('says where the trade is for the giver', () => {
-    expect(dealLine(giver)).toMatchObject({ title: 'Chatting with Ben', attention: false });
-    expect(dealLine(giver).sub).toContain('Reserve it for them once you agree');
-    expect(dealLine({ ...giver, listingState: 'reserved_me' }).title).toBe('🔖 Reserved for Ben');
-    expect(dealLine({ ...giver, listingState: 'reserved_me', appointment: time, addressSent: true }).sub).toBe('📅 Wed Dec 23, 2:00 PM · Your place · 🏠 Address sent');
-    expect(dealLine({ ...giver, listingState: 'reserved_me', prompt: 'after_meet', appointment: { ...time, passed: true } })).toMatchObject({ title: 'Did Ben pick it up?', attention: true });
+  const time = { byMe: false, ok: true, pickupKind: 'home' as const, place: null, meetLocal: 'Thu Dec 24, 11:00 AM', meetDay: '2026-12-24', passed: false, expired: false };
+  it('trims a server-formatted time without date math', () => {
+    expect(shortWhen('Thu Dec 24, 11:00 AM')).toBe('Thu 11:00 AM');
+    expect(shortWhen('odd')).toBe('odd');
+  });
+  it('keeps only the title and a short fact on the strip, the guidance in More (giver)', () => {
+    expect(dealLine(giver)).toEqual({
+      title: 'Chatting with Ben',
+      sub: null,
+      info: ['Reserve it for Ben once you agree.', 'You take cash or e-Transfer. Agree the details in the chat.'],
+      attention: false,
+    });
+    const reserved = dealLine({ ...giver, listingState: 'reserved_me', appointment: time, addressSent: true, pickupNote: '14 Mahogany', addressUntilLocal: 'Thu Dec 24, 9:21 PM' });
+    expect(reserved.title).toBe('🔖 Reserved for Ben');
+    expect(reserved.sub).toBe('📅 Thu 11:00 AM · 🏠 Address sent');
+    expect(reserved.info).toEqual([
+      '📅 Thu Dec 24, 11:00 AM (Calgary time) · Your place',
+      '🏠 The address is removed Thu Dec 24, 9:21 PM (Calgary time), or as soon as the reservation ends.',
+      'You take cash or e-Transfer. Agree the details in the chat.',
+    ]);
+    expect(dealLine({ ...giver, listingState: 'reserved_me', prompt: 'after_meet', appointment: { ...time, passed: true } })).toMatchObject({ title: 'Did Ben pick it up?', sub: null, attention: true });
     expect(dealLine({ ...giver, listingState: 'reserved_me', prompt: 'after_meet', appointment: { ...time, pickupKind: 'meet', place: 'Sobeys' } }).title).toBe('Did you sell it to Ben?');
     expect(dealLine({ ...giver, listingKind: 'free', listingState: 'reserved_me', prompt: 'after_meet', appointment: null }).title).toBe('Did you give it to Ben?');
     expect(dealLine({ ...giver, prompt: 'still_reserved', listingState: 'reserved_me' }).title).toBe('Still reserved for Ben?');
-    expect(dealLine({ ...giver, releasedByThem: true })).toMatchObject({ title: 'Ben can’t make it', attention: true });
+    expect(dealLine({ ...giver, releasedByThem: true })).toMatchObject({ title: 'Ben can’t make it', sub: null, attention: true });
     expect(dealLine({ ...giver, listingState: 'reserved_other', reservedWithName: 'Cy' }).title).toBe('Reserved for Cy');
   });
-  it('says where the trade is for the receiver', () => {
-    expect(dealLine(base).sub).toBe('Agree on a time and place in the chat · Cash or e-Transfer, once you have the item. Never pay in advance.');
+  it('keeps only the title and a short fact on the strip, the guidance in More (receiver)', () => {
+    expect(dealLine(base)).toMatchObject({ sub: null, info: ['Agree on a time and place in the chat.', 'Cash or e-Transfer, once you have the item. Never pay in advance.'] });
     expect(dealLine({ ...base, listingState: 'reserved_me', pickupNote: '14 Mahogany Way' }).sub).toBeNull();
-    expect(dealLine({ ...base, listingState: 'reserved_me', apptCancelledByThem: true }).sub).toBe('Ann removed the reminder time');
-    expect(dealLine({ ...base, releasedByThem: true })).toMatchObject({ title: 'Ann opened it again', sub: 'It is no longer reserved for you.' });
+    expect(dealLine({ ...base, listingState: 'reserved_me', apptCancelledByThem: true }).info[0]).toBe('Ann removed the reminder time');
+    expect(dealLine({ ...base, releasedByThem: true })).toMatchObject({ title: 'Ann opened it again', info: ['It is no longer reserved for you.'] });
     expect(dealLine({ ...base, listingState: 'reserved_other' }).title).toBe('Reserved for another neighbour');
-    expect(dealLine({ ...base, status: 'done', listingState: 'done_me', canReview: true })).toMatchObject({ title: '✓ Ann marked this as sold to you', attention: true });
-    expect(dealLine({ ...base, status: 'done', reviewsRevealed: true, theirReview: 'good', theirNote: 'Quick and kind', myReview: 'good' }).sub).toBe('You left 👍 · 👍 from Ann: “Quick and kind”');
-    expect(dealLine({ ...base, status: 'ended', endReason: 'sold_elsewhere' })).toMatchObject({ title: 'Sold to another neighbour', sub: 'It went to another neighbour.' });
+    expect(dealLine({ ...base, status: 'done', listingState: 'done_me', canReview: true })).toMatchObject({ title: '✓ Ann marked this as sold to you', sub: null, attention: true });
+    expect(dealLine({ ...base, status: 'done', reviewsRevealed: true, theirReview: 'good', theirNote: 'Quick and kind', myReview: 'good' }).info).toEqual(['You left 👍', '👍 from Ann: “Quick and kind”']);
+    expect(dealLine({ ...base, status: 'ended', endReason: 'sold_elsewhere' })).toMatchObject({ title: 'Sold to another neighbour', sub: 'It went to another neighbour.', info: [] });
   });
 });

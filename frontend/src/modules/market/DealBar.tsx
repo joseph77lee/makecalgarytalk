@@ -159,7 +159,14 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
               ✕
             </button>
           </div>
-          {panel === 'menu' && (
+          {panel === 'menu' && line.info.length > 0 && (
+            <div className={`space-y-0.5 text-[12px] text-muted ${items.length > 0 ? 'mb-1.5 border-b border-line/70 pb-1.5' : ''}`}>
+              {line.info.map((x) => (
+                <p key={x}>{x}</p>
+              ))}
+            </div>
+          )}
+          {panel === 'menu' && items.length > 0 && (
             <div role="menu" aria-label="Trade options">
               {items.map((i) => (
                 <button key={i.label} type="button" role="menuitem" disabled={busy} onClick={i.onClick} className={`${menuItem} ${i.danger ? 'text-accent' : ''}`}>
@@ -283,7 +290,7 @@ export function DealBar({ client, trade, today, busy, run, panel, setPanel }: De
               {b.label}
             </button>
           ))}
-          {items.length > 0 && (
+          {(items.length > 0 || line.info.length > 0) && (
             <button
               type="button"
               aria-label="More trade options"

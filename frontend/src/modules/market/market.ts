@@ -517,59 +517,90 @@ export function endDetail(t: Trade): string {
 
 const VERB: Record<ListingKind, string> = { sell: 'sell', free: 'give', swap: 'swap', looking: 'give' };
 
-/** The deal bar's sentence (requirement v2.20 §13.3): where the trade is, in plain words. */
+/**
+ * The deal strip (requirement v2.22 §13.3): a short title and, at most, one short fact on the strip; the
+ * guidance and the details (payment, place, address expiry, reviews) are listed at the top of More.
+ */
 export interface DealLine {
   title: string;
+  /** A short fact kept on the strip ("📅 Thu 11:00 AM", "🏠 Address sent"), or an ended chat's reason. */
   sub: string | null;
-  /** Something changed or the app asks: the bar is highlighted. */
+  /** Guidance and details shown at the top of the More panel. */
+  info: string[];
+  /** Something changed or the app asks: the strip is highlighted. */
   attention: boolean;
+}
+
+/** "Thu Dec 24, 11:00 AM" (server-formatted) → "Thu 11:00 AM": text trimming only, no date math. */
+export function shortWhen(meetLocal: string): string {
+  const m = /^(\S+)\s+\S+\s+\d+,\s*(.+)$/.exec(meetLocal);
+  return m ? `${m[1]} ${m[2]}` : meetLocal;
 }
 
 export function dealLine(t: Trade): DealLine {
   const o = t.withName ?? 'your neighbour';
   const a = t.appointment;
-  const when = a ? `📅 ${a.meetLocal} · ${a.pickupKind === 'home' ? placeLabel(t) : (a.place ?? 'place agreed')}` : null;
+  const fullWhen = a ? `📅 ${a.meetLocal} (Calgary time) · ${a.pickupKind === 'home' ? placeLabel(t) : (a.place ?? 'place agreed')}` : null;
+  const when = a ? `📅 ${shortWhen(a.meetLocal)}` : null;
   const join = (...parts: (string | null | false)[]) => parts.filter(Boolean).join(' · ') || null;
-  if (t.status === 'ended') return { title: endLabel(t), sub: endDetail(t), attention: t.unread };
+  const list = (...parts: (string | null | false | undefined)[]) => parts.filter((x): x is string => !!x);
+  const pay = payLine(t);
+  const review = t.listingUnderReview ? 'Under review — the listing was reported; no new reservations for now.' : null;
+  const addressInfo =
+    t.pickupNote && t.addressUntilLocal ? `🏠 The address is removed ${t.addressUntilLocal} (Calgary time), or as soon as the reservation ends.` : null;
+  if (t.status === 'ended') return { title: endLabel(t), sub: endDetail(t), info: [], attention: t.unread };
   if (t.status === 'done') {
     const done = DONE_LABEL[t.listingKind];
     const title = t.iGive ? `✓ ${done} to ${o}` : `✓ ${o} marked this as ${done.toLowerCase()} to you`;
     const theirs =
       t.reviewsRevealed && t.theirReview === 'good' ? `👍 from ${o}${t.theirNote ? `: “${t.theirNote}”` : ''}` : null;
-    const sub = t.canReview
-      ? `How was it? A review is optional${t.reviewUntilLocal ? ` (until ${t.reviewUntilLocal})` : ''}.`
-      : join(t.myReview ? `You left ${t.myReview === 'good' ? '👍' : '😕'}` : null, theirs);
-    return { title, sub, attention: t.canReview || t.unread };
+    return {
+      title,
+      sub: null,
+      info: list(
+        t.canReview && `A review is optional${t.reviewUntilLocal ? ` (until ${t.reviewUntilLocal})` : ''}.`,
+        t.myReview && `You left ${t.myReview === 'good' ? '👍' : '😕'}${t.myNote && t.myReview === 'good' ? `: “${t.myNote}”` : ''}`,
+        theirs,
+        !t.reviewsRevealed && t.theyReviewed && `${o} left a review — you’ll see it when you write yours, or in 7 days.`,
+      ),
+      attention: t.canReview || t.unread,
+    };
   }
-  const review = t.listingUnderReview ? 'Under review — no new reservations for now' : null;
   if (t.iGive && t.prompt === 'after_meet') {
-    return { title: a?.pickupKind === 'home' ? `Did ${o} pick it up?` : `Did you ${VERB[t.listingKind]} it to ${o}?`, sub: when, attention: true };
+    return {
+      title: a?.pickupKind === 'home' ? `Did ${o} pick it up?` : `Did you ${VERB[t.listingKind]} it to ${o}?`,
+      sub: null,
+      info: list(fullWhen, '“Not yet” lets you keep it reserved with a new time, or open it again.'),
+      attention: true,
+    };
   }
-  if (t.iGive && t.prompt === 'picked_up') return { title: `${o} says they picked it up`, sub: 'Mark it done to finish.', attention: true };
+  if (t.iGive && t.prompt === 'picked_up') return { title: `${o} says they picked it up`, sub: null, info: ['Mark it done to finish the trade.'], attention: true };
   if (t.iGive && t.prompt === 'still_reserved') {
-    return { title: `Still reserved for ${o}?`, sub: 'It has been a week with no time set.', attention: true };
+    return { title: `Still reserved for ${o}?`, sub: null, info: ['It has been a week with no time set.'], attention: true };
   }
   if (t.listingState === 'reserved_other') {
     return t.iGive
-      ? { title: `Reserved for ${t.reservedWithName ?? 'another neighbour'}`, sub: `Open it again in their chat to reserve it for ${o}.`, attention: false }
-      : { title: 'Reserved for another neighbour', sub: 'You can keep chatting.', attention: t.unread };
+      ? { title: `Reserved for ${t.reservedWithName ?? 'another neighbour'}`, sub: null, info: [`Open it again in their chat to reserve it for ${o}.`], attention: false }
+      : { title: 'Reserved for another neighbour', sub: null, info: ['You can keep chatting. Tap 🔔 Tell me to hear if it is available again.'], attention: t.unread };
   }
   const removed = t.apptCancelledByThem && !a ? `${o} removed the reminder time` : null;
   if (t.listingState === 'reserved_me') {
     return {
       title: t.iGive ? `🔖 Reserved for ${o}` : '🔖 Reserved for you',
-      sub: join(review, when, removed, t.iGive && t.addressSent && '🏠 Address sent'),
+      sub: join(when, t.iGive && t.addressSent && '🏠 Address sent'),
+      info: list(review, removed, fullWhen, addressInfo, pay),
       attention: t.unread,
     };
   }
   if (t.releasedByThem) {
     return t.iGive
-      ? { title: `${o} can’t make it`, sub: 'The listing is open for other neighbours again.', attention: true }
-      : { title: `${o} opened it again`, sub: 'It is no longer reserved for you.', attention: true };
+      ? { title: `${o} can’t make it`, sub: null, info: ['The listing is open for other neighbours again.'], attention: true }
+      : { title: `${o} opened it again`, sub: null, info: ['It is no longer reserved for you.'], attention: true };
   }
   return {
     title: `Chatting with ${o}`,
-    sub: join(review, t.iGive ? 'Reserve it for them once you agree' : 'Agree on a time and place in the chat', payLine(t)),
+    sub: null,
+    info: list(review, t.iGive ? `Reserve it for ${o} once you agree.` : 'Agree on a time and place in the chat.', pay),
     attention: false,
   };
 }
