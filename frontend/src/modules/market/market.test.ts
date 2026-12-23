@@ -220,14 +220,14 @@ describe('deal strip (requirement v2.23: no pickup times)', () => {
     ]);
     expect(dealLine({ ...giver, listingState: 'reserved_me', prompt: 'sold_check' })).toMatchObject({ title: 'Did you sell it to Ben?', sub: null, attention: true });
     expect(dealLine({ ...giver, listingKind: 'free', listingState: 'reserved_me', prompt: 'sold_check' }).title).toBe('Did you give it to Ben?');
-    expect(dealLine({ ...giver, listingState: 'reserved_me', prompt: 'picked_up' }).title).toBe('Ben says they got it');
+    expect(dealLine({ ...giver, listingState: 'reserved_me', prompt: 'picked_up' }).title).toBe('Ben says they received it');
     expect(dealLine({ ...giver, releasedByThem: true })).toMatchObject({ title: 'Ben cancelled the reservation', info: ['The listing is open for other neighbours again.'], attention: true });
     expect(dealLine({ ...giver, listingState: 'reserved_other', reservedWithName: 'Cy' }).title).toBe('Reserved for Cy');
   });
   it('keeps only the title and a short fact on the strip, the guidance in More (receiver)', () => {
     expect(dealLine(base)).toMatchObject({ sub: null, info: ['Agree on a time and place in the chat.', 'Cash or e-Transfer, once you have the item. Never pay in advance.'] });
     expect(dealLine({ ...base, listingState: 'reserved_me', pickupNote: '14 Mahogany Way' }).sub).toBeNull();
-    expect(dealLine({ ...base, listingState: 'reserved_me', pickedUp: true }).sub).toBe('✓ You said you got it');
+    expect(dealLine({ ...base, listingState: 'reserved_me', pickedUp: true }).sub).toBe('✓ You said you received it');
     expect(dealLine({ ...base, releasedByThem: true })).toMatchObject({ title: 'Ann cancelled the reservation', info: ['It is no longer reserved for you.'] });
     expect(dealLine({ ...base, listingState: 'reserved_other' }).title).toBe('Reserved for another neighbour');
     expect(dealLine({ ...base, status: 'done', listingState: 'done_me', canReview: true })).toMatchObject({ title: '✓ Ann marked this as sold to you', sub: null, attention: true });

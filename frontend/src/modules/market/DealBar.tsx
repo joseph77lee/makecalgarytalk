@@ -120,12 +120,12 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
   if (live) {
     if (trade.iGive && trade.addressSent && trade.canShareAddress) items.push({ label: '🏠 Change the address', onClick: () => open('sendAddress') });
     if (trade.iGive && trade.canComplete && !buttons.some((b) => b.label.startsWith('✓'))) items.push({ label: `✓ Mark as ${done.toLowerCase()}`, onClick: () => open('done') });
-    if (canGotIt) items.push({ label: '✓ I got it', hint: trade.listingKind === 'sell' ? 'Asks the seller to mark it sold' : 'Asks them to mark it done', onClick: () => void gotIt() });
+    if (canGotIt) items.push({ label: '✓ I received the item', hint: trade.listingKind === 'sell' ? 'Asks the seller to mark it sold' : 'Asks them to mark it done', onClick: () => void gotIt() });
     if (trade.canRelease) items.push({ label: 'Cancel reservation', hint: 'The listing opens for others; the chat goes on', onClick: () => open('release') });
     if (trade.canReportNoShow) items.push(noShow);
     items.push({ label: 'End chat', onClick: () => open('end'), danger: true });
   } else if (trade.status === 'done') {
-    if (trade.canNotMe) items.push({ label: 'Not me', hint: 'I didn’t get it — the listing opens again', onClick: () => void act(() => notMe(client, trade.id), 'Thanks — the listing is open again') });
+    if (trade.canNotMe) items.push({ label: 'Not me', hint: 'I didn’t receive it — the listing opens again', onClick: () => void act(() => notMe(client, trade.id), 'Thanks — the listing is open again') });
     if (trade.canReportNoShow) items.push(noShow);
   }
 
@@ -177,7 +177,7 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
               </p>
               {canGotIt && (
                 <button type="button" disabled={busy} onClick={() => void gotIt()} className={primary}>
-                  ✓ I got it
+                  ✓ I received the item
                 </button>
               )}
             </div>

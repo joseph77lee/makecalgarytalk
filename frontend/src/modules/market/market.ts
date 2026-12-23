@@ -510,7 +510,7 @@ export function endDetail(t: Trade): string {
     blocked: 'This chat is no longer available.',
     left: 'This neighbour deleted their account.',
     quiet: 'No messages for 30 days, so the chat ended.',
-    not_me: t.iGive ? `${other} said they did not get it. The listing is open again.` : 'You said this was not you. The listing is open again for others.',
+    not_me: t.iGive ? `${other} said they did not receive it. The listing is open again.` : 'You said this was not you. The listing is open again for others.',
   };
   return detail[t.endReason ?? 'ended'];
 }
@@ -579,7 +579,7 @@ function dealLineFull(t: Trade): DealLine {
       attention: true,
     };
   }
-  if (t.iGive && t.prompt === 'picked_up') return { title: `${o} says they got it`, sub: null, info: ['Mark it done to finish the trade.'], attention: true };
+  if (t.iGive && t.prompt === 'picked_up') return { title: `${o} says they received it`, sub: null, info: ['Mark it done to finish the trade.'], attention: true };
   if (t.listingState === 'reserved_other') {
     return t.iGive
       ? { title: `Reserved for ${t.reservedWithName ?? 'another neighbour'}`, sub: null, info: [`Cancel that reservation in their chat to reserve it for ${o}.`], attention: false }
@@ -588,7 +588,7 @@ function dealLineFull(t: Trade): DealLine {
   if (t.listingState === 'reserved_me') {
     return {
       title: t.iGive ? `🔖 Reserved for ${o}` : '🔖 Reserved for you',
-      sub: join(t.iGive && t.addressSent && '🏠 Address sent', !t.iGive && t.pickedUp && '✓ You said you got it'),
+      sub: join(t.iGive && t.addressSent && '🏠 Address sent', !t.iGive && t.pickedUp && '✓ You said you received it'),
       info: list(review, addressInfo, pay),
       attention: t.unread,
     };
