@@ -113,18 +113,20 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
     }
   }
 
-  // More: everything that is not the next step.
-  const items: { label: string; onClick: () => void; danger?: boolean }[] = [];
+  // More: everything that is not the next step. Labels never carry a name (names can be 24 characters);
+  // a short grey hint explains the less obvious ones, and the confirm panels name the person.
+  const items: { label: string; hint?: string; onClick: () => void; danger?: boolean }[] = [];
+  const noShow = { label: 'Report a no-show', hint: 'Only the MakeCalgaryTalk team sees it', onClick: () => open('noShow') };
   if (live) {
     if (trade.iGive && trade.addressSent && trade.canShareAddress) items.push({ label: '🏠 Change the address', onClick: () => open('sendAddress') });
-    if (trade.iGive && trade.canComplete && !buttons.some((b) => b.label.startsWith('✓'))) items.push({ label: `✓ ${done} to ${other}`, onClick: () => open('done') });
-    if (canGotIt) items.push({ label: `✓ I got it — ask ${other} to mark it done`, onClick: () => void gotIt() });
-    if (trade.canRelease) items.push({ label: 'Cancel reservation', onClick: () => open('release') });
-    if (trade.canReportNoShow) items.push({ label: `${other} didn’t show up? Report a no-show`, onClick: () => open('noShow') });
+    if (trade.iGive && trade.canComplete && !buttons.some((b) => b.label.startsWith('✓'))) items.push({ label: `✓ Mark as ${done.toLowerCase()}`, onClick: () => open('done') });
+    if (canGotIt) items.push({ label: '✓ I got it', hint: trade.listingKind === 'sell' ? 'Asks the seller to mark it sold' : 'Asks them to mark it done', onClick: () => void gotIt() });
+    if (trade.canRelease) items.push({ label: 'Cancel reservation', hint: 'The listing opens for others; the chat goes on', onClick: () => open('release') });
+    if (trade.canReportNoShow) items.push(noShow);
     items.push({ label: 'End chat', onClick: () => open('end'), danger: true });
   } else if (trade.status === 'done') {
-    if (trade.canNotMe) items.push({ label: 'Not me — I didn’t get it', onClick: () => void act(() => notMe(client, trade.id), 'Thanks — the listing is open again') });
-    if (trade.canReportNoShow) items.push({ label: `${other} didn’t show up? Report a no-show`, onClick: () => open('noShow') });
+    if (trade.canNotMe) items.push({ label: 'Not me', hint: 'I didn’t get it — the listing opens again', onClick: () => void act(() => notMe(client, trade.id), 'Thanks — the listing is open again') });
+    if (trade.canReportNoShow) items.push(noShow);
   }
 
   // A full-width strip, set apart from the composer below (v2.22): tinted, with a left accent line.
@@ -152,6 +154,7 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
               {items.map((i) => (
                 <button key={i.label} type="button" role="menuitem" disabled={busy} onClick={i.onClick} className={`${menuItem} ${i.danger ? 'text-accent' : ''}`}>
                   {i.label}
+                  {i.hint && <span className="block text-[11px] font-normal text-muted">{i.hint}</span>}
                 </button>
               ))}
             </div>
