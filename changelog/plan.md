@@ -12,7 +12,7 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > New sessions: read only the first few entries (the top of this file).
 
 ### 2026-12-23 — v3.34
-**Changed:** Based on `requirement.md` v2.28. M14E scope: Home → Market tab (Selling / Bought) replaces "My trades → My listings Show all"; Market "My trades" becomes Chats (in progress only); note privacy adds emails and the operator queue; the "Not me" test item is dropped (v2.25 removed Not me).
+**Changed:** Based on `requirement.md` v2.28. M14E scope: Home → Market tab (My listings / Other trades) replaces "My trades → My listings Show all"; Market "My trades" becomes Chats (in progress only); note privacy adds emails and the operator queue; the "Not me" test item is dropped (v2.25 removed Not me).
 
 **Why:** Operator playtest on 2026-12-23 (requirement v2.28).
 

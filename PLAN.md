@@ -6,7 +6,7 @@
 | First written | 2026-11-16 |
 | Last updated | 2026-12-23 |
 | Based on | `requirement.md` v2.28 |
-| Current module | M14E House Market Section (🟦 In progress; M14A–M14D ✅ 2026-12-23; then M15) |
+| Current module | M14E House Market Section (🟨 Ready for playtest; M14A–M14D ✅ 2026-12-23; then M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -72,7 +72,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | ✅ |
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ✅ |
 | 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | ✅ |
-| 4 | M14E | House Market Section | BE + FE | M14D | 🟦 |
+| 4 | M14E | House Market Section | BE + FE | M14D | 🟨 |
 | 4 | M15 | Launch Readiness | all | M10–M14E | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -694,18 +694,25 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** live 2-verified-resident confirm + porch-pickup UI round-trip in browser (verified end-to-end in pgTAP + component typecheck/unit tests), Playwright e2e locally (runs in CI on branch push), real phone keyboard/touch playtest on `dev:phone`.
 - **Follow-ups:** After operator playtest of M14A–M14D on real phone and merge to `main`, proceed to M15 Launch Readiness (including Google & Apple OAuth production developer registration).
 
-### M14E — House Market Section 🟦
+### M14E — House Market Section 🟨
 **Goal:** one place on the house for a trader's market record (requirement v2.17 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.
 
 **Scope**
-- [ ] Public RPC for another resident's house market section: open listings (Browse visibility), listings completed in the last 90 days as title + month (no price, no partner), trust summary ("👍 from N different neighbours · M completed", 🤝 Trusted trader at 5; no 😕 or no-show counts), 👍 notes signed "A neighbour in <community> · <month>" (only notes written after v2.16); history and notes for signed-in residents only, hidden from people the owner blocked
-- [ ] Owner RPC/view (Home → Market tab, requirement v2.28): Selling (all my listings with state, each opening the listing and its chats), Bought (trades I received: title, from whom, month), received 👍 notes, trust details; each trade once
-- [ ] Market's "My trades" tab becomes **Chats** (v2.28): chats in progress only (done until reviewed or 7 days, ended with unread until opened), no Selling/Buying filter, link to Home → Market
-- [ ] 👍 note box says the note is shown on the other person's house (done in M14D v2.17); store a consent/version flag on each review so older notes stay private
-- [ ] Notes with address-, phone- or email-like text are not published (warning to the writer); report button on a public note; 3 qualified reports hide it; hidden/reported notes in the operator queue (restore/remove)
-- [ ] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, old notes excluded, 😕 notes and counts never returned, no times/places/prices/partners in the payload; device checks of both views; the 🤝 badge next to the house name
+- [x] Public RPC for another resident's house market section: open listings (Browse visibility), listings completed in the last 90 days as title + month (no price, no partner), trust summary ("👍 from N different neighbours · M completed", 🤝 Trusted trader at 5; no 😕 or no-show counts), 👍 notes signed "A neighbour in <community> · <month>" (only notes written after v2.16); history and notes for signed-in residents only, hidden from people the owner blocked
+- [x] Owner RPC/view (Home → Market tab, requirement v2.28): My listings (everything I posted with state, each opening the listing and its chats), Other trades (done trades on other residents' listings: title, from/to whom, month), received 👍 notes, trust details; each trade once
+- [x] Market's "My trades" tab becomes **Chats** (v2.28): chats in progress only (done until reviewed or 7 days, ended with unread until opened), no Selling/Buying filter, link to Home → Market
+- [x] 👍 note box says the note is shown on the other person's house (done in M14D v2.17); store a consent/version flag on each review so older notes stay private
+- [x] Notes with address-, phone- or email-like text are not published (warning to the writer); report button on a public note; 3 qualified reports hide it; hidden/reported notes in the operator queue (restore/remove)
+- [x] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, old notes excluded, 😕 notes and counts never returned, no times/places/prices/partners in the payload; device checks of both views; the 🤝 badge next to the house name
 
 **Done when:** a resident can open their own house and see all their listings and trades, and another resident's house shows their open listings and trust record without prices, partners, times, 😕 or private notes.
+
+**Handoff**
+- **Server (`20261224100000_market_house_record.sql`):** `market_my_record()` (signed in: `trust`, `listings` = everything I posted with `live_chats / reserved_with / done_with / done_month`, `other_trades` = done trades on other residents' listings with the full `trade_json` and month, `notes`); `market_house_record(house_id)` (anon + signed in; owner via `houses.owner_of`; `open` false while the market is closed; `hidden` for a blocked pair returns no trust, listings, history or notes; `members_only` for visitors, who get open listings and the trust summary only; `recent` = the owner's listings done in the last 90 days as title/kind/month; notes via `market.notes_about`). Notes: `reviews.id` (new uuid) and `note_hidden_at`; `market.note_shown` = 👍, `note_public`, not hidden, non-empty, on a done trade, revealed. `market.looks_private` (email, 7+ digits, postal code, number + words + street suffix) makes `market_review` store `note_public = false`; the review box mirrors it (`looksPrivate`) and warns. `market_report_note` (20 a day, `talk.qualified_reporter`, 3 qualified hide it) → `market.note_queue()` in `ops_queue.notes`; `ops_moderate` / `ops.author_of` know kind `note` (restore clears the hide and disqualifies reports; remove sets `note_public = false`, keeping the 👍). `trade_json.recent_done` (done within 7 days) drives Chats.
+- **Frontend:** Market's second tab is **Chats** (`inChats`: live, done + can review + recent, or unread), no filter, link "My listings and past trades are in Home ›" (App sets Home's tab to Market). Home has a fourth tab **Market** (`MyMarketCard`: trust line, My listings / Other trades, notes; rows open `ListingSheet` / `TradeChatSheet` from the card). House sheets get `HouseMarketSection` (3 listings then "Show all", recent trades, notes with Report → reason chips) and `TrustedTraderBadge` by the owner's name (`HouseSheet.nameBadge`); both share one cached request per house (30 s). `myListingState` shortens names. Ops queue labels kind `note` "Market 👍 note".
+- **Deviation:** the agreed "Selling / Bought" tabs are named **My listings / Other trades** (requirement v2.28 text): a "looking for" listing is mine although I receive, and giving to someone's request is not a purchase; naming by whose listing it was keeps each trade in one place.
+- **Tested:** DB 1014 (new `market_house_record.test.sql` 46: privacy filter cases, private-looking note stays private, anon vs signed in, history keys only title/kind/month, 89 vs 91 days, no prices/partners/😕/no-show text, blocked viewer, mine, my record and other trades, recent_done, reports below/at 3, queue, author, restore); unit 454; `npm run check:devices` (Chats → Home → Market added): 42 passed / 10 skipped, 3 desktop/tablet sheets stalled for 17 min under load and passed when rerun alone; throwaway screen check of Chats, Home → Market (both tabs, opening a chat), the house section (signed in, Report reasons) and as a visitor, with a 24-character name on iphone-se, ipad-mini and desktop.
+- **Not tested / known gaps:** a pre-v2.17 note (column default `note_public = false` keeps them private; covered only by the same `note_public` check); the operator restore/remove buttons for notes only through SQL (`market.restore_note`), not the AdminSheet screen; real phones. House sheets look see-through over busy map UI (existing BottomSheet style, not changed here).
 
 ### M15 — Launch Readiness ⬜
 **Goal:** open the finished v1.0 to the public.

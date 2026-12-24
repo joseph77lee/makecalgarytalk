@@ -38,11 +38,12 @@ BASE_URL=http://localhost:5173 npm run check:devices -- --project=iphone-se
 A skipped test is not a pass: read the skip reason (usually the market seed is missing).
 
 The market part opens a listing, a reserved trade chat with its More panel ("Oak bookshelf") and the
-app's "Did you sell it to Ann?" question in the deal strip ("Coffee table", reserved 25 hours ago).
+app's "Did you sell it to Ann?" question in the deal strip ("Coffee table", reserved 25 hours ago), then
+follows the link at the bottom of Chats to Home → Market (My listings / Other trades, "Bought from Ann").
 
 `frontend/device-checks/live-chat.spec.ts` runs once (iphone-13 project) with two people: Ben on the
 phone page and Ann in a desktop page, both chats open; it fails unless each side's messages, Ann's
-reservation and her sent address (Ben's "🏠 Address" button) appear live. Re-run the market seed before
+reservation and her sent address (Ben's "🏠 See address" button) appear live. Re-run the market seed before
 it (it moves "Kids hockey skates" forward).
 
 ### Device matrix

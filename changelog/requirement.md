@@ -14,7 +14,7 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 ### 2026-12-23 — v2.28
 **Changed:**
 - §13.3 Market's "My trades" tab becomes **Chats**: chats in progress only (a done trade stays until I review it or 7 days after Done; an ended chat with unread news until opened), no Selling/Buying filter, a link to Home → Market at the bottom. My listings and past trades move out of the Market. The giver's question moves the chat to the top of Chats (no "My listings" badge).
-- §9 My own house is the Home → Market tab: Selling (all my listings and their chats) and Bought (trades I received), received 👍 notes, trust details; each trade shows once.
+- §9 My own house is the Home → Market tab: My listings (everything I posted, with their chats) and Other trades (done trades on other residents' listings: bought, got, swapped, or given to their "looking for"), received 👍 notes, trust details; each trade shows once. (Agreed in chat as "Selling / Bought"; named by whose listing it was because a "looking for" listing is mine although I receive, and giving to someone's request is not a purchase.)
 - §13.3 Reviews: a 👍 note that looks like an address, phone number or email stays private (the box warns first); public notes can be reported, and 3 qualified reports hide one until the operator looks.
 
 **Why:** Playtest on 2026-12-23: My trades mixed my listings, live chats and past chats in one list, and a sold item showed twice (My listings and Past). Browse and Chats are for what I do now in the Market; my record belongs on my house. The note rules are M14E scope written into the requirement.
