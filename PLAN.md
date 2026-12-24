@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.33 |
+| Plan version | v3.34 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-23 |
-| Based on | `requirement.md` v2.27 |
+| Based on | `requirement.md` v2.28 |
 | Current module | M14E House Market Section (🟦 In progress; M14A–M14D ✅ 2026-12-23; then M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
@@ -699,10 +699,11 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 **Scope**
 - [ ] Public RPC for another resident's house market section: open listings (Browse visibility), listings completed in the last 90 days as title + month (no price, no partner), trust summary ("👍 from N different neighbours · M completed", 🤝 Trusted trader at 5; no 😕 or no-show counts), 👍 notes signed "A neighbour in <community> · <month>" (only notes written after v2.16); history and notes for signed-in residents only, hidden from people the owner blocked
-- [ ] Owner RPC/view: all my listings with state, completed trades, received 👍 notes, trust details; My trades → My listings "Show all" opens it
+- [ ] Owner RPC/view (Home → Market tab, requirement v2.28): Selling (all my listings with state, each opening the listing and its chats), Bought (trades I received: title, from whom, month), received 👍 notes, trust details; each trade once
+- [ ] Market's "My trades" tab becomes **Chats** (v2.28): chats in progress only (done until reviewed or 7 days, ended with unread until opened), no Selling/Buying filter, link to Home → Market
 - [ ] 👍 note box says the note is shown on the other person's house (done in M14D v2.17); store a consent/version flag on each review so older notes stay private
-- [ ] Notes with address- or phone-like text are not published (warning to the writer); report button on a public note
-- [ ] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, "Not me" completions excluded, old notes excluded, 😕 notes and counts never returned, no times/places/prices/partners in the payload; device checks of both views; the 🤝 badge next to the house name
+- [ ] Notes with address-, phone- or email-like text are not published (warning to the writer); report button on a public note; 3 qualified reports hide it; hidden/reported notes in the operator queue (restore/remove)
+- [ ] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, old notes excluded, 😕 notes and counts never returned, no times/places/prices/partners in the payload; device checks of both views; the 🤝 badge next to the house name
 
 **Done when:** a resident can open their own house and see all their listings and trades, and another resident's house shows their open listings and trust record without prices, partners, times, 😕 or private notes.
 

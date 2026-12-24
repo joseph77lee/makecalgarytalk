@@ -11,6 +11,24 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-23 — v2.28
+**Changed:**
+- §13.3 Market's "My trades" tab becomes **Chats**: chats in progress only (a done trade stays until I review it or 7 days after Done; an ended chat with unread news until opened), no Selling/Buying filter, a link to Home → Market at the bottom. My listings and past trades move out of the Market. The giver's question moves the chat to the top of Chats (no "My listings" badge).
+- §9 My own house is the Home → Market tab: Selling (all my listings and their chats) and Bought (trades I received), received 👍 notes, trust details; each trade shows once.
+- §13.3 Reviews: a 👍 note that looks like an address, phone number or email stays private (the box warns first); public notes can be reported, and 3 qualified reports hide one until the operator looks.
+
+**Why:** Playtest on 2026-12-23: My trades mixed my listings, live chats and past chats in one list, and a sold item showed twice (My listings and Past). Browse and Chats are for what I do now in the Market; my record belongs on my house. The note rules are M14E scope written into the requirement.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.27 |`
+```
+  - **My own house:** all my listings with their state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), my completed trades, the 👍 notes I received, and my trust details. My trades → My listings links here for the full list.
+  2. **Reserved:** the giver reserves the listing for one chat partner from the deal strip. Everyone else sees **Reserved**; it takes no new chats, and residents can tap **"Tell me if it's available again"** (one in-app notice when it reopens). Either side can **Cancel reservation** in More (asked first; the chat goes on); the other side's strip says so, an unread mark shows on My trades, and the other side gets **one email** (also when a reserved chat ends, its listing is closed or removed; not for blocks, quiet chats or a deleted account).
+- **The app asks at the right moments**, in the giver's deal strip (never in the chat, never by email; a badge on My listings): **a day after reserving** — "Did you sell it to <name>?" (✓ Sold, asked first / Not yet → keep it reserved, asked again 2 days later, or Cancel reservation, which removes the address). The receiver is asked quietly in the strip **a day after reserving**, until they confirm — "Did you get the item?" (✓ Yes, I received it; no badge, no email); before that, "✓ I received the item" is in More for quick trades. Either asks first, then asks the giver to mark it done.
+- **Reviews (optional):** after Done, each side may leave **👍** (with an optional note shown on that person's house, §9; the note box says so before it is written) or **😕** (its note goes to the operator only — never public, never shown to the person it is about, not even as a count) within **30 days**. Reviews are revealed when both have written or 7 days after Done.
+- **My trades** lists chats waiting for me first (unread news, a question from the app, a review to write), then the rest; above them, **My listings** shows each of my listings with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), and my own listings on Browse are marked **Yours**.
+```
+
 ### 2026-12-23 — v2.27
 **Changed:**
 - §13.3 Right after reserving, the receiver's strip no longer shows "✓ I received the item"; it is in More ("Tap once you have it"). A day after reserving, until they confirm, the strip asks "Did you get the item?" with ✓ Yes, I received it — quietly (no badge on My listings or trades, no email). With one button, More stays beside it; with two on a narrow phone, More stays on the title's line.

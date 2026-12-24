@@ -11,6 +11,27 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-23 — v3.34
+**Changed:** Based on `requirement.md` v2.28. M14E scope: Home → Market tab (Selling / Bought) replaces "My trades → My listings Show all"; Market "My trades" becomes Chats (in progress only); note privacy adds emails and the operator queue; the "Not me" test item is dropped (v2.25 removed Not me).
+
+**Why:** Operator playtest on 2026-12-23 (requirement v2.28).
+
+**Previous (verbatim):**
+- `| Plan version | v3.33 |`, `| Based on | `requirement.md` v2.27 |`
+```
+### M14E — House Market Section 🟦
+**Goal:** one place on the house for a trader's market record (requirement v2.17 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.
+
+**Scope**
+- [ ] Public RPC for another resident's house market section: open listings (Browse visibility), listings completed in the last 90 days as title + month (no price, no partner), trust summary ("👍 from N different neighbours · M completed", 🤝 Trusted trader at 5; no 😕 or no-show counts), 👍 notes signed "A neighbour in <community> · <month>" (only notes written after v2.16); history and notes for signed-in residents only, hidden from people the owner blocked
+- [ ] Owner RPC/view: all my listings with state, completed trades, received 👍 notes, trust details; My trades → My listings "Show all" opens it
+- [ ] 👍 note box says the note is shown on the other person's house (done in M14D v2.17); store a consent/version flag on each review so older notes stay private
+- [ ] Notes with address- or phone-like text are not published (warning to the writer); report button on a public note
+- [ ] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, "Not me" completions excluded, old notes excluded, 😕 notes and counts never returned, no times/places/prices/partners in the payload; device checks of both views; the 🤝 badge next to the house name
+
+**Done when:** a resident can open their own house and see all their listings and trades, and another resident's house shows their open listings and trust record without prices, partners, times, 😕 or private notes.
+```
+
 ### 2026-12-23 — v3.33
 **Changed:** Based on `requirement.md` v2.27 (the receiver is asked "Did you get the item?" a day after reserving).
 
