@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage } from '../common';
+import { BottomSheet, errorMessage, SkeletonLines } from '../common';
 import { HouseIcon } from './HouseIcon';
 import { parseHouse, type House } from './houses';
 
@@ -31,7 +31,7 @@ export function HouseSheet({ client, houseId, extra, onClose }: { client: Supaba
           {error}
         </p>
       )}
-      {!house && !error && <p className="text-muted">Loading…</p>}
+      {!house && !error && <SkeletonLines rows={2} label="Loading house…" />}
       {house && (
         <div className="space-y-3">
           <div className="flex items-center gap-3">

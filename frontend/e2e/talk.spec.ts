@@ -154,12 +154,22 @@ test('the town crier asks, a resident answers and sees the Resident picks', asyn
   await expect(page.getByText('Dev · Ben')).toBeVisible({ timeout: 30_000 });
   const card = page.getByRole('region', { name: "Today's question" });
   await expect(card).toBeVisible();
-  await card.getByRole('button').click();
+  await card.getByRole('button', { name: /^Answer/ }).click();
   const answer = `The beach by the lake (${Date.now()})`;
   const form = page.getByLabel('Your answer');
   if (await form.isVisible()) {
     await form.fill(answer);
+    // The optional place field is collapsed behind a button; it offers 1-tap community place chips.
+    await page.getByRole('button', { name: /Tag a neighbourhood place/ }).click();
+    const chips = page.getByRole('group', { name: 'Suggested neighbourhood places' }).getByRole('button');
+    await expect(chips.first()).toBeVisible();
+    const chip = (await chips.first().textContent()) ?? '';
+    await chips.first().click();
+    await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByLabel('Place', { exact: true })).toHaveValue(chip);
+    // Typing replaces the chip choice.
     await page.getByLabel('Place', { exact: true }).fill('Auburn Bay beach');
+    await expect(chips.first()).toHaveAttribute('aria-pressed', 'false');
     await page.getByRole('button', { name: 'Answer', exact: true }).last().click();
     const thanks = page.getByRole('dialog', { name: 'Thanks for answering' });
     await expect(thanks.getByRole('status')).toBeVisible();

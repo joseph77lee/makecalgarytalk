@@ -5,8 +5,16 @@ import { HouseSocial } from './HouseSocial';
 import { itemName } from './items';
 import { fetchMine, fetchSummary, placeItem, summaryLines, type Mine, type Summary } from './social';
 
-/** On Home: badges, decorations and yard slots, and my guestbook (requirement.md v2.1 §9, §14). */
-export function MySocialCard({ client, yardSlots }: { client: SupabaseClient; yardSlots: number }) {
+/** On Home: badges, decorations and yard slots, and my guestbook (requirement.md v2.8 §9, §14). */
+export function MySocialCard({
+  client,
+  yardSlots,
+  section = 'all',
+}: {
+  client: SupabaseClient;
+  yardSlots: number;
+  section?: 'all' | 'badges' | 'guestbook';
+}) {
   const [mine, setMine] = useState<Mine | null>(null);
   const reload = useCallback(() => fetchMine(client).then(setMine), [client]);
   useEffect(() => {
@@ -30,6 +38,15 @@ export function MySocialCard({ client, yardSlots }: { client: SupabaseClient; ya
   };
   const used = new Set(mine.items.filter((i) => i.slot !== null).map((i) => i.slot));
   const freeSlot = Array.from({ length: yardSlots }, (_, i) => i).find((i) => !used.has(i));
+
+  if (section === 'guestbook') {
+    if (!mine.houseId) return null;
+    return (
+      <section className="panel space-y-2 px-3 py-2.5" aria-label="My house guestbook">
+        <HouseSocial client={client} houseId={mine.houseId} mine canWrite />
+      </section>
+    );
+  }
 
   return (
     <section className="panel space-y-3 px-3 py-2.5" aria-label="Neighbours and decorations">
@@ -73,7 +90,7 @@ export function MySocialCard({ client, yardSlots }: { client: SupabaseClient; ya
           ))}
         </ul>
       </div>
-      {mine.houseId && <HouseSocial client={client} houseId={mine.houseId} mine canWrite />}
+      {section === 'all' && mine.houseId && <HouseSocial client={client} houseId={mine.houseId} mine canWrite />}
     </section>
   );
 }

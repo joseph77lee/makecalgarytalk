@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readSupabaseConfig } from './env';
+import { mapLoadStage } from './loadStage';
 import { formatCountdown, msUntil } from './time';
 
 describe('readSupabaseConfig', () => {
@@ -71,5 +72,26 @@ describe('formatCountdown', () => {
 
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects %s', (bad) => {
     expect(() => formatCountdown(bad)).toThrow(RangeError);
+  });
+});
+
+describe('mapLoadStage', () => {
+  it('progresses monotonically from chunk load to scene frame to assets done', () => {
+    const s0 = mapLoadStage(false, false, 0, false);
+    const s1 = mapLoadStage(true, false, 0, true);
+    const s2 = mapLoadStage(true, false, 50, true);
+    const s3 = mapLoadStage(true, true, 60, true);
+    const s4 = mapLoadStage(true, true, 100, false);
+    expect(s0.done).toBe(false);
+    expect(s1.pct).toBeGreaterThan(s0.pct);
+    expect(s2.pct).toBeGreaterThan(s1.pct);
+    expect(s3.pct).toBeGreaterThan(s2.pct);
+    expect(s3.done).toBe(false);
+    expect(s4).toEqual({ pct: 100, label: 'Ready', done: true });
+  });
+
+  it('clamps non-finite or out-of-range asset progress', () => {
+    expect(mapLoadStage(true, false, Number.NaN, true).pct).toBe(28);
+    expect(mapLoadStage(true, false, 500, true).pct).toBe(75);
   });
 });

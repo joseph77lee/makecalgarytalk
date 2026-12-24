@@ -62,8 +62,23 @@ export async function sendEmailLink(client: SupabaseClient, email: string, captc
   if (error) throw new Error(error.message);
 }
 
+/** Verifies the 6-digit email OTP code sent by `sendEmailLink` (avoids mobile browser-switch friction). */
+export async function verifyEmailOtp(client: SupabaseClient, email: string, token: string): Promise<void> {
+  const { error } = await client.auth.verifyOtp({
+    email: email.trim(),
+    token: token.trim(),
+    type: 'email',
+  });
+  if (error) throw new Error(error.message);
+}
+
 export async function signInWithGoogle(client: SupabaseClient): Promise<void> {
   const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl() } });
+  if (error) throw new Error(error.message);
+}
+
+export async function signInWithApple(client: SupabaseClient): Promise<void> {
+  const { error } = await client.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: returnUrl() } });
   if (error) throw new Error(error.message);
 }
 

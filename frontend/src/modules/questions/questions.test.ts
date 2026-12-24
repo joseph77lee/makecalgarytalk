@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { suggestPlaces } from './communityPlaces';
+import { isCrierDismissed, setCrierDismissed } from './dismiss';
 import { answeredLine, crierCaption, parsePicks, parseToday } from './questions';
 
 describe('parseToday', () => {
@@ -36,4 +38,44 @@ describe('answeredLine', () => {
     [1, '1 neighbour answered today.'],
     [12, '12 neighbours answered today.'],
   ])('%i → %s', (n, line) => expect(answeredLine(n)).toBe(line));
+});
+
+describe('crier dismiss storage', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubStorage() {
+    const map = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => map.set(k, v),
+      removeItem: (k: string) => map.delete(k),
+    });
+  }
+
+  it('isolates dismissed state per user and resets on the next Calgary day', () => {
+    stubStorage();
+    setCrierDismissed('ann', '2026-12-16', true);
+    expect(isCrierDismissed('ann', '2026-12-16')).toBe(true);
+    expect(isCrierDismissed('ben', '2026-12-16')).toBe(false);
+    expect(isCrierDismissed('ann', '2026-12-17')).toBe(false);
+    expect(isCrierDismissed('ann', null)).toBe(false);
+    setCrierDismissed('ann', '2026-12-16', false);
+    expect(isCrierDismissed('ann', '2026-12-16')).toBe(false);
+  });
+});
+
+describe('suggestPlaces', () => {
+  it('includes real OSM neighbourhood places when known, padded up to 4', () => {
+    const ssd = suggestPlaces('SSD', 'Sunnyside');
+    expect(ssd[0]).toBe('Sunnyside Outdoor Skating Rink');
+    expect(ssd[1]).toBe('Calgary Curling Club');
+    expect(ssd).toHaveLength(4);
+  });
+  it('builds local suggestions for communities without named OSM overrides', () => {
+    const mah = suggestPlaces('MAH', 'Mahogany');
+    expect(mah).toEqual(['Mahogany park', 'Mahogany outdoor rink', 'Mahogany pathway', 'Mahogany community hall']);
+  });
+  it('falls back to Calgary landmarks when no community is given', () => {
+    expect(suggestPlaces(null, null)).toEqual(['Fish Creek Park', 'Nose Hill Park', 'Bow River pathway', 'Fort Calgary']);
+  });
 });

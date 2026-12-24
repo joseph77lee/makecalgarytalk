@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergePage, patchPosts } from './boardStore';
+import { matchesPlaceQuery, normalizePlaceQuery, shouldShowHallsExpanded } from './placesFilter';
 import { viewerBlockedText } from './viewer';
 import { boardKey, dayLabel, earningHint, parseComment, parseNotice, parsePost, parsePosts, type Post } from './talk';
 
@@ -26,6 +27,9 @@ describe('parsePost', () => {
   it('parses a post', () => {
     const p = parsePost(raw);
     expect(p).toMatchObject({ id: 'p1', authorName: 'Ann', communityName: 'Mahogany', daysAgo: 0, helpfulCount: 2, iHelpful: true });
+  });
+  it('parses a safety post', () => {
+    expect(parsePost({ ...raw, category: 'safety' }).category).toBe('safety');
   });
   it('accepts a missing author name (deleted account)', () => expect(parsePost({ ...raw, author_name: null }).authorName).toBeNull());
   it('reads Calgary Today by the Town Crier with its https source only', () => {
@@ -60,9 +64,11 @@ describe('parseNotice', () => {
 });
 
 describe('boardKey', () => {
-  it('names each window', () => {
+  it('names each window including search queries', () => {
     expect(boardKey({ community: null, category: null })).toBe('all|all');
     expect(boardKey({ community: 'MAH', category: 'event' })).toBe('MAH|event');
+    expect(boardKey({ community: 'MAH', category: 'safety', search: '  Ice ' })).toBe('MAH|safety|ice');
+    expect(boardKey({ community: null, category: null, search: '   ' })).toBe('all|all');
   });
 });
 
@@ -101,4 +107,24 @@ describe('viewerBlockedText', () => {
     ['needsSetup', 'Choose your name and community on Home first.'],
     ['ready', null],
   ] as const)('%s', (viewer, text) => expect(viewerBlockedText(viewer)).toBe(text));
+});
+
+describe('placesFilter', () => {
+  it('matches accents, case, and subtitle words', () => {
+    const hall = { name: 'Eau Claire', line: 'Village hall' };
+    expect(matchesPlaceQuery(hall, normalizePlaceQuery(''))).toBe(true);
+    expect(matchesPlaceQuery(hall, normalizePlaceQuery('  eau '))).toBe(true);
+    expect(matchesPlaceQuery(hall, normalizePlaceQuery('VILLAGE'))).toBe(true);
+    expect(matchesPlaceQuery({ name: 'Café Square', line: 'Small hall' }, normalizePlaceQuery('cafe'))).toBe(true);
+    expect(matchesPlaceQuery(hall, normalizePlaceQuery('mahogany'))).toBe(false);
+  });
+
+  it('auto-collapses large hall lists, expands on search, and respects manual toggles', () => {
+    expect(shouldShowHallsExpanded(3, null, '')).toBe(true);
+    expect(shouldShowHallsExpanded(4, null, '')).toBe(true);
+    expect(shouldShowHallsExpanded(5, null, '')).toBe(false);
+    expect(shouldShowHallsExpanded(20, true, '')).toBe(true);
+    expect(shouldShowHallsExpanded(2, false, '')).toBe(false);
+    expect(shouldShowHallsExpanded(20, false, 'auburn')).toBe(true);
+  });
 });

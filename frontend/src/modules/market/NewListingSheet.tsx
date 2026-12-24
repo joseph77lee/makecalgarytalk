@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
-import { createListing, KIND_LABEL, LISTING_KINDS, parsePrice, type ListingKind } from './market';
+import { createListing, KIND_LABEL, LISTING_KINDS, parsePrice, type Handover, type ListingKind } from './market';
 import { useMarket } from './store';
 
-/** Posting to the market: sell and swap for verified residents, giveaways and "looking for" for everyone. */
+/** Posting to the market (verified residents): what it is, the price, how it is handed over and the payment accepted (requirement v2.18 §13.3). */
 export function NewListingSheet({ client, onClose }: { client: SupabaseClient; onClose: () => void }) {
   const me = useMarket((s) => s.me);
   const reload = useMarket((s) => s.loadListings);
@@ -13,15 +13,30 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [price, setPrice] = useState('');
+  // Two ticks each (at least one stays on): pickup at my place / meet somewhere; cash / e-Transfer.
+  const [home, setHome] = useState(true);
+  const [meet, setMeet] = useState(false);
+  const [cash, setCash] = useState(true);
+  const [etransfer, setEtransfer] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionId] = useState(newActionId);
   const cents = kind === 'sell' ? parsePrice(price) : null;
+  const handover: Handover = home && meet ? 'either' : meet ? 'meet' : 'home';
   const ready = title.trim().length >= 3 && (kind !== 'sell' || cents !== null);
   const post = async () => {
     setBusy(true);
     try {
-      const r = await createListing(client, { actionId, kind, title: title.trim(), body: body.trim(), priceCents: cents });
-      showToast(r.earned > 0 ? `Listed! +${r.earned} Materials` : 'Listed!', r.earned > 0 ? 'reward' : 'info');
+      await createListing(client, {
+        actionId,
+        kind,
+        title: title.trim(),
+        body: body.trim(),
+        priceCents: cents,
+        handover: kind === 'looking' ? 'either' : handover,
+        payCash: kind === 'sell' && cash,
+        payEtransfer: kind === 'sell' && etransfer,
+      });
+      showToast('Listed!');
       void reload(client);
       onClose();
     } catch (e) {
@@ -66,6 +81,29 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
           <span className="text-[12.5px] text-muted">Description</span>
           <textarea value={body} maxLength={1000} rows={4} onChange={(e) => setBody(e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-panel px-2 py-1.5" />
         </label>
+        {kind !== 'looking' && (
+          <fieldset className="space-y-1.5">
+            <legend className="text-[12.5px] text-muted">How it is handed over (one or both)</legend>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Handover">
+              <Tick on={home} label="🏠 Pickup at my place" onClick={() => (meet || !home) && setHome(!home)} />
+              <Tick on={meet} label="📍 Meet somewhere" onClick={() => (home || !meet) && setMeet(!meet)} />
+            </div>
+            <p className="text-[11.5px] text-muted">
+              {home
+                ? 'No address is shown on the listing. You send it only to the neighbour you reserve the item for.'
+                : 'You agree on a public place in the chat.'}
+            </p>
+          </fieldset>
+        )}
+        {kind === 'sell' && (
+          <fieldset className="space-y-1.5">
+            <legend className="text-[12.5px] text-muted">Payment you accept (one or both)</legend>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Payment">
+              <Tick on={cash} label="Cash" onClick={() => (etransfer || !cash) && setCash(!cash)} />
+              <Tick on={etransfer} label="e-Transfer" onClick={() => (cash || !etransfer) && setEtransfer(!etransfer)} />
+            </div>
+          </fieldset>
+        )}
         <p className="text-[12.5px] text-muted">
           Not allowed: weapons, drugs, alcohol, tobacco or cannabis, animals, recalled items. Never ask for payment in advance.
         </p>
@@ -74,5 +112,20 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
         </button>
       </div>
     </BottomSheet>
+  );
+}
+
+/** A toggle chip; the sheet keeps at least one chip of each group on. */
+function Tick({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`min-h-9 rounded-full px-3 text-[12.5px] font-semibold ${on ? 'bg-accent text-on-accent' : 'bg-chip'}`}
+    >
+      {on ? '✓ ' : ''}
+      {label}
+    </button>
   );
 }

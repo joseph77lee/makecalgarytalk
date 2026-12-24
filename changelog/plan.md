@@ -11,6 +11,196 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-23 — v3.33
+**Changed:** Based on `requirement.md` v2.27 (the receiver is asked "Did you get the item?" a day after reserving).
+
+**Why:** Operator playtest on 2026-12-23 (requirement v2.27).
+
+**Previous (verbatim):**
+- `| Plan version | v3.32 |`, `| Based on | `requirement.md` v2.26 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: market trade flow through requirement v2.26; M14A–M14D 🟨; next M14E, then M15) |`
+
+### 2026-12-23 — v3.32
+**Changed:** Based on `requirement.md` v2.26 (receiver strip: 🏠 See address + ✓ I received the item).
+
+**Why:** Operator playtest on 2026-12-23 (requirement v2.26).
+
+**Previous (verbatim):**
+- `| Plan version | v3.31 |`, `| Last updated | 2026-12-22 |`, `| Based on | `requirement.md` v2.25 |`
+- Current module: `🟨 Ready for playtest: market trade flow through requirement v2.25; M14A–M14D 🟨; next M14E, then M15`
+
+### 2026-12-22 — v3.31
+**Changed:** Based on `requirement.md` v2.25 ("Not me" removed; confirmed trades only).
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.25).
+
+**Previous (verbatim):**
+- `| Plan version | v3.30 |`, `| Based on | `requirement.md` v2.24 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: no pickup time, Cancel reservation, requirement v2.23; M14A–M14D 🟨; next M14E, then M15) |`
+
+### 2026-12-22 — v3.30
+**Changed:** Based on `requirement.md` v2.24 (wording only).
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.24).
+
+**Previous (verbatim):**
+- `| Plan version | v3.29 |`, `| Based on | `requirement.md` v2.23 |`
+
+### 2026-12-22 — v3.29
+**Changed:** Based on `requirement.md` v2.23. M14D gets the scope item "No pickup time" (done in the same step).
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.23).
+
+**Previous (verbatim):**
+- `| Plan version | v3.28 |`, `| Based on | `requirement.md` v2.22 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: deal line at the bottom with More, requirement v2.21; M14A–M14D 🟨; next M14E, then M15) |`
+
+### 2026-12-22 — v3.28
+**Changed:** Based on `requirement.md` v2.22. M14D gets the scope item "Deal strip" (done in the same step).
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.22).
+
+**Previous (verbatim):**
+- `| Plan version | v3.27 |`, `| Based on | `requirement.md` v2.21 |`
+
+### 2026-12-22 — v3.27
+**Changed:** Based on `requirement.md` v2.21. M14D gets the scope item "Deal line at the bottom" and goes back to 🟦 In progress.
+
+**Why:** Operator playtest on 2026-12-22 (requirement v2.21).
+
+**Previous (verbatim):**
+- `| Plan version | v3.26 |`, `| Based on | `requirement.md` v2.20 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: deal bar and three-step trade flow, requirement v2.20; M14A–M14D 🟨; next M14E, then M15) |`
+
+### 2026-12-22 — v3.26
+**Changed:** Based on `requirement.md` v2.20. M14D gets the scope item "Deal bar" and goes back to 🟦 In progress.
+
+**Why:** Operator playtest step 2 on 2026-12-22 (requirement v2.20).
+
+**Previous (verbatim):**
+- `| Plan version | v3.25 |`, `| Based on | `requirement.md` v2.19 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: handover and pickup address rework, requirement v2.18; M14A–M14D 🟨; next M14E, then M15) |`
+
+### 2026-12-22 — v3.25
+**Changed:** Based on `requirement.md` v2.19. M14D gets the scope item "Cancel releases" (cancelling a reserved chat's appointment opens the listing again; "Accept offer" only after an offer).
+
+**Why:** Operator playtest step 3 on 2026-12-22 (requirement v2.19).
+
+**Previous (verbatim):**
+- `| Plan version | v3.24 |`, `| Based on | `requirement.md` v2.18 |`
+
+### 2026-12-22 — v3.24
+**Changed:** Based on `requirement.md` v2.18. M14D gets a new scope item "Handover rework" (two handover ticks and payment ticks on the listing, typed meeting place, reserve-then-send pickup address with a 48-hour expiry) and goes back to 🟦 In progress until it is ready for playtest again.
+
+**Why:** The operator's first playtest step on 2026-12-22 found the safe-spot list impractical and the 1-hour address lock wrong for quick pickups (requirement v2.18).
+
+**Previous (verbatim):**
+- `| Plan version | v3.23 |`, `| Based on | `requirement.md` v2.17 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: Karrot-style trade flow, requirement v2.17; M14A–M14D 🟨; next M14E, then M15) |`
+
+### 2026-12-22 — v3.23
+**Changed:** Based on `requirement.md` v2.17. M14D gets the Karrot-style trade flow (handover + preferred spot on the listing, optional appointment with OK, Reserved / Done set by the giver with app prompts, "Not me", "Tell me if it's available again", optional reviews after Done, no market Materials, trust from 👍 received, no-show reports to the operator, block/close/remove/hide end chats). M14E's scope follows the new trust record (completed listings instead of both-confirmed trades, no 😕 or no-show counts, 🤝 Trusted trader badge).
+
+**Why:** Operator review on 2026-12-21/22 approved `docs/market-trade-workflow.md` draft v2 (requirement v2.17).
+
+**Previous (verbatim):**
+- `| Plan version | v3.22 |`, `| Last updated | 2026-12-21 |`, `| Based on | `requirement.md` v2.16 |`
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest: three-step trade flow, requirement v2.16; M14A–M14D 🟨; next M14E, then M15) |`
+- M14E: `**Goal:** one place on the house for a trader's market record (requirement v2.16 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.`
+- M14E: `- [ ] Public RPC for another resident's house market section: open listings (Browse visibility), trades both sides confirmed in the last 90 days as title + month (no price, no partner), trust summary (confirmed trades, different neighbours, 👍 count; 😕 and no-shows as counts), 👍 notes signed "A neighbour in <community> · <month>" (only notes written after v2.16); history and notes for signed-in residents only, hidden from people the owner blocked in the market`
+- M14E: `- [ ] 👍 note box says the note is shown on the other person's house; store a consent/version flag on each review so older notes stay private`
+- M14E: `- [ ] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, unconfirmed/one-sided trades excluded, old notes excluded, 😕 notes never returned, no times/places/prices/partners in the payload; device checks of both views`
+- M14E: `**Done when:** a resident can open their own house and see all their listings and trades, and another resident's house shows their open listings and trust record without prices, partners, times or private notes.`
+
+### 2026-12-21 — v3.22
+**Changed:** Based on `requirement.md` v2.16. M14D gets the card rule (the person handing over sends the first card, "Ask for a card" chat button, front-door pickup only by the giver and named "<name>'s front door"). New module **M14E — House Market Section** (owner and public views of listings, confirmed trades, trust and 👍 notes on the house) after M14D and before M15; M15 now depends on M10–M14E.
+
+**Why:** Operator review on 2026-12-21 (card felt one-sided; sellers and buyers want a trader's record on the house). The house section spans the houses and market modules and needs new public RPCs, so it is its own module.
+
+**Previous (verbatim):**
+- `| Plan version | v3.21 |`, ``| Based on | `requirement.md` v2.15 |``
+- `| 4 | M15 | Launch Readiness | all | M10–M14D | ⬜ |`
+- `Build order: ... → M14C → M14D → M15 → (playtest, opening).`
+
+### 2026-12-21 — v3.21
+**Changed:** Based on `requirement.md` v2.15. M14D gets the user-journey fixes: cancel notice (chat, unread, email), My listings + Yours mark, action-first My trades, card prefilled from the last offer and a server-suggested time.
+
+**Why:** Operator-requested user-journey review on 2026-12-21.
+
+**Previous (verbatim):**
+- `| Plan version | v3.20 |`, ``| Based on | `requirement.md` v2.14 |``
+
+### 2026-12-21 — v3.20
+**Changed:** Based on `requirement.md` v2.14 (😕 notes go to the operator, not the other side). Playtest fixes on M14D: a clear card after an objection, relisted trades labelled "Didn't happen · relisted" and Browse reloaded after trade changes, and sellers see which neighbour a listing is pending with in their other chats.
+
+**Why:** Operator playtest on 2026-12-21.
+
+**Previous (verbatim):**
+- `| Plan version | v3.19 |`, `| Last updated | 2026-12-20 |`, ``| Based on | `requirement.md` v2.13 |``
+
+### 2026-12-20 — v3.19
+**Changed:** Based on `requirement.md` v2.13. Added the three-step trade flow (Deal & meet card, after-meeting question, closing vs both-confirm credit) to M14D; M14D back to 🟦 In progress.
+
+**Why:** Operator review on 2026-12-20: the completion button showed before the meeting and could not be undone, and real buyers rarely confirm; the flow is redesigned around real behaviour.
+
+**Previous (verbatim):**
+- `| Plan version | v3.18 |`, ``| Based on | `requirement.md` v2.12 |``
+- `| Current module | M14D Market Safe Trade Chat, Blocks & Onboarding Rewards (🟨 Ready for playtest; M14A–M14D 🟨; next M15) |`
+- `| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟨 |`
+- `### M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards 🟨`
+
+### 2026-12-20 — v3.18
+**Changed:** Based on `requirement.md` v2.12. Added live trade chat (Supabase Realtime private Broadcast signal per resident) to M14D.
+
+**Why:** Operator playtest on 2026-12-20: messages did not arrive while the trade chat was open.
+
+**Previous (verbatim):**
+- `| Plan version | v3.17 |`, `| Last updated | 2026-12-18 |`, ``| Based on | `requirement.md` v2.11 |``
+
+### 2026-12-18 — v3.17
+**Changed:** Based on `requirement.md` v2.11. Added 1-tap quick-reply & offer templates, 1-hour-before-pickup porch address auto-reveal, and automatic multi-buyer `Pending` state + `All / Selling / Buying` trade inbox filters to M14D.
+
+**Why:** Operator UX review on 2026-12-18 for effortless mobile negotiation, tighter porch-address privacy, and clean multi-buyer concurrency.
+
+**Previous (verbatim):**
+- `| Plan version | v3.16 |`
+- `` | Based on | `requirement.md` v2.10 | ``
+
+### 2026-12-18 — v3.16
+**Changed:** Based on `requirement.md` v2.10. Expanded M14D scope to include the two-sided marketplace confirmation flow (deal request/accept → pickup propose/confirm/re-request → post-mutual-confirm one-time porch address → 48h auto-complete after meeting time) and coarse seller response-time buckets (3+ samples). Set M14D back to `🟦 In progress` during implementation.
+
+**Why:** Operator playtest on 2026-12-18 refined the buyer/seller workflow to eliminate premature completion buttons, prevent address sharing before both sides confirm the meeting, and show coarse seller reply speed without leaking activity times.
+
+**Previous (verbatim):**
+- `| Plan version | v3.15 |`
+- `` | Based on | `requirement.md` v2.9 | ``
+- `| 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | 🟨 |`
+
+### 2026-12-18 — v3.15
+**Changed:** Based on `requirement.md` v2.9. Added **M14D — Market Safe Trade Chat, Blocks & Onboarding Rewards** (`🟦 In progress`, branch `module/m14d-market-chat-blocks`) after M14C and before M15. Updated header, module overview, and build order.
+
+**Why:** Operator phone playtest on 2026-12-18 (requirement v2.9): verified-only marketplace participation, listing-bound 1:1 trade messaging with unread badge, post-confirmation pickup choice (safe spot or 24h auto-erased porch note), 30-day message retention with dispute hold, separate Welcome question reward, neighbourhood place-tag picker, and Account blocked-neighbours list with Unblock.
+
+**Previous (verbatim):**
+- `| Plan version | v3.14 |`
+- `| Last updated | 2026-12-16 |`
+- `` | Based on | `requirement.md` v2.8 | ``
+- `| Current module | M14C Visitor, Home & Market Flows (🟨 Ready for playtest; M14A–M14C 🟨 waiting for operator playtest; next M15) |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M15 → (playtest, opening).`
+
+### 2026-12-16 — v3.14
+**Changed:** Based on `requirement.md` v2.8. Added three focused pre-launch UX & polish modules between M14 and M15 (each on its own dedicated branch) following the three-persona mobile playtest (Ann, Ben, Visitor): **M14A Map HUD, Controls & Loading** (🟦 In progress), **M14B Talk Boards, Safety & Votes UX** (⬜), and **M14C Visitor, Home & Market Flows** (⬜). Updated module overview, build order, header (`v3.14`, `2026-12-16`, `requirement.md` v2.8, current module M14A).
+
+**Why:** Operator mobile playtest (2026-12-16) identified concrete phone-viewport UX gaps across map HUD crowding, loading feedback, Talk reading/commenting/search, Safety category, re-voting/hiding votes, Visitor sign-in CTAs, Near-me clarity, verification alerts, and Home guestbook/My Talk discoverability. Splitting into M14A–M14C keeps each branch small, reviewable, and playtestable before M15 Launch Readiness.
+
+**Previous (verbatim):**
+- `| Plan version | v3.13 |`
+- `| Last updated | 2026-12-14 |`
+- `` | Based on | `requirement.md` v2.7 | ``
+- `| Current module | M15 Launch Readiness (⬜ next; M0–M14 ✅ merged to main 2026-12-14) |`
+- `| 4 | M15 | Launch Readiness | all | M10–M14 | ⬜ |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M15 → (playtest, opening).`
+
 ### 2026-12-14 — v3.13
 **Changed:** M2–M14 marked ✅ and merged to `main` (the whole stacked chain at once). Header: current module M15, plan version.
 

@@ -1,7 +1,7 @@
 -- Module: social — guestbook rules and Materials, footprints, blocks, favourites, badges, items,
 -- gifts, housewarming and wreath, the return summary.
 begin;
-select plan(37);
+select plan(43);
 
 delete from social.guestbook; delete from social.visits; delete from social.blocks; delete from social.favourites;
 delete from social.items; delete from social.badges; delete from social.seen;
@@ -95,6 +95,16 @@ select ok(not exists (select 1 from jsonb_array_elements(public.social_house(cur
 select set_config('request.jwt.claims', '{"sub": "90000000-0000-4000-8000-000000000091", "role": "authenticated"}', true);
 select throws_ok(format($$ select public.social_guestbook_write(gen_random_uuid(), %L, 'trying again, long enough text') $$, current_setting('t.ben_house')),
   '42501', 'you cannot write in this guestbook', 'a blocked author cannot write');
+select set_config('request.jwt.claims', '{"sub": "b0000000-0000-4000-8000-0000000000b1", "role": "authenticated"}', true);
+select is(jsonb_array_length(public.social_blocked_list()), 1, 'Ben sees 1 blocked neighbour');
+select is(public.social_blocked_list() -> 0 ->> 'name', 'Newt', 'blocked list shows display name');
+select ok(not (public.social_blocked_list() -> 0 ->> 'key' ~ '^[0-9a-f-]{36}$'), 'blocked list uses public_key, not user_id');
+select set_config('t.newt_key', public.social_blocked_list() -> 0 ->> 'key', true);
+select is(public.social_unblock(current_setting('t.newt_key')), true, 'Ben unblocks Newt');
+select is(jsonb_array_length(public.social_blocked_list()), 0, 'blocked list is empty after unblock');
+select set_config('request.jwt.claims', '{"sub": "90000000-0000-4000-8000-000000000091", "role": "authenticated"}', true);
+select lives_ok(format($$ select public.social_guestbook_write(gen_random_uuid(), %L, 'glad we sorted it out!') $$, current_setting('t.ben_house')),
+  'unblocked neighbour can write again');
 
 -- Favourites: by public key; posts of favourites
 select set_config('request.jwt.claims', '{"sub": "b0000000-0000-4000-8000-0000000000b1", "role": "authenticated"}', true);

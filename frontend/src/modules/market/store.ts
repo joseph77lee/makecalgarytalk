@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchListings, fetchMe, fetchMyTrades, fetchStalls, type Listing, type ListingKind, type MarketMe, type Stall, type Trade } from './market';
+import { fetchListings, fetchMe, fetchMyListings, fetchMyTrades, fetchStalls, fetchUnreadCount, type Listing, type ListingKind, type MarketMe, type MyListing, type Stall, type Trade } from './market';
 
 interface MarketStore {
   me: MarketMe | null;
@@ -8,19 +8,37 @@ interface MarketStore {
   kind: ListingKind | null;
   listings: Listing[] | null;
   trades: Trade[];
+  /** My own listings with their state (requirement v2.15), null until loaded. */
+  myListings: MyListing[] | null;
   stalls: Stall[];
+  unreadCount: number;
   error: string | null;
   /** The open listing sheet (id), or null. */
   openId: string | null;
+  /** The open 1:1 trade chat sheet (trade id), or null. */
+  openTradeId: string | null;
   loadMe: (client: SupabaseClient) => Promise<void>;
+  loadUnread: (client: SupabaseClient) => Promise<void>;
   loadListings: (client: SupabaseClient) => Promise<void>;
   loadTrades: (client: SupabaseClient) => Promise<void>;
+  loadMyListings: (client: SupabaseClient) => Promise<void>;
   loadStalls: (client: SupabaseClient) => Promise<void>;
   setScope: (client: SupabaseClient, scope: 'near' | 'calgary') => void;
   setKind: (client: SupabaseClient, kind: ListingKind | null) => void;
   setMe: (me: MarketMe) => void;
   open: (id: string | null) => void;
+  openTrade: (id: string | null) => void;
+  /** Last live signal (trade id, or null = everything); the open chat re-reads its messages at once. */
+  liveTick: { tradeId: string | null; n: number };
+  /** Puts an updated trade into the list at once (the server reload follows). */
+  patchTrade: (trade: Trade) => void;
+  /** A live trade signal arrived (trade id, or null = catch up on everything): reload trades, coalesced. */
+  liveSignal: (client: SupabaseClient, tradeId: string | null) => void;
 }
+
+// Bursts of signals (a message plus its trade update) collapse into one reload.
+const LIVE_COALESCE_MS = 250;
+let liveTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useMarket = create<MarketStore>((set, get) => ({
   me: null,
@@ -28,14 +46,26 @@ export const useMarket = create<MarketStore>((set, get) => ({
   kind: null,
   listings: null,
   trades: [],
+  myListings: null,
   stalls: [],
+  unreadCount: 0,
   error: null,
   openId: null,
+  openTradeId: null,
+  liveTick: { tradeId: null, n: 0 },
   loadMe: async (client) => {
     try {
-      set({ me: await fetchMe(client) });
+      const me = await fetchMe(client);
+      set({ me, unreadCount: me.unreadCount });
     } catch {
       // The tab stays hidden when the market state cannot be read.
+    }
+  },
+  loadUnread: async (client) => {
+    try {
+      set({ unreadCount: await fetchUnreadCount(client) });
+    } catch {
+      set({ unreadCount: 0 });
     }
   },
   loadListings: async (client) => {
@@ -48,9 +78,17 @@ export const useMarket = create<MarketStore>((set, get) => ({
       set({ error: e instanceof Error ? e.message : 'Could not load the market.' });
     }
   },
+  loadMyListings: async (client) => {
+    try {
+      set({ myListings: await fetchMyListings(client) });
+    } catch {
+      // The section stays hidden when it cannot be read.
+    }
+  },
   loadTrades: async (client) => {
     try {
-      set({ trades: await fetchMyTrades(client) });
+      const trades = await fetchMyTrades(client);
+      set({ trades, unreadCount: trades.filter((t) => t.unread).length });
     } catch {
       set({ trades: [] });
     }
@@ -70,6 +108,22 @@ export const useMarket = create<MarketStore>((set, get) => ({
     set({ kind, listings: null });
     void get().loadListings(client);
   },
-  setMe: (me) => set({ me }),
+  setMe: (me) => set({ me, unreadCount: me.unreadCount }),
   open: (id) => set({ openId: id }),
+  openTrade: (id) => set({ openTradeId: id }),
+  patchTrade: (trade) =>
+    set((st) => {
+      const trades = st.trades.some((t) => t.id === trade.id) ? st.trades.map((t) => (t.id === trade.id ? trade : t)) : [trade, ...st.trades];
+      return { trades, unreadCount: trades.filter((t) => t.unread).length };
+    }),
+  liveSignal: (client, tradeId) => {
+    set((st) => ({ liveTick: { tradeId, n: st.liveTick.n + 1 } }));
+    if (liveTimer) return;
+    liveTimer = setTimeout(() => {
+      liveTimer = null;
+      void get().loadTrades(client);
+      // A trade change can move one of my listings (Pending, Sold, open again).
+      if (get().myListings) void get().loadMyListings(client);
+    }, LIVE_COALESCE_MS);
+  },
 }));

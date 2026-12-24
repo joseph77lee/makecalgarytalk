@@ -68,7 +68,8 @@ export default defineConfig(({ mode }) => ({
     ...(mode === 'phone'
       ? {
           host: true,
-          proxy: { '/supabase': { target: LOCAL_SUPABASE, changeOrigin: true, rewrite: (path: string) => path.replace(/^\/supabase/, '') } },
+          // ws: Realtime (live trade chat) reaches Supabase through this proxy too.
+          proxy: { '/supabase': { target: LOCAL_SUPABASE, changeOrigin: true, ws: true, rewrite: (path: string) => path.replace(/^\/supabase/, '') } },
         }
       : {}),
   },

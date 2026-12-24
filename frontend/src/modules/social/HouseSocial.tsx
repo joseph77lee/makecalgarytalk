@@ -40,6 +40,7 @@ export function HouseSocial({ client, houseId, mine, canWrite }: Props) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [gifting, setGifting] = useState<Item[] | null>(null);
+  const [confirmBlockId, setConfirmBlockId] = useState<string | null>(null);
   const actionId = useRef(newActionId());
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const loadFavourites = useFavourites((s) => s.load);
@@ -163,14 +164,44 @@ export function HouseSocial({ client, houseId, mine, canWrite }: Props) {
               />
             )}
             {g.canDelete && (
-              <div className="mt-1 flex gap-3 text-xs">
-                <button type="button" className="text-muted underline" onClick={() => void act(() => deleteEntry(client, g.id), 'Note removed')}>
-                  Remove
-                </button>
-                {mine && !g.mine && (
-                  <button type="button" className="text-accent underline" onClick={() => void act(() => blockAuthor(client, g.id), 'Blocked')}>
-                    Block this person
+              <div className="mt-1 space-y-1.5 text-xs">
+                <div className="flex gap-3">
+                  <button type="button" className="text-muted underline" onClick={() => void act(() => deleteEntry(client, g.id), 'Note removed')}>
+                    Remove
                   </button>
+                  {mine && !g.mine && confirmBlockId !== g.id && (
+                    <button type="button" className="text-accent underline" onClick={() => setConfirmBlockId(g.id)}>
+                      Block this person
+                    </button>
+                  )}
+                </div>
+                {mine && !g.mine && confirmBlockId === g.id && (
+                  <div className="space-y-1.5 rounded-lg border border-accent/40 bg-panel p-2 text-[12px]" role="alert">
+                    <p className="text-ink">
+                      Block <b>{g.authorName ?? 'this neighbour'}</b>? Their notes on your house will be removed and they won’t be able to sign your guestbook. They are not notified — you can unblock them anytime in <b>Home → Account</b>.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void act(async () => {
+                            await blockAuthor(client, g.id);
+                            setConfirmBlockId(null);
+                          }, 'Blocked quietly — manage in Home → Account')
+                        }
+                        className="min-h-8 rounded-lg bg-accent px-3 font-semibold text-on-accent"
+                      >
+                        Confirm block
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmBlockId(null)}
+                        className="min-h-8 rounded-lg border border-line bg-chip px-3 font-semibold text-ink"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             )}

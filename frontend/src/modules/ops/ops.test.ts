@@ -42,6 +42,15 @@ describe('ops parsers', () => {
     const day = { day: '2026-12-14', visits: 10, signups: 1, seen: 4, posts: 2, answers: 5, comments: 1, market_posts: 0, trades: 0, writers: 3 };
     const m = parseMetrics({ today: '2026-12-14', residents: 10, first_talk: { signups: 4, answered: 3 }, return_7: { cohort: 0, returned: 0 }, independent_villages: 0, paying: null, days: [day] });
     expect(m.days[0].marketPosts).toBe(0);
+    expect(m.days[0].tradesReviewed).toBe(0);
+    expect(m.marketFlags).toEqual([]);
+    const flagged = parseMetrics({
+      today: '2026-12-14', residents: 10, first_talk: { signups: 0, answered: 0 }, return_7: { cohort: 0, returned: 0 }, independent_villages: 0,
+      market_flags: [{ key: 'k1', name: 'Cy', reason: 'not_me', count: 2 }, { key: 'k2', name: 'Di', reason: 'no_shows', count: 3 }], days: [{ ...day, trades: 1, trades_reviewed: 3 }],
+    });
+    expect(flagged.marketFlags[0]).toEqual({ key: 'k1', name: 'Cy', reason: 'not_me', count: 2 });
+    expect(flagged.marketFlags[1].reason).toBe('no_shows');
+    expect(flagged.days[0].tradesReviewed).toBe(3);
     expect(percent(m.firstTalk.answered, m.firstTalk.signups)).toBe('75%');
     expect(percent(0, 0)).toBe('—');
   });

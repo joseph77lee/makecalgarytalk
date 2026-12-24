@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type Category = 'general' | 'question' | 'event';
+export type Category = 'general' | 'question' | 'event' | 'safety';
 export type ReportReason = 'spam' | 'personal_info' | 'hate' | 'other';
 
 export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
@@ -44,14 +44,16 @@ export interface Notice {
   daysAgo: number;
 }
 
-/** Which posts a board shows: one community (a hall) or all (Fort Calgary), optionally one category. */
+/** Which posts a board shows: one community (a hall) or all (Fort Calgary), optionally one category and search text. */
 export interface BoardQuery {
   community: string | null;
   category: Category | null;
+  search?: string;
 }
 
 export function boardKey(q: BoardQuery): string {
-  return `${q.community ?? 'all'}|${q.category ?? 'all'}`;
+  const s = (q.search ?? '').trim().toLowerCase();
+  return s ? `${q.community ?? 'all'}|${q.category ?? 'all'}|${s}` : `${q.community ?? 'all'}|${q.category ?? 'all'}`;
 }
 
 export interface Comment {
@@ -99,7 +101,7 @@ function day(o: Obj, what: string): string {
 export function parsePost(raw: unknown): Post {
   const o = obj(raw, 'post');
   const category = str(o, 'category', 'post');
-  if (!['general', 'question', 'event', 'market'].includes(category)) throw new Error('post: bad category');
+  if (!['general', 'question', 'event', 'safety', 'market'].includes(category)) throw new Error('post: bad category');
   return {
     id: str(o, 'id', 'post'),
     category: category as Post['category'],
@@ -162,10 +164,11 @@ export const CATEGORY_LABEL: Record<Post['category'], string> = {
   general: 'General',
   question: 'Question',
   event: 'Event',
+  safety: 'Safety',
   market: 'Market',
 };
 
-export const CATEGORIES: Category[] = ['general', 'question', 'event'];
+export const CATEGORIES: Category[] = ['general', 'question', 'event', 'safety'];
 
 /** Hint under the composer about Materials for this length. */
 export function earningHint(text: string): string {
@@ -176,7 +179,8 @@ export function earningHint(text: string): string {
 // --- API ---
 
 export async function fetchBoard(client: SupabaseClient, q: BoardQuery, before: string | null, pageSize = 20): Promise<Post[]> {
-  const { data, error } = await client.rpc('talk_board', { community: q.community, category: q.category, before, page_size: pageSize });
+  const search = q.search?.trim() || null;
+  const { data, error } = await client.rpc('talk_board', { community: q.community, category: q.category, before, page_size: pageSize, search });
   if (error) throw new Error(error.message);
   return parsePosts(data);
 }

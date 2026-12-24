@@ -2,7 +2,7 @@
 -- Calgary Monday 00:00, ties), construction progress from active residents' Materials since the
 -- start, completion and top contributor (Lv8), persona votes, no union villages, the map.
 begin;
-select plan(39);
+select plan(41);
 
 delete from construction.ballots; delete from construction.projects; delete from construction.votes; delete from construction.ticked;
 delete from communities.stages; delete from communities.refreshed;
@@ -64,7 +64,8 @@ select pg_temp.as_user(current_setting('t.a')::uuid);
 select is(public.construction_state() ->> 'polity', 'settlement', 'my polity is the settlement');
 select ok((public.construction_state() ->> 'mine')::boolean, 'and it is mine');
 select is(public.construction_vote(current_setting('t.vote')::uuid, current_setting('t.o2')) ->> 'my_vote', current_setting('t.o2'), 'I vote');
-select throws_ok(format($$ select public.construction_vote(%L, %L) $$, current_setting('t.vote'), current_setting('t.o1')), '22023', 'you voted already', 'one vote per account');
+select is(public.construction_vote(current_setting('t.vote')::uuid, current_setting('t.o1')) ->> 'my_vote', current_setting('t.o1'), 'I can change my vote while open');
+select is((public.construction_vote(current_setting('t.vote')::uuid, current_setting('t.o2')) ->> 'total'), '1', 'changing a vote still counts as one vote per account');
 select pg_temp.as_user(current_setting('t.b')::uuid);
 select throws_ok(format($$ select public.construction_vote(%L, 'hotel_of_dreams') $$, current_setting('t.vote')), '22023', 'not an option of this vote', 'only catalogue options');
 select public.construction_vote(current_setting('t.vote')::uuid, current_setting('t.o1'));
@@ -81,6 +82,10 @@ reset role;
 
 -- A tie goes to the first option in the vote's order
 update construction.votes set closes_at = now() - interval '1 minute' where id = current_setting('t.vote')::uuid;
+set local role authenticated;
+select pg_temp.as_user(current_setting('t.a')::uuid);
+select throws_ok(format($$ select public.construction_vote(%L, %L) $$, current_setting('t.vote'), current_setting('t.o1')), '22023', 'this vote has closed', 'cannot change vote after closing');
+reset role;
 select construction.tick(true);
 select is((select winner from construction.votes where id = current_setting('t.vote')::uuid), current_setting('t.o1'), 'a 1–1 tie goes to the first option');
 select is((select count(*)::int from construction.projects where polity = 'settlement' and completed_at is null), 1, 'construction starts');

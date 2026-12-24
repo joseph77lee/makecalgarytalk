@@ -58,6 +58,10 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
       <header className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px] text-muted">
         {post.crier ? (
           <span className="rounded-full bg-accent px-2 py-0.5 font-semibold text-on-accent">Calgary Today</span>
+        ) : post.category === 'safety' ? (
+          <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-800 dark:text-amber-300">
+            ⚠ {CATEGORY_LABEL[post.category]}
+          </span>
         ) : (
           <span className="rounded-full bg-chip px-2 py-0.5 font-semibold text-ink">{CATEGORY_LABEL[post.category]}</span>
         )}
@@ -95,7 +99,7 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
             aria-pressed={post.iHelpful}
             onClick={toggleHelpful}
             className={`min-h-9 rounded-full border px-3 text-[13.5px] font-semibold disabled:opacity-70 ${
-              post.iHelpful ? 'border-transparent bg-ink text-white dark:text-black' : 'border-line bg-chip'
+              post.iHelpful ? 'border-transparent bg-ink text-on-ink' : 'border-line bg-chip'
             }`}
           >
             Helpful · {post.helpfulCount}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ERA_ROADMAP, milestoneState, milestoneThresholdLabel } from './roadmap';
 import { chapterLabel, parseEraStatus, progressLine, progressPercent } from './status';
 
 const fort = (residents: number, extra: Record<string, unknown> = {}) => ({
@@ -52,5 +53,20 @@ describe('era status', () => {
       next: { n: 3, key: 'sandstone', name: 'Sandstone City', years: '1894–1911', threshold: 300, left: 0, teaser: true, coming_soon: true },
     });
     expect(progressLine(s)).toBe('310 residents · Sandstone City is coming soon');
+  });
+
+  it('classifies era roadmap milestones across current, reached, next, and future eras', () => {
+    expect(ERA_ROADMAP).toHaveLength(8);
+    expect(ERA_ROADMAP[0].threshold).toBe(0);
+    expect(ERA_ROADMAP[1].threshold).toBe(50);
+    expect(milestoneState(ERA_ROADMAP[0], 1)).toBe('current');
+    expect(milestoneState(ERA_ROADMAP[1], 1)).toBe('next');
+    expect(milestoneState(ERA_ROADMAP[2], 1)).toBe('future');
+    expect(milestoneState(ERA_ROADMAP[0], 2)).toBe('reached');
+    expect(milestoneState(ERA_ROADMAP[1], 2)).toBe('current');
+    expect(milestoneState(ERA_ROADMAP[2], 2)).toBe('next');
+    expect(milestoneThresholdLabel(ERA_ROADMAP[0])).toBe('Start');
+    expect(milestoneThresholdLabel(ERA_ROADMAP[1])).toBe('50 residents');
+    expect(milestoneThresholdLabel(ERA_ROADMAP[7])).toBe('30,000 residents');
   });
 });

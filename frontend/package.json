@@ -13,6 +13,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b",
     "e2e": "playwright test",
+    "check:devices": "playwright test -c playwright.devices.config.ts",
     "fetch-models": "node scripts/fetch-models.mjs"
   },
   "dependencies": {

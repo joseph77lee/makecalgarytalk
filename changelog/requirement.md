@@ -11,6 +11,346 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-23 — v2.27
+**Changed:**
+- §13.3 Right after reserving, the receiver's strip no longer shows "✓ I received the item"; it is in More ("Tap once you have it"). A day after reserving, until they confirm, the strip asks "Did you get the item?" with ✓ Yes, I received it — quietly (no badge on My listings or trades, no email). With one button, More stays beside it; with two on a narrow phone, More stays on the title's line.
+
+**Why:** Playtest on 2026-12-23: the moment the seller tapped Reserve, the buyer saw a red "I received the item" before they had even agreed a time, which read as "say you got it now".
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.26 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box, drawn as its own full-width tinted strip with a divider so it reads apart from the writing area (highlighted when something changed or the app asks) — one short line saying where the trade is, the next step's button (giver: Reserve → 🏠 Send address → ✓ Sold; receiver: 🏠 See address and ✓ I received the item while reserved, Tell me if it's available again, Review; buttons never carry a name; on a narrow phone the buttons move to the line under the title) and a **More** button. The strip keeps only a short title (long names shortened) and at most one short fact; More starts with the guidance and details (payment, address expiry, reviews, the full name) and lists everything else: giver — Change the address, Cancel reservation, report a no-show, End chat; receiver — Cancel reservation, report a no-show, End chat. Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+- **The app asks at the right moments**, in the giver's deal strip (never in the chat, never by email; a badge on My listings): **a day after reserving** — "Did you sell it to <name>?" (✓ Sold, asked first / Not yet → keep it reserved, asked again 2 days later, or Cancel reservation, which removes the address). The receiver can tap "✓ I received the item" in the strip, which asks first and then asks the giver to mark it done.
+```
+
+### 2026-12-23 — v2.26
+**Changed:**
+- §13.3 The receiver's address button is named "🏠 See address" (was "🏠 Address"; the body said "View address"). "✓ I received the item" moves out of More into the deal strip next to it while reserved, and asks first. On a narrow phone the strip's buttons move to the line under the title.
+
+**Why:** Playtest on 2026-12-23: "Address" alone did not say whether to send or see it, and the receiver's own last step was hidden in More while the giver's (✓ Sold) sat in the strip.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.25 |`, `| Last updated | 2026-12-22 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box, drawn as its own full-width tinted strip with a divider so it reads apart from the writing area (highlighted when something changed or the app asks) — one short line saying where the trade is, the next step's button (giver: Reserve → 🏠 Send address → ✓ Sold; receiver: 🏠 Address, Tell me if it's available again, Review; buttons never carry a name) and a **More** button. The strip keeps only a short title (long names shortened) and at most one short fact; More starts with the guidance and details (payment, address expiry, reviews, the full name) and lists everything else: giver — Change the address, Cancel reservation, report a no-show, End chat; receiver — ✓ I received the item (asks the giver to mark it done), Cancel reservation, report a no-show, End chat. Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+- **The app asks at the right moments**, in the giver's deal strip (never in the chat, never by email; a badge on My listings): **a day after reserving** — "Did you sell it to <name>?" (✓ Sold, asked first / Not yet → keep it reserved, asked again 2 days later, or Cancel reservation, which removes the address). The receiver can tap "✓ I received the item", which asks the giver to mark it done.
+- **Pickup address:** only the giver can send it, only to the chat partner the listing is **reserved** for (reserve first; the **Send address** button appears after that), and only when the listing allows pickup at the giver's place. It shows at once (no time lock), never goes into the message history or a profile, and is removed **48 hours after it was sent** unless the item is done by then (the giver can send it again); it is also removed at once on Cancel reservation, an ended chat, a block, a removed listing or a deleted account, and 24 hours after Done. The giver's deal bar shows "Address sent" and until when; the receiver opens it with **View address**. Before sending, the app says that someone who has seen an address cannot be made to forget it. If no address has been sent, the day-before reminder to the giver says so. Payment is what the listing accepts (cash and/or e-Transfer); the chat says to check the item and pay once you have it, never in advance.
+```
+
+### 2026-12-22 — v2.25
+**Changed:**
+- §13.3 "Not me" is removed. A completed trade counts in trust ("M completed") only once the receiver confirmed it ("I received the item" or a review). The operator flags no longer list "Not me" taps. Glossary: Trust score.
+
+**Why:** Playtest on 2026-12-22: "Not me" showed to every receiver for 7 days after a normal trade, though it was only meant for a giver who picked the wrong person; counting only confirmed trades stops inflated counts without a button most people never need.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.24 |`
+- §13.3 / Glossary:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box, drawn as its own full-width tinted strip with a divider so it reads apart from the writing area (highlighted when something changed or the app asks) — one short line saying where the trade is, the next step's button (giver: Reserve → 🏠 Send address → ✓ Sold; receiver: 🏠 Address, Tell me if it's available again, Review; buttons never carry a name) and a **More** button. The strip keeps only a short title (long names shortened) and at most one short fact; More starts with the guidance and details (payment, address expiry, reviews, the full name) and lists everything else: giver — Change the address, Cancel reservation, report a no-show, End chat; receiver — ✓ I received the item (asks the giver to mark it done), Cancel reservation, report a no-show, End chat; after Done — Not me. Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+  4. **Done:** the giver marks the listing **Sold / Given away / Swapped / Found** and picks who it went to (prefilled with the reserved partner, or "someone outside the app"). Every other chat ends as "Sold to another neighbour" (or the kind's word). The picked resident is told and can tap **"Not me"** within 7 days, which reopens the listing and flags it to the operator.
+- **No Materials from the market** (§11). **Trust** counts only 👍 reviews **received** from verified residents, once per pair per 30 days: "👍 from N different neighbours · M completed". With 👍 from 5 different neighbours a resident gets a small 🤝 **Trusted trader** badge by their name. The market-hall stalls on the map go to the residents with the most 👍 from different neighbours in the last 90 days (tiers at 1 / 5 / 15). The operator view flags many 👍 inside a small group, "Not me" taps and repeated no-show reports.
+| Trust score | A trader's record: 👍 reviews received from different neighbours (once per pair per 30 days) and completed trades; 😕 reviews and no-show reports go to the operator only |
+```
+
+### 2026-12-22 — v2.24
+**Changed:**
+- §13.3 The receiver's More item "✓ I got it" is renamed "✓ I received the item".
+
+**Why:** Playtest on 2026-12-22: "I got it" reads as "I understand"; the operator found it unclear.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.23 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box, drawn as its own full-width tinted strip with a divider so it reads apart from the writing area (highlighted when something changed or the app asks) — one short line saying where the trade is, the next step's button (giver: Reserve → 🏠 Send address → ✓ Sold; receiver: 🏠 Address, Tell me if it's available again, Review; buttons never carry a name) and a **More** button. The strip keeps only a short title (long names shortened) and at most one short fact; More starts with the guidance and details (payment, address expiry, reviews, the full name) and lists everything else: giver — Change the address, Cancel reservation, report a no-show, End chat; receiver — ✓ I got it (asks the giver to mark it done), Cancel reservation, report a no-show, End chat; after Done — Not me. Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+- **The app asks at the right moments**, in the giver's deal strip (never in the chat, never by email; a badge on My listings): **a day after reserving** — "Did you sell it to <name>?" (✓ Sold, asked first / Not yet → keep it reserved, asked again 2 days later, or Cancel reservation, which removes the address). The receiver can tap "✓ I got it", which asks the giver to mark it done.
+```
+
+### 2026-12-22 — v2.23
+**Changed:**
+- §13.3 The optional reminder time is removed: times and places are agreed in the chat; no appointment, no reminder emails.
+- §13.3 "Did you sell it to <name>?" is asked a day after reserving (Not yet → asked again 2 days later, or Cancel reservation); it replaces the after-meeting question and "Still reserved?".
+- §13.3 One email to the other side when a reservation ends (cancelled, or its chat ended / listing closed / removed; not for blocks, quiet chats, a deleted account).
+- §13.3 No-show reports while reserved or up to 30 days after the reservation ended.
+- §13.3 More: "Cancel reservation" for both sides (was "Open it again" / "I can't make it"); "Not available" folded into End chat with a reason; "✓ I got it" (was "I picked it up"); buttons never carry a name; the strip keeps a short title and one short fact, More holds the guidance and details.
+
+**Why:** Playtest on 2026-12-22: the operator found "Set a reminder time" unclear and doubted its use, since people agree on the time and place in the chat; the seller's three ways to stop (Open it again / Not available / End chat) and the different names for the same action on each side were confusing.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.22 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box, drawn as its own full-width tinted strip with a divider so it reads apart from the writing area (highlighted when something changed or the app asks) — one short line saying where the trade is, the next step's button (giver: Reserve for <name> → 🏠 Send address → ✓ Sold; receiver: 🏠 Address, Tell me if it's available again, Leave a review) and a **More** button. More lists everything else (reminder time, open again / I can't make it, not available, end chat, report a no-show, Not me). Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+  2. **Reserved:** the giver reserves the listing for one chat partner from the deal bar. Everyone else sees **Reserved**; it takes no new chats, and residents can tap **"Tell me if it's available again"** (one in-app notice when it reopens). The giver can open it again at any time and the receiver can tap **"I can't make it"** (both in ⋯); the other side's deal bar says so, and an unread mark shows on My trades.
+  3. **Optional reminder time (reserved chats only):** once reserved, either side may set a Calgary day and time (server-checked: in the future and within 30 days; the server suggests the next sensible time) and a place — **"<giver>'s place"** (only when the listing allows pickup at the giver's place) or **a place typed in** (only when the listing allows meeting somewhere else; up to 80 characters; the box says not to type a home address). No suggested-place list. It needs no OK: the other side sees it in the deal bar at once and either side can change or remove it. Both get email reminders (the day before and 1 hour before); removing a time still ahead, or anything that ends the reservation, tells the other side by one email. Time, place, in person or left out, and payment are otherwise agreed in the chat. Delivery to the receiver's home is not part of v1.0.
+- **The app asks at the right moments**, in the giver's deal bar (never in the chat, never by email; a badge on My listings): after the reminder time — "Did you sell it to <name>?" or "Did <name> pick it up?" (✓ Sold / Not yet → keep it reserved and set a new time, or open it again, which removes the address). The receiver can tap "I picked it up" (in the address view or ⋯), which asks the giver to mark it done. A reservation with no time ahead for 7 days gets one "Still reserved for <name>?".
+- **Pickup address:** only the giver can send it, only to the chat partner the listing is **reserved** for (reserve first; the **Send address** button appears after that), and only when the listing allows pickup at the giver's place. It shows at once (no time lock), never goes into the message history or a profile, and is removed **48 hours after it was sent** unless the item is done by then (the giver can send it again); it is also removed at once on un-reserve, "Not picked up", an ended chat, a block, a removed listing or a deleted account, and 24 hours after Done. Changing or removing the reminder time keeps it. The giver's deal bar shows "Address sent" and until when; the receiver opens it with **View address**. Before sending, the app says that someone who has seen an address cannot be made to forget it. If no address has been sent, the day-before reminder to the giver says so. Payment is what the listing accepts (cash and/or e-Transfer); the chat says to check the item and pay once you have it, never in advance.
+- **Ending chats:** either side can end a chat (the other side is told, unread mark; a reserved listing opens again). The giver's "Not available" (⋯) asks first, then ends that chat. Closing a listing ends all its chats ("Listing closed"; with a reservation the owner confirms first, and the reserved partner also gets an email if a reminder time was set). Operator removal ends every chat ("Removed by the MakeCalgaryTalk team"). A listing hidden by reports takes no new chats or appointments; an existing reservation can still be cancelled or completed. If the operator switches the market off, existing chats can still end, complete and review.
+- **No-show reports:** after the reminder time, either side can report a no-show (optional note); it goes to the operator, who may pause someone's market access. Nothing is automatic in v1.0.
+```
+
+### 2026-12-22 — v2.22
+**Changed:**
+- §13.3 The deal line stays right above the chips and the message box but is drawn as its own full-width tinted strip with a divider (highlighted when something changed or the app asks), so it reads apart from the writing area.
+
+**Why:** Playtest on 2026-12-22: the operator kept the order deal line → chips → message box (input stays at the very bottom, as in Karrot and messengers) and asked for the deal line to look like its own section.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.21 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box — one short line saying where the trade is, the next step's button (giver: Reserve for <name> → 🏠 Send address → ✓ Sold; receiver: 🏠 Address, Tell me if it's available again, Leave a review) and a **More** button. More lists everything else (reminder time, open again / I can't make it, not available, end chat, report a no-show, Not me). Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+```
+
+### 2026-12-22 — v2.21
+**Changed:**
+- §13.3 The deal bar moves from the top of the chat to the bottom, as one group with the quick-reply chips and the message box (a one-line deal line with the next step's button and a **More** button); the header's ⋯ menu is replaced by More; panels open above the deal line, chips hide while one is open, and focusing the message box closes it.
+
+**Why:** Playtest on 2026-12-22: with the bar at the top, the eyes jumped between the top bar, the messages and the composer; the operator also did not understand the ⋯ icon in the header.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.20 |`
+- §13.3:
+```
+- **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one deal bar at the top of the chat** — one sentence saying where the trade is, and at most the one or two buttons for the next step (giver: Reserve for <name> → 🏠 Send address → ✓ Sold; receiver: View address, Tell me if it's available again, Leave a review). Everything else (reminder time, open again / I can't make it, not available, end chat, report a no-show, Not me) is in the chat's **⋯ menu**. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
+```
+
+### 2026-12-22 — v2.20
+**Changed:**
+- §13.3 The trade flow has three steps — chat → reserved → done. The appointment with an OK step is replaced by an **optional reminder time** that either side can set only once the listing is reserved for that chat (no OK; either side can change or remove it; reminders to both).
+- §13.3 The chat window shows messages only. A **deal bar at the top** holds the trade's state in one sentence and the next step's button(s); other actions move to the chat's ⋯ menu; the app's questions ("Did you sell it to <name>?") appear in the deal bar, not in the chat. Quick-reply chips only shorten typing ("Sold / unavailable" moves to ⋯ as "Not available").
+- §13.3 v2.19's "cancelling the appointment of a reserved chat opens the listing again" is withdrawn: removing a reminder time removes only the time; ending the trade with that person is the explicit "Open again" / "I can't make it" in ⋯.
+- §13.3 No-show reports, Ending chats and My trades wording follow the reminder time.
+
+**Why:** Playtest step 2 on 2026-12-22: the operator found the step cards under the messages (Set time & place, Reserve, Sold, the app's questions and status lines) next to the quick-reply chips confusing for a first-time user, and approved a simpler flow with one deal bar and no OK step.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.19 |`
+- §13.3:
+```
+- **Karrot-style flow, the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver.
+  2. **Optional appointment:** either side proposes a Calgary day and time (server-checked: in the future and within 30 days; the server suggests the next sensible time) and a place — **"<giver>'s place"** (only when the listing allows pickup at the giver's place; only the giver can choose it) or **a place typed in** (only when the listing allows meeting somewhere else; up to 80 characters, e.g. "Sobeys parking lot, Auburn Bay"; the box says not to type a home address). There is no list of suggested places. Whether the giver hands the item over in person or leaves it out, and exactly how to pay, is agreed in the chat. The other side taps **OK** or proposes another. An OK'd appointment queues email reminders to both (the day before and 1 hour before). Changing it needs OK again; cancelling an OK'd appointment tells the other side in the chat and by one email. A trade can also be arranged with no appointment (no reminders). Delivery to the receiver's home is not part of v1.0.
+  3. **Reserved:** the giver reserves the listing for one chat partner (the app asks "Reserve this for <name>?" once an appointment is OK'd). Everyone else sees **Reserved**; it takes no new chats, and residents can tap **"Tell me if it's available again"** (one in-app notice when it reopens). The giver can open it again at any time and the receiver can tap **"I can't make it"**; the other side is told either way. **Cancelling the appointment of a reserved chat also opens the listing again** (either side; the app asks first and points to "Change" for just moving the time): in practice a cancel means the trade with that person is off.
+- **The app asks at the right moments** (a line in the chat and a badge on My listings, never an email): after an OK'd appointment's time — meet: "Did the trade with <name> happen?" (Done / Didn't happen → open again / change the time); pickup at the giver's place: "Did <name> pick it up?" (Picked up / Not picked up → open again, address removed at once). The receiver can also tap "I picked it up", which asks the giver to mark it done. A reservation with no appointment ahead for 7 days gets one "Still reserved for <name>?".
+- **Pickup address:** only the giver can send it, only to the chat partner the listing is **reserved** for (reserve first; the **Send address** button appears after that), and only when the listing allows pickup at the giver's place. It shows at once (no time lock), never goes into the message history or a profile, and is removed **48 hours after it was sent** unless the item is done by then (the giver can send it again); it is also removed at once on un-reserve, "Not picked up", an ended chat, a block, a removed listing or a deleted account, and 24 hours after Done. Changing the appointment keeps it; cancelling the appointment of a reserved chat opens the listing again and so removes it. The giver's chat shows "Address sent to <name>" and until when. Before sending, the app says that someone who has seen an address cannot be made to forget it. If no address has been sent, the day-before reminder to the giver says so. Payment is what the listing accepts (cash and/or e-Transfer); the chat says to check the item and pay once you have it, never in advance.
+- **Ending chats:** either side can end a chat (the other side is told, unread mark; a reserved listing opens again). The giver's "Sold / unavailable" chip asks first, then ends that chat. Closing a listing ends all its chats ("Listing closed"; with a reservation the owner confirms first, and the reserved partner also gets an email if an appointment was OK'd). Operator removal ends every chat ("Removed by the MakeCalgaryTalk team"). A listing hidden by reports takes no new chats or appointments; an existing reservation can still be cancelled or completed. If the operator switches the market off, existing chats can still end, complete and review.
+- **No-show reports:** after an OK'd appointment's time, either side can report a no-show (optional note); it goes to the operator, who may pause someone's market access. Nothing is automatic in v1.0.
+- **My trades** lists chats waiting for me first (unread news, an appointment to OK, a question from the app, a review to write), then the rest; above them, **My listings** shows each of my listings with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), and my own listings on Browse are marked **Yours**.
+```
+
+### 2026-12-22 — v2.19
+**Changed:**
+- §13.3 Reserved / Pickup address: cancelling the appointment of a reserved chat (either side, after a confirm that points to "Change" for moving the time) also opens the listing again, which removes the pickup address. Changing the appointment still keeps both.
+
+**Why:** Playtest step 3 on 2026-12-22: the operator cancelled an appointment and the listing stayed "Reserved for Ben". A real seller who cancels (rather than changes) usually means the trade with that person is off, so the listing should open for others and the address should go.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.18 |`
+- §13.3:
+```
+  3. **Reserved:** the giver reserves the listing for one chat partner (the app asks "Reserve this for <name>?" once an appointment is OK'd). Everyone else sees **Reserved**; it takes no new chats, and residents can tap **"Tell me if it's available again"** (one in-app notice when it reopens). The giver can open it again at any time and the receiver can tap **"I can't make it"**; the other side is told either way.
+- **Pickup address:** only the giver can send it, only to the chat partner the listing is **reserved** for (reserve first; the **Send address** button appears after that), and only when the listing allows pickup at the giver's place. It shows at once (no time lock), never goes into the message history or a profile, and is removed **48 hours after it was sent** unless the item is done by then (the giver can send it again); it is also removed at once on un-reserve, "Not picked up", an ended chat, a block, a removed listing or a deleted account, and 24 hours after Done. Changing or cancelling the appointment keeps it. The giver's chat shows "Address sent to <name>" and until when. Before sending, the app says that someone who has seen an address cannot be made to forget it. If no address has been sent, the day-before reminder to the giver says so. Payment is what the listing accepts (cash and/or e-Transfer); the chat says to check the item and pay once you have it, never in advance.
+```
+
+### 2026-12-22 — v2.18
+**Changed:**
+- §13.3 Listing: the handover is two ticks — *pickup at my place* (default) and/or *meet somewhere else* — and sale listings tick the payment accepted (*cash* default, *e-Transfer*, or both). The preferred safe spot is removed.
+- §13.3 Appointment place: "<giver>'s place" or a place typed in (up to 80 characters); no suggested-place list. In person or left out, and how to pay, are agreed in the chat.
+- §13.3 Pickup address: sent only after reserving (the Send address button appears then), shows at once (no 1-hour lock), removed 48 hours after sending unless done, kept when the appointment changes; the giver sees "Address sent to <name>".
+- §13.3 Safe exchange spots on the map replaced by "no suggested meeting-place list in v1.0" (police lobbies only in the safety tips). §22 open item and Glossary updated.
+
+**Why:** First playtest step on 2026-12-22: the operator found the safe-spot list (8 police district lobbies) impractical, expects most people to pick up at the seller's place, and wants the details (in person or left out, cash or e-Transfer) left to the chat. A 1-hour address lock breaks a trade arranged 15 minutes ahead; the operator chose reserve-then-send over auto-reserve and a 48-hour expiry. A suggested-place list was dropped because the data has no usable trade places and far trades have no sensible middle point.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.17 |`
+- §13.3:
+```
+- **Listing:** kind, title, description, price (sell), the **handover** — *meet at a public safe spot* (default), *front-door pickup*, or *either* — and an optional **preferred safe spot**. No date, and never an address (only the community name is shown). "Looking for" listings have no handover choice: the person who brings the item offers it in the chat.
+- **Karrot-style flow, the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose front door) follows giver/receiver.
+  2. **Optional appointment:** either side proposes a Calgary day and time (server-checked: in the future and within 30 days; the server suggests the next sensible time) and a place — any public safe spot, or the **giver's front door** (only when the listing allows front-door pickup, only the giver can choose it, shown as "<name>'s front door"). The other side taps **OK** or proposes another. An OK'd appointment queues email reminders to both (the day before and 1 hour before). Changing it needs OK again; cancelling an OK'd appointment tells the other side in the chat and by one email. A trade can also be arranged with no appointment (no reminders). Delivery to the receiver's home is not part of v1.0.
+- **The app asks at the right moments** (a line in the chat and a badge on My listings, never an email): after an OK'd appointment's time — meet: "Did the trade with <name> happen?" (Done / Didn't happen → open again / change the time); front-door: "Did <name> pick it up?" (Picked up / Not picked up → open again, address hidden at once). The receiver can also tap "I picked it up", which asks the giver to mark it done. A reservation with no appointment ahead for 7 days gets one "Still reserved for <name>?".
+- **Front-door (porch) pickup:** the receiver's OK on a front-door appointment is the consent to receive the address. Only then, and only while the listing is reserved for that receiver, the giver may share a one-time address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles; hidden at once on cancel, un-reserve, a new appointment or "not picked up"; erased 24 hours after the chat ends). If it is not shared, the day-before reminder to the giver says so. Payment is cash or e-Transfer; the chat says to pay once you have the item (for front-door pickup: leave the cash where the giver asks, or send the e-Transfer after picking it up).
+- **Safe exchange spots** on the map (public places; prioritise official safe exchange zones if Calgary has them).
+```
+- §22: `- Whether Calgary has official safe exchange zones.`
+- Glossary: `| Safe exchange spot | A public place on the map suggested for trades |`
+
+### 2026-12-22 — v2.17
+**Changed:**
+- §13.3 Trade flow rewritten Karrot-style: the listing names the handover (meet at a public safe spot / front-door pickup / either) and an optional preferred safe spot; times are set in the chat with an **optional appointment** (either side proposes, the other taps OK; reminders to both); the giver changes the listing state by hand (**Open → Reserved → Sold**) and the app asks at the right moments ("Reserve this for <name>?", "Did the trade happen?" / "Did <name> pick it up?", "Still reserved?"); Done picks who it went to (or someone outside the app) and the picked resident can tap "Not me". Removed: the Deal & meet card, "Ask for a card", the after-meeting question, 48-hour close, undo/objection/disputes, both-confirm credit, after-meeting check-in emails.
+- §13.3 Front-door pickup: the receiver's OK on a front-door appointment is the consent for the one-time address; the address can be shared only while the listing is reserved for that receiver; payment by cash or e-Transfer after pickup.
+- §13.3 / §11: **no Materials from the market** (market posts and trades removed from the Materials table).
+- §13.3 Reviews optional after Done (30 days; revealed when both wrote or after 7 days); 😕 never public, not even as a count. Trust counts only 👍 received from different neighbours (once per pair per 30 days); 🤝 Trusted trader badge at 5 neighbours; market-hall stalls ranked by 👍 from different neighbours in 90 days; no stall or shop look on houses.
+- §13.3 No-show reports go to the operator only (no automatic penalty); reserved listings take no new chats ("Tell me if it's available again" instead); quiet chats end after 30 days; the guestbook block applies to the market; closing, removing or hiding a listing and blocking end chats with a clear label.
+- §9 house Market section: states Open / Reserved / Sold / Closed; others see completed listings (title and month), "👍 from N different neighbours · M completed", the badge, and 👍 notes; no 😕 or no-show counts.
+- §14 email: cancelled appointments added to trade emails. §20.3 metric "Confirmed trades" → "Completed trades". §23 Trust score redefined.
+
+**Why:** Operator review on 2026-12-21/22: the market workflow kept being patched; the operator asked for one complete scenario map first (`docs/market-trade-workflow.md`, draft v2). Comparing with Karrot showed most of the weight came from rewards (both-confirm credit to stop farmed +10 Materials), which also broke the principle that growth comes only from Talk. Without rewards a Karrot-style flow is enough; front-door pickup (common in Calgary) keeps one extra consent step so a home address only goes to one agreed person. Payment at the door can be cash or e-Transfer (operator, 2026-12-22).
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.16 |`, `| Last updated | 2026-12-21 |`
+- §9:
+```
+  - **My own house:** all my listings with their state (open with N chats / Pending / Sold / Did it happen? / Closed), my completed trades, the 👍 notes I received, and my trust details. My trades → My listings links here for the full list.
+  - **Another resident's house:** their open listings (already public on Browse); the trades both sides confirmed in the last 90 days, as title and month only (no price, no partner); the trust summary ("N confirmed trades with M different neighbours · 👍 X", 😕 and no-shows as counts only); and 👍 notes signed only as "A neighbour in <community> · <month>".
+```
+- §11: `Materials come only from Talk and reactions. Each Material counts for me, my community and Calgary. Numbers are starting values. All caps reset at Calgary midnight and are enforced on the server.`
+```
+| Market post | 3 | 2 posts |
+| Trade confirmed by both sides (max once per 30 days per pair) | 10 | 3 |
+```
+- §13.3 (from the messaging line to the line before "Market boost"):
+```
+- **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Messages, cards and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.
+- **Three-step trade flow:**
+  1. **Chat** freely, with 1-tap quick replies and price offers/counter-offers.
+  2. **Deal & meet card:** the person **handing the item over** (the seller; on a "looking for" listing, the responder who brings it) sends the **first** card with the **price**, the **place** (a **public safe spot** or **their own front door / porch**, no address yet) and the **time**; the other side can ask for a card with one chat button, then accepts or sends a changed card (time, price or another public safe spot). Only the person handing over can choose front-door pickup, and the card says whose front door it is ("Ben's front door"). Delivery to the receiver's home is not part of v1.0. The card starts from the last price offered in the chat and from the next sensible meeting time the server suggests (never a time already past). Acceptance makes the trade **agreed**: the listing shows **Pending** to other buyers, appointment reminders are queued, and it reopens if the trade is cancelled or ends in a no-show. After acceptance the seller may share a one-time porch pickup address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles, auto-erased 24 hours after the trade ends). Either side can cancel an agreed trade before the meeting (listing reopens, address hidden at once, reminders cancelled, no trust penalty). The other side is always told: the chat shows who cancelled, the trade is marked unread, and for an agreed trade one email goes out (trade-reminder setting).
+  3. **After the meeting time, one question** (no completion button before then): "How did the trade with <name> go?" — **👍 Went well** (confirms and rates good), **😕 Had a problem** (confirms and rates not good, optional note), **✗ Didn't meet** (no-show / cancelled / pick a new time, which sends a new Deal & meet card).
+- **Closing the trade:** the first confirmation closes the trade at once (listing leaves Browse, other inquiries close). Until 48 hours after the meeting time the other side can answer "Didn't meet" (the trade reopens as agreed, to reschedule, cancel or report) and the confirmer can undo while the other side has not confirmed. With no answer from anyone, the trade auto-closes 48 hours after the meeting time and the seller sees one "Sold? / Relist" choice.
+- **Credit only when both confirm:** trade Materials (§11) and trust count only when **both sides confirm** (👍 or 😕) by **7 days after the meeting time**. After one side confirms, the other sees "<name> confirmed — confirm so you both get +10 Materials and a confirmed trade". At most **two reminders** per trade after the meeting (email, within the §14 daily email limit: right after the meeting time and the next Calgary day); after that only the chat card. A trade closed by one side or by time alone earns nothing and costs nothing.
+- **My trades** lists the trades waiting for me first (a card to accept, the after-meeting question, unread news), then the rest; above them, **My listings** shows each of my listings with its state (open with N chats / Pending / Sold / Closed), and my own listings on Browse are marked **Yours**.
+- **Ratings** are hidden until both sides have answered or 7 days after the meeting time. Once revealed, a 👍 answer is shown to the other side with its note, and the note is shown on that person's house (§9; the note box says so before it is written, and notes written before v2.16 stay private); a 😕 answer shows only "had a problem", and its note goes to the operator and the trust record, never to the person it is about.
+- **Anti-farming:** the same two residents earn trade Materials and trust at most **once per 30 days**; trust shows "N confirmed trades with M different neighbours"; the operator view flags repeated trades inside a small group and repeated disputes.
+- **No-show reports:** only for an agreed trade after its meeting time; if the reported resident already confirmed, it becomes a dispute without a penalty.
+- Categories: sell, free/giveaway, swap, looking for.
+- Default scope: my community + neighbouring communities; search can widen to all of Calgary.
+- **Appointment confirm + no-show record:** trade time confirmed on the site; email reminders the day before and 1 hour before; no-show reports affect a trust score.
+- **Safe exchange spots** on the map (public places; prioritise official safe exchange zones if Calgary has them).
+- **Scam pattern warnings** (prepayment requests, overpay-and-refund requests) shown automatically.
+- The seller's stall on the map gets decorations with completed trades.
+- Ratings come from the after-meeting question (above).
+- Terms state the site is not a party to trades.
+```
+- §14: `- **Email notifications** [v1.0]: new guestbook entry, trade appointment reminders. Each type can be turned off; max 3 per day. Web push [Update]; weekly digest email [Update].`
+- §20.3: `| Confirmed trades | Weekly trades confirmed by both sides, and the share of closed trades both sides confirmed | Track after the market opens; if the share stays low, consider half credit for an undisputed one-sided confirmation after 7 days |`
+- §23: `| Trust score | A trader's record: trades confirmed by both sides, the number of different neighbours, ratings and no-shows |`
+
+### 2026-12-21 — v2.16
+**Changed:**
+- §13.3 Deal & meet card: the person handing the item over (the seller, or the responder on a "looking for" listing) sends the first card; the other side can ask for one with a chat button, then accept or send a changed card. Only the person handing over can choose front-door pickup, and the card names whose front door it is. Delivery to the receiver's home is not part of v1.0.
+- §9 House: the house shows a Market section. The owner sees all their listings with state, completed trades, received 👍 notes and trust; other residents see open listings, the last 90 days of trades both sides confirmed (title and month only), the trust summary, and 👍 notes signed only by community and month. Trade history and notes are shown to signed-in residents only, never to people the owner blocked in the market.
+- §13.3 Ratings: the 👍 note box says the note is shown on the other person's house; notes written before v2.16 stay private.
+
+**Why:** Operator review on 2026-12-21: a buyer could send the card right after an offer, which felt one-sided, and could pick front-door pickup, which means the seller's home; sellers wanted one place to see their listings and sold items, and buyers wanted to see a trader's record. Privacy review: no prices or partner names in public history (who traded with whom, what valuables were in a home), month-level dates, consent before a note becomes public.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.15 |`
+- §13.3: `2. **Deal & meet card:** either side proposes one card with the **price**, the **place** (a **public safe spot** or **front-door / porch pickup**, no address yet) and the **time**; the other side accepts or sends a changed card.`
+- §9: `- Tapping a house shows recent Talk, badges, and trade record (trust signal for the market); role history [Update].`
+- §13.3: `- **Ratings** are hidden until both sides have answered or 7 days after the meeting time. Once revealed, a 👍 answer is shown to the other side with its note; a 😕 answer shows only "had a problem", and its note goes to the operator and the trust record, never to the person it is about.`
+
+### 2026-12-21 — v2.15
+**Changed:**
+- §13.3 Deal & meet card: starts from the last price offered in the chat and a server-suggested next meeting time, never a time already past.
+- §13.3 Cancelling: the other side is always told (who cancelled in the chat, unread mark, one email for an agreed trade under the trade-reminder setting).
+- §13.3 New: My trades lists trades waiting for me first; a My listings section shows my listings with their state; my listings on Browse are marked Yours.
+
+**Why:** Operator-requested user-journey review on 2026-12-21: a cancelled meeting reached the other side silently (they could still go to the meeting), sellers had nowhere to see a listing with no chats or a sold one, the card defaulted to 2 p.m. today (an error after 2 p.m.) and to the listed price instead of the negotiated one, and actionable trades were mixed into a long list.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.14 |`
+- §13.3: `the other side accepts or sends a changed card. Acceptance`
+- §13.3: `Either side can cancel an agreed trade before the meeting (listing reopens, address hidden at once, reminders cancelled, no trust penalty).`
+- §13.3: no My trades ordering / My listings / Yours text existed.
+
+### 2026-12-21 — v2.14
+**Changed:** §13.3 Ratings: once revealed, a 👍 answer is shown to the other side with its note; a 😕 answer shows only "had a problem" to the other side, and its note is kept for the operator and the trust record, never shown to the person it is about.
+
+**Why:** Operator playtest on 2026-12-21: showing a 😕 note word for word to the other person invites arguments and retaliation in later trades; complaint details only need to reach the operator.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.13 |`, `| Last updated | 2026-12-20 |`
+- §13.3: `- **Ratings** are hidden until both sides have answered or 7 days after the meeting time.`
+
+### 2026-12-20 — v2.13
+**Changed:**
+- §13.3 trade flow simplified to three steps: (1) free chat with quick replies and price offers → (2) one **Deal & meet card** (price + place + time) that either side proposes and the other accepts (replaces the separate "deal confirmation" and "meeting proposal" steps) → (3) after the meeting time, **one question** that is both the completion check and the rating ("👍 Went well" / "😕 Had a problem" / "✗ Didn't meet"). No completion button before the meeting time.
+- §13.3 **Closing vs credit split.** One side's confirmation closes the trade at once (the other side can object and the confirmer can undo within 48 hours of the meeting time; no answer from anyone auto-closes it 48 hours after the meeting time, as before). **Materials and trust count only when both sides confirm**, accepted until 7 days after the meeting time.
+- §13.3 Ratings are hidden until both sides have answered or 7 days after the meeting time. The same two residents earn trade Materials and trust at most once per 30 days. Trust shows confirmed trades and the number of different neighbours. A no-show report against someone who already confirmed becomes a dispute without a penalty; repeated disputes are flagged to the operator. At most two reminders per trade after the meeting.
+- §11: the trade reward row reads "both sides confirm" instead of "both reviews".
+- §20 metrics: add the share of trades both sides confirmed.
+- Glossary: Trust score wording.
+
+**Why:** Operator review on 2026-12-20: the "Trade completed" button showed before the meeting and could not be undone; in real use buyers (and many sellers) never open the app again after the handover, so requiring two taps to close a trade does not match behaviour, while rewards and trust still need both sides to be safe from farming. Most chats are only price, place and time, so one card covers them.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.12 |`
+- §13.3: `- **1:1 listing-bound trade messaging & two-sided confirmation** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Flow: (1) 1-tap quick inquiry/offer templates or free chat → (2) seller sends deal confirmation & buyer accepts (listing automatically marks **Pending** so other buyers see it is reserved, and auto-reopens if cancelled/no-show) → (3) seller proposes a **public safe spot** or **front-door / porch pickup** (no address yet) + time, and buyer confirms or requests another place/time → (4) only after both confirm the meeting may the seller share a one-time porch pickup address, choosing **share now** or **auto-reveal 1 hour before pickup** (never saved to profiles, auto-erased 24 hours after the trade ends) → (5) after the meeting time, both sides see a completion prompt; if neither cancels nor reports a no-show within 48 hours of the meeting time, the trade auto-completes, removes the listing from Browse, closes other inquiries, and opens mutual reviews (Materials still require both reviews). Messages, deal/meeting steps and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.`
+- §13.3: `- Mutual reviews only after both sides confirm completion.`
+- §11: `| Completed trade + both reviews | 10 | 3 |`
+- §20: `| Completed trades | Weekly trades with both reviews | Track after the market opens |`
+- Glossary: `| Trust score | A trader's record from completed trades, reviews and no-shows |`
+
+### 2026-12-20 — v2.12
+**Changed:**
+- §1 principle 7 and §19.4.4: WebSockets are allowed in v1.0 for one feature, live marketplace trade chat, through Supabase Realtime private Broadcast channels per resident that carry only a "trade changed" signal (no content); everything else stays off WebSockets.
+- §13.3: trade messages, deal/meeting steps and unread badges update live while the app is open.
+
+**Why:** Operator playtest on 2026-12-20: with the trade chat open, the other side's messages did not appear until the chat was reopened. The operator chose Supabase Realtime over short polling as the better long-term base for trade chat. Sending only a signal keeps message text and porch addresses behind the existing RPC permission checks.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.11 |`, `| Last updated | 2026-12-18 |`
+- §1: `7. **Keep server cost low.** Static hosting, compute-on-read, snapshots, one shared weather fetch for everyone, no WebSockets in v1.0 (§19.4).`
+- §19.4: `4. **No WebSockets in v1.0.** "Live" tallies refresh from snapshots; Supabase Realtime only if a later feature truly needs it.`
+- §13.3 (end of the trade messaging item): `Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.`
+
+### 2026-12-18 — v2.11
+**Changed:**
+- §13.3: Added 1-tap quick-reply & price offer/counter-offer templates in marketplace listing inquiry and trade chat (alongside free text); added seller choice of **immediate** vs **auto-reveal 1 hour before pickup** for one-time porch pickup addresses (server hides address from buyer until 1 hour before `meet_at`); added automatic **Pending** listing state when one buyer confirms a deal (prevents overlapping bookings, auto-reopens if cancelled/no-show, auto-closes listing & remaining inquiries on completion) and `All / Selling / Buying` inbox filters.
+
+**Why:** Operator UX review on 2026-12-18: most neighbour trades don't need long typing on mobile, delaying porch address reveal until 1 hour before pickup prevents day-before no-show address exposure, and concurrent multi-buyer inquiries need clear Pending/Sold handling.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.10 |`
+- §13.3: `Flow: (1) chat freely → (2) seller sends deal confirmation & buyer accepts → (3) seller proposes a **public safe spot** or **front-door / porch pickup** (no address yet) + time, and buyer confirms or requests another place/time → (4) only after both confirm the meeting may the seller share a one-time porch pickup address (never saved to profiles, auto-erased 24 hours after the trade ends) → (5) after the meeting time, both sides see a completion prompt; if neither cancels nor reports a no-show within 48 hours of the meeting time, the trade auto-completes so reviews can open (Materials still require both reviews).`
+
+### 2026-12-18 — v2.10
+**Changed:**
+- §13.3: Refined marketplace trade workflow to explicit two-sided confirmation: (1) chat freely → (2) seller requests deal confirmation & buyer accepts → (3) seller proposes public safe spot or front-door/porch pickup (no address yet) + time, and buyer confirms or requests another place/time → (4) only after both confirm the meeting may the seller share a one-time porch pickup address (auto-erased 24h after trade end, never saved to profiles) → (5) after meeting time, completion banner appears and trades without a no-show or cancellation auto-complete 48 hours after the meeting time (Materials still require mutual reviews). Added coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only with 3+ first-reply samples so activity times are never exposed).
+
+**Why:** Operator phone playtest on 2026-12-18 showed that seller-only confirmation and showing "We met — mark done" before the meeting confused both sides, and buyers want to know whether a seller typically replies without exposing activity timestamps. Requiring mutual confirmation of both the deal and the meeting place before sharing any porch address strengthens privacy against address harvesting.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.9 |`
+- §13.3: `- **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab. Once both sides confirm a trade, they choose either a **public safe spot** or **front-door / porch pickup** (a one-time pickup note never saved to the resident's profile and automatically erased 24 hours after the trade completes or cancels). Trade messages are purged 30 days after the trade ends, except trades with an open report or no-show dispute which are held until resolved.`
+
+### 2026-12-18 — v2.9
+**Changed:**
+- §8.1 & §11: Separated the one-time Welcome question reward (`welcome_answer`, 5 Materials, once ever) from the daily question (`daily_answer`, 5 Materials, 1/day) so newcomers earn Materials for both on day one. Optional place tag on daily answers uses a collapsible neighbourhood real-place suggestion picker with free-text fallback.
+- §13.3: Marketplace posting (all kinds: sell, free, swap, looking for) and trade requests/messages are **verified residents only** (18+); unverified residents and visitors can browse. Added 1:1 listing-bound trade chat with unread Market tab badge, post-confirmation meeting choice (public safe spot OR one-time front-door/porch pickup note never saved to profiles and erased 24 hours after trade end), and 30-day message auto-purge (held during open reports/disputes until resolved).
+- §14: Clarified silent guestbook blocking (no notification to the blocked user) and added a self-serve Blocked neighbours list with Unblock in Account settings.
+
+**Why:** Operator phone playtest across Visitor, Ben, and Ann on 2026-12-18: newcomers expected a reward on today's question after the welcome question; Calgary neighbours commonly arrange porch pickup only after confirming a trade and need 1:1 trade chat with unread alerts; verified-only market participation makes trust clear; blocked residents need a self-serve unblock list without alerting the blocked person.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.8 |`, `| Last updated | 2026-12-16 |`
+- §11: `| Answer the daily question | 5 | 1 |`
+- §13.3: `- **Only verified residents can sell.** Before verification: free giveaways and "looking for" posts only.`
+- §14: `- **Guestbook** [v1.0]: public entries on a friend's house, mailbox icon + email notification on new entries; owners can delete entries and block people. Private 1:1 messages [Update].`
+
+### 2026-12-16 — v2.8
+**Changed:**
+- §6.1: Email sign-in supports both sign-in link and 6-digit OTP code alongside Google (with Apple Sign-In optional when configured for production).
+- §7.1: Top era card is collapsible (drawer) and opens an About & Era Roadmap/Museum sheet on tap; the daily-question card can be dismissed for the day with a mini restore button; the Places list includes search and collapsible community-hall sections; a map toggle hides/shows building labels.
+- §7.2, §7.3, §23 Glossary: Added the **Safety** post category (road hazards, wildlife, outages, neighbourhood alerts) alongside General, Question, and Event; boards also support search.
+- §12.2: Residents may change their vote while a building vote or one-line poll is still open (still one vote per account per vote).
+
+**Why:** Operator mobile playtest across Ann (verified), Ben (unverified), and Visitor personas on 2026-12-16: too much HUD chrome covered the phone map, Safety alerts are essential for a neighbourhood board, search and non-nested reading/commenting are core to Talk, and voters should be able to adjust a vote before closing.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.7 |`, `| Last updated | 2026-12-14 |`
+- §6.1: `- Sign-in: the existing **email link** flow and **Google** (Supabase Auth). Reading the map and its boards needs no account; writing, reacting and owning a house need one.`
+- §7.1: `- **The first screen is the map** (settlement, or my village once independent) with one compact top card: era progress, today's Town Crier question and the ticker (§14).`
+- §7.1: `- **Places list** (accessibility and fallback): every place with a board as a plain list, for screen readers and when 3D is slow or fails. It opens the same boards; it is not a feed.`
+- §7.2: `- **Category** (one per post): **General** (default: news, information, chat, greetings), **Question** (asking and recommendations), **Event** (something with a date). Market posts are written only in the market (§13).`
+- §7.3: `| **Fort Calgary** (the central building; the city hall from Sandstone City) | Every post. Category chips (All / General / Question / Event) and scope chips (All Calgary / My community); Popular posts first | From the start | [v1.0] |`
+- §12.2: `- One vote per account per vote; validated on the server.`
+- §23 Glossary: `| Category | General (default), Question or Event; market posts live in the market |`
+
 ### 2026-12-14 — v2.7
 **Changed:** §12.1 — comments and guestbook entries can be reported too (same auto-hide rule as posts); the operator can lift a suspension or ban; a banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back); a suspension shows no public mark (the usual dormant vines appear on their own when someone stops writing).
 

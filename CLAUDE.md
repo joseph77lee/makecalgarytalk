@@ -25,6 +25,7 @@ These rules apply to every task in this repository. Read this file and `requirem
 
 ### Rule 4. Run it and look at the screen. It is not finished until a human has played it.
 - After implementing, run the app and check the actual screen/behaviour yourself (and describe what you saw). For 3D work, also check it at a phone-sized viewport.
+- **Every UI/UX change follows [`docs/ui-device-checklist.md`](docs/ui-device-checklist.md):** run `npm run check:devices` (phones, tablets and desktop in WebKit and Chromium), look at the device screenshots, check on a real phone when touch or the keyboard is involved, and list in the report which devices were checked. A change checked only in desktop Chromium is not Verified.
 - Use these status words honestly:
   - **Implemented** — code written, builds
   - **Verified** — tests pass and you ran it and checked the screen/behaviour
@@ -49,6 +50,13 @@ These rules apply to every task in this repository. Read this file and `requirem
   3. Bump the version and last-updated date
 - Get the user's approval before any requirement change.
 - The v1 (voxel island) project is archived at git tag `v1-final`. Look there only when the user asks; do not carry v1 designs into v2 by default.
+
+### UX & wording (every user action)
+Follow [`docs/ux-guidelines.md`](docs/ux-guidelines.md). In short:
+- Decide every button, menu item, chip, flow step and confirm **from a first-time user's point of view first**: a plain verb that says the result, no words with a second meaning, icons alone only when almost everyone reads them the same way (✕ ← › ▾ ✓; not "⋯"), the same name for the same action on both sides, one place per job, at most one or two next-step buttons (the rest in a labelled menu), and no feature that repeats what people do anyway.
+- Say what happens after the tap (confirm or short grey hint); ask first for anything others see or that ends something.
+- **Names:** never put a user's name in a button, menu item or hint; shorten names in one-line titles (`shortName()`), show the full name in panels and details. Display names can be 24 characters with no spaces — screen-check that case on `iphone-se`.
+- Put the proposed labels (with the long-name case) and a small mock in the plan before coding (Rule 1).
 
 ### Language
 - **Always talk with the user in Korean** (every reply, report, question and plan in the conversation, including long reports and after context summaries). Only what goes into the repository is English.
@@ -161,7 +169,7 @@ Each module is usually worked on in a **new session** with no memory of earlier 
 4. Create the branch from an up-to-date `main` (see Branches & merging)
 5. Implement in small steps
 6. Test, including edge cases
-7. Run the app and check the screen
+7. Run the app and check the screen (UI changes: on every device in `docs/ui-device-checklist.md`)
 8. Report: what changed, what was tested, what was not tested, what you saw on screen, status (`Implemented` / `Verified` / `Ready for playtest`)
 9. Update `PLAN.md`: tick completed checklist items (`- [x]`), update the module status, and write the module's **Handoff** note (decisions not obvious from the code, deviations from the plan, known gaps / not tested, follow-ups for later modules, environment gotchas)
 10. Commit on the branch with a clear message, scoped by module (e.g. `feat(feed): add Fort Commons tab`, `fix(talk): daily cap reset at Calgary midnight`), and push the branch
@@ -239,3 +247,9 @@ Lessons from the v1 project (generalised where the feature no longer exists) and
 - 2026-12-15: the railway clerk's map model hid its jacket, so his arms were empty (Polyfork bodies have no skin under their clothes), and several bench screen checks walked past it; dev-page chips used `bg-ink text-white`, unreadable in dark mode → for every `hide` of a garment, look at that model up close for holes; dev pages use theme tokens (`text-on-ink`), never fixed white/black on theme colours, and get one screen check in dark mode
 - 2026-12-16: wrote a new test file with `cat >` over an existing `buildingSpecs.test.ts` (an `ls` had even printed its name) and deleted its catalogue test; caught from `M` in `git status` → before writing a file, check whether it exists and read it; add tests to an existing file with Edit, never with a shell redirect
 - 2026-12-16: ran e2e while my screen-check browser tab was still rendering the map; e2e slowed to the timeout and looked like the scene had become too heavy (it passed in 1.9 min once the tab was closed) → send screen-check tabs to about:blank before running e2e, and compare e2e times only under the same conditions
+- 2026-12-20: told the user trade reminders stop on cancel ("server verified") without a test; the reminder trigger only fired on status changes, so the two-sided flow never queued reminders at all → never call a server behaviour verified without a DB test that exercises it through the current flow; when a workflow moves state into new columns, re-check every trigger's `update of` column list
+- 2026-12-20: sheets were `position: fixed` inside the app's scrolling `<main>` (momentum scroller with its own z-index); Chromium checks looked fine but on iPhone Safari the sheet drifted with the list, would not scroll and sat under the bottom nav → render overlays (sheets, dialogs) into document.body with a portal, and screen-check overlays in WebKit (`npx playwright install webkit`) as well as Chromium
+- 2026-12-20: collapsed the Town Crier place field behind a button without updating the e2e that typed into it, and CI stayed red for several pushes → when a UI flow changes, grep `frontend/e2e` for its labels, update the steps, and run the affected e2e locally before pushing
+- 2026-12-22: told the operator the market shows all of Calgary and proposed a "near me" filter that already existed (requirement §13.3 default scope, `market_listings(scope 'near')`) → check requirement.md and the code before describing how a feature currently behaves
+- 2026-12-22: a `git rm` staged a file deletion early, and a later docs commit swept it in (caught before pushing) → check `git diff --cached --stat` right before every commit, and stage deletions together with the code commit they belong to
+- 2026-12-23: moved the deal strip's More button out of the button group to fix the two-button case and checked only that case, so with one button More dropped to its own line → when changing a layout that depends on how many buttons there are, screen-check every count (0, 1, 2) on a narrow phone

@@ -21,5 +21,6 @@ export {
 } from './market';
 export { declareAdult } from './market';
 export { useMarket } from './store';
+export { subscribeTradeLive } from './live';
 export { MarketScreen } from './MarketScreen';
 export { VerifyCard } from './VerifyCard';
