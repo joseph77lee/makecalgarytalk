@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-25 — v3.35
+**Changed:** Based on `requirement.md` v2.29; M14E back to 🟦 with a paging scope item.
+
+**Why:** Operator playtest on 2026-12-25 (requirement v2.29).
+
+**Previous (verbatim):**
+- `| Plan version | v3.34 |`, `| Last updated | 2026-12-23 |`, `| Based on | `requirement.md` v2.28 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest; M14A–M14D ✅ 2026-12-23; then M15) |`
+- M14E status 🟨 (table row and heading)
+
 ### 2026-12-23 — v3.34
 **Changed:** Based on `requirement.md` v2.28. M14E scope: Home → Market tab (My listings / Other trades) replaces "My trades → My listings Show all"; Market "My trades" becomes Chats (in progress only); note privacy adds emails and the operator queue; the "Not me" test item is dropped (v2.25 removed Not me).
 

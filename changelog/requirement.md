@@ -11,6 +11,20 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-25 — v2.29
+**Changed:**
+- §9 Home → Market: the second tab is **From others** (was Other trades); My listings is filtered Active / Done; lists load 20 at a time; the latest 3 notes with See all.
+- §9 Another resident's house: a short summary for busy traders — open listings (first 3, See all 20 at a time, each opens the listing), the count of trades in the last 90 days with the latest 3, the count of 👍 notes with the latest 2 (See all notes).
+
+**Why:** Playtest on 2026-12-25: with 100 trades the house sheet and Home → Market would be very long lists, and "Other trades" was not clear at a glance ("All trades" would suggest it also holds my own listings' trades, which brings back the double listing).
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.28 |`, `| Last updated | 2026-12-23 |`
+```
+  - **My own house** (Home → **Market** tab): **My listings** — everything I posted, any kind, with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), each opening the listing and its chats; **Other trades** — done trades on other residents' listings ("Bought from <name>", "Got from", "Swapped with", or "Gave to" on their "looking for"; with the month), each opening its chat; the 👍 notes I received; and my trust details. Each trade shows once: under My listings when it was my listing, under Other trades otherwise.
+  - **Another resident's house:** their open listings (already public on Browse); their listings completed in the last 90 days, as title and month only (no price, no partner); the trust summary ("👍 from N different neighbours · M completed", and the 🤝 Trusted trader badge at 5 neighbours; 😕 reviews and no-show reports are never shown, not even as counts); and 👍 notes signed only as "A neighbour in <community> · <month>". The house itself never gets a stall or shop look.
+```
+
 ### 2026-12-23 — v2.28
 **Changed:**
 - §13.3 Market's "My trades" tab becomes **Chats**: chats in progress only (a done trade stays until I review it or 7 days after Done; an ended chat with unread news until opened), no Selling/Buying filter, a link to Home → Market at the bottom. My listings and past trades move out of the Market. The giver's question moves the chat to the top of Chats (no "My listings" badge).

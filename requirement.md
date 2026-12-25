@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.28 |
+| Document version | v2.29 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-23 |
+| Last updated | 2026-12-25 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
 
 **How this document changes:** follow `CLAUDE.md` (changelog entry at the top of `changelog/requirement.md` first, with the previous text, then edit the body and bump the version). The full v1 text (v1.65) is kept verbatim in `changelog/requirement-v1.65.md` and at git tag `v1-final`.
@@ -270,8 +270,8 @@ House **level** comes from my cumulative Materials; house **style** follows the 
 
 - **Placement:** each house sits in its community's area (§10.2) at a spot **derived deterministically from the resident ID**, so it is in the same place on every load and every device.
 - Tapping a house shows recent Talk, badges, and a **Market** section (trust signal for the market); role history [Update].
-  - **My own house** (Home → **Market** tab): **My listings** — everything I posted, any kind, with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), each opening the listing and its chats; **Other trades** — done trades on other residents' listings ("Bought from <name>", "Got from", "Swapped with", or "Gave to" on their "looking for"; with the month), each opening its chat; the 👍 notes I received; and my trust details. Each trade shows once: under My listings when it was my listing, under Other trades otherwise.
-  - **Another resident's house:** their open listings (already public on Browse); their listings completed in the last 90 days, as title and month only (no price, no partner); the trust summary ("👍 from N different neighbours · M completed", and the 🤝 Trusted trader badge at 5 neighbours; 😕 reviews and no-show reports are never shown, not even as counts); and 👍 notes signed only as "A neighbour in <community> · <month>". The house itself never gets a stall or shop look.
+  - **My own house** (Home → **Market** tab): **My listings** — everything I posted, any kind, with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), filtered **Active / Done**, each opening the listing and its chats; **From others** — done trades on other residents' listings ("Bought from <name>", "Got from", "Swapped with", or "Gave to" on their "looking for"; with the month), each opening its chat; lists load 20 at a time (**Load more**); the latest 3 👍 notes I received (**See all notes**); and my trust details. Each trade shows once: under My listings when it was my listing, under From others otherwise.
+  - **Another resident's house:** a summary that stays short however much they trade: their open listings (already public on Browse; the first 3, **See all** loads the rest 20 at a time, and each opens the listing as on Browse); the number of listings completed in the last 90 days with the latest 3 as title and month only (no price, no partner, not clickable); the trust summary ("👍 from N different neighbours · M completed", and the 🤝 Trusted trader badge at 5 neighbours; 😕 reviews and no-show reports are never shown, not even as counts); and the number of 👍 notes with the latest 2, signed only as "A neighbour in <community> · <month>" (**See all notes**, 20 at a time). The house itself never gets a stall or shop look.
   - Open listings follow Browse visibility; trade history and notes are shown to **signed-in residents only**, and never to people the owner blocked in the market. No meeting times, places or exact dates are shown.
 - **Decorations:** earned (badges, Hold the Wall, NPC journal, construction contribution) in v1.0; paid skins in supporter packs (§17). Paid items never change level.
 - **Dormant houses:** after 30 days with no Talk, vines grow on the house (visual only, no loss). One Talk removes them.
