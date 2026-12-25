@@ -11,7 +11,20 @@ async function fetchHouse(client: SupabaseClient, id: string): Promise<House> {
 }
 
 /** A resident's house, opened by tapping it on the map (requirement.md v2.1 §9). */
-export function HouseSheet({ client, houseId, extra, onClose }: { client: SupabaseClient; houseId: string; extra?: ReactNode; onClose: () => void }) {
+export function HouseSheet({
+  client,
+  houseId,
+  extra,
+  nameBadge,
+  onClose,
+}: {
+  client: SupabaseClient;
+  houseId: string;
+  extra?: ReactNode;
+  /** Shown right after the owner's name (the market's 🤝 Trusted trader, requirement §9). */
+  nameBadge?: ReactNode;
+  onClose: () => void;
+}) {
   const [house, setHouse] = useState<House | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -40,7 +53,10 @@ export function HouseSheet({ client, houseId, extra, onClose }: { client: Supaba
               <p className="text-[12.5px] text-muted">
                 Level {house.level} · {house.communityName}
               </p>
-              <p className="font-semibold">{house.ownerName ?? 'A neighbour'}</p>
+              <p className="font-semibold [overflow-wrap:anywhere]">
+                {house.ownerName ?? 'A neighbour'}
+                {nameBadge}
+              </p>
               {house.lanterns > 0 && (
                 <p className="text-sm text-muted">
                   <b className="text-gold">✦</b> {house.lanterns}-day answer streak

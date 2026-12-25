@@ -7,6 +7,11 @@ import {
   shortName,
   endLabel,
   handoverText,
+  inChats,
+  looksPrivate,
+  otherTradeLine,
+  parseHouseRecord,
+  parseMyRecord,
   lastOfferCents,
   myListingState,
   needsMe,
@@ -253,5 +258,43 @@ describe('long names (24 characters, no spaces)', () => {
     expect(line.info[0]).toBe(`Trading with ${long}`);
     expect(line.info[1]).toBe(`Reserve it for ${long} once you agree.`);
     expect(dealLine({ ...t, listingState: 'reserved_me', prompt: 'sold_check', appointment: null }).title).toBe('Did you sell it to ChristopherA…?');
+  });
+});
+
+describe('Chats and the house record (requirement v2.28)', () => {
+  const base: Trade = parseTrade(chatRaw);
+  it('keeps only chats in progress on Chats', () => {
+    expect(inChats(base)).toBe(true);
+    expect(inChats({ ...base, status: 'done', canReview: true, recentDone: true })).toBe(true);
+    expect(inChats({ ...base, status: 'done', canReview: true, recentDone: false })).toBe(false);
+    expect(inChats({ ...base, status: 'done', canReview: false, recentDone: true })).toBe(false);
+    expect(inChats({ ...base, status: 'ended', unread: true })).toBe(true);
+    expect(inChats({ ...base, status: 'ended', unread: false })).toBe(false);
+  });
+  it('says what happened on someone else\'s listing, with a short name', () => {
+    expect(otherTradeLine({ ...base, iGive: false, listingKind: 'sell', withName: 'Ann' })).toBe('Bought from Ann');
+    expect(otherTradeLine({ ...base, iGive: false, listingKind: 'free', withName: 'Ann' })).toBe('Got from Ann');
+    expect(otherTradeLine({ ...base, iGive: false, listingKind: 'swap', withName: 'Ann' })).toBe('Swapped with Ann');
+    expect(otherTradeLine({ ...base, iGive: true, listingKind: 'looking', withName: 'ChristopherAlexanderLong' })).toBe('Gave to ChristopherA…');
+  });
+  it('mirrors the server privacy filter for 👍 notes', () => {
+    for (const t of ['email me at ann.l@example.com', 'call 403-555-1234', 'text me (403) 555 1234', 'pick up at 12 Mahogany Way SE', 'T3M 1A1'])
+      expect(looksPrivate(t), t).toBe(true);
+    for (const t of ['Quick and kind, a 2 way trade went great', 'Paid $20, 5 stars, would trade again in 2027']) expect(looksPrivate(t), t).toBe(false);
+  });
+  it('parses my record and a house record', () => {
+    const mine = parseMyRecord({
+      trust: { neighbours: 2, completed: 3, trusted: false, verified: true },
+      listings: [{ ...(chatRaw as Record<string, unknown>), id: 'l1' }].slice(0, 0),
+      other_trades: [{ trade: chatRaw, month: 'Dec 2026' }],
+      notes: [{ id: 'n1', note: 'Friendly', community_name: 'Auburn Bay', month: 'Dec 2026', can_report: false }],
+    });
+    expect(mine.otherTrades[0].month).toBe('Dec 2026');
+    expect(mine.notes[0]).toEqual({ id: 'n1', note: 'Friendly', communityName: 'Auburn Bay', month: 'Dec 2026', canReport: false });
+    expect(parseHouseRecord({ open: false })).toMatchObject({ open: false, listings: [], notes: [] });
+    const h = parseHouseRecord({
+      open: true, mine: false, hidden: false, members_only: true, trust: null, listings: [], recent: [{ title: 'Lamp', kind: 'sell', month: 'Dec 2026' }], notes: [],
+    });
+    expect(h).toMatchObject({ membersOnly: true, trust: null, recent: [{ title: 'Lamp', kind: 'sell', month: 'Dec 2026' }] });
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast, SkeletonLines } from '../common';
-import { ADULT_TEXT, declareAdult, KIND_LABEL, LISTING_KINDS, myListingState, priceLabel, REPLY_BUCKET_LABEL, sortActive, watchListing, type Listing, type MyListing, type Trade } from './market';
+import { ADULT_TEXT, declareAdult, inChats, KIND_LABEL, LISTING_KINDS, priceLabel, REPLY_BUCKET_LABEL, sortActive, watchListing, type Listing, type Trade } from './market';
 import { useMarket } from './store';
 import { VerifyCard } from './VerifyCard';
 import { ListingSheet, TradeCard } from './ListingSheet';
@@ -36,36 +36,6 @@ function ListingRow({ l, onOpen }: { l: Listing; onOpen: () => void }) {
           )}
         </span>
         <span className="shrink-0 text-[14px] font-bold">{priceLabel(l)}</span>
-      </button>
-    </li>
-  );
-}
-
-/** One of my listings in My trades (requirement v2.17): title, price and where it stands. */
-function MyListingRow({ l, onOpen }: { l: MyListing; onOpen: () => void }) {
-  const state = myListingState(l);
-  const done = l.status === 'closed';
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left ${done ? 'bg-chip/60 text-muted' : 'bg-chip'}`}
-      >
-        <span className="min-w-0">
-          <span className="flex items-center gap-1.5">
-            {l.needsMe && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label="Waiting for you" />}
-            <b className={`block truncate text-[13.5px] ${done ? '' : 'text-ink'}`}>{l.title}</b>
-          </span>
-          <span className="block text-[12px] text-muted">{priceLabel(l)}</span>
-        </span>
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-            l.reserved || l.needsMe ? 'border border-amber-500/45 bg-amber-500/15 text-amber-800 dark:text-amber-200' : 'bg-panel text-muted'
-          }`}
-        >
-          {state}
-        </span>
       </button>
     </li>
   );
@@ -112,6 +82,7 @@ export function MarketScreen({
   userKey = 'visitor',
   onSignIn,
   onClose,
+  onOpenHome,
 }: {
   client: SupabaseClient;
   signedIn: boolean;
@@ -119,14 +90,14 @@ export function MarketScreen({
   userKey?: string;
   onSignIn?: () => void;
   onClose?: () => void;
+  /** Home → Market: my listings and past trades (v2.28). */
+  onOpenHome?: () => void;
 }) {
   const s = useMarket();
   const [marketTab, setMarketTab] = useState<'browse' | 'trades'>('browse');
-  const [tradeFilter, setTradeFilter] = useState<'all' | 'selling' | 'buying'>('all');
   const [creating, setCreating] = useState(false);
   const [showVerifiedInfo, setShowVerifiedInfo] = useState(false);
   const [activeTrade, setActiveTrade] = useState<Trade | null>(null);
-  const [showAllMine, setShowAllMine] = useState(false);
   const { loadMe, loadListings, loadTrades, loadMyListings, setScope } = s;
 
   // Visitors have no home community: keep their scope on All Calgary so the UI is honest.
@@ -149,15 +120,9 @@ export function MarketScreen({
   const shownTrade = activeTrade ? (s.trades.find((t) => t.id === activeTrade.id) ?? activeTrade) : null;
 
   const me = s.me;
-  // Selling = I hand the item over (on a "looking for" listing that is the responder).
-  const matchesRole = (t: Trade) => (tradeFilter === 'all' ? true : tradeFilter === 'selling' ? t.iGive : !t.iGive);
-  // Live chats, done ones still waiting for my review, and unread news on ended ones stay in Active until opened.
-  const allLive = s.trades.filter((t) => t.status === 'live' || (t.status === 'done' && t.canReview) || t.unread);
-  const live = sortActive(allLive.filter(matchesRole));
-  const mine = s.myListings ?? [];
-  const MINE_SHOWN = 3;
-  const mineShown = showAllMine ? mine : mine.slice(0, MINE_SHOWN);
-  const past = s.trades.filter((t) => !allLive.includes(t)).filter(matchesRole);
+  // Chats (v2.28): only chats in progress; my listings and past trades live in Home → Market.
+  const allLive = s.trades.filter(inChats);
+  const live = sortActive(allLive);
   const unreadLive = allLive.filter((t) => t.unread).length;
   const openChat = (t: Trade) => setActiveTrade(t);
   const chip = (on: boolean) => `min-h-9 shrink-0 rounded-full px-3 text-[13px] font-semibold ${on ? 'bg-accent text-on-accent' : 'bg-chip'}`;
@@ -230,7 +195,7 @@ export function MarketScreen({
                 marketTab === 'trades' ? 'bg-panel text-ink shadow-sm' : 'text-muted'
               }`}
             >
-              <span>My trades{allLive.length > 0 ? ` (${allLive.length})` : ''}</span>
+              <span>Chats{allLive.length > 0 ? ` (${allLive.length})` : ''}</span>
               {unreadLive > 0 && (
                 <span className="grid min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] leading-5 font-bold text-on-accent">
                   {unreadLive}
@@ -284,63 +249,18 @@ export function MarketScreen({
         )}
 
         {marketTab === 'trades' && signedIn && me?.adult ? (
-          <div className="space-y-3" aria-label="My trades and messages">
-            <div className="flex gap-1.5" role="group" aria-label="Filter trades by role">
-              {(
-                [
-                  ['all', 'All'],
-                  ['selling', 'Selling'],
-                  ['buying', 'Buying'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={tradeFilter === id}
-                  onClick={() => setTradeFilter(id)}
-                  className={chip(tradeFilter === id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {tradeFilter !== 'buying' && mine.length > 0 && (
-              <div className="space-y-1.5">
-                <h3 className="text-[12.5px] font-semibold text-muted">My listings ({mine.length})</h3>
-                <ul className="space-y-1.5" aria-label="My listings">
-                  {mineShown.map((l) => (
-                    <MyListingRow key={l.id} l={l} onOpen={() => s.open(l.id)} />
-                  ))}
-                </ul>
-                {mine.length > MINE_SHOWN && (
-                  <button type="button" onClick={() => setShowAllMine((v) => !v)} className="text-[12px] font-semibold text-accent">
-                    {showAllMine ? 'Show fewer' : `Show all ${mine.length}`}
-                  </button>
-                )}
-              </div>
+          <div className="space-y-2" aria-label="Chats">
+            {live.length === 0 && (
+              <p className="py-3 text-center text-[13px] text-muted">No chats in progress. Tap any listing on Browse to message a neighbour.</p>
             )}
-            {live.length === 0 && past.length === 0 && (
-              <p className="py-3 text-center text-[13px] text-muted">
-                {tradeFilter === 'all'
-                  ? 'No trade chats yet. Tap any listing on Browse to message a neighbour.'
-                  : `No ${tradeFilter} chats yet.`}
-              </p>
-            )}
-            {live.length > 0 && (
-              <div className="space-y-1.5">
-                <h3 className="text-[12.5px] font-semibold text-muted">Active ({live.length})</h3>
-                {live.map((t) => (
-                  <TradeCard key={t.id} trade={t} onOpenChat={openChat} />
-                ))}
-              </div>
-            )}
-            {past.length > 0 && (
-              <div className="space-y-1.5">
-                <h3 className="text-[12.5px] font-semibold text-muted">Past ({past.length})</h3>
-                {past.map((t) => (
-                  <TradeCard key={t.id} trade={t} onOpenChat={openChat} />
-                ))}
-              </div>
+            {live.map((t) => (
+              <TradeCard key={t.id} trade={t} onOpenChat={openChat} />
+            ))}
+            {onOpenHome && (
+              <button type="button" onClick={onOpenHome} className="flex w-full items-center justify-between gap-2 rounded-xl px-1 py-1.5 text-left text-[12.5px] font-semibold text-muted hover:text-ink">
+                <span>My listings and past trades are in Home</span>
+                <span aria-hidden="true">›</span>
+              </button>
             )}
           </div>
         ) : (

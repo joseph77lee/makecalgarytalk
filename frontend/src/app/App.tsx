@@ -5,7 +5,7 @@ import { BottomSheet, dayPhase, getSupabaseClient, MapLoadingOverlay, readSupaba
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
-import { declareAdult, MarketScreen, subscribeTradeLive, useMarket } from '../modules/market';
+import { declareAdult, HouseMarketSection, MarketScreen, MyMarketCard, subscribeTradeLive, TrustedTraderBadge, useMarket } from '../modules/market';
 import { SupportCard, usePayments } from '../modules/payments';
 import { NotifySettings } from '../modules/notify';
 import { OperatorCard, trackVisit } from '../modules/ops';
@@ -183,7 +183,7 @@ function Screen({
   const userId = profile?.userId ?? null;
   const userKey = userId ?? 'visitor';
   const today = useToday((s) => s.today);
-  const [homeTab, setHomeTab] = useState<'house' | 'badges' | 'account'>('house');
+  const [homeTab, setHomeTab] = useState<'house' | 'badges' | 'market' | 'account'>('house');
   const [dismissOverrides, setDismissOverrides] = useState<Record<string, boolean>>({});
   const dismissKey = calgaryDay ? `${userKey}:${calgaryDay}` : null;
   const crierDismissed = dismissKey ? (dismissOverrides[dismissKey] ?? isCrierDismissed(userKey, calgaryDay)) : false;
@@ -252,6 +252,10 @@ function Screen({
           userKey={userKey}
           onSignIn={() => onTab('home')}
           onClose={() => onTab('map')}
+          onOpenHome={() => {
+            setHomeTab('market');
+            onTab('home');
+          }}
         />
       );
     case 'home':
@@ -274,11 +278,12 @@ function Screen({
               </button>
             </div>
             <CommunityLine client={client} />
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-chip p-1" role="tablist" aria-label="Home sections">
+            <div className="grid grid-cols-4 gap-1 rounded-xl bg-chip p-1" role="tablist" aria-label="Home sections">
               {(
                 [
                   ['house', 'House & Talk'],
                   ['badges', 'Badges & Yard'],
+                  ['market', 'Market'],
                   ['account', 'Account'],
                 ] as const
               ).map(([id, label]) => (
@@ -288,7 +293,7 @@ function Screen({
                   role="tab"
                   aria-selected={homeTab === id}
                   onClick={() => setHomeTab(id)}
-                  className={`min-h-9 rounded-lg px-2 text-[12.5px] font-semibold transition-colors ${
+                  className={`min-h-9 rounded-lg px-1 text-[12.5px] leading-tight font-semibold transition-colors ${
                     homeTab === id ? 'bg-panel text-ink shadow-sm' : 'text-muted'
                   }`}
                 >
@@ -316,6 +321,7 @@ function Screen({
               <JournalCard key={`journal-${userId ?? 'none'}`} client={client} />
             </>
           )}
+          {homeTab === 'market' && <MyMarketCard key={`market-${userId ?? 'none'}`} client={client} />}
           {homeTab === 'account' && (
             <>
               <InviteCard client={client} userKey={userId ?? 'none'} />
@@ -442,7 +448,13 @@ function Sheets({
         <HouseSheet
           client={client}
           houseId={open.houseId}
-          extra={<HouseSocial client={client} houseId={open.houseId} mine={houses.some((h) => h.mine && h.id === open.houseId)} canWrite={viewer === 'ready'} />}
+          nameBadge={<TrustedTraderBadge client={client} houseId={open.houseId} />}
+          extra={
+            <>
+              <HouseMarketSection client={client} houseId={open.houseId} />
+              <HouseSocial client={client} houseId={open.houseId} mine={houses.some((h) => h.mine && h.id === open.houseId)} canWrite={viewer === 'ready'} />
+            </>
+          }
           onClose={() => onOpen(null)}
         />
       )}

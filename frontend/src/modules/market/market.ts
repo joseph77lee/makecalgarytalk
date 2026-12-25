@@ -186,6 +186,8 @@ export interface Trade {
   theirReview: Review | null;
   theirNote: string | null;
   canReview: boolean;
+  /** Done within the last 7 days (v2.28: Chats keeps it until reviewed). */
+  recentDone: boolean;
   reviewUntilLocal: string | null;
   iReportedNoShow: boolean;
   canReportNoShow: boolean;
@@ -376,6 +378,7 @@ export function parseTrade(raw: unknown): Trade {
     theirReview: review(t.their_review),
     theirNote: strOrNull(t, 'their_note'),
     canReview: bool(t, 'can_review'),
+    recentDone: bool(t, 'recent_done'),
     reviewUntilLocal: strOrNull(t, 'review_until_local'),
     iReportedNoShow: bool(t, 'i_reported_no_show'),
     canReportNoShow: bool(t, 'can_report_no_show'),
@@ -447,11 +450,103 @@ const DONE_ELSEWHERE: Record<ListingKind, string> = {
 
 /** "Open · 2 chats", "Reserved · Ben", "Sold · Ben", "Closed" for a listing of mine. */
 export function myListingState(l: MyListing): string {
-  if (l.done) return `${DONE_LABEL[l.kind]} · ${l.doneWith ?? 'outside the app'}`;
+  if (l.done) return `${DONE_LABEL[l.kind]} · ${l.doneWith ? shortName(l.doneWith) : 'outside the app'}`;
   if (l.hidden && l.status === 'open') return 'Under review';
   if (l.status === 'closed') return 'Closed';
-  if (l.reserved) return `Reserved${l.reservedWith ? ` · ${l.reservedWith}` : ''}`;
+  if (l.reserved) return `Reserved${l.reservedWith ? ` · ${shortName(l.reservedWith)}` : ''}`;
   return l.liveChats > 0 ? `Open · ${l.liveChats} chat${l.liveChats === 1 ? '' : 's'}` : 'Open · no chats yet';
+}
+
+/** A 👍 note shown on a house, signed only with the writer's community and month (v2.17 / v2.28). */
+export interface HouseNote {
+  id: string;
+  note: string;
+  communityName: string | null;
+  month: string;
+  canReport: boolean;
+}
+
+/** My own market record (Home → Market, requirement v2.28 §9). */
+export interface MyRecord {
+  trust: Trust;
+  /** Everything I posted, any kind. */
+  listings: (MyListing & { doneMonth: string | null })[];
+  /** Done trades on other residents' listings (bought, or given to their "looking for"). */
+  otherTrades: { trade: Trade; month: string | null }[];
+  notes: HouseNote[];
+}
+
+/** Another resident's house market section (requirement v2.28 §9). */
+export interface HouseRecord {
+  open: boolean;
+  mine: boolean;
+  /** The owner blocked me (or I them): nothing is shown. */
+  hidden: boolean;
+  /** Signed out: history and notes are for members. */
+  membersOnly: boolean;
+  trust: Trust | null;
+  listings: Listing[];
+  recent: { title: string; kind: ListingKind; month: string }[];
+  notes: HouseNote[];
+}
+
+export const NOTE_REPORT_REASONS = ['personal_info', 'spam', 'hate', 'other'] as const;
+export type NoteReportReason = (typeof NOTE_REPORT_REASONS)[number];
+export const NOTE_REPORT_LABEL: Record<NoteReportReason, string> = {
+  personal_info: 'Personal information',
+  spam: 'Spam or advertising',
+  hate: 'Hateful or rude',
+  other: 'Something else',
+};
+
+function parseNote(raw: unknown): HouseNote {
+  const n = obj(raw, 'note');
+  return { id: str(n, 'id'), note: str(n, 'note'), communityName: strOrNull(n, 'community_name'), month: str(n, 'month'), canReport: bool(n, 'can_report') };
+}
+
+export function parseMyRecord(raw: unknown): MyRecord {
+  const r = obj(raw, 'record');
+  return {
+    trust: parseTrust(r.trust),
+    listings: arr(r.listings, 'listings').map((l) => ({ ...parseMyListing(l), doneMonth: strOrNull(obj(l, 'listing'), 'done_month') })),
+    otherTrades: arr(r.other_trades, 'other_trades').map((x) => {
+      const o = obj(x, 'other trade');
+      return { trade: parseTrade(o.trade), month: strOrNull(o, 'month') };
+    }),
+    notes: arr(r.notes, 'notes').map(parseNote),
+  };
+}
+
+export function parseHouseRecord(raw: unknown): HouseRecord {
+  const r = obj(raw, 'house record');
+  if (!bool(r, 'open')) return { open: false, mine: false, hidden: false, membersOnly: false, trust: null, listings: [], recent: [], notes: [] };
+  return {
+    open: true,
+    mine: bool(r, 'mine'),
+    hidden: bool(r, 'hidden'),
+    membersOnly: bool(r, 'members_only'),
+    trust: r.trust ? parseTrust(r.trust) : null,
+    listings: arr(r.listings, 'listings').map(parseListing),
+    recent: arr(r.recent, 'recent').map((x) => {
+      const o = obj(x, 'recent');
+      return { title: str(o, 'title'), kind: kind(o.kind), month: str(o, 'month') };
+    }),
+    notes: arr(r.notes, 'notes').map(parseNote),
+  };
+}
+
+/** A note that looks like an address, phone number, email or postal code stays private (the server decides;
+ * this mirrors market.looks_private so the review box can warn before sending). */
+export function looksPrivate(text: string): boolean {
+  const t = text.toLowerCase();
+  const street =
+    'st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|way|cres|crescent|close|cl|court|ct|pl|place|lane|ln|trail|tr|gate|heights|hts|park|pk|grove|mews|link|green|view|terrace|ter|square|sq|circle|cir|bay|common|commons|landing|manor|point|rise|row|hill|hills';
+  return (
+    /[^@\s]+@[^@\s]+\.[a-z]{2,}/.test(t) ||
+    /([0-9][ ().-]*){7,}/.test(t) ||
+    /\b[a-z][0-9][a-z] ?[0-9][a-z][0-9]\b/.test(t) ||
+    new RegExp(`\\b[0-9]{1,5}( +[a-z]+){1,3} +(${street})\\b`).test(t)
+  );
 }
 
 /** Why a chat ended, in a few words. */
@@ -614,6 +709,20 @@ function dealLineFull(t: Trade): DealLine {
 }
 
 /** Active chats with the ones waiting for me first; otherwise the server order is kept. */
+/** "Bought from Ann", "Got from Ann", "Swapped with Ann", "Gave to Ben" for a trade on someone else's listing. */
+export function otherTradeLine(t: Trade): string {
+  const who = t.withName ? shortName(t.withName) : 'a neighbour';
+  if (t.iGive) return `Gave to ${who}`;
+  if (t.listingKind === 'sell') return `Bought from ${who}`;
+  if (t.listingKind === 'swap') return `Swapped with ${who}`;
+  return `Got from ${who}`;
+}
+
+/** A chat in progress, shown on Chats (v2.28): live, done until reviewed (7 days), or ended with unread news. */
+export function inChats(t: Trade): boolean {
+  return t.status === 'live' || (t.status === 'done' && t.canReview && t.recentDone) || t.unread;
+}
+
 export function sortActive(trades: Trade[]): Trade[] {
   return [...trades.filter(needsMe), ...trades.filter((t) => !needsMe(t))];
 }
@@ -684,6 +793,10 @@ export const fetchListings = (c: SupabaseClient, scope: 'near' | 'calgary', kind
 export const fetchListing = (c: SupabaseClient, id: string) => rpc(c, 'market_listing', { listing_id: id }, parseDetail);
 export const fetchMyTrades = (c: SupabaseClient) => rpc(c, 'market_my_trades', undefined, (r) => arr(r, 'trades').map(parseTrade));
 export const fetchMyListings = (c: SupabaseClient) => rpc(c, 'market_my_listings', undefined, (r) => arr(r, 'listings').map(parseMyListing));
+export const fetchMyRecord = (c: SupabaseClient) => rpc(c, 'market_my_record', undefined, parseMyRecord);
+export const fetchHouseRecord = (c: SupabaseClient, houseId: string) => rpc(c, 'market_house_record', { house_id: houseId }, parseHouseRecord);
+export const reportNote = (c: SupabaseClient, noteId: string, reason: NoteReportReason) =>
+  rpc(c, 'market_report_note', { note_id: noteId, reason }, () => undefined);
 export const fetchStalls = (c: SupabaseClient) => rpc(c, 'market_stalls', undefined, parseStalls);
 export const declareAdult = (c: SupabaseClient) => rpc(c, 'market_declare_adult', { wording_version: ADULT_WORDING }, parseMe);
 export const createListing = (

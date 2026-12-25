@@ -23,4 +23,6 @@ export { declareAdult } from './market';
 export { useMarket } from './store';
 export { subscribeTradeLive } from './live';
 export { MarketScreen } from './MarketScreen';
+export { MyMarketCard } from './MyMarketCard';
+export { HouseMarketSection, TrustedTraderBadge } from './HouseMarketSection';
 export { VerifyCard } from './VerifyCard';

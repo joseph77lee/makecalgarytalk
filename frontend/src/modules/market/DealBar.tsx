@@ -7,6 +7,7 @@ import {
   DONE_LABEL,
   endChat,
   keepReserved,
+  looksPrivate,
   markPickedUp,
   releaseReservation,
   reportNoShow,
@@ -391,11 +392,17 @@ function ReviewForm({ trade, busy, onSend }: { trade: Trade; busy: boolean; onSe
               Send
             </button>
           </div>
-          <p className="text-[11px] text-muted">
-            {kind === 'good'
-              ? `Your note is shown on ${other}’s house, signed only with your community and the month.`
-              : `Only the MakeCalgaryTalk team sees this — never ${other}, not even as a count.`}
-          </p>
+          {kind === 'good' && looksPrivate(text) ? (
+            <p className="text-[11px] font-semibold text-accent" role="status">
+              This looks like an address, phone number or email, so the note stays private (not shown on their house).
+            </p>
+          ) : (
+            <p className="text-[11px] text-muted">
+              {kind === 'good'
+                ? 'Your note is shown on their house, signed only with your community and the month.'
+                : 'Only the MakeCalgaryTalk team sees this — never them, not even as a count.'}
+            </p>
+          )}
         </div>
       )}
       {!trade.reviewsRevealed && trade.theyReviewed && <p className="text-[11px] text-muted">{other} left a review. You’ll see it when you write yours, or in 7 days.</p>}

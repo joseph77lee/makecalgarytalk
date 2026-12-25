@@ -195,7 +195,7 @@ test('Market listing and trade chat sheets (needs the market seed)', async ({ pa
   await listing.click();
   await checkSheet(page, info, 'Snow shovel', 'listing');
   await page.getByRole('dialog', { name: 'Snow shovel' }).getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('tab', { name: /trades/i }).click();
+  await page.getByRole('tab', { name: /^Chats/ }).click();
   await page.getByText('Oak bookshelf', { exact: true }).first().click();
   await checkSheet(page, info, 'Oak bookshelf', 'trade-chat');
   // The deal strip (requirement v2.23): More with its guidance and options, and the app's question a day after reserving.
@@ -206,4 +206,12 @@ test('Market listing and trade chat sheets (needs the market seed)', async ({ pa
   await page.getByText('Coffee table', { exact: true }).first().click();
   await expect(page.getByRole('region', { name: 'Deal' }).getByText('Did you sell it to Ann?')).toBeVisible();
   await checkSheet(page, info, 'Coffee table', 'trade-question');
+  // Chats holds chats in progress only; my listings and past trades are in Home → Market (requirement v2.28).
+  await page.getByRole('dialog', { name: 'Coffee table' }).getByRole('button', { name: 'Back to market' }).click();
+  await page.getByRole('button', { name: /My listings and past trades are in Home/ }).click();
+  await expect(page.getByRole('tab', { name: /My listings \(/ })).toBeVisible();
+  await page.getByRole('tab', { name: /Other trades \(/ }).click();
+  await expect(page.getByText(/Bought from Ann/).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scroll on Home → Market').toBe(true);
+  await page.screenshot({ path: `../.playwright-mcp/device-checks/${info.project.name}/home-market.png` });
 });
