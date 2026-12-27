@@ -203,25 +203,38 @@ function useFlyHome(tab: Tab) {
   }, [tab, flyTo, known]);
 }
 
+type HomeTab = 'house' | 'badges' | 'market' | 'account';
+
+/** Opens Home right away (my own house tapped on the map or opened from a link, requirement v2.31). */
+function GoHome({ onGo }: { onGo: () => void }) {
+  useEffect(() => {
+    onGo();
+  }, [onGo]);
+  return null;
+}
+
 function Screen({
   tab,
   client,
   onOpen,
   onTab,
   calgaryDay,
+  homeTab,
+  setHomeTab,
 }: {
   tab: Tab;
   client: SupabaseClient;
   onOpen: (p: OpenPlace) => void;
   onTab: (tab: Tab) => void;
   calgaryDay: string | null;
+  homeTab: HomeTab;
+  setHomeTab: (t: HomeTab) => void;
 }) {
   const viewer = useViewer();
   const profile = useAccount((s) => s.profile);
   const userId = profile?.userId ?? null;
   const userKey = userId ?? 'visitor';
   const today = useToday((s) => s.today);
-  const [homeTab, setHomeTab] = useState<'house' | 'badges' | 'market' | 'account'>('house');
   const [dismissOverrides, setDismissOverrides] = useState<Record<string, boolean>>({});
   const dismissKey = calgaryDay ? `${userKey}:${calgaryDay}` : null;
   const crierDismissed = dismissKey ? (dismissOverrides[dismissKey] ?? isCrierDismissed(userKey, calgaryDay)) : false;
@@ -439,6 +452,7 @@ function Sheets({
   onPosted,
   onTab,
   onOpenAbout,
+  onGoHome,
 }: {
   client: SupabaseClient;
   open: OpenPlace | null;
@@ -449,6 +463,7 @@ function Sheets({
   onPosted: (postId: string) => void;
   onTab: (tab: Tab) => void;
   onOpenAbout: () => void;
+  onGoHome: () => void;
 }) {
   const viewer = useViewer();
   const profile = useAccount((s) => s.profile);
@@ -482,11 +497,12 @@ function Sheets({
           />
         </BottomSheet>
       )}
-      {open?.place === 'house' && (
+      {open?.place === 'house' && houses.some((h) => h.mine && h.id === open.houseId) && <GoHome onGo={onGoHome} />}
+      {open?.place === 'house' && !houses.some((h) => h.mine && h.id === open.houseId) && (
         <HouseView
           client={client}
           houseId={open.houseId}
-          mine={houses.some((h) => h.mine && h.id === open.houseId)}
+          mine={false}
           canWrite={viewer === 'ready'}
           viewer={`${viewer}:${profile?.userId ?? ''}`}
           onClose={() => onOpen(null)}
@@ -579,6 +595,7 @@ function useIsDesktop(): boolean {
 function Shell({ client }: { client: SupabaseClient }) {
   const isDesktop = useIsDesktop();
   const [tab, setTab] = useState<Tab>('map');
+  const [homeTab, setHomeTab] = useState<HomeTab>('house');
   // A shared link (?post=<id>) opens Fort Calgary with that post (requirement.md v2.1 §7.1).
   const [open, setOpen] = useState<OpenPlace | null>(() => {
     const id = linkedPost();
@@ -693,7 +710,17 @@ function Shell({ client }: { client: SupabaseClient }) {
     else if (r === 'cancelled') showToast('Checkout cancelled. Nothing was charged.');
   }, []);
   const flyTo = useMapData((s) => s.flyTo);
+  // My own house is Home (requirement v2.31), not the visitor's house sheet.
+  const goHome = useCallback(() => {
+    setOpen(null);
+    setHomeTab('house');
+    setTab('home');
+  }, []);
   const openPlace = (p: OpenPlace | null) => {
+    if (p?.place === 'house' && useMapData.getState().houses.some((h) => h.mine && h.id === p.houseId)) {
+      goHome();
+      return;
+    }
     if (p?.place === 'fort') {
       markFortSeen();
       flyTo(0, 4, 90);
@@ -831,7 +858,7 @@ function Shell({ client }: { client: SupabaseClient }) {
           {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
           {userId && <StandingNotice client={client} userKey={userId} />}
           <InstallPrompt ready={shellViewer === 'ready'} />
-          <Screen tab={activeTab} client={client} onOpen={openPlace} onTab={setTab} calgaryDay={calgaryDay} />
+          <Screen tab={activeTab} client={client} onOpen={openPlace} onTab={setTab} calgaryDay={calgaryDay} homeTab={homeTab} setHomeTab={setHomeTab} />
         </div>
       </main>
       <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>
@@ -846,6 +873,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         onWriting={setWriting}
         onTab={setTab}
         onOpenAbout={() => setAboutOpen(true)}
+        onGoHome={goHome}
         onPosted={(postId) => {
           setWriting(false);
           setTab('map');
