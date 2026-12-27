@@ -39,7 +39,7 @@ A skipped test is not a pass: read the skip reason (usually the market seed is m
 
 The market part opens a listing, a reserved trade chat with its More panel ("Oak bookshelf") and the
 app's "Did you sell it to Ann?" question in the deal strip ("Coffee table", reserved 25 hours ago), then
-follows the link at the bottom of Chats to Home → Market (My listings / Other trades, "Bought from Ann").
+follows the link at the bottom of Chats to Home → Market (My listings / From others, "Bought from Ann").
 
 `frontend/device-checks/live-chat.spec.ts` runs once (iphone-13 project) with two people: Ben on the
 phone page and Ann in a desktop page, both chats open; it fails unless each side's messages, Ann's
