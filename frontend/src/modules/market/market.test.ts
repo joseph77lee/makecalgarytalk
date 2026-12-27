@@ -285,16 +285,16 @@ describe('Chats and the house record (requirement v2.28)', () => {
   it('parses my record and a house record', () => {
     const mine = parseMyRecord({
       trust: { neighbours: 2, completed: 3, trusted: false, verified: true },
-      listings: [{ ...(chatRaw as Record<string, unknown>), id: 'l1' }].slice(0, 0),
-      other_trades: [{ trade: chatRaw, month: 'Dec 2026' }],
+      counts: { active: 1, done: 120, others: 4, notes: 7 },
       notes: [{ id: 'n1', note: 'Friendly', community_name: 'Auburn Bay', month: 'Dec 2026', can_report: false }],
     });
-    expect(mine.otherTrades[0].month).toBe('Dec 2026');
+    expect(mine.counts).toEqual({ active: 1, done: 120, others: 4, notes: 7 });
     expect(mine.notes[0]).toEqual({ id: 'n1', note: 'Friendly', communityName: 'Auburn Bay', month: 'Dec 2026', canReport: false });
     expect(parseHouseRecord({ open: false })).toMatchObject({ open: false, listings: [], notes: [] });
     const h = parseHouseRecord({
-      open: true, mine: false, hidden: false, members_only: true, trust: null, listings: [], recent: [{ title: 'Lamp', kind: 'sell', month: 'Dec 2026' }], notes: [],
+      open: true, mine: false, hidden: false, members_only: true, trust: null, listings: [], listings_count: 12, recent: [{ title: 'Lamp', kind: 'sell', month: 'Dec 2026' }], recent_count: 37, notes: [], notes_count: 0,
     });
+    expect(h).toMatchObject({ listingsCount: 12, recentCount: 37, notesCount: 0 });
     expect(h).toMatchObject({ membersOnly: true, trust: null, recent: [{ title: 'Lamp', kind: 'sell', month: 'Dec 2026' }] });
   });
 });

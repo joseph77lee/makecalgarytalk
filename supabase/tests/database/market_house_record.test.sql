@@ -3,7 +3,7 @@
 -- prices / partners / times / 😕 in the payload), 👍 notes that look private stay private, note reports and
 -- the operator queue, and trade_json.recent_done for Chats.
 begin;
-select plan(46);
+select plan(58);
 
 delete from market.note_reports; delete from market.reports; delete from market.watchers; delete from market.no_shows;
 delete from market.reviews; delete from market.trades; delete from market.listings; delete from market.adults;
@@ -72,8 +72,12 @@ select pg_temp.sold('stool', 'Bar stool', 'c0000000-0000-4000-8000-0000000000c1'
 select pg_temp.as_user('a0000000-0000-4000-8000-0000000000a1');
 select public.market_create_listing(gen_random_uuid(), 'sell', 'Wool rug', 'Two by three metres', 4000);
 
-select is((public.market_my_record() -> 'listings' -> 0 ->> 'title'), 'Wool rug', 'my record lists open listings first');
-select is((select x ->> 'done_with' from jsonb_array_elements(public.market_my_record() -> 'listings') x where x ->> 'title' = 'Brass lamp'),
+select is((public.market_my_record_listings('active') -> 0 ->> 'title'), 'Wool rug', 'Active: the open listing');
+select is((public.market_my_record() -> 'counts'), '{"active": 1, "done": 5, "others": 0, "notes": 0}'::jsonb, 'my record counts active and done listings');
+select is(jsonb_array_length(public.market_my_record_listings('done', 0, 2)), 2, 'Done listings come 2 at a time when asked');
+select is(jsonb_array_length(public.market_my_record_listings('done', 4, 2)), 1, 'and the last page has the rest');
+select throws_ok($$ select public.market_my_record_listings('sold') $$, '22023', 'unknown state', 'only active or done');
+select is((select x ->> 'done_with' from jsonb_array_elements(public.market_my_record_listings('done')) x where x ->> 'title' = 'Brass lamp'),
   'Ben', 'and a done listing names who it went to (my own record only)');
 
 -- reviews: Ben 👍 with a note, Cy 👍 with a phone number (stays private), Dee 😕 with a note (operator only)
@@ -105,8 +109,13 @@ reset role;
 select is((select r ->> 'members_only' from r_anon)::boolean, true, 'a visitor is told history is for members');
 select is((select jsonb_array_length(r -> 'listings') from r_anon), 1, 'a visitor sees the open listing (Browse visibility)');
 select is((select r -> 'listings' -> 0 ->> 'title' from r_anon), 'Wool rug', 'the wool rug');
+select is((select (r ->> 'listings_count')::int from r_anon), 1, 'with the count for See all');
 select is((select r -> 'recent' from r_anon), '[]'::jsonb, 'no trade history for visitors');
 select is((select r -> 'notes' from r_anon), '[]'::jsonb, 'no notes for visitors');
+set local role anon;
+select is(public.market_house_notes(pg_temp.v('house')), '[]'::jsonb, 'See all notes gives visitors nothing either');
+select is(public.market_house_listings(pg_temp.v('house')) -> 0 ->> 'title', 'Wool rug', 'See all listings works for visitors (Browse visibility)');
+reset role;
 select isnt((select r -> 'trust' from r_anon), null, 'the trust summary is shown');
 
 -- a signed-in neighbour (Eve, before any block)
@@ -115,11 +124,17 @@ select pg_temp.as_user('e0000000-0000-4000-8000-0000000000e1');
 create temp table r_eve as select public.market_house_record(pg_temp.v('house')) as r;
 reset role;
 select is((select r ->> 'mine' from r_eve)::boolean, false, 'not my house');
-select is((select jsonb_agg(x ->> 'title' order by x ->> 'title') from r_eve, jsonb_array_elements(r -> 'recent') x),
-  '["Bar stool", "Brass lamp", "Electric kettle", "Rocking chair"]'::jsonb, 'completed in the last 90 days: the 89-day stool in, the 91-day desk out');
+select is((select (r ->> 'recent_count')::int from r_eve), 4, 'completed in the last 90 days: the 89-day stool in, the 91-day desk out');
+select is((select jsonb_array_length(r -> 'recent') from r_eve), 3, 'only the latest 3 are listed');
 select is((select array_agg(distinct k order by k) from r_eve, jsonb_array_elements(r -> 'recent') x, jsonb_object_keys(x) k),
   array['kind', 'month', 'title'], 'history rows carry only title, kind and month');
 select is((select jsonb_array_length(r -> 'notes') from r_eve), 2, 'two public 👍 notes (Ben''s and Cy''s easy pickup)');
+select is((select (r ->> 'notes_count')::int from r_eve), 2, 'with their count');
+set local role authenticated;
+select pg_temp.as_user('e0000000-0000-4000-8000-0000000000e1');
+select isnt(public.market_house_notes(pg_temp.v('house'), 1, 1) -> 0 ->> 'id', public.market_house_notes(pg_temp.v('house'), 0, 1) -> 0 ->> 'id',
+  'See all notes pages through them');
+reset role;
 select is((select array_agg(distinct k order by k) from r_eve, jsonb_array_elements(r -> 'notes') x, jsonb_object_keys(x) k),
   array['can_report', 'community_name', 'id', 'month', 'note'], 'notes carry no author name');
 select ok((select bool_and(x ->> 'note' <> 'Great buyer') from r_eve, jsonb_array_elements(r -> 'notes') x), 'only notes about Ann');
@@ -141,15 +156,20 @@ reset role;
 select is((select r ->> 'hidden' from r_blocked)::boolean, true, 'someone Ann blocked sees nothing');
 select is((select (r -> 'listings') || (r -> 'recent') || (r -> 'notes') from r_blocked), '[]'::jsonb, 'no listings, history or notes');
 select is((select r -> 'trust' from r_blocked), 'null'::jsonb, 'no trust summary either');
+set local role authenticated;
+select pg_temp.as_user('e0000000-0000-4000-8000-0000000000e1');
+select is(public.market_house_listings(pg_temp.v('house')) || public.market_house_notes(pg_temp.v('house')), '[]'::jsonb, 'See all gives a blocked viewer nothing');
+reset role;
 
 -- my own record and other trades
 set local role authenticated;
 select pg_temp.as_user('b0000000-0000-4000-8000-0000000000b1');
-select is((public.market_my_record() -> 'other_trades' -> 0 -> 'trade' ->> 'listing_title'), 'Brass lamp', 'Ben''s other trades: bought the lamp from Ann');
-select is((public.market_my_record() -> 'listings'), '[]'::jsonb, 'Ben listed nothing');
+select is((public.market_my_record_others() -> 0 -> 'trade' ->> 'listing_title'), 'Brass lamp', 'Ben''s From others: bought the lamp from Ann');
+select is((public.market_my_record() -> 'counts' ->> 'active')::int + (public.market_my_record() -> 'counts' ->> 'done')::int, 0, 'Ben listed nothing');
 select pg_temp.as_user('a0000000-0000-4000-8000-0000000000a1');
-select is((public.market_my_record() -> 'other_trades'), '[]'::jsonb, 'Ann''s sales are under her listings only (each trade once)');
+select is(public.market_my_record_others(), '[]'::jsonb, 'Ann''s sales are under her listings only (each trade once)');
 select is(jsonb_array_length(public.market_my_record() -> 'notes'), 2, 'Ann sees the 👍 notes she received');
+select is(jsonb_array_length(public.market_my_record_notes(0, 1)), 1, 'and pages through them');
 reset role;
 set local role anon;
 select throws_ok($$ select public.market_my_record() $$, '42501', 'permission denied for function market_my_record', 'visitors have no record');

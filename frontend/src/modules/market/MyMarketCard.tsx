@@ -4,6 +4,9 @@ import { errorMessage, SkeletonLines } from '../common';
 import {
   DONE_LABEL,
   fetchMyRecord,
+  fetchMyRecordListings,
+  fetchMyRecordNotes,
+  fetchMyRecordOthers,
   myListingState,
   otherTradeLine,
   priceLabel,
@@ -11,10 +14,13 @@ import {
   type HouseNote,
   type MyListing,
   type MyRecord,
+  type OtherTrade,
+  type RecordListing,
   type Trade,
 } from './market';
 import { ListingSheet } from './ListingSheet';
 import { TradeChatSheet } from './TradeChatSheet';
+import { usePaged } from './usePaged';
 
 /** One of my listings: title, price and where it stands (requirement v2.28 Home → Market). */
 export function MyListingRow({ l, month, onOpen }: { l: MyListing; month?: string | null; onOpen: () => void }) {
@@ -65,26 +71,54 @@ export function NoteList({ notes, empty, action }: { notes: HouseNote[]; empty: 
   );
 }
 
-const SHOWN = 5;
+export function LoadMore({ shown, total, loading, onMore, label = 'Load more' }: { shown: number; total: number; loading: boolean; onMore: () => void; label?: string }) {
+  if (shown >= total && !loading) return null;
+  return (
+    <button type="button" disabled={loading} onClick={onMore} className="w-full rounded-xl py-1.5 text-[12.5px] font-semibold text-accent disabled:opacity-60">
+      {loading ? 'Loading…' : `${label} (${shown} of ${total})`}
+    </button>
+  );
+}
+
+function OtherTradeRow({ o, onOpen }: { o: OtherTrade; onOpen: () => void }) {
+  const t = o.trade;
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className="flex w-full items-center justify-between gap-2 rounded-xl bg-chip px-3 py-2 text-left">
+        <span className="min-w-0">
+          <b className="block truncate text-[13.5px] text-ink">{t.listingTitle}</b>
+          <span className="block text-[12px] text-muted">
+            {otherTradeLine(t)}
+            {o.month ? ` · ${o.month}` : ''}
+          </span>
+        </span>
+        <span className="shrink-0 rounded-full bg-panel px-2 py-0.5 text-[11px] font-semibold text-muted">{t.canReview ? 'Review?' : DONE_LABEL[t.listingKind]}</span>
+      </button>
+    </li>
+  );
+}
 
 /**
- * Home → Market (requirement v2.28 §9): my own market record. My listings (any kind, with where each
- * stands; tap opens the listing and its chats), other trades (done trades on other residents' listings;
- * tap opens the chat), the 👍 notes I received and my trust details. Each trade shows once.
+ * Home → Market (requirement v2.29 §9): my own market record. My listings (Active / Done; tap opens the
+ * listing and its chats), From others (done trades on other residents' listings; tap opens the chat), the
+ * latest 👍 notes I received with See all, and my trust details. Lists load 20 at a time; each trade once.
  */
 export function MyMarketCard({ client }: { client: SupabaseClient }) {
   const [record, setRecord] = useState<MyRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'listings' | 'other'>('listings');
-  const [showAll, setShowAll] = useState(false);
+  const [tab, setTab] = useState<'listings' | 'others'>('listings');
+  const [state, setState] = useState<'active' | 'done'>('active');
+  const [allNotes, setAllNotes] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [chat, setChat] = useState<Trade | null>(null);
+  const [round, setRound] = useState(0);
 
   const load = useCallback(() => {
     fetchMyRecord(client)
       .then((r) => {
         setRecord(r);
         setError(null);
+        setRound((n) => n + 1);
       })
       .catch((e: unknown) => setError(errorMessage(e)));
   }, [client]);
@@ -92,10 +126,13 @@ export function MyMarketCard({ client }: { client: SupabaseClient }) {
     load();
   }, [load]);
 
-  const chip = (on: boolean) => `min-h-9 flex-1 rounded-lg px-2 text-[13px] font-semibold ${on ? 'bg-panel text-ink shadow-sm' : 'text-muted'}`;
-  const listings = record?.listings ?? [];
-  const others = record?.otherTrades ?? [];
-  const rows = tab === 'listings' ? listings.length : others.length;
+  const c = record?.counts ?? { active: 0, done: 0, others: 0, notes: 0 };
+  const listings = usePaged<RecordListing>(`${state}-${round}`, (o) => fetchMyRecordListings(client, state, o), c[state], !!record && tab === 'listings');
+  const others = usePaged<OtherTrade>(`others-${round}`, (o) => fetchMyRecordOthers(client, o), c.others, !!record && tab === 'others');
+  const notes = usePaged<HouseNote>(`notes-${round}`, (o) => fetchMyRecordNotes(client, o), c.notes, !!record && allNotes);
+
+  const seg = (on: boolean) => `min-h-9 flex-1 rounded-lg px-2 text-[13px] font-semibold ${on ? 'bg-panel text-ink shadow-sm' : 'text-muted'}`;
+  const chip = (on: boolean) => `min-h-8 rounded-full px-3 text-[12.5px] font-semibold ${on ? 'bg-accent text-on-accent' : 'bg-chip text-ink'}`;
 
   return (
     <section className="panel space-y-2.5 px-3 py-2.5" aria-label="My market">
@@ -110,54 +147,62 @@ export function MyMarketCard({ client }: { client: SupabaseClient }) {
         <>
           <p className="text-[12.5px] text-muted">{trustLine(record.trust)}</p>
           <div className="flex gap-1 rounded-xl bg-chip p-1" role="tablist" aria-label="My market record">
-            <button type="button" role="tab" aria-selected={tab === 'listings'} onClick={() => setTab('listings')} className={chip(tab === 'listings')}>
-              My listings ({listings.length})
+            <button type="button" role="tab" aria-selected={tab === 'listings'} onClick={() => setTab('listings')} className={seg(tab === 'listings')}>
+              My listings ({c.active + c.done})
             </button>
-            <button type="button" role="tab" aria-selected={tab === 'other'} onClick={() => setTab('other')} className={chip(tab === 'other')}>
-              Other trades ({others.length})
+            <button type="button" role="tab" aria-selected={tab === 'others'} onClick={() => setTab('others')} className={seg(tab === 'others')}>
+              From others ({c.others})
             </button>
           </div>
-          {tab === 'listings' &&
-            (listings.length === 0 ? (
-              <p className="text-[12.5px] text-muted">You have not posted anything yet. Tap + New listing in the Market.</p>
-            ) : (
-              <ul className="space-y-1.5" aria-label="My listings">
-                {(showAll ? listings : listings.slice(0, SHOWN)).map((l) => (
-                  <MyListingRow key={l.id} l={l} month={l.doneMonth} onOpen={() => setOpenId(l.id)} />
-                ))}
-              </ul>
-            ))}
-          {tab === 'other' &&
-            (others.length === 0 ? (
-              <p className="text-[12.5px] text-muted">Things you buy or get from neighbours show here.</p>
-            ) : (
-              <ul className="space-y-1.5" aria-label="Other trades">
-                {(showAll ? others : others.slice(0, SHOWN)).map(({ trade: t, month }) => (
-                  <li key={t.id}>
-                    <button type="button" onClick={() => setChat(t)} className="flex w-full items-center justify-between gap-2 rounded-xl bg-chip px-3 py-2 text-left">
-                      <span className="min-w-0">
-                        <b className="block truncate text-[13.5px] text-ink">{t.listingTitle}</b>
-                        <span className="block text-[12px] text-muted">
-                          {otherTradeLine(t)}
-                          {month ? ` · ${month}` : ''}
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-full bg-panel px-2 py-0.5 text-[11px] font-semibold text-muted">
-                        {t.canReview ? 'Review?' : DONE_LABEL[t.listingKind]}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ))}
-          {rows > SHOWN && (
-            <button type="button" onClick={() => setShowAll((v) => !v)} className="text-[12px] font-semibold text-accent">
-              {showAll ? 'Show fewer' : `Show all ${rows}`}
-            </button>
+          {tab === 'listings' && (
+            <>
+              <div className="flex gap-1.5" role="group" aria-label="Show my listings">
+                <button type="button" aria-pressed={state === 'active'} onClick={() => setState('active')} className={chip(state === 'active')}>
+                  Active ({c.active})
+                </button>
+                <button type="button" aria-pressed={state === 'done'} onClick={() => setState('done')} className={chip(state === 'done')}>
+                  Done ({c.done})
+                </button>
+              </div>
+              {c[state] === 0 ? (
+                <p className="text-[12.5px] text-muted">
+                  {state === 'active' ? 'Nothing for sale or wanted right now. Tap + New listing in the Market.' : 'Sold, given away and closed listings show here.'}
+                </p>
+              ) : (
+                <ul className="space-y-1.5" aria-label="My listings">
+                  {listings.items.map((l) => (
+                    <MyListingRow key={l.id} l={l} month={l.doneMonth} onOpen={() => setOpenId(l.id)} />
+                  ))}
+                </ul>
+              )}
+              {listings.error && <p className="text-[12.5px] text-accent">{listings.error}</p>}
+              <LoadMore shown={listings.items.length} total={c[state]} loading={listings.loading} onMore={listings.loadMore} />
+            </>
+          )}
+          {tab === 'others' && (
+            <>
+              {c.others === 0 ? (
+                <p className="text-[12.5px] text-muted">Things you buy or get from neighbours’ listings show here.</p>
+              ) : (
+                <ul className="space-y-1.5" aria-label="From others">
+                  {others.items.map((o) => (
+                    <OtherTradeRow key={o.trade.id} o={o} onOpen={() => setChat(o.trade)} />
+                  ))}
+                </ul>
+              )}
+              {others.error && <p className="text-[12.5px] text-accent">{others.error}</p>}
+              <LoadMore shown={others.items.length} total={c.others} loading={others.loading} onMore={others.loadMore} />
+            </>
           )}
           <div className="space-y-1.5">
-            <h2 className="text-[13px] font-semibold text-muted">👍 notes from neighbours</h2>
-            <NoteList notes={record.notes} empty="Notes neighbours leave with a 👍 show here and on your house." />
+            <h2 className="text-[13px] font-semibold text-muted">👍 notes from neighbours{c.notes > 0 ? ` (${c.notes})` : ''}</h2>
+            <NoteList notes={allNotes ? notes.items : record.notes} empty="Notes neighbours leave with a 👍 show here and on your house." />
+            {!allNotes && c.notes > record.notes.length && (
+              <button type="button" onClick={() => setAllNotes(true)} className="text-[12.5px] font-semibold text-accent">
+                See all notes ({c.notes})
+              </button>
+            )}
+            {allNotes && <LoadMore shown={notes.items.length} total={c.notes} loading={notes.loading} onMore={notes.loadMore} />}
           </div>
         </>
       )}

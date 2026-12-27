@@ -448,10 +448,10 @@ function Sheets({
         <HouseSheet
           client={client}
           houseId={open.houseId}
-          nameBadge={<TrustedTraderBadge client={client} houseId={open.houseId} />}
+          nameBadge={<TrustedTraderBadge client={client} houseId={open.houseId} viewer={`${viewer}:${profile?.userId ?? ''}`} />}
           extra={
             <>
-              <HouseMarketSection client={client} houseId={open.houseId} />
+              <HouseMarketSection client={client} houseId={open.houseId} viewer={`${viewer}:${profile?.userId ?? ''}`} />
               <HouseSocial client={client} houseId={open.houseId} mine={houses.some((h) => h.mine && h.id === open.houseId)} canWrite={viewer === 'ready'} />
             </>
           }

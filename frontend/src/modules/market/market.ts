@@ -469,12 +469,15 @@ export interface HouseNote {
 /** My own market record (Home → Market, requirement v2.28 §9). */
 export interface MyRecord {
   trust: Trust;
-  /** Everything I posted, any kind. */
-  listings: (MyListing & { doneMonth: string | null })[];
-  /** Done trades on other residents' listings (bought, or given to their "looking for"). */
-  otherTrades: { trade: Trade; month: string | null }[];
+  /** Active / Done = my listings; others = done trades on other residents' listings (From others). */
+  counts: { active: number; done: number; others: number; notes: number };
+  /** The latest 3 notes; See all pages through the rest. */
   notes: HouseNote[];
 }
+
+export type RecordListing = MyListing & { doneMonth: string | null };
+export type OtherTrade = { trade: Trade; month: string | null };
+export const PAGE = 20;
 
 /** Another resident's house market section (requirement v2.28 §9). */
 export interface HouseRecord {
@@ -485,9 +488,15 @@ export interface HouseRecord {
   /** Signed out: history and notes are for members. */
   membersOnly: boolean;
   trust: Trust | null;
+  /** The first 3 open listings and how many there are (See all). */
   listings: Listing[];
+  listingsCount: number;
+  /** The latest 3 trades of the last 90 days and how many there were. */
   recent: { title: string; kind: ListingKind; month: string }[];
+  recentCount: number;
+  /** The latest 2 public 👍 notes and how many there are (See all notes). */
   notes: HouseNote[];
+  notesCount: number;
 }
 
 export const NOTE_REPORT_REASONS = ['personal_info', 'spam', 'hate', 'other'] as const;
@@ -506,20 +515,24 @@ function parseNote(raw: unknown): HouseNote {
 
 export function parseMyRecord(raw: unknown): MyRecord {
   const r = obj(raw, 'record');
+  const c = obj(r.counts, 'counts');
   return {
     trust: parseTrust(r.trust),
-    listings: arr(r.listings, 'listings').map((l) => ({ ...parseMyListing(l), doneMonth: strOrNull(obj(l, 'listing'), 'done_month') })),
-    otherTrades: arr(r.other_trades, 'other_trades').map((x) => {
-      const o = obj(x, 'other trade');
-      return { trade: parseTrade(o.trade), month: strOrNull(o, 'month') };
-    }),
+    counts: { active: num(c, 'active'), done: num(c, 'done'), others: num(c, 'others'), notes: num(c, 'notes') },
     notes: arr(r.notes, 'notes').map(parseNote),
   };
 }
 
+const parseRecordListing = (l: unknown): RecordListing => ({ ...parseMyListing(l), doneMonth: strOrNull(obj(l, 'listing'), 'done_month') });
+const parseOtherTrade = (x: unknown): OtherTrade => {
+  const o = obj(x, 'other trade');
+  return { trade: parseTrade(o.trade), month: strOrNull(o, 'month') };
+};
+
 export function parseHouseRecord(raw: unknown): HouseRecord {
   const r = obj(raw, 'house record');
-  if (!bool(r, 'open')) return { open: false, mine: false, hidden: false, membersOnly: false, trust: null, listings: [], recent: [], notes: [] };
+  if (!bool(r, 'open'))
+    return { open: false, mine: false, hidden: false, membersOnly: false, trust: null, listings: [], listingsCount: 0, recent: [], recentCount: 0, notes: [], notesCount: 0 };
   return {
     open: true,
     mine: bool(r, 'mine'),
@@ -527,6 +540,9 @@ export function parseHouseRecord(raw: unknown): HouseRecord {
     membersOnly: bool(r, 'members_only'),
     trust: r.trust ? parseTrust(r.trust) : null,
     listings: arr(r.listings, 'listings').map(parseListing),
+    listingsCount: typeof r.listings_count === 'number' ? r.listings_count : 0,
+    recentCount: typeof r.recent_count === 'number' ? r.recent_count : 0,
+    notesCount: typeof r.notes_count === 'number' ? r.notes_count : 0,
     recent: arr(r.recent, 'recent').map((x) => {
       const o = obj(x, 'recent');
       return { title: str(o, 'title'), kind: kind(o.kind), month: str(o, 'month') };
@@ -795,6 +811,16 @@ export const fetchMyTrades = (c: SupabaseClient) => rpc(c, 'market_my_trades', u
 export const fetchMyListings = (c: SupabaseClient) => rpc(c, 'market_my_listings', undefined, (r) => arr(r, 'listings').map(parseMyListing));
 export const fetchMyRecord = (c: SupabaseClient) => rpc(c, 'market_my_record', undefined, parseMyRecord);
 export const fetchHouseRecord = (c: SupabaseClient, houseId: string) => rpc(c, 'market_house_record', { house_id: houseId }, parseHouseRecord);
+export const fetchMyRecordListings = (c: SupabaseClient, state: 'active' | 'done', offset: number) =>
+  rpc(c, 'market_my_record_listings', { state, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'listings').map(parseRecordListing));
+export const fetchMyRecordOthers = (c: SupabaseClient, offset: number) =>
+  rpc(c, 'market_my_record_others', { offset_n: offset, page_size: PAGE }, (r) => arr(r, 'others').map(parseOtherTrade));
+export const fetchMyRecordNotes = (c: SupabaseClient, offset: number) =>
+  rpc(c, 'market_my_record_notes', { offset_n: offset, page_size: PAGE }, (r) => arr(r, 'notes').map(parseNote));
+export const fetchHouseListings = (c: SupabaseClient, houseId: string, offset: number) =>
+  rpc(c, 'market_house_listings', { house_id: houseId, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'listings').map(parseListing));
+export const fetchHouseNotes = (c: SupabaseClient, houseId: string, offset: number) =>
+  rpc(c, 'market_house_notes', { house_id: houseId, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'notes').map(parseNote));
 export const reportNote = (c: SupabaseClient, noteId: string, reason: NoteReportReason) =>
   rpc(c, 'market_report_note', { note_id: noteId, reason }, () => undefined);
 export const fetchStalls = (c: SupabaseClient) => rpc(c, 'market_stalls', undefined, parseStalls);
