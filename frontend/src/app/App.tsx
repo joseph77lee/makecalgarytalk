@@ -5,7 +5,7 @@ import { BottomSheet, dayPhase, getSupabaseClient, MapLoadingOverlay, readSupaba
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
-import { declareAdult, HouseMarketSection, MarketScreen, MyMarketCard, subscribeTradeLive, TrustedTraderBadge, useMarket } from '../modules/market';
+import { declareAdult, HouseMarketSection, MarketScreen, MyMarketCard, subscribeTradeLive, TrustedTraderBadge, useHouseMarketShown, useMarket } from '../modules/market';
 import { SupportCard, usePayments } from '../modules/payments';
 import { NotifySettings } from '../modules/notify';
 import { OperatorCard, trackVisit } from '../modules/ops';
@@ -16,7 +16,7 @@ import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard, isCrierDismissed, setCrierDismissed, useToday } from '../modules/questions';
 import { BuildSection } from '../modules/construction';
 import { PollsStrip } from '../modules/polls';
-import { BlockedNeighboursCard, HouseSocial, MySocialCard, ReturnSummary, useFavourites } from '../modules/social';
+import { BlockedNeighboursCard, HouseSocial, MySocialCard, ReturnSummary, useFavourites, useHouseSocialState } from '../modules/social';
 import { useMyMaterials } from '../modules/materials';
 import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type HallPlace, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
@@ -34,6 +34,44 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <h1 className="mb-1.5 text-[17px] font-bold">{title}</h1>
       {children}
     </section>
+  );
+}
+
+/** A house sheet (requirement v2.30): house and actions on top, then Talk / Market / Guestbook tabs. */
+function HouseView({
+  client,
+  houseId,
+  mine,
+  canWrite,
+  viewer,
+  onClose,
+}: {
+  client: SupabaseClient;
+  houseId: string;
+  mine: boolean;
+  canWrite: boolean;
+  viewer: string;
+  onClose: () => void;
+}) {
+  const social = useHouseSocialState(client, houseId, mine, canWrite);
+  const marketShown = useHouseMarketShown(client, houseId, viewer);
+  const entries = social.data?.guestbook.length;
+  return (
+    <HouseSheet
+      client={client}
+      houseId={houseId}
+      nameBadge={<TrustedTraderBadge client={client} houseId={houseId} viewer={viewer} />}
+      actions={<HouseSocial client={client} houseId={houseId} mine={mine} canWrite={canWrite} part="actions" state={social} />}
+      tabs={[
+        ...(marketShown ? [{ id: 'market', label: 'Market', content: <HouseMarketSection client={client} houseId={houseId} viewer={viewer} /> }] : []),
+        {
+          id: 'guestbook',
+          label: entries ? `Guestbook (${entries})` : 'Guestbook',
+          content: <HouseSocial client={client} houseId={houseId} mine={mine} canWrite={canWrite} part="guestbook" state={social} />,
+        },
+      ]}
+      onClose={onClose}
+    />
   );
 }
 
@@ -445,16 +483,12 @@ function Sheets({
         </BottomSheet>
       )}
       {open?.place === 'house' && (
-        <HouseSheet
+        <HouseView
           client={client}
           houseId={open.houseId}
-          nameBadge={<TrustedTraderBadge client={client} houseId={open.houseId} viewer={`${viewer}:${profile?.userId ?? ''}`} />}
-          extra={
-            <>
-              <HouseMarketSection client={client} houseId={open.houseId} viewer={`${viewer}:${profile?.userId ?? ''}`} />
-              <HouseSocial client={client} houseId={open.houseId} mine={houses.some((h) => h.mine && h.id === open.houseId)} canWrite={viewer === 'ready'} />
-            </>
-          }
+          mine={houses.some((h) => h.mine && h.id === open.houseId)}
+          canWrite={viewer === 'ready'}
+          viewer={`${viewer}:${profile?.userId ?? ''}`}
           onClose={() => onOpen(null)}
         />
       )}

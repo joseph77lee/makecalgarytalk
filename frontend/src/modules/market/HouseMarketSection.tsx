@@ -5,14 +5,12 @@ import {
   DONE_LABEL,
   fetchHouseListings,
   fetchHouseNotes,
-  fetchHouseRecord,
   NOTE_REPORT_LABEL,
   NOTE_REPORT_REASONS,
   priceLabel,
   reportNote,
   trustLine,
   type HouseNote,
-  type HouseRecord,
   type Listing,
   type NoteReportReason,
   type Trade,
@@ -21,35 +19,8 @@ import { useMarket } from './store';
 import { ListingSheet } from './ListingSheet';
 import { TradeChatSheet } from './TradeChatSheet';
 import { LoadMore, NoteList } from './MyMarketCard';
+import { useHouseRecord } from './houseRecord';
 import { usePaged } from './usePaged';
-
-// One request per house while its sheet is open: the section and the 🤝 badge by the name share it.
-const cache = new Map<string, { at: number; p: Promise<HouseRecord> }>();
-function houseRecord(client: SupabaseClient, houseId: string, viewer: string, fresh = false): Promise<HouseRecord> {
-  const key = `${houseId}|${viewer}`;
-  const hit = cache.get(key);
-  if (!fresh && hit && Date.now() - hit.at < 30_000) return hit.p;
-  const p = fetchHouseRecord(client, houseId);
-  cache.set(key, { at: Date.now(), p });
-  p.catch(() => cache.delete(key));
-  return p;
-}
-
-// `viewer` changes when someone signs in or out (a ?house= link can open before the session is ready).
-function useHouseRecord(client: SupabaseClient, houseId: string, viewer: string) {
-  const [record, setRecord] = useState<HouseRecord | null>(null);
-  const [nonce, setNonce] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    houseRecord(client, houseId, viewer, nonce > 0)
-      .then((r) => alive && setRecord(r))
-      .catch(() => alive && setRecord(null));
-    return () => {
-      alive = false;
-    };
-  }, [client, houseId, viewer, nonce]);
-  return { record, reload: () => setNonce((n) => n + 1) };
-}
 
 /** 🤝 by the owner's name on a house (requirement v2.17 §9: Trusted trader at 👍 from 5 neighbours). */
 export function TrustedTraderBadge({ client, houseId, viewer }: { client: SupabaseClient; houseId: string; viewer: string }) {
@@ -130,7 +101,6 @@ export function HouseMarketSection({ client, houseId, viewer }: { client: Supaba
   const sub = 'text-[12px] font-semibold text-muted';
   return (
     <div className="space-y-2" aria-label="Market on this house">
-      <h3 className="text-sm font-semibold text-muted">Market</h3>
       {record.trust && <p className="text-[12.5px] text-muted">{trustLine(record.trust)}</p>}
       {empty && <p className="text-sm text-muted">No market activity yet.</p>}
       {record.listingsCount > 0 && (
