@@ -11,6 +11,18 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-27 — v2.30
+**Changed:**
+- §9 The house sheet has three tabs under an always-shown top (house, owner, status, Favourite, Give a gift): Talk (opened first), Market (left out when there is nothing to show) and Guestbook.
+
+**Why:** Playtest on 2026-12-27: the Market section and the guestbook on one long page mixed two different jobs.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.29 |`, `| Last updated | 2026-12-25 |`
+```
+- Tapping a house shows recent Talk, badges, and a **Market** section (trust signal for the market); role history [Update].
+```
+
 ### 2026-12-25 — v2.29
 **Changed:**
 - §9 Home → Market: the second tab is **From others** (was Other trades); My listings is filtered Active / Done; lists load 20 at a time; the latest 3 notes with See all.

@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.35 |
+| Plan version | v3.36 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-25 |
-| Based on | `requirement.md` v2.29 |
-| Current module | M14E House Market Section (🟨 Ready for playtest through requirement v2.29; M14A–M14D ✅ 2026-12-23; then M15) |
+| Last updated | 2026-12-27 |
+| Based on | `requirement.md` v2.30 |
+| Current module | M14E House Market Section (🟦 In progress: house sheet tabs, requirement v2.30; M14A–M14D ✅ 2026-12-23; then M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -72,7 +72,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | ✅ |
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ✅ |
 | 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | ✅ |
-| 4 | M14E | House Market Section | BE + FE | M14D | 🟨 |
+| 4 | M14E | House Market Section | BE + FE | M14D | 🟦 |
 | 4 | M15 | Launch Readiness | all | M10–M14E | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -694,7 +694,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** live 2-verified-resident confirm + porch-pickup UI round-trip in browser (verified end-to-end in pgTAP + component typecheck/unit tests), Playwright e2e locally (runs in CI on branch push), real phone keyboard/touch playtest on `dev:phone`.
 - **Follow-ups:** After operator playtest of M14A–M14D on real phone and merge to `main`, proceed to M15 Launch Readiness (including Google & Apple OAuth production developer registration).
 
-### M14E — House Market Section 🟨
+### M14E — House Market Section 🟦
 **Goal:** one place on the house for a trader's market record (requirement v2.17 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.
 
 **Scope**
@@ -703,6 +703,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Market's "My trades" tab becomes **Chats** (v2.28): chats in progress only (done until reviewed or 7 days, ended with unread until opened), no Selling/Buying filter, link to Home → Market
 - [x] 👍 note box says the note is shown on the other person's house (done in M14D v2.17); store a consent/version flag on each review so older notes stay private
 - [x] Notes with address-, phone- or email-like text are not published (warning to the writer); report button on a public note; 3 qualified reports hide it; hidden/reported notes in the operator queue (restore/remove)
+- [ ] House sheet tabs (v2.30): Talk (first) / Market (only when there is something to show) / Guestbook (count), with the house, owner, status, Favourite and Give a gift above
 - [x] Paging (v2.29): house summary (3 listings + See all, count + latest 3 trades, count + latest 2 notes + See all); Home → Market tabs My listings (Active / Done) / From others, 20 at a time; notes See all; screen-checked with 100+ trades
 - [x] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, old notes excluded, 😕 notes and counts never returned, no times/places/prices/partners in the payload; device checks of both views; the 🤝 badge next to the house name
 
