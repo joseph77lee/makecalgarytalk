@@ -11,6 +11,18 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-27 — v2.31
+**Changed:**
+- §9 Tapping my own house (map or link) opens Home on House & Talk instead of the visitor sheet.
+
+**Why:** Playtest on 2026-12-27: on desktop, tapping my own house showed Home and the visitor sheet of my house at the same time.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.30 |`
+```
+- Tapping a house opens its sheet: on top, always shown, the house, level, community, owner (with 🤝 Trusted trader), status line, Favourite and Give a gift; below, three tabs — **Talk** (recent Talk, opened first), **Market** (trust signal for the market; the tab is left out when the market is closed or the two residents blocked each other) and **Guestbook** (entries and the write box, with the entry count); role history [Update].
+```
+
 ### 2026-12-27 — v2.30
 **Changed:**
 - §9 The house sheet has three tabs under an always-shown top (house, owner, status, Favourite, Give a gift): Talk (opened first), Market (left out when there is nothing to show) and Guestbook.

@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-27 — v3.37
+**Changed:** Based on `requirement.md` v2.31 (my own house opens Home).
+
+**Why:** Operator playtest on 2026-12-27 (requirement v2.31).
+
+**Previous (verbatim):**
+- `| Plan version | v3.36 |`, `| Based on | `requirement.md` v2.30 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest through requirement v2.30; M14A–M14D ✅ 2026-12-23; then M15) |`
+
 ### 2026-12-27 — v3.36
 **Changed:** Based on `requirement.md` v2.30; M14E back to 🟦 with a house-sheet tabs item.
 
