@@ -35,6 +35,8 @@ import {
   CHAT_WARNING_TEXT,
   WARNING_TEXT,
   postHint,
+  myPriceLabel,
+  soldPrice,
   stageLabel,
   trustLine,
   type Trade,
@@ -193,6 +195,19 @@ describe('market helpers', () => {
     expect(CHAT_WARNING_TEXT.prepayment).toMatch(/^This message asks for money before you meet/);
     expect(WARNING_TEXT.prepayment).toMatch(/^This listing asks/);
     expect(CHAT_WARNING_TEXT.overpayment).toBe(WARNING_TEXT.overpayment);
+  });
+  it('shows what I sold it for, or clearly the listed price (requirement v2.32)', () => {
+    const sale = { kind: 'sell' as const, priceCents: 12000, soldCents: null, done: true };
+    expect(myPriceLabel({ ...sale, soldCents: 11000 })).toBe('Sold for $110');
+    expect(myPriceLabel(sale)).toBe('Listed at $120');
+    expect(myPriceLabel({ ...sale, done: false })).toBe('$120');
+    expect(myPriceLabel({ ...sale, kind: 'free', priceCents: null })).toBe('Free');
+  });
+  it('reads the optional final price: empty is fine, nonsense is not', () => {
+    expect(soldPrice('')).toEqual({ ok: true, cents: null });
+    expect(soldPrice('   ')).toEqual({ ok: true, cents: null });
+    expect(soldPrice('$1,110.50')).toEqual({ ok: true, cents: 111050 });
+    for (const bad of ['0', '-5', 'abc', '110 cash', '1.234', '1000000.01']) expect(soldPrice(bad), bad).toEqual({ ok: false, cents: null });
   });
   it('says why Post listing is disabled', () => {
     expect(postHint('sell', '', null)).toBe('Add a title (3+ characters) and a price to post.');

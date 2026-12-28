@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { newActionId, showToast } from '../common';
 import {
@@ -15,9 +15,11 @@ import {
   reviewTrade,
   sendTradeMessage,
   sharePickupAddress,
+  soldPrice,
   watchListing,
   type Trade,
 } from './market';
+import { SoldPriceField } from './SoldPriceField';
 
 type Run = (work: () => Promise<Trade>, done?: (t: Trade) => void | Promise<void>) => Promise<void>;
 export type DealPanel = 'menu' | 'sendAddress' | 'address' | 'review' | 'done' | 'release' | 'end' | 'noShow' | 'notYet' | 'received';
@@ -58,6 +60,7 @@ const PANEL_TITLE: Record<DealPanel, string> = {
 export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarProps) {
   const [watchChoice, setWatching] = useState<boolean | null>(null);
   const watching = watchChoice ?? trade.watching;
+  const [soldFor, setSoldFor] = useState('');
   const [endWhy, setEndWhy] = useState<'gone' | 'stop'>('stop');
   const other = trade.withName ?? 'your neighbour';
   const done = DONE_LABEL[trade.listingKind];
@@ -72,7 +75,7 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
       showToast(toast);
     });
   const complete = () =>
-    act(async () => (await completeListing(client, trade.listingId, trade.id)).trade ?? trade, `${done} — ${other} can leave you a review`);
+    act(async () => (await completeListing(client, trade.listingId, trade.id, soldPrice(soldFor).cents)).trade ?? trade, `${done} — ${other} can leave you a review`);
   const gotIt = () => act(() => markPickedUp(client, trade.id), `Thanks — ${other} is asked to mark it done`);
   const canGotIt = !trade.iGive && reserved && !trade.pickedUp;
 
@@ -200,7 +203,10 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
               busy={busy}
               onNo={() => setPanel(null)}
               onYes={() => void complete()}
-            />
+              yesDisabled={!soldPrice(soldFor).ok}
+            >
+              {trade.listingKind === 'sell' && <SoldPriceField value={soldFor} onChange={setSoldFor} />}
+            </Confirm>
           )}
           {panel === 'received' && (
             <Confirm
@@ -309,15 +315,27 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
   );
 }
 
-function Confirm({ text, yes, busy, onNo, onYes }: { text: string; yes: string; busy: boolean; onNo: () => void; onYes: () => void }) {
+interface ConfirmProps {
+  text: string;
+  yes: string;
+  busy: boolean;
+  onNo: () => void;
+  onYes: () => void;
+  yesDisabled?: boolean;
+  /** An optional field between the question and the buttons. */
+  children?: ReactNode;
+}
+
+function Confirm({ text, yes, busy, onNo, onYes, yesDisabled = false, children }: ConfirmProps) {
   return (
     <div className="space-y-1.5" role="group" aria-label="Confirm">
       <p>{text}</p>
+      {children}
       <div className="flex justify-end gap-1.5">
         <button type="button" onClick={onNo} className={secondary}>
           Back
         </button>
-        <button type="button" disabled={busy} onClick={onYes} className={primary}>
+        <button type="button" disabled={busy || yesDisabled} onClick={onYes} className={primary}>
           {yes}
         </button>
       </div>

@@ -9,7 +9,7 @@ import {
   fetchMyRecordOthers,
   myListingState,
   otherTradeLine,
-  priceLabel,
+  myPriceLabel,
   trustLine,
   type HouseNote,
   type MyListing,
@@ -36,7 +36,7 @@ export function MyListingRow({ l, month, onOpen }: { l: MyListing; month?: strin
         <span className="min-w-0">
           <b className={`block truncate text-[13.5px] ${finished ? '' : 'text-ink'}`}>{l.title}</b>
           <span className="block text-[12px] text-muted">
-            {priceLabel(l)}
+            {myPriceLabel(l)}
             {l.done && month ? ` · ${month}` : ''}
           </span>
         </span>

@@ -108,6 +108,8 @@ export interface Listing {
   title: string;
   body: string;
   priceCents: number | null;
+  /** The final price I wrote down when I marked my sale done; null when left empty and for everyone else. */
+  soldCents: number | null;
   status: 'open' | 'closed';
   handover: Handover;
   /** Sale listings: the payment accepted (always false for other kinds). */
@@ -310,6 +312,7 @@ export function parseListing(raw: unknown): Listing {
     title: str(l, 'title'),
     body: str(l, 'body'),
     priceCents: l.price_cents === null ? null : num(l, 'price_cents'),
+    soldCents: typeof l.sold_cents === 'number' ? l.sold_cents : null,
     status: l.status === 'closed' ? 'closed' : 'open',
     handover: handover(l.handover),
     payCash: bool(l, 'pay_cash'),
@@ -820,6 +823,21 @@ export function priceLabel(l: Pick<Listing, 'kind' | 'priceCents'>): string {
   return dollars(l.priceCents);
 }
 
+/** The price on a listing of mine: once sold, what I wrote down, or clearly the listed price (requirement v2.32 §9). */
+export function myPriceLabel(l: Pick<Listing, 'kind' | 'priceCents' | 'soldCents' | 'done'>): string {
+  if (l.kind !== 'sell' || !l.done) return priceLabel(l);
+  return l.soldCents !== null ? `Sold for ${dollars(l.soldCents)}` : `Listed at ${priceLabel(l)}`;
+}
+
+export const SOLD_PRICE_HINT = 'Type a price like 110, or leave it empty.';
+
+/** The optional "Sold for" field: empty is fine (no price recorded); anything else must be a price. */
+export function soldPrice(text: string): { ok: boolean; cents: number | null } {
+  if (text.trim() === '') return { ok: true, cents: null };
+  const cents = parsePrice(text);
+  return { ok: cents !== null, cents };
+}
+
 /** A typed price ("15", "$15.50", "1,200") in cents, or null when it is not a price. */
 export function parsePrice(text: string): number | null {
   const t = text.replace(/[$,\s]/g, '');
@@ -917,8 +935,8 @@ export const releaseReservation = (c: SupabaseClient, id: string) => rpc(c, 'mar
 export const keepReserved = (c: SupabaseClient, id: string) => rpc(c, 'market_keep_reserved', { trade_id: id }, parseTrade);
 export const markPickedUp = (c: SupabaseClient, id: string) => rpc(c, 'market_picked_up', { trade_id: id }, parseTrade);
 /** Done: with this chat, or with someone outside the app (tradeId null). */
-export const completeListing = (c: SupabaseClient, listingId: string, tradeId: string | null) =>
-  rpc(c, 'market_complete', { listing_id: listingId, trade_id: tradeId }, (r) => {
+export const completeListing = (c: SupabaseClient, listingId: string, tradeId: string | null, soldCents: number | null = null) =>
+  rpc(c, 'market_complete', { listing_id: listingId, trade_id: tradeId, sold_cents: soldCents }, (r) => {
     const o = obj(r, 'completed');
     return { listing: parseListing(o.listing), trade: o.trade ? parseTrade(o.trade) : null };
   });

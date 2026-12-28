@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v3.40
+**Changed:** Based on `requirement.md` v2.32; M14E gets a "Sold for" scope item (built, ready for playtest); the agreed-price open question is closed.
+
+**Why:** Operator decision on 2026-12-28: prices can be agreed in plain chat words, so the seller chooses whether to write the final price down.
+
+**Previous (verbatim):**
+- `| Plan version | v3.39 |`, `| Based on | `requirement.md` v2.31 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest: market UX fixes from the 2026-12-28 QA and requirement v2.31; M14A–M14D ✅ 2026-12-23; then M15) |`
+- `the agreed price is not stored, so Done rows show the listed price ($120 instead of the agreed $110) — needs a requirement decision;`
+
 ### 2026-12-28 — v3.39
 **Changed:** M14E to 🟨 Ready for playtest: the seven market UX fixes from the 2026-12-28 QA are built and ticked, with a Handoff line.
 

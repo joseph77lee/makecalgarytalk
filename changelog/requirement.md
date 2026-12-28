@@ -11,6 +11,21 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v2.32
+**Changed:**
+- §13.3 Done: an optional "Sold for" field on sale listings, written by the seller when marking it sold; private to the seller. Step 1 says the app never guesses a price from the chat.
+- §9 Home → Market: a sold listing shows "Sold for $110" when written down, otherwise "Listed at $120".
+
+**Why:** Done rows showed the listed price as if it were the sale price. Prices are often agreed in plain chat words, so the operator decided (2026-12-28) that the seller chooses whether to record it.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.31 |`, `| Last updated | 2026-12-27 |`
+```
+  - **My own house** (Home → **Market** tab): **My listings** — everything I posted, any kind, with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), filtered **Active / Done**, each opening the listing and its chats; **From others** — done trades on other residents' listings ("Bought from <name>", "Got from", "Swapped with", or "Gave to" on their "looking for"; with the month), each opening its chat; lists load 20 at a time (**Load more**); the latest 3 👍 notes I received (**See all notes**); and my trust details. Each trade shows once: under My listings when it was my listing, under From others otherwise.
+  1. **Chat** freely, with 1-tap quick replies and price offers/counter-offers. The app does not lock a price, and the agreed price is never public.
+  4. **Done:** the giver marks the listing **Sold / Given away / Swapped / Found** and picks who it went to (prefilled with the reserved partner, or "someone outside the app"). Every other chat ends as "Sold to another neighbour" (or the kind's word). The picked resident is told and may leave a review. There is no "Not me" (v2.25): a completed trade counts in trust only once the receiver confirmed it.
+```
+
 ### 2026-12-27 — v2.31
 **Changed:**
 - §9 Tapping my own house (map or link) opens Home on House & Talk instead of the visitor sheet.

@@ -3,7 +3,7 @@
 -- prices / partners / times / 😕 in the payload), 👍 notes that look private stay private, note reports and
 -- the operator queue, and trade_json.recent_done for Chats.
 begin;
-select plan(58);
+select plan(77);
 
 delete from market.note_reports; delete from market.reports; delete from market.watchers; delete from market.no_shows;
 delete from market.reviews; delete from market.trades; delete from market.listings; delete from market.adults;
@@ -79,6 +79,45 @@ select is(jsonb_array_length(public.market_my_record_listings('done', 4, 2)), 1,
 select throws_ok($$ select public.market_my_record_listings('sold') $$, '22023', 'unknown state', 'only active or done');
 select is((select x ->> 'done_with' from jsonb_array_elements(public.market_my_record_listings('done')) x where x ->> 'title' = 'Brass lamp'),
   'Ben', 'and a done listing names who it went to (my own record only)');
+
+-- the final price (requirement v2.32): optional, sale listings only, seller's eyes only
+reset role;
+create or replace function pg_temp.mine(p_title text) returns jsonb language sql as $$
+  select x from jsonb_array_elements(public.market_my_record_listings('done', 0, 50)) x where x ->> 'title' = p_title
+$$;
+set local role authenticated;
+select is(pg_temp.mine('Brass lamp') -> 'sold_cents', 'null'::jsonb, 'done without a final price: nothing is recorded');
+insert into ids select 'bench', ((public.market_create_listing(gen_random_uuid(), 'sell', 'Garden bench', 'Solid cedar bench', 12000)) -> 'listing' ->> 'id')::uuid;
+insert into ids select 'crate', ((public.market_create_listing(gen_random_uuid(), 'sell', 'Milk crate', 'One old milk crate', 500)) -> 'listing' ->> 'id')::uuid;
+insert into ids select 'gift', ((public.market_create_listing(gen_random_uuid(), 'free', 'Free bricks', 'About twenty bricks', null)) -> 'listing' ->> 'id')::uuid;
+select pg_temp.as_user('b0000000-0000-4000-8000-0000000000b1');
+insert into ids select 't_bench', ((public.market_start_trade(gen_random_uuid(), pg_temp.v('bench'), 'Would 105 work?')) ->> 'id')::uuid;
+select throws_ok($$ select public.market_complete(pg_temp.v('bench'), pg_temp.v('t_bench'), 100) $$, '42501', null, 'the buyer cannot set a final price');
+select pg_temp.as_user('a0000000-0000-4000-8000-0000000000a1');
+select throws_ok($$ select public.market_complete(pg_temp.v('bench'), pg_temp.v('t_bench'), 0) $$, '22023', null, 'zero is not a price');
+select throws_ok($$ select public.market_complete(pg_temp.v('bench'), pg_temp.v('t_bench'), -500) $$, '22023', null, 'nor is a negative amount');
+select throws_ok($$ select public.market_complete(pg_temp.v('bench'), pg_temp.v('t_bench'), 100000001) $$, '22023', null, 'nor more than $1,000,000');
+select throws_ok($$ select public.market_complete(pg_temp.v('gift'), null, 500) $$, '22023', 'only a sale has a final price', 'a giveaway has no final price');
+select is((public.market_listing(pg_temp.v('bench')) -> 'listing' ->> 'status'), 'open', 'a refused price leaves the listing open');
+create temp table r_bench as select public.market_complete(pg_temp.v('bench'), pg_temp.v('t_bench'), 11000) as r;
+select is((select r -> 'listing' ->> 'sold_cents' from r_bench), '11000', 'the seller writes down the final price');
+select is((select r -> 'listing' ->> 'price_cents' from r_bench), '12000', 'and the listed price stays');
+select ok((select (r -> 'trade')::text not like '%sold_cents%' from r_bench), 'the trade itself never carries it');
+select is((public.market_complete(pg_temp.v('crate'), null, 1)) -> 'listing' ->> 'sold_cents', '1', 'also outside the app, from one cent');
+select is(pg_temp.mine('Garden bench') ->> 'sold_cents', '11000', 'my record shows it');
+select is((public.market_listing(pg_temp.v('bench'))) -> 'listing' ->> 'sold_cents', '11000', 'so does my own listing');
+select is((select x ->> 'sold_cents' from jsonb_array_elements(public.accounts_export() -> 'market_listings') x where x ->> 'title' = 'Garden bench'), '11000', 'and my data export');
+select pg_temp.as_user('b0000000-0000-4000-8000-0000000000b1');
+select ok(public.market_my_record_others()::text not like '%11000%', 'the buyer''s record does not show it');
+select ok(public.market_my_trades()::text not like '%11000%', 'nor do the buyer''s chats');
+select ok(public.market_house_record(pg_temp.v('house'))::text not like '%11000%', 'nor the seller''s house');
+reset role;
+select is((select market.listing_json(l, 'b0000000-0000-4000-8000-0000000000b1') -> 'sold_cents' from market.listings l where l.id = pg_temp.v('bench')), 'null'::jsonb, 'the buyer reads null on the listing');
+select is((select market.listing_json(l, null) -> 'sold_cents' from market.listings l where l.id = pg_temp.v('bench')), 'null'::jsonb, 'and so does a visitor');
+-- Out of the way of the counts below.
+delete from market.trades where id = pg_temp.v('t_bench');
+delete from market.listings where id in (pg_temp.v('bench'), pg_temp.v('crate'), pg_temp.v('gift'));
+set local role authenticated;
 
 -- reviews: Ben 👍 with a note, Cy 👍 with a phone number (stays private), Dee 😕 with a note (operator only)
 select pg_temp.as_user('b0000000-0000-4000-8000-0000000000b1');
