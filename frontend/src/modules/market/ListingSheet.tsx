@@ -17,6 +17,7 @@ import {
   trustLine,
   watchListing,
   WARNING_TEXT,
+  listingContactText,
   type ListingDetail,
   type Trade,
 } from './market';
@@ -187,7 +188,7 @@ export function ListingSheet({
             </p>
           ))}
           <p className="rounded-xl bg-chip px-3 py-2 text-[12.5px]">
-            No public comments here — message {l.kind === 'looking' ? 'them' : 'the seller'} privately to agree on details. Pay only once you have the item — never in advance.
+            {listingContactText(l.kind)}
           </p>
           {d.trades.length > 0 && (
             <section className="space-y-1.5" aria-label="Trades">

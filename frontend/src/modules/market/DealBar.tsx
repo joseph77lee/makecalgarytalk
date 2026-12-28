@@ -204,7 +204,7 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
           )}
           {panel === 'received' && (
             <Confirm
-              text={`Tell ${other} you received the item? ${other} is asked to mark it ${done.toLowerCase()}. Pay only once you have it.`}
+              text={`Tell ${other} you received the item? ${other} is asked to mark it ${done.toLowerCase()}.${trade.listingKind === 'sell' ? ' Pay only once you have it.' : ''}`}
               yes="Yes, I received it"
               busy={busy}
               onNo={() => setPanel(null)}

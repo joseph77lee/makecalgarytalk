@@ -28,6 +28,13 @@ import {
   placeLabel,
   priceLabel,
   sortActive,
+  chatRank,
+  acceptReply,
+  listingContactText,
+  chatSafetyText,
+  CHAT_WARNING_TEXT,
+  WARNING_TEXT,
+  postHint,
   stageLabel,
   trustLine,
   type Trade,
@@ -145,6 +152,57 @@ describe('market helpers', () => {
     expect([question, news, review].every(needsMe)).toBe(true);
     expect([chatting, timeSet].some(needsMe)).toBe(false);
     expect(sortActive([chatting, timeSet, question, news]).map((t) => t.id)).toEqual(['d', 'e', 'a', 'b']);
+  });
+  it('orders Chats: the app asks, then unread, then a review to write, then the rest (requirement §13.3)', () => {
+    const rest1 = { ...base, id: 'r1' };
+    const review = { ...base, id: 'rv', status: 'done' as const, canReview: true };
+    const unread = { ...base, id: 'u', unread: true };
+    const pickedUp = { ...base, id: 'p', iGive: true, prompt: 'picked_up' as const };
+    const rest2 = { ...base, id: 'r2', listingState: 'reserved_me' as const };
+    const unreadReview = { ...base, id: 'ur', status: 'done' as const, canReview: true, unread: true };
+    const sold = { ...base, id: 's', iGive: true, prompt: 'sold_check' as const };
+    // The receiver's "Did you get the item?" is quiet (v2.27): it is not the app asking.
+    const received = { ...base, id: 'rc', prompt: 'received_check' as const };
+    expect(chatRank(pickedUp)).toBe(0);
+    expect(chatRank({ ...sold, unread: true })).toBe(0);
+    expect(chatRank(unreadReview)).toBe(1);
+    expect(chatRank(review)).toBe(2);
+    expect(chatRank(received)).toBe(3);
+    expect(sortActive([rest1, review, unread, pickedUp, rest2, unreadReview, sold, received]).map((t) => t.id)).toEqual([
+      'p', 's', 'u', 'ur', 'rv', 'r1', 'r2', 'rc',
+    ]);
+    expect(sortActive([])).toEqual([]);
+  });
+  it('names the amount when accepting an offer', () => {
+    expect(acceptReply(11000)).toEqual({ label: 'Accept $110', body: 'Sounds good — I accept $110!' });
+    expect(acceptReply(1250)).toEqual({ label: 'Accept $12.50', body: 'Sounds good — I accept $12.50!' });
+    expect(acceptReply(120000).label).toBe('Accept $1,200');
+  });
+  it('mentions payment only on sale listings', () => {
+    expect(listingContactText('sell')).toContain('message the seller privately');
+    expect(listingContactText('sell')).toContain('Pay only once you have the item');
+    expect(listingContactText('free')).toBe('No public comments here — message the giver privately to agree on details.');
+    for (const k of ['swap', 'looking'] as const) {
+      expect(listingContactText(k)).toBe('No public comments here — message them privately to agree on details.');
+      expect(chatSafetyText(k)).toBe('🔒 Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends.');
+    }
+    expect(chatSafetyText('free')).not.toMatch(/pay/i);
+    expect(chatSafetyText('sell')).toBe('🔒 Pay only once you have the item · Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends.');
+  });
+  it('words the scam warning for a chat message', () => {
+    expect(CHAT_WARNING_TEXT.prepayment).toMatch(/^This message asks for money before you meet/);
+    expect(WARNING_TEXT.prepayment).toMatch(/^This listing asks/);
+    expect(CHAT_WARNING_TEXT.overpayment).toBe(WARNING_TEXT.overpayment);
+  });
+  it('says why Post listing is disabled', () => {
+    expect(postHint('sell', '', null)).toBe('Add a title (3+ characters) and a price to post.');
+    expect(postHint('sell', 'ab', 500)).toBe('Add a title (3+ characters) to post.');
+    expect(postHint('sell', '  ab  ', 500)).toBe('Add a title (3+ characters) to post.');
+    expect(postHint('sell', 'Bike', null)).toBe('Add a price to post.');
+    expect(postHint('sell', 'Bik', 0)).toBeNull();
+    expect(postHint('free', '', null)).toBe('Add a title (3+ characters) to post.');
+    expect(postHint('free', 'Sofa', null)).toBeNull();
+    expect(postHint('looking', 'Crib', null)).toBeNull();
   });
   it('names whose place a pickup is, the handover and the payment accepted', () => {
     expect(placeLabel({ iGive: true, withName: 'Ben' })).toBe('Your place');

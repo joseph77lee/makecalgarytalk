@@ -11,6 +11,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v3.39
+**Changed:** M14E to 🟨 Ready for playtest: the seven market UX fixes from the 2026-12-28 QA are built and ticked, with a Handoff line.
+
+**Why:** The operator said to go ahead with the fixes planned in v3.38.
+
+**Previous (verbatim):**
+- `| Plan version | v3.38 |`
+- `| Current module | M14E House Market Section (🟦 next session: market UX fixes from the 2026-12-28 QA, see the M14E scope; requirement v2.31 work was ready for playtest; M14A–M14D ✅ 2026-12-23; then M15) |`
+- `| 4 | M14E | House Market Section | BE + FE | M14D | 🟦 |`
+- `### M14E — House Market Section 🟦`
+- `- [ ] **Market UX fixes from the 2026-12-28 QA (next session; frontend only, no server or requirement change expected).** Proposed to the operator on 2026-12-28 with these labels; confirm with the operator at the start, then build on this branch:`
+
 ### 2026-12-28 — v3.38
 **Changed:** M14E back to 🟦 with a "Market UX fixes from the 2026-12-28 QA" scope item (seven agreed-to-propose fixes plus open questions) for the next session.
 

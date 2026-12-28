@@ -23,6 +23,39 @@ export const WARNING_TEXT: Record<ScamWarning, string> = {
   prepayment: 'This listing asks for money before you meet (deposit, e-transfer, gift card). Never pay before you see the item in person.',
   overpayment: 'This looks like an overpay-and-refund request. Never send money back for an overpayment, and never use a courier you did not choose.',
 };
+/** The same warnings under a chat message: there it is the message, not the listing, that asks. */
+export const CHAT_WARNING_TEXT: Record<ScamWarning, string> = {
+  prepayment: 'This message asks for money before you meet (deposit, e-transfer, gift card). Never pay before you see the item in person.',
+  overpayment: WARNING_TEXT.overpayment,
+};
+
+/** The private-message line on a listing: who to message, and the payment advice only for sales. */
+export function listingContactText(kind: ListingKind): string {
+  if (kind === 'sell') return 'No public comments here — message the seller privately to agree on details. Pay only once you have the item — never in advance.';
+  if (kind === 'free') return 'No public comments here — message the giver privately to agree on details.';
+  return 'No public comments here — message them privately to agree on details.';
+}
+
+/** The quiet safety line at the top of a trade chat; payment is mentioned only for sales. */
+export function chatSafetyText(kind: ListingKind): string {
+  const rest = 'Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends.';
+  return kind === 'sell' ? `🔒 Pay only once you have the item · ${rest}` : `🔒 ${rest}`;
+}
+
+/** Why "Post listing" is still disabled, or null when the listing can be posted. */
+export function postHint(kind: ListingKind, title: string, priceCents: number | null): string | null {
+  const noTitle = title.trim().length < 3;
+  const noPrice = kind === 'sell' && priceCents === null;
+  if (noTitle && noPrice) return 'Add a title (3+ characters) and a price to post.';
+  if (noTitle) return 'Add a title (3+ characters) to post.';
+  if (noPrice) return 'Add a price to post.';
+  return null;
+}
+
+/** The giver's quick reply that accepts the last offer, with the amount so it is never ambiguous. */
+export function acceptReply(cents: number): { label: string; body: string } {
+  return { label: `Accept ${dollars(cents)}`, body: `Sounds good — I accept ${dollars(cents)}!` };
+}
 
 /** The 18+ wording the server records (market.rules().adult_wording). */
 export const ADULT_WORDING = 'v1';
@@ -724,7 +757,6 @@ function dealLineFull(t: Trade): DealLine {
   };
 }
 
-/** Active chats with the ones waiting for me first; otherwise the server order is kept. */
 /** "Bought from Ann", "Got from Ann", "Swapped with Ann", "Gave to Ben" for a trade on someone else's listing. */
 export function otherTradeLine(t: Trade): string {
   const who = t.withName ? shortName(t.withName) : 'a neighbour';
@@ -739,8 +771,17 @@ export function inChats(t: Trade): boolean {
   return t.status === 'live' || (t.status === 'done' && t.canReview && t.recentDone) || t.unread;
 }
 
+/** Where a chat goes on Chats (requirement §13.3): 0 the app asks me, 1 unread news, 2 a review to write, 3 the rest. */
+export function chatRank(t: Trade): number {
+  if (t.prompt === 'sold_check' || t.prompt === 'picked_up') return 0;
+  if (t.unread) return 1;
+  if (t.canReview) return 2;
+  return 3;
+}
+
+/** Chats in rank order; within a rank the server order is kept (the sort is stable). */
 export function sortActive(trades: Trade[]): Trade[] {
-  return [...trades.filter(needsMe), ...trades.filter((t) => !needsMe(t))];
+  return [...trades].sort((a, b) => chatRank(a) - chatRank(b));
 }
 
 /** Whose place a pickup is: always the person handing the item over. */
