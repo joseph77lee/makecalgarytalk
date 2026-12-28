@@ -50,4 +50,11 @@ describe('toasts', () => {
     expect(errorMessage(new Error(''))).toBe('');
     expect(errorMessage(new Error('🏠 address'))).toBe('🏠 address');
   });
+
+  it('says plainly when a request was refused for lack of a sign-in', () => {
+    for (const raw of ['permission denied for function market_reserve', 'sign in first', 'JWT expired']) {
+      expect(errorMessage(new Error(raw))).toBe('Please sign in again.');
+    }
+    expect(errorMessage(new Error('sign in first to write'))).toBe('Sign in first to write');
+  });
 });

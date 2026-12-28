@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast, SkeletonLines } from '../common';
+import { subscribeBrowseLive } from './live';
 import { ADULT_TEXT, declareAdult, inChats, KIND_LABEL, LISTING_KINDS, priceLabel, REPLY_BUCKET_LABEL, sortActive, watchListing, type Listing, type Trade } from './market';
 import { useMarket } from './store';
 import { VerifyCard } from './VerifyCard';
@@ -114,6 +115,10 @@ export function MarketScreen({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, signedIn, loadMe, loadListings, loadTrades, loadMyListings, setScope]);
+
+  // The list on screen follows everyone's changes (requirement v2.33 §13.3).
+  const { browseSignal } = s;
+  useEffect(() => subscribeBrowseLive(client, () => browseSignal(client)), [client, browseSignal]);
 
   // Live updates (requirement v2.12): the open chat always shows the trade from the (re)loaded list;
   // the trade it was opened with only covers the moment before the list has it.

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { AccountPanel, CommunityLine, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
+import { AccountPanel, CommunityLine, SessionEnded, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, MapLoadingOverlay, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
@@ -297,6 +297,8 @@ function Screen({
     case 'market':
       return (
         <MarketScreen
+          // Another person (or nobody) signed in: start clean, with no chat of the last one open.
+          key={userKey}
           client={client}
           signedIn={viewer === 'ready'}
           communityName={profile?.communityName ?? null}
@@ -689,6 +691,10 @@ function Shell({ client }: { client: SupabaseClient }) {
     if (!marketOpen || !userId) return;
     return subscribeTradeLive(client, userId, (tradeId) => liveSignal(client, tradeId));
   }, [client, liveSignal, marketOpen, userId]);
+  const clearMine = useMarket((s) => s.clearMine);
+  useEffect(() => {
+    if (!userId) clearMine();
+  }, [clearMine, userId]);
   const mapMarket = useMemo(() => ({ open: marketOpen, stalls: stalls.map((x) => ({ key: x.key, tier: x.tier })) }), [marketOpen, stalls]);
   // If the switch closes while the Market tab is open, show the map.
   const activeTab: Tab = tab === 'market' && !marketOpen ? 'map' : tab;
@@ -855,6 +861,16 @@ function Shell({ client }: { client: SupabaseClient }) {
               {devError}
             </p>
           )}
+          <SessionEnded
+            onSignIn={
+              activeTab === 'home'
+                ? undefined
+                : () => {
+                    setOpen(null);
+                    setTab('home');
+                  }
+            }
+          />
           {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
           {userId && <StandingNotice client={client} userKey={userId} />}
           <InstallPrompt ready={shellViewer === 'ready'} />

@@ -1,5 +1,5 @@
 export { readSupabaseConfig, type ConfigResult, type SupabaseConfig } from './env';
-export { getSupabaseClient } from './supabase';
+export { getSupabaseClient, onRequestRefused, watchedFetch } from './supabase';
 export { formatCountdown, msUntil } from './time';
 export { useNow } from './useNow';
 export {

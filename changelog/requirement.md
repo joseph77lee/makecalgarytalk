@@ -11,6 +11,22 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v2.33
+**Changed:**
+- §13.3, §19.4 and principle 7: the market's Browse list updates live (one shared, empty "the list changed" signal while the Market tab is open; visitors too).
+- §6.1: when a sign-in ends without the user asking, the app shows it, switches to signed out and offers "Sign in again".
+
+**Why:** Operator request on 2026-12-28. A lost session left the screen looking signed in while every button failed with an unclear error; and the list only changed after a reload.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.32 |`
+```
+WebSockets (Supabase Realtime) only for live marketplace trade chat in v1.0 (§19.4).
+Messages, appointments, listing states and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4).
+4. **WebSockets only for live trade chat in v1.0.** "Live" tallies refresh from snapshots. The one exception is marketplace trade chat (§13.3):
+Reading the map and its boards needs no account; writing, reacting and owning a house need one.
+```
+
 ### 2026-12-28 — v2.32
 **Changed:**
 - §13.3 Done: an optional "Sold for" field on sale listings, written by the seller when marking it sold; private to the seller. Step 1 says the app never guesses a price from the chat.

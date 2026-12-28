@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v3.41
+**Changed:** Based on `requirement.md` v2.33; M14E gets a "Lost sign-in and live Browse" scope item (built, ready for playtest) with Handoff notes; the own-listing wording fix moves from the "Sold for" note to the lost sign-in note, where it was committed.
+
+**Why:** Operator request on 2026-12-28: a lost login left the screen looking signed in, and the market list should update by itself.
+
+**Previous (verbatim):**
+- `| Plan version | v3.40 |`, `| Based on | `requirement.md` v2.32 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest: market UX fixes from the 2026-12-28 QA and requirement v2.32; M14A–M14D ✅ 2026-12-23; then M15) |`
+- In the "Sold for" Handoff: `Also fixed: my own listing opened from Home said "Sign in and verify…".`
+
 ### 2026-12-28 — v3.40
 **Changed:** Based on `requirement.md` v2.32; M14E gets a "Sold for" scope item (built, ready for playtest); the agreed-price open question is closed.
 

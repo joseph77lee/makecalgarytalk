@@ -303,7 +303,7 @@ export function ListingSheet({
               <b>Verified residents only:</b> Verify your neighbourhood on the Market tab to message sellers or post listings.
             </p>
           )}
-          {!me?.signedIn && (
+          {!l.mine && !me?.signedIn && (
             <div className="space-y-2 rounded-xl border border-line bg-chip p-3">
               <p className="text-sm text-muted">Sign in and verify your neighbourhood to message sellers or trade safely.</p>
               {onSignIn && (

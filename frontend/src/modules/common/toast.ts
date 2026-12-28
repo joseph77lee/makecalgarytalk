@@ -45,6 +45,8 @@ export function showToast(text: string, tone: Toast['tone'] = 'info'): void {
 /** Message of an error from Supabase or our own code. */
 export function errorMessage(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e);
+  // A signed-out request: Postgres and the API name functions and tokens, which mean nothing to a resident.
+  if (/^(permission denied for function|sign in first$|JWT )/i.test(text)) return 'Please sign in again.';
   // Server errors are lower-case ("this item cannot be listed…"); toasts read as sentences.
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

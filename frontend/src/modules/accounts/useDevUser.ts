@@ -9,6 +9,7 @@ import {
   signInDevUser,
   type DevChoice,
 } from './devSession';
+import { useAccount } from './store';
 import { getTurnstileToken } from './turnstile';
 
 /**
@@ -25,6 +26,7 @@ export function useDevUser(client: SupabaseClient | null): string | null {
       try {
         if (choice === 'visitor') {
           const { data } = await client.auth.getSession();
+          useAccount.getState().leaving();
           if (data.session) await client.auth.signOut({ scope: 'local' });
           return;
         }
@@ -45,6 +47,7 @@ export function useDevUser(client: SupabaseClient | null): string | null {
  */
 export async function switchDevUser(client: SupabaseClient, choice: DevChoice): Promise<void> {
   rememberChoice(choice);
+  if (choice === 'visitor') useAccount.getState().leaving();
   if (choice === 'visitor') await client.auth.signOut({ scope: 'local' });
   const url = new URL(window.location.href);
   url.searchParams.set('devuser', choice);
