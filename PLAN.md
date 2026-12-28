@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.41 |
+| Plan version | v3.42 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-28 |
 | Based on | `requirement.md` v2.33 |
-| Current module | M14E House Market Section (🟨 Ready for playtest: market UX fixes from the 2026-12-28 QA and requirements v2.32 and v2.33; M14A–M14D ✅ 2026-12-23; then M15) |
+| Current module | M15 Launch Readiness (next; M14E ✅ 2026-12-28) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -72,7 +72,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | ✅ |
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ✅ |
 | 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | ✅ |
-| 4 | M14E | House Market Section | BE + FE | M14D | 🟨 |
+| 4 | M14E | House Market Section | BE + FE | M14D | ✅ |
 | 4 | M15 | Launch Readiness | all | M10–M14E | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -694,7 +694,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** live 2-verified-resident confirm + porch-pickup UI round-trip in browser (verified end-to-end in pgTAP + component typecheck/unit tests), Playwright e2e locally (runs in CI on branch push), real phone keyboard/touch playtest on `dev:phone`.
 - **Follow-ups:** After operator playtest of M14A–M14D on real phone and merge to `main`, proceed to M15 Launch Readiness (including Google & Apple OAuth production developer registration).
 
-### M14E — House Market Section 🟨
+### M14E — House Market Section ✅
 **Goal:** one place on the house for a trader's market record (requirement v2.17 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.
 
 **Scope**

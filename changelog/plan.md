@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v3.42
+**Changed:** M14E to ✅ Done; the current module is M15.
+
+**Why:** The operator checked M14E and confirmed it on 2026-12-28.
+
+**Previous (verbatim):**
+- `| Plan version | v3.41 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest: market UX fixes from the 2026-12-28 QA and requirements v2.32 and v2.33; M14A–M14D ✅ 2026-12-23; then M15) |`
+- `| 4 | M14E | House Market Section | BE + FE | M14D | 🟨 |`, `### M14E — House Market Section 🟨`
+
 ### 2026-12-28 — v3.41
 **Changed:** Based on `requirement.md` v2.33; M14E gets a "Lost sign-in and live Browse" scope item (built, ready for playtest) with Handoff notes; the own-listing wording fix moves from the "Sold for" note to the lost sign-in note, where it was committed.
 
