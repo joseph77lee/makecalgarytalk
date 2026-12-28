@@ -11,6 +11,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v3.38
+**Changed:** M14E back to 🟦 with a "Market UX fixes from the 2026-12-28 QA" scope item (seven agreed-to-propose fixes plus open questions) for the next session.
+
+**Why:** Two user-perspective QA runs on 2026-12-28 (Claude Code on iPhone SE WebKit; a second QA report from the operator) found UX problems in the market flow; the operator asked to do the fixes in the next session.
+
+**Previous (verbatim):**
+- `| Plan version | v3.37 |`, `| Last updated | 2026-12-27 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest through requirement v2.31; M14A–M14D ✅ 2026-12-23; then M15) |`
+- `| 4 | M14E | House Market Section | BE + FE | M14D | 🟨 |`
+- `### M14E — House Market Section 🟨`
+
 ### 2026-12-27 — v3.37
 **Changed:** Based on `requirement.md` v2.31 (my own house opens Home).
 

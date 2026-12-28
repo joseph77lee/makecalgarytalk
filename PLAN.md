@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.37 |
+| Plan version | v3.38 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-27 |
+| Last updated | 2026-12-28 |
 | Based on | `requirement.md` v2.31 |
-| Current module | M14E House Market Section (🟨 Ready for playtest through requirement v2.31; M14A–M14D ✅ 2026-12-23; then M15) |
+| Current module | M14E House Market Section (🟦 next session: market UX fixes from the 2026-12-28 QA, see the M14E scope; requirement v2.31 work was ready for playtest; M14A–M14D ✅ 2026-12-23; then M15) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -72,7 +72,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14B | Talk Boards, Safety & Votes UX | BE + FE | M14A | ✅ |
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ✅ |
 | 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | ✅ |
-| 4 | M14E | House Market Section | BE + FE | M14D | 🟨 |
+| 4 | M14E | House Market Section | BE + FE | M14D | 🟦 |
 | 4 | M15 | Launch Readiness | all | M10–M14E | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -694,7 +694,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** live 2-verified-resident confirm + porch-pickup UI round-trip in browser (verified end-to-end in pgTAP + component typecheck/unit tests), Playwright e2e locally (runs in CI on branch push), real phone keyboard/touch playtest on `dev:phone`.
 - **Follow-ups:** After operator playtest of M14A–M14D on real phone and merge to `main`, proceed to M15 Launch Readiness (including Google & Apple OAuth production developer registration).
 
-### M14E — House Market Section 🟨
+### M14E — House Market Section 🟦
 **Goal:** one place on the house for a trader's market record (requirement v2.17 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.
 
 **Scope**
@@ -706,6 +706,16 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] House sheet tabs (v2.30): Talk (first) / Market (only when there is something to show) / Guestbook (count), with the house, owner, status, Favourite and Give a gift above
 - [x] Paging (v2.29): house summary (3 listings + See all, count + latest 3 trades, count + latest 2 notes + See all); Home → Market tabs My listings (Active / Done) / From others, 20 at a time; notes See all; screen-checked with 100+ trades
 - [x] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, old notes excluded, 😕 notes and counts never returned, no times/places/prices/partners in the payload; device checks of both views; the 🤝 badge next to the house name
+- [ ] **Market UX fixes from the 2026-12-28 QA (next session; frontend only, no server or requirement change expected).** Proposed to the operator on 2026-12-28 with these labels; confirm with the operator at the start, then build on this branch:
+  1. Toasts cover the deal strip's next button (Reserve → covers 🏠 Send address, Send address → ✓ Sold, Sold → Review; seen on iPhone SE). While a bottom sheet is open, show toasts at the top of the screen; otherwise keep them above the bottom navigation (`common/Toaster.tsx`, `toast.ts`, `BottomSheet`).
+  2. An error toast and a following success toast show together (banned "Hunting rifle" error next to "Listed!"). A success toast clears earlier error toasts; server error text gets a capital first letter ("This item cannot be listed…").
+  3. New listing: "Post listing" is disabled with no reason. Grey hint above the button naming what is missing: "Add a title (3+ characters) to post." / "Add a title (3+ characters) and a price to post." (`NewListingSheet.tsx`).
+  4. "Accept offer" sends "I accept your offer!" without the amount (ambiguous after $100 and $110 offers). Chip `Accept $110`, message "Sounds good — I accept $110!" from `lastOfferCents` (`TradeChatSheet.tsx`).
+  5. Scam warning under a chat message says "This listing asks for money…". In chat: "This message asks for money before you meet (deposit, e-transfer, gift card). Never pay before you see the item in person."; the listing sheet keeps its text (`market.ts` `WARNING_TEXT`, `TradeChatSheet.tsx`).
+  6. Payment wording on non-sale listings. Listing sheet: free → "message the giver privately to agree on details.", swap/looking → "message them privately…", the pay sentence only for sell (`ListingSheet.tsx:190`). Chat header for non-sell: "🔒 Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends." (`TradeChatSheet.tsx:276`). Received confirm drops "Pay only once you have it." for non-sell (`DealBar.tsx:207`).
+  7. Chats order does not follow requirement §13.3 ("the chat moves to the top of Chats"): `sortActive`/`needsMe` (`market.ts`) lump the app's question, unread and review together. Order: ① the app's question (`sold_check`, `picked_up`) ② unread ③ can review ④ the rest; unit test.
+  - Verify: unit tests (order, wording by kind, Accept amount), `tsc -b`, lint, `npm run check:devices`, and a throwaway iPhone SE walk (seed `supabase/dev/dev-seed-market-history.sql`) screenshotting toast position, the Post listing hint, `Accept $110`, free-listing wording and Chats order.
+  - Not in this item (decide with the operator): sheets look see-through in headless WebKit only (Chromium blurs fine) — ask the operator to check a real iPhone; the agreed price is not stored, so Done rows show the listed price ($120 instead of the agreed $110) — needs a requirement decision; on iPhone SE only about three listings fit under the era banner and the Add-to-Home card; low items: price chips still shown after reserving, "Sold to another neighbour · It went to another neighbour" repeats, "Sold"/"Given away" badges next to "Bought from …" in From others, the review note box is one line, "19 completed" next to "9 trades in the last 90 days", ended chats with unread stay in Chats; the dev-only 401 when switching to `?devuser=visitor` (not fixing).
 
 **Done when:** a resident can open their own house and see all their listings and trades, and another resident's house shows their open listings and trust record without prices, partners, times, 😕 or private notes.
 
