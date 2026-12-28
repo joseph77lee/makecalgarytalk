@@ -11,6 +11,109 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v3.42
+**Changed:** M14E to ✅ Done; the current module is M15.
+
+**Why:** The operator checked M14E and confirmed it on 2026-12-28.
+
+**Previous (verbatim):**
+- `| Plan version | v3.41 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest: market UX fixes from the 2026-12-28 QA and requirements v2.32 and v2.33; M14A–M14D ✅ 2026-12-23; then M15) |`
+- `| 4 | M14E | House Market Section | BE + FE | M14D | 🟨 |`, `### M14E — House Market Section 🟨`
+
+### 2026-12-28 — v3.41
+**Changed:** Based on `requirement.md` v2.33; M14E gets a "Lost sign-in and live Browse" scope item (built, ready for playtest) with Handoff notes; the own-listing wording fix moves from the "Sold for" note to the lost sign-in note, where it was committed.
+
+**Why:** Operator request on 2026-12-28: a lost login left the screen looking signed in, and the market list should update by itself.
+
+**Previous (verbatim):**
+- `| Plan version | v3.40 |`, `| Based on | `requirement.md` v2.32 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest: market UX fixes from the 2026-12-28 QA and requirement v2.32; M14A–M14D ✅ 2026-12-23; then M15) |`
+- In the "Sold for" Handoff: `Also fixed: my own listing opened from Home said "Sign in and verify…".`
+
+### 2026-12-28 — v3.40
+**Changed:** Based on `requirement.md` v2.32; M14E gets a "Sold for" scope item (built, ready for playtest); the agreed-price open question is closed.
+
+**Why:** Operator decision on 2026-12-28: prices can be agreed in plain chat words, so the seller chooses whether to write the final price down.
+
+**Previous (verbatim):**
+- `| Plan version | v3.39 |`, `| Based on | `requirement.md` v2.31 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest: market UX fixes from the 2026-12-28 QA and requirement v2.31; M14A–M14D ✅ 2026-12-23; then M15) |`
+- `the agreed price is not stored, so Done rows show the listed price ($120 instead of the agreed $110) — needs a requirement decision;`
+
+### 2026-12-28 — v3.39
+**Changed:** M14E to 🟨 Ready for playtest: the seven market UX fixes from the 2026-12-28 QA are built and ticked, with a Handoff line.
+
+**Why:** The operator said to go ahead with the fixes planned in v3.38.
+
+**Previous (verbatim):**
+- `| Plan version | v3.38 |`
+- `| Current module | M14E House Market Section (🟦 next session: market UX fixes from the 2026-12-28 QA, see the M14E scope; requirement v2.31 work was ready for playtest; M14A–M14D ✅ 2026-12-23; then M15) |`
+- `| 4 | M14E | House Market Section | BE + FE | M14D | 🟦 |`
+- `### M14E — House Market Section 🟦`
+- `- [ ] **Market UX fixes from the 2026-12-28 QA (next session; frontend only, no server or requirement change expected).** Proposed to the operator on 2026-12-28 with these labels; confirm with the operator at the start, then build on this branch:`
+
+### 2026-12-28 — v3.38
+**Changed:** M14E back to 🟦 with a "Market UX fixes from the 2026-12-28 QA" scope item (seven agreed-to-propose fixes plus open questions) for the next session.
+
+**Why:** Two user-perspective QA runs on 2026-12-28 (Claude Code on iPhone SE WebKit; a second QA report from the operator) found UX problems in the market flow; the operator asked to do the fixes in the next session.
+
+**Previous (verbatim):**
+- `| Plan version | v3.37 |`, `| Last updated | 2026-12-27 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest through requirement v2.31; M14A–M14D ✅ 2026-12-23; then M15) |`
+- `| 4 | M14E | House Market Section | BE + FE | M14D | 🟨 |`
+- `### M14E — House Market Section 🟨`
+
+### 2026-12-27 — v3.37
+**Changed:** Based on `requirement.md` v2.31 (my own house opens Home).
+
+**Why:** Operator playtest on 2026-12-27 (requirement v2.31).
+
+**Previous (verbatim):**
+- `| Plan version | v3.36 |`, `| Based on | `requirement.md` v2.30 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest through requirement v2.30; M14A–M14D ✅ 2026-12-23; then M15) |`
+
+### 2026-12-27 — v3.36
+**Changed:** Based on `requirement.md` v2.30; M14E back to 🟦 with a house-sheet tabs item.
+
+**Why:** Operator playtest on 2026-12-27 (requirement v2.30).
+
+**Previous (verbatim):**
+- `| Plan version | v3.35 |`, `| Last updated | 2026-12-25 |`, `| Based on | `requirement.md` v2.29 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest through requirement v2.29; M14A–M14D ✅ 2026-12-23; then M15) |`
+- M14E status 🟨 (table row and heading)
+
+### 2026-12-25 — v3.35
+**Changed:** Based on `requirement.md` v2.29; M14E back to 🟦 with a paging scope item.
+
+**Why:** Operator playtest on 2026-12-25 (requirement v2.29).
+
+**Previous (verbatim):**
+- `| Plan version | v3.34 |`, `| Last updated | 2026-12-23 |`, `| Based on | `requirement.md` v2.28 |`
+- `| Current module | M14E House Market Section (🟨 Ready for playtest; M14A–M14D ✅ 2026-12-23; then M15) |`
+- M14E status 🟨 (table row and heading)
+
+### 2026-12-23 — v3.34
+**Changed:** Based on `requirement.md` v2.28. M14E scope: Home → Market tab (My listings / Other trades) replaces "My trades → My listings Show all"; Market "My trades" becomes Chats (in progress only); note privacy adds emails and the operator queue; the "Not me" test item is dropped (v2.25 removed Not me).
+
+**Why:** Operator playtest on 2026-12-23 (requirement v2.28).
+
+**Previous (verbatim):**
+- `| Plan version | v3.33 |`, `| Based on | `requirement.md` v2.27 |`
+```
+### M14E — House Market Section 🟦
+**Goal:** one place on the house for a trader's market record (requirement v2.17 §9): the owner sees everything they listed and traded; other residents see a safe, privacy-first trust record.
+
+**Scope**
+- [ ] Public RPC for another resident's house market section: open listings (Browse visibility), listings completed in the last 90 days as title + month (no price, no partner), trust summary ("👍 from N different neighbours · M completed", 🤝 Trusted trader at 5; no 😕 or no-show counts), 👍 notes signed "A neighbour in <community> · <month>" (only notes written after v2.16); history and notes for signed-in residents only, hidden from people the owner blocked
+- [ ] Owner RPC/view: all my listings with state, completed trades, received 👍 notes, trust details; My trades → My listings "Show all" opens it
+- [ ] 👍 note box says the note is shown on the other person's house (done in M14D v2.17); store a consent/version flag on each review so older notes stay private
+- [ ] Notes with address- or phone-like text are not published (warning to the writer); report button on a public note
+- [ ] DB tests: anon vs signed-in, blocked viewer, 90-day boundary, "Not me" completions excluded, old notes excluded, 😕 notes and counts never returned, no times/places/prices/partners in the payload; device checks of both views; the 🤝 badge next to the house name
+
+**Done when:** a resident can open their own house and see all their listings and trades, and another resident's house shows their open listings and trust record without prices, partners, times, 😕 or private notes.
+```
+
 ### 2026-12-23 — v3.33
 **Changed:** Based on `requirement.md` v2.27 (the receiver is asked "Did you get the item?" a day after reserving).
 

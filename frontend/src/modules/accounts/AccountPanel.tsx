@@ -350,7 +350,10 @@ export function AccountPanel({ client, reason, suggested }: Props) {
       <button
         type="button"
         className={secondaryClass}
-        onClick={() => signOut(client).catch((err: unknown) => setSignOutError(errorText(err)))}
+        onClick={() => {
+          useAccount.getState().leaving();
+          signOut(client).catch((err: unknown) => setSignOutError(errorText(err)));
+        }}
       >
         Sign out
       </button>

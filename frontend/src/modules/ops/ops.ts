@@ -5,8 +5,8 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type QueueKind = 'post' | 'listing' | 'comment' | 'entry';
-export const QUEUE_LABEL: Record<QueueKind, string> = { post: 'Post', listing: 'Listing', comment: 'Comment', entry: 'Guestbook entry' };
+export type QueueKind = 'post' | 'listing' | 'comment' | 'entry' | 'note';
+export const QUEUE_LABEL: Record<QueueKind, string> = { post: 'Post', listing: 'Listing', comment: 'Comment', entry: 'Guestbook entry', note: 'Market 👍 note' };
 
 export interface QueueItem {
   kind: QueueKind;
@@ -94,11 +94,11 @@ const num = (x: Obj, k: string) => (typeof x[k] === 'number' ? (x[k] as number) 
 export function parseQueue(raw: unknown): QueueItem[] {
   const o = obj(raw, 'queue');
   // Comments and guestbook entries came with requirement v2.7; older servers send none.
-  const items = [...arr(o.posts, 'posts'), ...arr(o.listings, 'listings'), ...arr(o.comments ?? [], 'comments'), ...arr(o.entries ?? [], 'entries')];
+  const items = [...arr(o.posts, 'posts'), ...arr(o.listings, 'listings'), ...arr(o.comments ?? [], 'comments'), ...arr(o.entries ?? [], 'entries'), ...arr(o.notes ?? [], 'notes')];
   return items.map((r) => {
     const q = obj(r, 'item');
     return {
-      kind: (['post', 'listing', 'comment', 'entry'] as QueueKind[]).includes(q.kind as QueueKind) ? (q.kind as QueueKind) : fail('kind'),
+      kind: (['post', 'listing', 'comment', 'entry', 'note'] as QueueKind[]).includes(q.kind as QueueKind) ? (q.kind as QueueKind) : fail('kind'),
       id: str(q, 'id'),
       body: str(q, 'body'),
       authorName: strOrNull(q, 'author_name'),

@@ -9,7 +9,9 @@ import {
   handoverText,
   paymentLabel,
   KIND_LABEL,
+  myPriceLabel,
   priceLabel,
+  soldPrice,
   REPLY_BUCKET_LABEL,
   reportListing,
   stageLabel,
@@ -17,9 +19,11 @@ import {
   trustLine,
   watchListing,
   WARNING_TEXT,
+  listingContactText,
   type ListingDetail,
   type Trade,
 } from './market';
+import { SoldPriceField } from './SoldPriceField';
 import { useMarket } from './store';
 
 /** Compact trade thread card in the inbox or on a listing; opens the full 1:1 TradeChatSheet. */
@@ -94,6 +98,7 @@ export function ListingSheet({
   const [busy, setBusy] = useState(false);
   const [actionId] = useState(newActionId);
   const [confirm, setConfirm] = useState<'close' | 'outside' | null>(null);
+  const [soldFor, setSoldFor] = useState('');
   const [watching, setWatching] = useState<boolean | null>(null);
   const load = useCallback(() => {
     fetchListing(client, id)
@@ -157,7 +162,7 @@ export function ListingSheet({
       {l && d && (
         <div className="space-y-3 text-sm">
           <div>
-            <p className="text-[18px] font-bold">{priceLabel(l)}</p>
+            <p className="text-[18px] font-bold">{l.mine ? myPriceLabel(l) : priceLabel(l)}</p>
             <p className="text-muted">
               {KIND_LABEL[l.kind]} · {l.communityName} · {l.daysAgo === 0 ? 'today' : `${l.daysAgo} day${l.daysAgo === 1 ? '' : 's'} ago`}
             </p>
@@ -187,7 +192,7 @@ export function ListingSheet({
             </p>
           ))}
           <p className="rounded-xl bg-chip px-3 py-2 text-[12.5px]">
-            No public comments here — message {l.kind === 'looking' ? 'them' : 'the seller'} privately to agree on details. Pay only once you have the item — never in advance.
+            {listingContactText(l.kind)}
           </p>
           {d.trades.length > 0 && (
             <section className="space-y-1.5" aria-label="Trades">
@@ -298,7 +303,7 @@ export function ListingSheet({
               <b>Verified residents only:</b> Verify your neighbourhood on the Market tab to message sellers or post listings.
             </p>
           )}
-          {!me?.signedIn && (
+          {!l.mine && !me?.signedIn && (
             <div className="space-y-2 rounded-xl border border-line bg-chip p-3">
               <p className="text-sm text-muted">Sign in and verify your neighbourhood to message sellers or trade safely.</p>
               {onSignIn && (
@@ -329,18 +334,20 @@ export function ListingSheet({
                   </>
                 )}
               </p>
+              {confirm === 'outside' && l.kind === 'sell' && <SoldPriceField value={soldFor} onChange={setSoldFor} />}
               <div className="flex justify-end gap-1.5">
                 <button type="button" onClick={() => setConfirm(null)} className="min-h-9 rounded-full bg-panel px-3 text-[13px] font-semibold">
                   Back
                 </button>
                 <button
                   type="button"
+                  disabled={confirm === 'outside' && !soldPrice(soldFor).ok}
                   onClick={() =>
                     confirm === 'close'
                       ? ownerAct(() => closeListing(client, l.id), 'Listing closed.')
-                      : ownerAct(() => completeListing(client, l.id, null), `Marked as ${DONE_LABEL[l.kind].toLowerCase()}.`)
+                      : ownerAct(() => completeListing(client, l.id, null, soldPrice(soldFor).cents), `Marked as ${DONE_LABEL[l.kind].toLowerCase()}.`)
                   }
-                  className="min-h-9 rounded-full bg-accent px-3 text-[13px] font-semibold text-on-accent"
+                  className="min-h-9 rounded-full bg-accent px-3 text-[13px] font-semibold text-on-accent disabled:opacity-50"
                 >
                   {confirm === 'close' ? 'Yes, close' : `Yes, ${DONE_LABEL[l.kind].toLowerCase()}`}
                 </button>

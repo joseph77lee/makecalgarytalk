@@ -1,11 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { AccountPanel, CommunityLine, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
+import { AccountPanel, CommunityLine, SessionEnded, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
 import { BottomSheet, dayPhase, getSupabaseClient, MapLoadingOverlay, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
-import { declareAdult, MarketScreen, subscribeTradeLive, useMarket } from '../modules/market';
+import { declareAdult, HouseMarketSection, MarketScreen, MyMarketCard, subscribeTradeLive, TrustedTraderBadge, useHouseMarketShown, useMarket } from '../modules/market';
 import { SupportCard, usePayments } from '../modules/payments';
 import { NotifySettings } from '../modules/notify';
 import { OperatorCard, trackVisit } from '../modules/ops';
@@ -16,7 +16,7 @@ import { progressLine, type CommunityStage } from '../modules/communities';
 import { CrierCard, isCrierDismissed, setCrierDismissed, useToday } from '../modules/questions';
 import { BuildSection } from '../modules/construction';
 import { PollsStrip } from '../modules/polls';
-import { BlockedNeighboursCard, HouseSocial, MySocialCard, ReturnSummary, useFavourites } from '../modules/social';
+import { BlockedNeighboursCard, HouseSocial, MySocialCard, ReturnSummary, useFavourites, useHouseSocialState } from '../modules/social';
 import { useMyMaterials } from '../modules/materials';
 import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type HallPlace, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
@@ -34,6 +34,44 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <h1 className="mb-1.5 text-[17px] font-bold">{title}</h1>
       {children}
     </section>
+  );
+}
+
+/** A house sheet (requirement v2.30): house and actions on top, then Talk / Market / Guestbook tabs. */
+function HouseView({
+  client,
+  houseId,
+  mine,
+  canWrite,
+  viewer,
+  onClose,
+}: {
+  client: SupabaseClient;
+  houseId: string;
+  mine: boolean;
+  canWrite: boolean;
+  viewer: string;
+  onClose: () => void;
+}) {
+  const social = useHouseSocialState(client, houseId, mine, canWrite);
+  const marketShown = useHouseMarketShown(client, houseId, viewer);
+  const entries = social.data?.guestbook.length;
+  return (
+    <HouseSheet
+      client={client}
+      houseId={houseId}
+      nameBadge={<TrustedTraderBadge client={client} houseId={houseId} viewer={viewer} />}
+      actions={<HouseSocial client={client} houseId={houseId} mine={mine} canWrite={canWrite} part="actions" state={social} />}
+      tabs={[
+        ...(marketShown ? [{ id: 'market', label: 'Market', content: <HouseMarketSection client={client} houseId={houseId} viewer={viewer} /> }] : []),
+        {
+          id: 'guestbook',
+          label: entries ? `Guestbook (${entries})` : 'Guestbook',
+          content: <HouseSocial client={client} houseId={houseId} mine={mine} canWrite={canWrite} part="guestbook" state={social} />,
+        },
+      ]}
+      onClose={onClose}
+    />
   );
 }
 
@@ -165,25 +203,38 @@ function useFlyHome(tab: Tab) {
   }, [tab, flyTo, known]);
 }
 
+type HomeTab = 'house' | 'badges' | 'market' | 'account';
+
+/** Opens Home right away (my own house tapped on the map or opened from a link, requirement v2.31). */
+function GoHome({ onGo }: { onGo: () => void }) {
+  useEffect(() => {
+    onGo();
+  }, [onGo]);
+  return null;
+}
+
 function Screen({
   tab,
   client,
   onOpen,
   onTab,
   calgaryDay,
+  homeTab,
+  setHomeTab,
 }: {
   tab: Tab;
   client: SupabaseClient;
   onOpen: (p: OpenPlace) => void;
   onTab: (tab: Tab) => void;
   calgaryDay: string | null;
+  homeTab: HomeTab;
+  setHomeTab: (t: HomeTab) => void;
 }) {
   const viewer = useViewer();
   const profile = useAccount((s) => s.profile);
   const userId = profile?.userId ?? null;
   const userKey = userId ?? 'visitor';
   const today = useToday((s) => s.today);
-  const [homeTab, setHomeTab] = useState<'house' | 'badges' | 'account'>('house');
   const [dismissOverrides, setDismissOverrides] = useState<Record<string, boolean>>({});
   const dismissKey = calgaryDay ? `${userKey}:${calgaryDay}` : null;
   const crierDismissed = dismissKey ? (dismissOverrides[dismissKey] ?? isCrierDismissed(userKey, calgaryDay)) : false;
@@ -246,12 +297,18 @@ function Screen({
     case 'market':
       return (
         <MarketScreen
+          // Another person (or nobody) signed in: start clean, with no chat of the last one open.
+          key={userKey}
           client={client}
           signedIn={viewer === 'ready'}
           communityName={profile?.communityName ?? null}
           userKey={userKey}
           onSignIn={() => onTab('home')}
           onClose={() => onTab('map')}
+          onOpenHome={() => {
+            setHomeTab('market');
+            onTab('home');
+          }}
         />
       );
     case 'home':
@@ -274,11 +331,12 @@ function Screen({
               </button>
             </div>
             <CommunityLine client={client} />
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-chip p-1" role="tablist" aria-label="Home sections">
+            <div className="grid grid-cols-4 gap-1 rounded-xl bg-chip p-1" role="tablist" aria-label="Home sections">
               {(
                 [
                   ['house', 'House & Talk'],
                   ['badges', 'Badges & Yard'],
+                  ['market', 'Market'],
                   ['account', 'Account'],
                 ] as const
               ).map(([id, label]) => (
@@ -288,7 +346,7 @@ function Screen({
                   role="tab"
                   aria-selected={homeTab === id}
                   onClick={() => setHomeTab(id)}
-                  className={`min-h-9 rounded-lg px-2 text-[12.5px] font-semibold transition-colors ${
+                  className={`min-h-9 rounded-lg px-1 text-[12.5px] leading-tight font-semibold transition-colors ${
                     homeTab === id ? 'bg-panel text-ink shadow-sm' : 'text-muted'
                   }`}
                 >
@@ -316,6 +374,7 @@ function Screen({
               <JournalCard key={`journal-${userId ?? 'none'}`} client={client} />
             </>
           )}
+          {homeTab === 'market' && <MyMarketCard key={`market-${userId ?? 'none'}`} client={client} />}
           {homeTab === 'account' && (
             <>
               <InviteCard client={client} userKey={userId ?? 'none'} />
@@ -395,6 +454,7 @@ function Sheets({
   onPosted,
   onTab,
   onOpenAbout,
+  onGoHome,
 }: {
   client: SupabaseClient;
   open: OpenPlace | null;
@@ -405,6 +465,7 @@ function Sheets({
   onPosted: (postId: string) => void;
   onTab: (tab: Tab) => void;
   onOpenAbout: () => void;
+  onGoHome: () => void;
 }) {
   const viewer = useViewer();
   const profile = useAccount((s) => s.profile);
@@ -438,11 +499,14 @@ function Sheets({
           />
         </BottomSheet>
       )}
-      {open?.place === 'house' && (
-        <HouseSheet
+      {open?.place === 'house' && houses.some((h) => h.mine && h.id === open.houseId) && <GoHome onGo={onGoHome} />}
+      {open?.place === 'house' && !houses.some((h) => h.mine && h.id === open.houseId) && (
+        <HouseView
           client={client}
           houseId={open.houseId}
-          extra={<HouseSocial client={client} houseId={open.houseId} mine={houses.some((h) => h.mine && h.id === open.houseId)} canWrite={viewer === 'ready'} />}
+          mine={false}
+          canWrite={viewer === 'ready'}
+          viewer={`${viewer}:${profile?.userId ?? ''}`}
           onClose={() => onOpen(null)}
         />
       )}
@@ -533,6 +597,7 @@ function useIsDesktop(): boolean {
 function Shell({ client }: { client: SupabaseClient }) {
   const isDesktop = useIsDesktop();
   const [tab, setTab] = useState<Tab>('map');
+  const [homeTab, setHomeTab] = useState<HomeTab>('house');
   // A shared link (?post=<id>) opens Fort Calgary with that post (requirement.md v2.1 §7.1).
   const [open, setOpen] = useState<OpenPlace | null>(() => {
     const id = linkedPost();
@@ -626,6 +691,10 @@ function Shell({ client }: { client: SupabaseClient }) {
     if (!marketOpen || !userId) return;
     return subscribeTradeLive(client, userId, (tradeId) => liveSignal(client, tradeId));
   }, [client, liveSignal, marketOpen, userId]);
+  const clearMine = useMarket((s) => s.clearMine);
+  useEffect(() => {
+    if (!userId) clearMine();
+  }, [clearMine, userId]);
   const mapMarket = useMemo(() => ({ open: marketOpen, stalls: stalls.map((x) => ({ key: x.key, tier: x.tier })) }), [marketOpen, stalls]);
   // If the switch closes while the Market tab is open, show the map.
   const activeTab: Tab = tab === 'market' && !marketOpen ? 'map' : tab;
@@ -647,7 +716,17 @@ function Shell({ client }: { client: SupabaseClient }) {
     else if (r === 'cancelled') showToast('Checkout cancelled. Nothing was charged.');
   }, []);
   const flyTo = useMapData((s) => s.flyTo);
+  // My own house is Home (requirement v2.31), not the visitor's house sheet.
+  const goHome = useCallback(() => {
+    setOpen(null);
+    setHomeTab('house');
+    setTab('home');
+  }, []);
   const openPlace = (p: OpenPlace | null) => {
+    if (p?.place === 'house' && useMapData.getState().houses.some((h) => h.mine && h.id === p.houseId)) {
+      goHome();
+      return;
+    }
     if (p?.place === 'fort') {
       markFortSeen();
       flyTo(0, 4, 90);
@@ -782,10 +861,20 @@ function Shell({ client }: { client: SupabaseClient }) {
               {devError}
             </p>
           )}
+          <SessionEnded
+            onSignIn={
+              activeTab === 'home'
+                ? undefined
+                : () => {
+                    setOpen(null);
+                    setTab('home');
+                  }
+            }
+          />
           {weather?.wall.open && <HoldTheWall client={client} weather={weather} signedIn={!!userId} />}
           {userId && <StandingNotice client={client} userKey={userId} />}
           <InstallPrompt ready={shellViewer === 'ready'} />
-          <Screen tab={activeTab} client={client} onOpen={openPlace} onTab={setTab} calgaryDay={calgaryDay} />
+          <Screen tab={activeTab} client={client} onOpen={openPlace} onTab={setTab} calgaryDay={calgaryDay} homeTab={homeTab} setHomeTab={setHomeTab} />
         </div>
       </main>
       <footer className={`pointer-events-none relative flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] ${inCutscene ? 'invisible' : ''}`}>
@@ -800,6 +889,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         onWriting={setWriting}
         onTab={setTab}
         onOpenAbout={() => setAboutOpen(true)}
+        onGoHome={goHome}
         onPosted={(postId) => {
           setWriting(false);
           setTab('map');

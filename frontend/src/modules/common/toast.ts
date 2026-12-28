@@ -8,6 +8,10 @@ export interface Toast {
 
 interface ToastState {
   toasts: Toast[];
+  /** Bottom sheets open now: while any is open, toasts show at the top so they never cover its buttons. */
+  sheets: number;
+  sheetOpened: () => void;
+  sheetClosed: () => void;
   show: (text: string, tone?: Toast['tone']) => void;
   dismiss: (id: number) => void;
 }
@@ -15,13 +19,20 @@ interface ToastState {
 let nextId = 1;
 const SHOW_MS = 3_500;
 
-/** Short messages above the bottom navigation ("+3 Materials", errors). */
+/** Short messages above the bottom navigation ("+3 Materials", errors), or at the top while a sheet is open. */
 export const useToasts = create<ToastState>((set, get) => ({
   toasts: [],
+  sheets: 0,
+  sheetOpened: () => set((s) => ({ sheets: s.sheets + 1 })),
+  sheetClosed: () => set((s) => ({ sheets: Math.max(0, s.sheets - 1) })),
   show: (text, tone = 'info') => {
     const id = nextId++;
+    // A success replaces earlier errors (an old "cannot be listed" next to "Listed!" reads as both).
     // Keep the last three so a burst never covers the screen.
-    set((s) => ({ toasts: [...s.toasts.slice(-2), { id, text, tone }] }));
+    set((s) => {
+      const kept = tone === 'error' ? s.toasts : s.toasts.filter((t) => t.tone !== 'error');
+      return { toasts: [...kept.slice(-2), { id, text, tone }] };
+    });
     setTimeout(() => get().dismiss(id), SHOW_MS);
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
@@ -33,5 +44,9 @@ export function showToast(text: string, tone: Toast['tone'] = 'info'): void {
 
 /** Message of an error from Supabase or our own code. */
 export function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  const text = e instanceof Error ? e.message : String(e);
+  // A signed-out request: Postgres and the API name functions and tokens, which mean nothing to a resident.
+  if (/^(permission denied for function|sign in first$|JWT )/i.test(text)) return 'Please sign in again.';
+  // Server errors are lower-case ("this item cannot be listed…"); toasts read as sentences.
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

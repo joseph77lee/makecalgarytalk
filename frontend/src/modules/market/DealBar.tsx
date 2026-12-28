@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { newActionId, showToast } from '../common';
 import {
@@ -7,6 +7,7 @@ import {
   DONE_LABEL,
   endChat,
   keepReserved,
+  looksPrivate,
   markPickedUp,
   releaseReservation,
   reportNoShow,
@@ -14,9 +15,11 @@ import {
   reviewTrade,
   sendTradeMessage,
   sharePickupAddress,
+  soldPrice,
   watchListing,
   type Trade,
 } from './market';
+import { SoldPriceField } from './SoldPriceField';
 
 type Run = (work: () => Promise<Trade>, done?: (t: Trade) => void | Promise<void>) => Promise<void>;
 export type DealPanel = 'menu' | 'sendAddress' | 'address' | 'review' | 'done' | 'release' | 'end' | 'noShow' | 'notYet' | 'received';
@@ -57,6 +60,7 @@ const PANEL_TITLE: Record<DealPanel, string> = {
 export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarProps) {
   const [watchChoice, setWatching] = useState<boolean | null>(null);
   const watching = watchChoice ?? trade.watching;
+  const [soldFor, setSoldFor] = useState('');
   const [endWhy, setEndWhy] = useState<'gone' | 'stop'>('stop');
   const other = trade.withName ?? 'your neighbour';
   const done = DONE_LABEL[trade.listingKind];
@@ -71,7 +75,7 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
       showToast(toast);
     });
   const complete = () =>
-    act(async () => (await completeListing(client, trade.listingId, trade.id)).trade ?? trade, `${done} — ${other} can leave you a review`);
+    act(async () => (await completeListing(client, trade.listingId, trade.id, soldPrice(soldFor).cents)).trade ?? trade, `${done} — ${other} can leave you a review`);
   const gotIt = () => act(() => markPickedUp(client, trade.id), `Thanks — ${other} is asked to mark it done`);
   const canGotIt = !trade.iGive && reserved && !trade.pickedUp;
 
@@ -199,11 +203,14 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
               busy={busy}
               onNo={() => setPanel(null)}
               onYes={() => void complete()}
-            />
+              yesDisabled={!soldPrice(soldFor).ok}
+            >
+              {trade.listingKind === 'sell' && <SoldPriceField value={soldFor} onChange={setSoldFor} />}
+            </Confirm>
           )}
           {panel === 'received' && (
             <Confirm
-              text={`Tell ${other} you received the item? ${other} is asked to mark it ${done.toLowerCase()}. Pay only once you have it.`}
+              text={`Tell ${other} you received the item? ${other} is asked to mark it ${done.toLowerCase()}.${trade.listingKind === 'sell' ? ' Pay only once you have it.' : ''}`}
               yes="Yes, I received it"
               busy={busy}
               onNo={() => setPanel(null)}
@@ -308,15 +315,27 @@ export function DealBar({ client, trade, busy, run, panel, setPanel }: DealBarPr
   );
 }
 
-function Confirm({ text, yes, busy, onNo, onYes }: { text: string; yes: string; busy: boolean; onNo: () => void; onYes: () => void }) {
+interface ConfirmProps {
+  text: string;
+  yes: string;
+  busy: boolean;
+  onNo: () => void;
+  onYes: () => void;
+  yesDisabled?: boolean;
+  /** An optional field between the question and the buttons. */
+  children?: ReactNode;
+}
+
+function Confirm({ text, yes, busy, onNo, onYes, yesDisabled = false, children }: ConfirmProps) {
   return (
     <div className="space-y-1.5" role="group" aria-label="Confirm">
       <p>{text}</p>
+      {children}
       <div className="flex justify-end gap-1.5">
         <button type="button" onClick={onNo} className={secondary}>
           Back
         </button>
-        <button type="button" disabled={busy} onClick={onYes} className={primary}>
+        <button type="button" disabled={busy || yesDisabled} onClick={onYes} className={primary}>
           {yes}
         </button>
       </div>
@@ -391,11 +410,17 @@ function ReviewForm({ trade, busy, onSend }: { trade: Trade; busy: boolean; onSe
               Send
             </button>
           </div>
-          <p className="text-[11px] text-muted">
-            {kind === 'good'
-              ? `Your note is shown on ${other}’s house, signed only with your community and the month.`
-              : `Only the MakeCalgaryTalk team sees this — never ${other}, not even as a count.`}
-          </p>
+          {kind === 'good' && looksPrivate(text) ? (
+            <p className="text-[11px] font-semibold text-accent" role="status">
+              This looks like an address, phone number or email, so the note stays private (not shown on their house).
+            </p>
+          ) : (
+            <p className="text-[11px] text-muted">
+              {kind === 'good'
+                ? 'Your note is shown on their house, signed only with your community and the month.'
+                : 'Only the MakeCalgaryTalk team sees this — never them, not even as a count.'}
+            </p>
+          )}
         </div>
       )}
       {!trade.reviewsRevealed && trade.theyReviewed && <p className="text-[11px] text-muted">{other} left a review. You’ll see it when you write yours, or in 7 days.</p>}

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useToasts } from './toast';
 
 interface Props {
   title: string;
@@ -51,6 +52,12 @@ function useVisualViewport(): { top: number; height: number } | null {
  */
 export function BottomSheet({ title, subtitle, onClose, children, size = 'default', headerLeft, headerRight, footer }: Props) {
   const vv = useVisualViewport();
+
+  // While a sheet is open, toasts move to the top so they never cover its buttons.
+  useEffect(() => {
+    useToasts.getState().sheetOpened();
+    return () => useToasts.getState().sheetClosed();
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

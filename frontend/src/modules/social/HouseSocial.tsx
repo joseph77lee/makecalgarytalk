@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, newActionId, showToast } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
@@ -6,17 +6,15 @@ import { itemName } from './items';
 import {
   blockAuthor,
   deleteEntry,
-  fetchHouseSocial,
   fetchMine,
   giftItem,
-  recordVisit,
   reportEntry,
   setFavourite,
   writeEntry,
-  type HouseSocial as HouseSocialData,
   type Item,
 } from './social';
 import { useFavourites } from './store';
+import { useHouseSocialState, type HouseSocialState } from './houseSocialState';
 import { ReportLink } from '../talk';
 
 interface Props {
@@ -26,7 +24,13 @@ interface Props {
   mine: boolean;
   /** Signed in with a name and a community. */
   canWrite: boolean;
+  /** 'actions' = wreath, visitors, Favourite, Give a gift, yard; 'guestbook' = entries and the write box (house-sheet tabs, v2.30). */
+  part?: 'all' | 'actions' | 'guestbook';
+  /** Shared data when the parts are shown in two places (one load, one visit). */
+  state?: HouseSocialState;
 }
+
+
 
 function dayText(daysAgo: number, day: string): string {
   if (daysAgo <= 0) return 'Today';
@@ -35,8 +39,9 @@ function dayText(daysAgo: number, day: string): string {
 }
 
 /** The social side of a house sheet: guestbook, favourite, gift, yard (requirement.md v2.1 §14). */
-export function HouseSocial({ client, houseId, mine, canWrite }: Props) {
-  const [data, setData] = useState<HouseSocialData | null>(null);
+export function HouseSocial({ client, houseId, mine, canWrite, part = 'all', state }: Props) {
+  const own = useHouseSocialState(client, houseId, mine, canWrite, !state);
+  const { data, reload, act } = state ?? own;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [gifting, setGifting] = useState<Item[] | null>(null);
@@ -44,29 +49,6 @@ export function HouseSocial({ client, houseId, mine, canWrite }: Props) {
   const actionId = useRef(newActionId());
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const loadFavourites = useFavourites((s) => s.load);
-
-  const reload = useCallback(() => fetchHouseSocial(client, houseId).then(setData), [client, houseId]);
-  useEffect(() => {
-    let alive = true;
-    fetchHouseSocial(client, houseId)
-      .then((d) => alive && setData(d))
-      .catch(() => alive && setData(null));
-    // A visit leaves a footprint (counted per day, never shown by name).
-    if (canWrite && !mine) void recordVisit(client, houseId).catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [client, houseId, canWrite, mine]);
-
-  const act = async (work: () => Promise<unknown>, done?: string) => {
-    try {
-      await work();
-      await reload();
-      if (done) showToast(done);
-    } catch (e) {
-      showToast(errorMessage(e), 'error');
-    }
-  };
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
@@ -87,8 +69,12 @@ export function HouseSocial({ client, houseId, mine, canWrite }: Props) {
   };
 
   if (!data) return null;
+  const showActions = part !== 'guestbook';
+  const showGuestbook = part !== 'actions';
   return (
     <div className="space-y-3">
+      {showActions && (
+      <>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {data.wreath && <span className="rounded-full bg-chip px-2 py-0.5 font-semibold text-accent">Housewarming wreath</span>}
         {mine && (
@@ -145,8 +131,12 @@ export function HouseSocial({ client, houseId, mine, canWrite }: Props) {
         </p>
       )}
 
+      </>
+      )}
+
+      {showGuestbook && (
       <section aria-label="Guestbook" className="space-y-1.5">
-        <h3 className="text-sm font-semibold text-muted">Guestbook</h3>
+        {part === 'all' && <h3 className="text-sm font-semibold text-muted">Guestbook</h3>}
         {data.guestbook.length === 0 && <p className="text-sm text-muted">No notes yet.</p>}
         {data.guestbook.map((g) => (
           <div key={g.id} className="rounded-xl bg-chip px-3 py-2">
@@ -223,6 +213,7 @@ export function HouseSocial({ client, houseId, mine, canWrite }: Props) {
           </form>
         )}
       </section>
+      )}
     </div>
   );
 }

@@ -34,11 +34,21 @@ interface MarketStore {
   patchTrade: (trade: Trade) => void;
   /** A live trade signal arrived (trade id, or null = catch up on everything): reload trades, coalesced. */
   liveSignal: (client: SupabaseClient, tradeId: string | null) => void;
+  /** The Browse list changed: re-read it, at most every few seconds and at a random moment. */
+  browseSignal: (client: SupabaseClient) => void;
+  /** Signed out: forget everything that belonged to the resident. */
+  clearMine: () => void;
 }
 
 // Bursts of signals (a message plus its trade update) collapse into one reload.
 const LIVE_COALESCE_MS = 250;
 let liveTimer: ReturnType<typeof setTimeout> | null = null;
+
+// Everyone looking at the list gets the same signal: spread the re-reads out and cap them (requirement v2.33 §19.4).
+const BROWSE_JITTER_MS = 800;
+const BROWSE_GAP_MS = 3_000;
+let browseTimer: ReturnType<typeof setTimeout> | null = null;
+let browseReadAt = -Infinity;
 
 export const useMarket = create<MarketStore>((set, get) => ({
   me: null,
@@ -126,4 +136,14 @@ export const useMarket = create<MarketStore>((set, get) => ({
       if (get().myListings) void get().loadMyListings(client);
     }, LIVE_COALESCE_MS);
   },
+  browseSignal: (client) => {
+    if (browseTimer) return;
+    const wait = Math.max(0, browseReadAt + BROWSE_GAP_MS - Date.now()) + Math.random() * BROWSE_JITTER_MS;
+    browseTimer = setTimeout(() => {
+      browseTimer = null;
+      browseReadAt = Date.now();
+      void get().loadListings(client);
+    }, wait);
+  },
+  clearMine: () => set({ me: null, trades: [], myListings: null, unreadCount: 0, openTradeId: null }),
 }));

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
-import { createListing, KIND_LABEL, LISTING_KINDS, parsePrice, type Handover, type ListingKind } from './market';
+import { createListing, KIND_LABEL, LISTING_KINDS, parsePrice, postHint, type Handover, type ListingKind } from './market';
 import { useMarket } from './store';
 
 /** Posting to the market (verified residents): what it is, the price, how it is handed over and the payment accepted (requirement v2.18 §13.3). */
@@ -22,7 +22,8 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
   const [actionId] = useState(newActionId);
   const cents = kind === 'sell' ? parsePrice(price) : null;
   const handover: Handover = home && meet ? 'either' : meet ? 'meet' : 'home';
-  const ready = title.trim().length >= 3 && (kind !== 'sell' || cents !== null);
+  const hint = postHint(kind, title, cents);
+  const ready = hint === null;
   const post = async () => {
     setBusy(true);
     try {
@@ -107,6 +108,7 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
         <p className="text-[12.5px] text-muted">
           Not allowed: weapons, drugs, alcohol, tobacco or cannabis, animals, recalled items. Never ask for payment in advance.
         </p>
+        {hint && <p className="text-[12.5px] text-muted">{hint}</p>}
         <button type="button" disabled={!ready || busy} onClick={() => void post()} className="min-h-11 w-full rounded-xl bg-accent font-semibold text-on-accent disabled:opacity-50">
           Post listing
         </button>

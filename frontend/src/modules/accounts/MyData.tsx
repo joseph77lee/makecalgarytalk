@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast } from '../common';
 import { deleteMyAccount, exportMyData } from './api';
+import { useAccount } from './store';
 
 /**
  * My data (requirement §18): download everything the site keeps about me, delete my account,
@@ -30,6 +31,7 @@ export function MyData({ client }: { client: SupabaseClient }) {
     setBusy(true);
     try {
       await deleteMyAccount(client, confirm);
+      useAccount.getState().leaving();
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
       showToast('Your account was deleted. Thank you for being a neighbour.');
       window.setTimeout(() => window.location.assign('/'), 1500);

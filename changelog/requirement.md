@@ -11,6 +11,93 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v2.33
+**Changed:**
+- §13.3, §19.4 and principle 7: the market's Browse list updates live (one shared, empty "the list changed" signal while the Market tab is open; visitors too).
+- §6.1: when a sign-in ends without the user asking, the app shows it, switches to signed out and offers "Sign in again".
+
+**Why:** Operator request on 2026-12-28. A lost session left the screen looking signed in while every button failed with an unclear error; and the list only changed after a reload.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.32 |`
+```
+WebSockets (Supabase Realtime) only for live marketplace trade chat in v1.0 (§19.4).
+Messages, appointments, listing states and unread badges update **live** while the app is open (Supabase Realtime signal, §19.4).
+4. **WebSockets only for live trade chat in v1.0.** "Live" tallies refresh from snapshots. The one exception is marketplace trade chat (§13.3):
+Reading the map and its boards needs no account; writing, reacting and owning a house need one.
+```
+
+### 2026-12-28 — v2.32
+**Changed:**
+- §13.3 Done: an optional "Sold for" field on sale listings, written by the seller when marking it sold; private to the seller. Step 1 says the app never guesses a price from the chat.
+- §9 Home → Market: a sold listing shows "Sold for $110" when written down, otherwise "Listed at $120".
+
+**Why:** Done rows showed the listed price as if it were the sale price. Prices are often agreed in plain chat words, so the operator decided (2026-12-28) that the seller chooses whether to record it.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.31 |`, `| Last updated | 2026-12-27 |`
+```
+  - **My own house** (Home → **Market** tab): **My listings** — everything I posted, any kind, with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), filtered **Active / Done**, each opening the listing and its chats; **From others** — done trades on other residents' listings ("Bought from <name>", "Got from", "Swapped with", or "Gave to" on their "looking for"; with the month), each opening its chat; lists load 20 at a time (**Load more**); the latest 3 👍 notes I received (**See all notes**); and my trust details. Each trade shows once: under My listings when it was my listing, under From others otherwise.
+  1. **Chat** freely, with 1-tap quick replies and price offers/counter-offers. The app does not lock a price, and the agreed price is never public.
+  4. **Done:** the giver marks the listing **Sold / Given away / Swapped / Found** and picks who it went to (prefilled with the reserved partner, or "someone outside the app"). Every other chat ends as "Sold to another neighbour" (or the kind's word). The picked resident is told and may leave a review. There is no "Not me" (v2.25): a completed trade counts in trust only once the receiver confirmed it.
+```
+
+### 2026-12-27 — v2.31
+**Changed:**
+- §9 Tapping my own house (map or link) opens Home on House & Talk instead of the visitor sheet.
+
+**Why:** Playtest on 2026-12-27: on desktop, tapping my own house showed Home and the visitor sheet of my house at the same time.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.30 |`
+```
+- Tapping a house opens its sheet: on top, always shown, the house, level, community, owner (with 🤝 Trusted trader), status line, Favourite and Give a gift; below, three tabs — **Talk** (recent Talk, opened first), **Market** (trust signal for the market; the tab is left out when the market is closed or the two residents blocked each other) and **Guestbook** (entries and the write box, with the entry count); role history [Update].
+```
+
+### 2026-12-27 — v2.30
+**Changed:**
+- §9 The house sheet has three tabs under an always-shown top (house, owner, status, Favourite, Give a gift): Talk (opened first), Market (left out when there is nothing to show) and Guestbook.
+
+**Why:** Playtest on 2026-12-27: the Market section and the guestbook on one long page mixed two different jobs.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.29 |`, `| Last updated | 2026-12-25 |`
+```
+- Tapping a house shows recent Talk, badges, and a **Market** section (trust signal for the market); role history [Update].
+```
+
+### 2026-12-25 — v2.29
+**Changed:**
+- §9 Home → Market: the second tab is **From others** (was Other trades); My listings is filtered Active / Done; lists load 20 at a time; the latest 3 notes with See all.
+- §9 Another resident's house: a short summary for busy traders — open listings (first 3, See all 20 at a time, each opens the listing), the count of trades in the last 90 days with the latest 3, the count of 👍 notes with the latest 2 (See all notes).
+
+**Why:** Playtest on 2026-12-25: with 100 trades the house sheet and Home → Market would be very long lists, and "Other trades" was not clear at a glance ("All trades" would suggest it also holds my own listings' trades, which brings back the double listing).
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.28 |`, `| Last updated | 2026-12-23 |`
+```
+  - **My own house** (Home → **Market** tab): **My listings** — everything I posted, any kind, with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), each opening the listing and its chats; **Other trades** — done trades on other residents' listings ("Bought from <name>", "Got from", "Swapped with", or "Gave to" on their "looking for"; with the month), each opening its chat; the 👍 notes I received; and my trust details. Each trade shows once: under My listings when it was my listing, under Other trades otherwise.
+  - **Another resident's house:** their open listings (already public on Browse); their listings completed in the last 90 days, as title and month only (no price, no partner); the trust summary ("👍 from N different neighbours · M completed", and the 🤝 Trusted trader badge at 5 neighbours; 😕 reviews and no-show reports are never shown, not even as counts); and 👍 notes signed only as "A neighbour in <community> · <month>". The house itself never gets a stall or shop look.
+```
+
+### 2026-12-23 — v2.28
+**Changed:**
+- §13.3 Market's "My trades" tab becomes **Chats**: chats in progress only (a done trade stays until I review it or 7 days after Done; an ended chat with unread news until opened), no Selling/Buying filter, a link to Home → Market at the bottom. My listings and past trades move out of the Market. The giver's question moves the chat to the top of Chats (no "My listings" badge).
+- §9 My own house is the Home → Market tab: My listings (everything I posted, with their chats) and Other trades (done trades on other residents' listings: bought, got, swapped, or given to their "looking for"), received 👍 notes, trust details; each trade shows once. (Agreed in chat as "Selling / Bought"; named by whose listing it was because a "looking for" listing is mine although I receive, and giving to someone's request is not a purchase.)
+- §13.3 Reviews: a 👍 note that looks like an address, phone number or email stays private (the box warns first); public notes can be reported, and 3 qualified reports hide one until the operator looks.
+
+**Why:** Playtest on 2026-12-23: My trades mixed my listings, live chats and past chats in one list, and a sold item showed twice (My listings and Past). Browse and Chats are for what I do now in the Market; my record belongs on my house. The note rules are M14E scope written into the requirement.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.27 |`
+```
+  - **My own house:** all my listings with their state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), my completed trades, the 👍 notes I received, and my trust details. My trades → My listings links here for the full list.
+  2. **Reserved:** the giver reserves the listing for one chat partner from the deal strip. Everyone else sees **Reserved**; it takes no new chats, and residents can tap **"Tell me if it's available again"** (one in-app notice when it reopens). Either side can **Cancel reservation** in More (asked first; the chat goes on); the other side's strip says so, an unread mark shows on My trades, and the other side gets **one email** (also when a reserved chat ends, its listing is closed or removed; not for blocks, quiet chats or a deleted account).
+- **The app asks at the right moments**, in the giver's deal strip (never in the chat, never by email; a badge on My listings): **a day after reserving** — "Did you sell it to <name>?" (✓ Sold, asked first / Not yet → keep it reserved, asked again 2 days later, or Cancel reservation, which removes the address). The receiver is asked quietly in the strip **a day after reserving**, until they confirm — "Did you get the item?" (✓ Yes, I received it; no badge, no email); before that, "✓ I received the item" is in More for quick trades. Either asks first, then asks the giver to mark it done.
+- **Reviews (optional):** after Done, each side may leave **👍** (with an optional note shown on that person's house, §9; the note box says so before it is written) or **😕** (its note goes to the operator only — never public, never shown to the person it is about, not even as a count) within **30 days**. Reviews are revealed when both have written or 7 days after Done.
+- **My trades** lists chats waiting for me first (unread news, a question from the app, a review to write), then the rest; above them, **My listings** shows each of my listings with its state (Open with N chats / Reserved · <name> / Sold · <name> / Closed), and my own listings on Browse are marked **Yours**.
+```
+
 ### 2026-12-23 — v2.27
 **Changed:**
 - §13.3 Right after reserving, the receiver's strip no longer shows "✓ I received the item"; it is in More ("Tap once you have it"). A day after reserving, until they confirm, the strip asks "Did you get the item?" with ✓ Yes, I received it — quietly (no badge on My listings or trades, no email). With one button, More stays beside it; with two on a narrow phone, More stays on the title's line.

@@ -5,7 +5,9 @@ import {
   fetchTradeMessages,
   lastOfferCents,
   sendTradeMessage,
-  WARNING_TEXT,
+  CHAT_WARNING_TEXT,
+  chatSafetyText,
+  acceptReply,
   type ListingKind,
   type Trade,
   type TradeMessage,
@@ -170,11 +172,11 @@ export function TradeChatSheet({
   // Quick replies while the chat is live (offers only on sale listings; direction follows giver/receiver).
   const showChips = live && trade.listingState !== 'reserved_other' && !dealPanel;
   const sell = trade.listingKind === 'sell';
-  const offered = lastOfferCents(messages ?? []) !== null;
+  const offer = lastOfferCents(messages ?? []);
   const quickReplies = trade.iGive
     ? [
-        // "Accept offer" only once someone has offered a price in the chat.
-        ...(sell && offered ? [{ label: 'Accept offer', body: 'Sounds good — I accept your offer!' }] : [{ label: 'Sounds good!', body: "Sounds good — let's do it!" }]),
+        // "Accept $110" only once someone has offered a price in the chat; the amount keeps it unambiguous.
+        ...(sell && offer !== null ? [acceptReply(offer)] : [{ label: 'Sounds good!', body: "Sounds good — let's do it!" }]),
         ...(sell ? [{ label: 'Price is firm', body: 'Price is firm, thanks!' }] : []),
       ]
     : [
@@ -273,7 +275,7 @@ export function TradeChatSheet({
       <div className="space-y-3 text-sm">
         {/* Quiet 1-line privacy & safety reminder at the top of the conversation */}
         <p className="rounded-xl bg-chip/60 px-3 py-1.5 text-center text-[11px] text-muted">
-          🔒 Pay only once you have the item · Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends.
+          {chatSafetyText(trade.listingKind)}
         </p>
 
         {/* Chat messages timeline */}
@@ -294,7 +296,7 @@ export function TradeChatSheet({
               </div>
               {m.warnings.map((w) => (
                 <p key={w} className="mt-1 max-w-[90%] rounded-lg border border-accent bg-panel px-2.5 py-1.5 text-[12px]" role="alert">
-                  <b>Careful:</b> {WARNING_TEXT[w]}
+                  <b>Careful:</b> {CHAT_WARNING_TEXT[w]}
                 </p>
               ))}
             </div>

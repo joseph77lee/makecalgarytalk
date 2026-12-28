@@ -21,7 +21,7 @@ async function openChat(browser: Browser, devuser: '1' | '2', viewport: { width:
   const open = await market.waitFor({ timeout: 15_000 }).then(() => true, () => false);
   test.skip(!open, 'market closed: run supabase/dev/dev-seed-market-trades.sql');
   await market.click();
-  await page.getByRole('tab', { name: /trades/i }).click();
+  await page.getByRole('tab', { name: /^Chats/ }).click();
   await page.getByText(item, { exact: true }).first().click();
   await expect(page.getByRole('dialog', { name: item })).toBeVisible();
   return { page, errors };
@@ -43,7 +43,7 @@ test('messages and deal steps arrive live while both chats are open', async ({ b
   const prologue = page.getByRole('button', { name: 'Enter the Fort Era' });
   if (await prologue.waitFor({ timeout: 20_000 }).then(() => true, () => false)) await prologue.click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /Market/ }).click();
-  await page.getByRole('tab', { name: /trades/i }).click();
+  await page.getByRole('tab', { name: /^Chats/ }).click();
   await page.getByText(item, { exact: true }).first().click();
   await expect(page.getByRole('dialog', { name: item })).toBeVisible();
   await page.waitForTimeout(1500); // both sockets joined

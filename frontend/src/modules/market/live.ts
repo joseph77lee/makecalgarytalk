@@ -51,3 +51,32 @@ export function subscribeTradeLive(client: SupabaseClient, userId: string, onSig
     void client.removeChannel(channel);
   };
 }
+
+/** The shared "the Browse list changed" topic (requirement v2.33 §19.4): an empty signal, for visitors too. */
+export const BROWSE_TOPIC = 'market:listings';
+
+// supabase-js hands back an existing channel for the same topic, so a new one waits until the last has closed.
+let browseClosed: Promise<unknown> = Promise.resolve();
+
+/** Listens while the Market tab is open. Also signals on (re)connect and when the page is shown again, to catch up. */
+export function subscribeBrowseLive(client: SupabaseClient, onSignal: () => void): () => void {
+  let closed = false;
+  let channel: ReturnType<SupabaseClient['channel']> | null = null;
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') onSignal();
+  };
+  document.addEventListener('visibilitychange', onVisible);
+  void Promise.all([client.realtime.setAuth().catch(() => undefined), browseClosed]).then(() => {
+    if (closed) return;
+    channel = client.channel(BROWSE_TOPIC, { config: { private: true } });
+    channel.on('broadcast', { event: 'listings_changed' }, () => onSignal());
+    channel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') onSignal();
+    });
+  });
+  return () => {
+    closed = true;
+    document.removeEventListener('visibilitychange', onVisible);
+    if (channel) browseClosed = client.removeChannel(channel).catch(() => undefined);
+  };
+}

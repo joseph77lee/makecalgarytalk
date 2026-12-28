@@ -122,7 +122,7 @@ function Reports({ client }: { client: SupabaseClient }) {
       .catch((e) => showToast(errorMessage(e), 'error'));
   }, [client]);
   if (!q) return <p className="text-muted">Loading…</p>;
-  if (q.length === 0) return <p className="text-muted">Nothing to review. Hidden and reported posts, comments, guestbook entries and listings appear here.</p>;
+  if (q.length === 0) return <p className="text-muted">Nothing to review. Hidden and reported posts, comments, guestbook entries, listings and market 👍 notes appear here.</p>;
   return (
     <div className="space-y-2">
       {q.map((item) => (

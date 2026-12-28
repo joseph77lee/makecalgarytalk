@@ -7,6 +7,11 @@ import {
   shortName,
   endLabel,
   handoverText,
+  inChats,
+  looksPrivate,
+  otherTradeLine,
+  parseHouseRecord,
+  parseMyRecord,
   lastOfferCents,
   myListingState,
   needsMe,
@@ -23,6 +28,15 @@ import {
   placeLabel,
   priceLabel,
   sortActive,
+  chatRank,
+  acceptReply,
+  listingContactText,
+  chatSafetyText,
+  CHAT_WARNING_TEXT,
+  WARNING_TEXT,
+  postHint,
+  myPriceLabel,
+  soldPrice,
   stageLabel,
   trustLine,
   type Trade,
@@ -141,6 +155,70 @@ describe('market helpers', () => {
     expect([chatting, timeSet].some(needsMe)).toBe(false);
     expect(sortActive([chatting, timeSet, question, news]).map((t) => t.id)).toEqual(['d', 'e', 'a', 'b']);
   });
+  it('orders Chats: the app asks, then unread, then a review to write, then the rest (requirement §13.3)', () => {
+    const rest1 = { ...base, id: 'r1' };
+    const review = { ...base, id: 'rv', status: 'done' as const, canReview: true };
+    const unread = { ...base, id: 'u', unread: true };
+    const pickedUp = { ...base, id: 'p', iGive: true, prompt: 'picked_up' as const };
+    const rest2 = { ...base, id: 'r2', listingState: 'reserved_me' as const };
+    const unreadReview = { ...base, id: 'ur', status: 'done' as const, canReview: true, unread: true };
+    const sold = { ...base, id: 's', iGive: true, prompt: 'sold_check' as const };
+    // The receiver's "Did you get the item?" is quiet (v2.27): it is not the app asking.
+    const received = { ...base, id: 'rc', prompt: 'received_check' as const };
+    expect(chatRank(pickedUp)).toBe(0);
+    expect(chatRank({ ...sold, unread: true })).toBe(0);
+    expect(chatRank(unreadReview)).toBe(1);
+    expect(chatRank(review)).toBe(2);
+    expect(chatRank(received)).toBe(3);
+    expect(sortActive([rest1, review, unread, pickedUp, rest2, unreadReview, sold, received]).map((t) => t.id)).toEqual([
+      'p', 's', 'u', 'ur', 'rv', 'r1', 'r2', 'rc',
+    ]);
+    expect(sortActive([])).toEqual([]);
+  });
+  it('names the amount when accepting an offer', () => {
+    expect(acceptReply(11000)).toEqual({ label: 'Accept $110', body: 'Sounds good — I accept $110!' });
+    expect(acceptReply(1250)).toEqual({ label: 'Accept $12.50', body: 'Sounds good — I accept $12.50!' });
+    expect(acceptReply(120000).label).toBe('Accept $1,200');
+  });
+  it('mentions payment only on sale listings', () => {
+    expect(listingContactText('sell')).toContain('message the seller privately');
+    expect(listingContactText('sell')).toContain('Pay only once you have the item');
+    expect(listingContactText('free')).toBe('No public comments here — message the giver privately to agree on details.');
+    for (const k of ['swap', 'looking'] as const) {
+      expect(listingContactText(k)).toBe('No public comments here — message them privately to agree on details.');
+      expect(chatSafetyText(k)).toBe('🔒 Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends.');
+    }
+    expect(chatSafetyText('free')).not.toMatch(/pay/i);
+    expect(chatSafetyText('sell')).toBe('🔒 Pay only once you have the item · Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends.');
+  });
+  it('words the scam warning for a chat message', () => {
+    expect(CHAT_WARNING_TEXT.prepayment).toMatch(/^This message asks for money before you meet/);
+    expect(WARNING_TEXT.prepayment).toMatch(/^This listing asks/);
+    expect(CHAT_WARNING_TEXT.overpayment).toBe(WARNING_TEXT.overpayment);
+  });
+  it('shows what I sold it for, or clearly the listed price (requirement v2.32)', () => {
+    const sale = { kind: 'sell' as const, priceCents: 12000, soldCents: null, done: true };
+    expect(myPriceLabel({ ...sale, soldCents: 11000 })).toBe('Sold for $110');
+    expect(myPriceLabel(sale)).toBe('Listed at $120');
+    expect(myPriceLabel({ ...sale, done: false })).toBe('$120');
+    expect(myPriceLabel({ ...sale, kind: 'free', priceCents: null })).toBe('Free');
+  });
+  it('reads the optional final price: empty is fine, nonsense is not', () => {
+    expect(soldPrice('')).toEqual({ ok: true, cents: null });
+    expect(soldPrice('   ')).toEqual({ ok: true, cents: null });
+    expect(soldPrice('$1,110.50')).toEqual({ ok: true, cents: 111050 });
+    for (const bad of ['0', '-5', 'abc', '110 cash', '1.234', '1000000.01']) expect(soldPrice(bad), bad).toEqual({ ok: false, cents: null });
+  });
+  it('says why Post listing is disabled', () => {
+    expect(postHint('sell', '', null)).toBe('Add a title (3+ characters) and a price to post.');
+    expect(postHint('sell', 'ab', 500)).toBe('Add a title (3+ characters) to post.');
+    expect(postHint('sell', '  ab  ', 500)).toBe('Add a title (3+ characters) to post.');
+    expect(postHint('sell', 'Bike', null)).toBe('Add a price to post.');
+    expect(postHint('sell', 'Bik', 0)).toBeNull();
+    expect(postHint('free', '', null)).toBe('Add a title (3+ characters) to post.');
+    expect(postHint('free', 'Sofa', null)).toBeNull();
+    expect(postHint('looking', 'Crib', null)).toBeNull();
+  });
   it('names whose place a pickup is, the handover and the payment accepted', () => {
     expect(placeLabel({ iGive: true, withName: 'Ben' })).toBe('Your place');
     expect(placeLabel({ iGive: false, withName: 'Ben' })).toBe('Ben’s place');
@@ -253,5 +331,43 @@ describe('long names (24 characters, no spaces)', () => {
     expect(line.info[0]).toBe(`Trading with ${long}`);
     expect(line.info[1]).toBe(`Reserve it for ${long} once you agree.`);
     expect(dealLine({ ...t, listingState: 'reserved_me', prompt: 'sold_check', appointment: null }).title).toBe('Did you sell it to ChristopherA…?');
+  });
+});
+
+describe('Chats and the house record (requirement v2.28)', () => {
+  const base: Trade = parseTrade(chatRaw);
+  it('keeps only chats in progress on Chats', () => {
+    expect(inChats(base)).toBe(true);
+    expect(inChats({ ...base, status: 'done', canReview: true, recentDone: true })).toBe(true);
+    expect(inChats({ ...base, status: 'done', canReview: true, recentDone: false })).toBe(false);
+    expect(inChats({ ...base, status: 'done', canReview: false, recentDone: true })).toBe(false);
+    expect(inChats({ ...base, status: 'ended', unread: true })).toBe(true);
+    expect(inChats({ ...base, status: 'ended', unread: false })).toBe(false);
+  });
+  it('says what happened on someone else\'s listing, with a short name', () => {
+    expect(otherTradeLine({ ...base, iGive: false, listingKind: 'sell', withName: 'Ann' })).toBe('Bought from Ann');
+    expect(otherTradeLine({ ...base, iGive: false, listingKind: 'free', withName: 'Ann' })).toBe('Got from Ann');
+    expect(otherTradeLine({ ...base, iGive: false, listingKind: 'swap', withName: 'Ann' })).toBe('Swapped with Ann');
+    expect(otherTradeLine({ ...base, iGive: true, listingKind: 'looking', withName: 'ChristopherAlexanderLong' })).toBe('Gave to ChristopherA…');
+  });
+  it('mirrors the server privacy filter for 👍 notes', () => {
+    for (const t of ['email me at ann.l@example.com', 'call 403-555-1234', 'text me (403) 555 1234', 'pick up at 12 Mahogany Way SE', 'T3M 1A1'])
+      expect(looksPrivate(t), t).toBe(true);
+    for (const t of ['Quick and kind, a 2 way trade went great', 'Paid $20, 5 stars, would trade again in 2027']) expect(looksPrivate(t), t).toBe(false);
+  });
+  it('parses my record and a house record', () => {
+    const mine = parseMyRecord({
+      trust: { neighbours: 2, completed: 3, trusted: false, verified: true },
+      counts: { active: 1, done: 120, others: 4, notes: 7 },
+      notes: [{ id: 'n1', note: 'Friendly', community_name: 'Auburn Bay', month: 'Dec 2026', can_report: false }],
+    });
+    expect(mine.counts).toEqual({ active: 1, done: 120, others: 4, notes: 7 });
+    expect(mine.notes[0]).toEqual({ id: 'n1', note: 'Friendly', communityName: 'Auburn Bay', month: 'Dec 2026', canReport: false });
+    expect(parseHouseRecord({ open: false })).toMatchObject({ open: false, listings: [], notes: [] });
+    const h = parseHouseRecord({
+      open: true, mine: false, hidden: false, members_only: true, trust: null, listings: [], listings_count: 12, recent: [{ title: 'Lamp', kind: 'sell', month: 'Dec 2026' }], recent_count: 37, notes: [], notes_count: 0,
+    });
+    expect(h).toMatchObject({ listingsCount: 12, recentCount: 37, notesCount: 0 });
+    expect(h).toMatchObject({ membersOnly: true, trust: null, recent: [{ title: 'Lamp', kind: 'sell', month: 'Dec 2026' }] });
   });
 });

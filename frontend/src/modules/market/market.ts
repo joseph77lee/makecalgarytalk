@@ -23,6 +23,39 @@ export const WARNING_TEXT: Record<ScamWarning, string> = {
   prepayment: 'This listing asks for money before you meet (deposit, e-transfer, gift card). Never pay before you see the item in person.',
   overpayment: 'This looks like an overpay-and-refund request. Never send money back for an overpayment, and never use a courier you did not choose.',
 };
+/** The same warnings under a chat message: there it is the message, not the listing, that asks. */
+export const CHAT_WARNING_TEXT: Record<ScamWarning, string> = {
+  prepayment: 'This message asks for money before you meet (deposit, e-transfer, gift card). Never pay before you see the item in person.',
+  overpayment: WARNING_TEXT.overpayment,
+};
+
+/** The private-message line on a listing: who to message, and the payment advice only for sales. */
+export function listingContactText(kind: ListingKind): string {
+  if (kind === 'sell') return 'No public comments here — message the seller privately to agree on details. Pay only once you have the item — never in advance.';
+  if (kind === 'free') return 'No public comments here — message the giver privately to agree on details.';
+  return 'No public comments here — message them privately to agree on details.';
+}
+
+/** The quiet safety line at the top of a trade chat; payment is mentioned only for sales. */
+export function chatSafetyText(kind: ListingKind): string {
+  const rest = 'Send a home address only with 🏠 Send address · Messages clear 30 days after the chat ends.';
+  return kind === 'sell' ? `🔒 Pay only once you have the item · ${rest}` : `🔒 ${rest}`;
+}
+
+/** Why "Post listing" is still disabled, or null when the listing can be posted. */
+export function postHint(kind: ListingKind, title: string, priceCents: number | null): string | null {
+  const noTitle = title.trim().length < 3;
+  const noPrice = kind === 'sell' && priceCents === null;
+  if (noTitle && noPrice) return 'Add a title (3+ characters) and a price to post.';
+  if (noTitle) return 'Add a title (3+ characters) to post.';
+  if (noPrice) return 'Add a price to post.';
+  return null;
+}
+
+/** The giver's quick reply that accepts the last offer, with the amount so it is never ambiguous. */
+export function acceptReply(cents: number): { label: string; body: string } {
+  return { label: `Accept ${dollars(cents)}`, body: `Sounds good — I accept ${dollars(cents)}!` };
+}
 
 /** The 18+ wording the server records (market.rules().adult_wording). */
 export const ADULT_WORDING = 'v1';
@@ -75,6 +108,8 @@ export interface Listing {
   title: string;
   body: string;
   priceCents: number | null;
+  /** The final price I wrote down when I marked my sale done; null when left empty and for everyone else. */
+  soldCents: number | null;
   status: 'open' | 'closed';
   handover: Handover;
   /** Sale listings: the payment accepted (always false for other kinds). */
@@ -186,6 +221,8 @@ export interface Trade {
   theirReview: Review | null;
   theirNote: string | null;
   canReview: boolean;
+  /** Done within the last 7 days (v2.28: Chats keeps it until reviewed). */
+  recentDone: boolean;
   reviewUntilLocal: string | null;
   iReportedNoShow: boolean;
   canReportNoShow: boolean;
@@ -275,6 +312,7 @@ export function parseListing(raw: unknown): Listing {
     title: str(l, 'title'),
     body: str(l, 'body'),
     priceCents: l.price_cents === null ? null : num(l, 'price_cents'),
+    soldCents: typeof l.sold_cents === 'number' ? l.sold_cents : null,
     status: l.status === 'closed' ? 'closed' : 'open',
     handover: handover(l.handover),
     payCash: bool(l, 'pay_cash'),
@@ -376,6 +414,7 @@ export function parseTrade(raw: unknown): Trade {
     theirReview: review(t.their_review),
     theirNote: strOrNull(t, 'their_note'),
     canReview: bool(t, 'can_review'),
+    recentDone: bool(t, 'recent_done'),
     reviewUntilLocal: strOrNull(t, 'review_until_local'),
     iReportedNoShow: bool(t, 'i_reported_no_show'),
     canReportNoShow: bool(t, 'can_report_no_show'),
@@ -447,11 +486,119 @@ const DONE_ELSEWHERE: Record<ListingKind, string> = {
 
 /** "Open · 2 chats", "Reserved · Ben", "Sold · Ben", "Closed" for a listing of mine. */
 export function myListingState(l: MyListing): string {
-  if (l.done) return `${DONE_LABEL[l.kind]} · ${l.doneWith ?? 'outside the app'}`;
+  if (l.done) return `${DONE_LABEL[l.kind]} · ${l.doneWith ? shortName(l.doneWith) : 'outside the app'}`;
   if (l.hidden && l.status === 'open') return 'Under review';
   if (l.status === 'closed') return 'Closed';
-  if (l.reserved) return `Reserved${l.reservedWith ? ` · ${l.reservedWith}` : ''}`;
+  if (l.reserved) return `Reserved${l.reservedWith ? ` · ${shortName(l.reservedWith)}` : ''}`;
   return l.liveChats > 0 ? `Open · ${l.liveChats} chat${l.liveChats === 1 ? '' : 's'}` : 'Open · no chats yet';
+}
+
+/** A 👍 note shown on a house, signed only with the writer's community and month (v2.17 / v2.28). */
+export interface HouseNote {
+  id: string;
+  note: string;
+  communityName: string | null;
+  month: string;
+  canReport: boolean;
+}
+
+/** My own market record (Home → Market, requirement v2.28 §9). */
+export interface MyRecord {
+  trust: Trust;
+  /** Active / Done = my listings; others = done trades on other residents' listings (From others). */
+  counts: { active: number; done: number; others: number; notes: number };
+  /** The latest 3 notes; See all pages through the rest. */
+  notes: HouseNote[];
+}
+
+export type RecordListing = MyListing & { doneMonth: string | null };
+export type OtherTrade = { trade: Trade; month: string | null };
+export const PAGE = 20;
+
+/** Another resident's house market section (requirement v2.28 §9). */
+export interface HouseRecord {
+  open: boolean;
+  mine: boolean;
+  /** The owner blocked me (or I them): nothing is shown. */
+  hidden: boolean;
+  /** Signed out: history and notes are for members. */
+  membersOnly: boolean;
+  trust: Trust | null;
+  /** The first 3 open listings and how many there are (See all). */
+  listings: Listing[];
+  listingsCount: number;
+  /** The latest 3 trades of the last 90 days and how many there were. */
+  recent: { title: string; kind: ListingKind; month: string }[];
+  recentCount: number;
+  /** The latest 2 public 👍 notes and how many there are (See all notes). */
+  notes: HouseNote[];
+  notesCount: number;
+}
+
+export const NOTE_REPORT_REASONS = ['personal_info', 'spam', 'hate', 'other'] as const;
+export type NoteReportReason = (typeof NOTE_REPORT_REASONS)[number];
+export const NOTE_REPORT_LABEL: Record<NoteReportReason, string> = {
+  personal_info: 'Personal information',
+  spam: 'Spam or advertising',
+  hate: 'Hateful or rude',
+  other: 'Something else',
+};
+
+function parseNote(raw: unknown): HouseNote {
+  const n = obj(raw, 'note');
+  return { id: str(n, 'id'), note: str(n, 'note'), communityName: strOrNull(n, 'community_name'), month: str(n, 'month'), canReport: bool(n, 'can_report') };
+}
+
+export function parseMyRecord(raw: unknown): MyRecord {
+  const r = obj(raw, 'record');
+  const c = obj(r.counts, 'counts');
+  return {
+    trust: parseTrust(r.trust),
+    counts: { active: num(c, 'active'), done: num(c, 'done'), others: num(c, 'others'), notes: num(c, 'notes') },
+    notes: arr(r.notes, 'notes').map(parseNote),
+  };
+}
+
+const parseRecordListing = (l: unknown): RecordListing => ({ ...parseMyListing(l), doneMonth: strOrNull(obj(l, 'listing'), 'done_month') });
+const parseOtherTrade = (x: unknown): OtherTrade => {
+  const o = obj(x, 'other trade');
+  return { trade: parseTrade(o.trade), month: strOrNull(o, 'month') };
+};
+
+export function parseHouseRecord(raw: unknown): HouseRecord {
+  const r = obj(raw, 'house record');
+  if (!bool(r, 'open'))
+    return { open: false, mine: false, hidden: false, membersOnly: false, trust: null, listings: [], listingsCount: 0, recent: [], recentCount: 0, notes: [], notesCount: 0 };
+  return {
+    open: true,
+    mine: bool(r, 'mine'),
+    hidden: bool(r, 'hidden'),
+    membersOnly: bool(r, 'members_only'),
+    trust: r.trust ? parseTrust(r.trust) : null,
+    listings: arr(r.listings, 'listings').map(parseListing),
+    listingsCount: typeof r.listings_count === 'number' ? r.listings_count : 0,
+    recentCount: typeof r.recent_count === 'number' ? r.recent_count : 0,
+    notesCount: typeof r.notes_count === 'number' ? r.notes_count : 0,
+    recent: arr(r.recent, 'recent').map((x) => {
+      const o = obj(x, 'recent');
+      return { title: str(o, 'title'), kind: kind(o.kind), month: str(o, 'month') };
+    }),
+    notes: arr(r.notes, 'notes').map(parseNote),
+  };
+}
+
+/** A note that looks like an address, phone number, email or postal code stays private (the server decides;
+ * this mirrors market.looks_private so the review box can warn before sending). */
+export function looksPrivate(text: string): boolean {
+  const t = text.toLowerCase();
+  const street =
+    'st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|way|cres|crescent|close|cl|court|ct|pl|place|lane|ln|trail|tr|gate|heights|hts|park|pk|grove|mews|link|green|view|terrace|ter|square|sq|circle|cir|bay|common|commons|landing|manor|point|rise|row|hill|hills';
+  return (
+    /[^@\s]+@[^@\s]+\.[a-z]{2,}/.test(t) ||
+    /([0-9][ ().-]*){7,}/.test(t) ||
+    /\b[a-z][0-9][a-z] ?[0-9][a-z][0-9]\b/.test(t) ||
+    new RegExp(`\\b[0-9]{1,5}( +[a-z]+){1,3} +(${street})\\b`).test(t)
+  );
 }
 
 /** Why a chat ended, in a few words. */
@@ -613,9 +760,31 @@ function dealLineFull(t: Trade): DealLine {
   };
 }
 
-/** Active chats with the ones waiting for me first; otherwise the server order is kept. */
+/** "Bought from Ann", "Got from Ann", "Swapped with Ann", "Gave to Ben" for a trade on someone else's listing. */
+export function otherTradeLine(t: Trade): string {
+  const who = t.withName ? shortName(t.withName) : 'a neighbour';
+  if (t.iGive) return `Gave to ${who}`;
+  if (t.listingKind === 'sell') return `Bought from ${who}`;
+  if (t.listingKind === 'swap') return `Swapped with ${who}`;
+  return `Got from ${who}`;
+}
+
+/** A chat in progress, shown on Chats (v2.28): live, done until reviewed (7 days), or ended with unread news. */
+export function inChats(t: Trade): boolean {
+  return t.status === 'live' || (t.status === 'done' && t.canReview && t.recentDone) || t.unread;
+}
+
+/** Where a chat goes on Chats (requirement §13.3): 0 the app asks me, 1 unread news, 2 a review to write, 3 the rest. */
+export function chatRank(t: Trade): number {
+  if (t.prompt === 'sold_check' || t.prompt === 'picked_up') return 0;
+  if (t.unread) return 1;
+  if (t.canReview) return 2;
+  return 3;
+}
+
+/** Chats in rank order; within a rank the server order is kept (the sort is stable). */
 export function sortActive(trades: Trade[]): Trade[] {
-  return [...trades.filter(needsMe), ...trades.filter((t) => !needsMe(t))];
+  return [...trades].sort((a, b) => chatRank(a) - chatRank(b));
 }
 
 /** Whose place a pickup is: always the person handing the item over. */
@@ -654,6 +823,21 @@ export function priceLabel(l: Pick<Listing, 'kind' | 'priceCents'>): string {
   return dollars(l.priceCents);
 }
 
+/** The price on a listing of mine: once sold, what I wrote down, or clearly the listed price (requirement v2.32 §9). */
+export function myPriceLabel(l: Pick<Listing, 'kind' | 'priceCents' | 'soldCents' | 'done'>): string {
+  if (l.kind !== 'sell' || !l.done) return priceLabel(l);
+  return l.soldCents !== null ? `Sold for ${dollars(l.soldCents)}` : `Listed at ${priceLabel(l)}`;
+}
+
+export const SOLD_PRICE_HINT = 'Type a price like 110, or leave it empty.';
+
+/** The optional "Sold for" field: empty is fine (no price recorded); anything else must be a price. */
+export function soldPrice(text: string): { ok: boolean; cents: number | null } {
+  if (text.trim() === '') return { ok: true, cents: null };
+  const cents = parsePrice(text);
+  return { ok: cents !== null, cents };
+}
+
 /** A typed price ("15", "$15.50", "1,200") in cents, or null when it is not a price. */
 export function parsePrice(text: string): number | null {
   const t = text.replace(/[$,\s]/g, '');
@@ -684,6 +868,20 @@ export const fetchListings = (c: SupabaseClient, scope: 'near' | 'calgary', kind
 export const fetchListing = (c: SupabaseClient, id: string) => rpc(c, 'market_listing', { listing_id: id }, parseDetail);
 export const fetchMyTrades = (c: SupabaseClient) => rpc(c, 'market_my_trades', undefined, (r) => arr(r, 'trades').map(parseTrade));
 export const fetchMyListings = (c: SupabaseClient) => rpc(c, 'market_my_listings', undefined, (r) => arr(r, 'listings').map(parseMyListing));
+export const fetchMyRecord = (c: SupabaseClient) => rpc(c, 'market_my_record', undefined, parseMyRecord);
+export const fetchHouseRecord = (c: SupabaseClient, houseId: string) => rpc(c, 'market_house_record', { house_id: houseId }, parseHouseRecord);
+export const fetchMyRecordListings = (c: SupabaseClient, state: 'active' | 'done', offset: number) =>
+  rpc(c, 'market_my_record_listings', { state, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'listings').map(parseRecordListing));
+export const fetchMyRecordOthers = (c: SupabaseClient, offset: number) =>
+  rpc(c, 'market_my_record_others', { offset_n: offset, page_size: PAGE }, (r) => arr(r, 'others').map(parseOtherTrade));
+export const fetchMyRecordNotes = (c: SupabaseClient, offset: number) =>
+  rpc(c, 'market_my_record_notes', { offset_n: offset, page_size: PAGE }, (r) => arr(r, 'notes').map(parseNote));
+export const fetchHouseListings = (c: SupabaseClient, houseId: string, offset: number) =>
+  rpc(c, 'market_house_listings', { house_id: houseId, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'listings').map(parseListing));
+export const fetchHouseNotes = (c: SupabaseClient, houseId: string, offset: number) =>
+  rpc(c, 'market_house_notes', { house_id: houseId, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'notes').map(parseNote));
+export const reportNote = (c: SupabaseClient, noteId: string, reason: NoteReportReason) =>
+  rpc(c, 'market_report_note', { note_id: noteId, reason }, () => undefined);
 export const fetchStalls = (c: SupabaseClient) => rpc(c, 'market_stalls', undefined, parseStalls);
 export const declareAdult = (c: SupabaseClient) => rpc(c, 'market_declare_adult', { wording_version: ADULT_WORDING }, parseMe);
 export const createListing = (
@@ -737,8 +935,8 @@ export const releaseReservation = (c: SupabaseClient, id: string) => rpc(c, 'mar
 export const keepReserved = (c: SupabaseClient, id: string) => rpc(c, 'market_keep_reserved', { trade_id: id }, parseTrade);
 export const markPickedUp = (c: SupabaseClient, id: string) => rpc(c, 'market_picked_up', { trade_id: id }, parseTrade);
 /** Done: with this chat, or with someone outside the app (tradeId null). */
-export const completeListing = (c: SupabaseClient, listingId: string, tradeId: string | null) =>
-  rpc(c, 'market_complete', { listing_id: listingId, trade_id: tradeId }, (r) => {
+export const completeListing = (c: SupabaseClient, listingId: string, tradeId: string | null, soldCents: number | null = null) =>
+  rpc(c, 'market_complete', { listing_id: listingId, trade_id: tradeId, sold_cents: soldCents }, (r) => {
     const o = obj(r, 'completed');
     return { listing: parseListing(o.listing), trade: o.trade ? parseTrade(o.trade) : null };
   });
