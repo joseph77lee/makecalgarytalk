@@ -74,7 +74,7 @@ export default defineConfig(({ mode }) => ({
     headers: {
       ...SECURITY_HEADERS,
       'Strict-Transport-Security': 'max-age=0',
-      'Content-Security-Policy': SECURITY_HEADERS['Content-Security-Policy'].replace('connect-src', `connect-src ${LOCAL_SUPABASE} ws://127.0.0.1:55421`),
+      'Content-Security-Policy': SECURITY_HEADERS['Content-Security-Policy'].replace('connect-src', `connect-src ${LOCAL_SUPABASE} ws://127.0.0.1:55421`).replace('img-src', `img-src ${LOCAL_SUPABASE}`),
     },
   },
   test: {

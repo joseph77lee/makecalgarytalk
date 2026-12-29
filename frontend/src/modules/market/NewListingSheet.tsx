@@ -2,7 +2,10 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
 import { createListing, KIND_LABEL, LISTING_KINDS, parsePrice, postHint, type Handover, type ListingKind } from './market';
+import { PhotoPicker } from './PhotoPicker';
+import { photoHint } from './photos';
 import { useMarket } from './store';
+import { usePhotoPicker } from './usePhotoPicker';
 
 /** Posting to the market (verified residents): what it is, the price, how it is handed over and the payment accepted (requirement v2.18 §13.3). */
 export function NewListingSheet({ client, onClose }: { client: SupabaseClient; onClose: () => void }) {
@@ -22,7 +25,8 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
   const [actionId] = useState(newActionId);
   const cents = kind === 'sell' ? parsePrice(price) : null;
   const handover: Handover = home && meet ? 'either' : meet ? 'meet' : 'home';
-  const hint = postHint(kind, title, cents);
+  const picker = usePhotoPicker(client);
+  const hint = postHint(kind, title, cents) ?? photoHint(picker.photos.map((p) => p.state));
   const ready = hint === null;
   const post = async () => {
     setBusy(true);
@@ -36,6 +40,7 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
         handover: kind === 'looking' ? 'either' : handover,
         payCash: kind === 'sell' && cash,
         payEtransfer: kind === 'sell' && etransfer,
+        photoIds: picker.photos.flatMap((p) => p.id ?? []),
       });
       showToast('Listed!');
       void reload(client);
@@ -68,6 +73,7 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
           })}
         </fieldset>
         {!allowed.includes('sell') && <p className="text-[12.5px] text-muted">Selling and swapping open once you are a verified resident.</p>}
+        <PhotoPicker {...picker} />
         <label className="block">
           <span className="text-[12.5px] text-muted">Title</span>
           <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-line bg-panel px-2" />

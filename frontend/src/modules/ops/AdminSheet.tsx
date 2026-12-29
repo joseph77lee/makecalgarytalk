@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, showToast } from '../common';
+import { ListingPhotos } from '../market';
 import { fetchNotices, type Notice } from '../talk';
 import {
   fetchCatalogue,
@@ -82,6 +83,7 @@ function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: Q
         <span className={item.hidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}</span>
       </p>
       <p className="whitespace-pre-wrap break-words">{item.body}</p>
+      <ListingPhotos client={client} photos={item.photos} title="Reported listing" />
       {item.reasons.length > 0 && <p className="text-muted">Reasons: {item.reasons.join(', ')}</p>}
       <div className="flex flex-wrap gap-1.5">
         <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'restore'), onQueue)} className={`${btn} bg-panel`}>

@@ -130,6 +130,8 @@ export interface Listing {
   daysAgo: number;
   warnings: ScamWarning[];
   hidden: boolean;
+  /** Photo ids in order, the cover first (requirement v2.34). */
+  photos: string[];
 }
 
 /** Where an appointment is: the giver's place, or a place typed in. */
@@ -330,6 +332,7 @@ export function parseListing(raw: unknown): Listing {
     daysAgo: num(l, 'days_ago'),
     warnings: arr(l.warnings, 'warnings').filter((w): w is ScamWarning => w === 'prepayment' || w === 'overpayment'),
     hidden: bool(l, 'hidden'),
+    photos: Array.isArray(l.photos) ? l.photos.filter((p): p is string => typeof p === 'string') : [],
   };
 }
 
@@ -895,6 +898,7 @@ export const createListing = (
     handover: Handover;
     payCash: boolean;
     payEtransfer: boolean;
+    photoIds: string[];
   },
 ) =>
   rpc(
@@ -909,6 +913,7 @@ export const createListing = (
       handover: a.handover,
       pay_cash: a.payCash,
       pay_etransfer: a.payEtransfer,
+      photo_ids: a.photoIds,
     },
     (r) => parseListing(obj(r, 'created').listing),
   );

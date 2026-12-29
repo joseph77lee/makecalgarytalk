@@ -5,15 +5,17 @@ import { subscribeBrowseLive } from './live';
 import { ADULT_TEXT, declareAdult, inChats, KIND_LABEL, LISTING_KINDS, priceLabel, REPLY_BUCKET_LABEL, sortActive, watchListing, type Listing, type Trade } from './market';
 import { useMarket } from './store';
 import { VerifyCard } from './VerifyCard';
+import { Cover } from './ListingPhotos';
 import { ListingSheet, TradeCard } from './ListingSheet';
 import { NewListingSheet } from './NewListingSheet';
 import { TradeChatSheet } from './TradeChatSheet';
 
-function ListingRow({ l, onOpen }: { l: Listing; onOpen: () => void }) {
+function ListingRow({ client, l, onOpen }: { client: SupabaseClient; l: Listing; onOpen: () => void }) {
   return (
     <li>
       <button type="button" onClick={onOpen} className="flex w-full items-start justify-between gap-2 rounded-xl bg-chip px-3 py-2 text-left">
-        <span className="min-w-0">
+        <Cover client={client} photos={l.photos} />
+        <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <b className="truncate text-[14px]">{l.title}</b>
             {l.mine && (
@@ -323,7 +325,7 @@ export function MarketScreen({
             )}
             <ul className="space-y-1.5">
               {s.listings?.map((l) => (
-                <ListingRow key={l.id} l={l} onOpen={() => s.open(l.id)} />
+                <ListingRow key={l.id} client={client} l={l} onOpen={() => s.open(l.id)} />
               ))}
             </ul>
 

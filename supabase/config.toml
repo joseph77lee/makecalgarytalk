@@ -470,3 +470,8 @@ verify_jwt = false
 # not a user JWT (requirement.md v2.7 §17; PLAN.md M14 handoff).
 [functions.payments-webhook]
 verify_jwt = false
+
+# market-photo-clean is called by the database scheduler with its own secret header
+# (PHOTO_CLEAN_SECRET), not a user JWT (requirement.md v2.34 §13.3).
+[functions.market-photo-clean]
+verify_jwt = false

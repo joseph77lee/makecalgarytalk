@@ -18,6 +18,8 @@ export interface QueueItem {
   hidden: boolean;
   reports: number;
   reasons: string[];
+  /** Listings: the photo ids. */
+  photos: string[];
 }
 
 export type MarketMode = 'auto' | 'on' | 'off';
@@ -107,6 +109,7 @@ export function parseQueue(raw: unknown): QueueItem[] {
       hidden: q.hidden === true,
       reports: num(q, 'reports'),
       reasons: arr(q.reasons, 'reasons').filter((x): x is string => typeof x === 'string'),
+      photos: arr(q.photos ?? [], 'photos').filter((x): x is string => typeof x === 'string'),
     };
   });
 }
