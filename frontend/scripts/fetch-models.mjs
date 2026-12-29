@@ -7,6 +7,7 @@
  *
  *   npm run fetch-models            (skips files that already exist)
  *   npm run fetch-models -- --force (downloads again)
+ *   npm run fetch-models -- --strict (fails when a model is missing; used by `npm run build:pages`)
  */
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -85,4 +86,7 @@ for (const [key, { polyfork, simplify: ratio, preserveBody }] of Object.entries(
   }
 }
 // The map falls back to code-built models for any key that is missing, so a failure is not fatal.
-if (failed) console.error(`${failed} model(s) not fetched; the map draws code-built houses for them.`);
+if (failed) {
+  console.error(`${failed} model(s) not fetched; the map draws code-built houses for them.`);
+  if (process.argv.includes('--strict')) process.exit(1);
+}

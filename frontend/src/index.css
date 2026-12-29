@@ -41,7 +41,7 @@
 }
 
 @theme {
-  --font-sans: Outfit, system-ui, sans-serif;
+  --font-sans: 'Outfit Variable', system-ui, sans-serif;
   --color-panel: var(--panel);
   --color-panel-solid: var(--panel-solid);
   --color-ink: var(--ink);

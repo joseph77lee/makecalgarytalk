@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, CommunityLine, SessionEnded, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
-import { BottomSheet, dayPhase, getSupabaseClient, MapLoadingOverlay, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
+import { BottomSheet, dayPhase, ErrorBoundary, getSupabaseClient, MapBroken, MapLoadingOverlay, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
@@ -775,6 +775,7 @@ function Shell({ client }: { client: SupabaseClient }) {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
+      <ErrorBoundary fallback={<MapBroken />}>
       <Suspense fallback={<MapLoadingOverlay pct={18} label="Loading Calgary map…" />}>
         <MapView
         season={shownSeason}
@@ -797,6 +798,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         onOpenMarket={() => setTab('market')}
         />
       </Suspense>
+      </ErrorBoundary>
       <div className="tilt-top" aria-hidden="true" />
       <div className="tilt-bottom" aria-hidden="true" />
       {/* Top stack, left on wide screens like the prototype; the empty space lets taps reach the map. */}

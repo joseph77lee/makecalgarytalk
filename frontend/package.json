@@ -7,6 +7,7 @@
     "dev": "vite",
     "dev:phone": "VITE_SUPABASE_URL=/supabase vite --mode phone --port 5181 --strictPort",
     "build": "tsc -b && vite build",
+    "build:pages": "npm run fetch-models -- --strict && npm run build",
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
     "test": "vitest run",
@@ -17,8 +18,10 @@
     "fetch-models": "node scripts/fetch-models.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/outfit": "^6.0.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@sentry/browser": "^11.29.0",
     "@supabase/supabase-js": "^2.109.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

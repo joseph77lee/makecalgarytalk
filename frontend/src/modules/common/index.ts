@@ -18,4 +18,6 @@ export { Toaster } from './Toaster';
 export { BottomSheet } from './BottomSheet';
 export { MapLoadingOverlay, SkeletonLines } from './Loading';
 export { mapLoadStage, type MapLoadStage } from './loadStage';
+export { ErrorBoundary, MapBroken, PageBroken } from './ErrorBoundary';
+export { reportError, startMonitoring } from './monitoring';
 export { newActionId } from './actionId';
