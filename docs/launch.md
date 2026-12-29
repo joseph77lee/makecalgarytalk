@@ -1,9 +1,9 @@
-# Launch guide (M16 Deploy & Playtest)
+# Launch guide (M15 Launch Readiness)
 
 Steps that need the operator's own accounts. Claude Code does everything that runs from this
 repository (linking, migrations, checks) once the accounts exist. Order matters.
 
-Decisions (requirement.md v1.35): Supabase **Free** for the family/friends playtest, **Pro**
+Decisions: Supabase **Free** for the operator's production playtest, **Pro**
 right before the public launch; hosting on **Cloudflare Pages** (domain already on Cloudflare);
 contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare Web Analytics.
 
@@ -26,16 +26,17 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
      and common.calgary_day_start('2026-12-31') = '2026-12-31 06:00:00+00';  -- expect true
   ```
 
-## 2-1. Realtime for live trade chat (operator + Claude Code; requirement v2.12 §19.4.4)
+## 2-1. Realtime for live trade chat and Browse (operator + Claude Code; requirement v2.12, v2.33 §19.4)
 - Realtime is on by default in a Supabase project. Trade chat uses **private Broadcast** channels
   `market:user:<id>`; the migration `20261220110000_market_live_signals.sql` adds the receive policy
-  on `realtime.messages` (each resident only their own channel; no client can broadcast).
+  on `realtime.messages` (each resident only their own channel; no client can broadcast). The Browse
+  list listens on `market:listings` (everyone may receive, nobody may send).
 - Dashboard → Realtime → Settings: turn **off "Allow public access"** so only private channels with
   RLS are allowed.
-- Check after `db push` (expect the policy and both triggers):
+- Check after `db push` (expect both policies and all four triggers):
   ```sql
-  select polname from pg_policy where polrelid = 'realtime.messages'::regclass;   -- market_own_channel_receive
-  select tgname from pg_trigger where tgname in ('market_message_live', 'market_trade_live');
+  select polname from pg_policy where polrelid = 'realtime.messages'::regclass;   -- market_own_channel_receive, market_browse_receive
+  select tgname from pg_trigger where tgname in ('market_message_live', 'market_trade_live', 'market_browse_live_added', 'market_browse_live_changed');
   ```
 - Free plan limits concurrent Realtime connections and messages per month; one connection per open
   app, one small message per trade change. Watch Dashboard → Reports → Realtime after launch.
@@ -105,23 +106,29 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
 - Set the monthly server cost for the "covered" bar: Home → Operator tools → Market → Server costs bar.
 
 ## 3. Auth settings (operator, Supabase dashboard → Authentication)
-- **Sign In / Providers**: Anonymous sign-ins **on**; "Allow manual linking" **on**.
+- **Sign In / Providers**: Anonymous sign-ins **off** (v2 needs an account for a house; visitors read
+  without one); "Allow manual linking" **on**.
 - **URL Configuration**: Site URL `https://makecalgarytalk.com`; redirect URLs
   `https://makecalgarytalk.com/**`, `https://*.makecalgarytalk.pages.dev/**`, `http://localhost:5173/**`.
 - **Attack Protection**: CAPTCHA **Turnstile**, secret key from step 5.
-- **Rate limits**: keep anonymous sign-ins at 30 per hour per IP (same as local).
-- **Email (v1.55 §6.1, email links)**: Sign In / Providers → Email **on**, **Confirm email on**
+- **Rate limits**: raise "emails sent" to fit the mail plan once SMTP is set (the default of a few an
+  hour would block opening day); keep sign-ups and token checks at 30 per 5 minutes per IP.
+- **Email (requirement §6.1)**: Sign In / Providers → Email **on**, **Confirm email on**
   (required: without it Auth links any typed address at once, unverified), "Secure email change"
   on. **SMTP**: Authentication → Emails → SMTP settings with the mail provider (e.g. Resend),
   sender `hello@makecalgarytalk.com`; Supabase's built-in mailer only sends a few test emails per
-  hour. Then set `VITE_EMAIL_LINKING=true` in Cloudflare Pages (step 4).
+  hour. The email template must contain both the link and the 6-digit
+  code: Authentication → Emails → Magic Link and Confirm signup, include `{{ .ConfirmationURL }}` and
+  `{{ .Token }}`.
 
 ## 4. Cloudflare Pages (operator)
 1. Workers & Pages → Create → Pages → connect GitHub repo `makecalgarytalk`.
-2. Build: root directory `frontend`, command `npm run build`, output `dist`, production branch `main`.
+2. Build: root directory `frontend`, command **`npm run build:pages`**, output `dist`, production branch `main`.
+   (`build:pages` downloads the 3D models first and stops the deploy if one is missing. They are not in
+   git, so a plain `npm run build` would publish the site without them.)
 3. Environment variables (Production and Preview):
    `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TURNSTILE_SITE_KEY`,
-   `VITE_GOOGLE_LINKING=true` (after step 6), `VITE_EMAIL_LINKING=true` (after SMTP, step 3), `NODE_VERSION=20`.
+   `VITE_GOOGLE_SIGNIN=true` (after step 6), `VITE_SENTRY_DSN` (after step 5a), `NODE_VERSION=22`.
    For link previews (PLAN.md M13), also the Functions variables `SUPABASE_URL` and
    `SUPABASE_ANON_KEY` (the same values without the `VITE_` prefix). Pages picks up
    `frontend/functions/_middleware.ts` by itself (root directory `frontend`).
@@ -132,21 +139,38 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
    PWA: Chrome DevTools → Application → Manifest shows MakeCalgaryTalk with 3 icons; `sw.js` must
    not be cached by the CDN for long (Pages serves it with revalidation by default).
 5. Web Analytics: enable for the site (no cookies, no code change).
-6. Security and cache headers: `frontend/public/_headers` does not exist yet in v2 (it was v1's); add it before launch (M15).
+6. Security and cache headers come with the build: `public/_headers` for files, `functions/_middleware.ts`
+   for the page itself. Check after deploy: `curl -sI https://makecalgarytalk.com/` and
+   `curl -sI https://makecalgarytalk.com/privacy` both show `content-security-policy`. To try the policy
+   locally: `npm run build && npm run preview`. A new outside service must be added to
+   `src/app/securityHeaders.ts` and `public/_headers` (a test keeps them equal).
+7. Edge rate limiting (requirement §19.3): the game's requests go straight to Supabase, not through this
+   Cloudflare zone, so a Cloudflare rule protects only the page. Add one anyway (Security → WAF → Rate
+   limiting: more than 100 requests in 10 seconds from one IP → block). The API is protected by
+   Supabase Auth limits, Turnstile and the per-user limits in the database.
 
 ## 5. Turnstile (operator, Cloudflare dashboard → Turnstile)
 Add a widget for `makecalgarytalk.com` (+ `localhost` if wanted). Site key → Pages env
 `VITE_TURNSTILE_SITE_KEY`; secret → Supabase CAPTCHA setting (step 3).
 
+## 5a. Sentry (operator, sentry.io)
+1. New organisation (Data Storage Location cannot be changed later), project type **Browser JavaScript**.
+2. Project Settings → Security & Privacy: **Prevent Storing of IP Addresses** on, Data Scrubber on.
+   The app already leaves out user, IP, page address details and typed text (`common/monitoring.ts`).
+3. Copy the DSN (public, not a secret) → Pages variable `VITE_SENTRY_DSN`. Allowed Domains:
+   `makecalgarytalk.com`.
+4. Check after deploy: in the browser console run `setTimeout(() => { throw new Error('monitoring check') })`;
+   the error appears in Sentry within a minute.
+
 ## 6. Google sign-in (operator, Google Cloud console)
 1. APIs & Services → OAuth consent screen: External, app name MakeCalgaryTalk, support email
-   hello@makecalgarytalk.com, links to `/privacy.html` and `/terms.html`.
+   hello@makecalgarytalk.com, links to `/privacy` and `/terms`.
 2. Credentials → OAuth client ID (Web): authorised redirect URI
    `https://<ref>.supabase.co/auth/v1/callback`; for local testing also
    `http://127.0.0.1:55421/auth/v1/callback`.
 3. Supabase → Authentication → Providers → Google: paste client ID and secret.
 4. Check together: link Google on a phone, play, sign in with Google on another device → same
-   villager and progress (M6 Handoff).
+   resident and house.
 
 ## 7. Email (operator, Cloudflare → Email → Email Routing)
 Create `hello@makecalgarytalk.com` forwarding to the operator's inbox. Send a test mail.
@@ -160,12 +184,20 @@ insert into ops.operators (user_id) values ('<your-user-id>');
 Then Home shows **Operator tools** (reports, Calgary Today, notices, questions, market switch,
 buildings, metrics). Every operator action is written to `ops.log`.
 
-## 9. Account deletion requests
-Supabase → Authentication → Users → delete the user. Every game table references `auth.users`
-with `on delete cascade`, so the player's rows go with it (community totals stay).
+## 9. Account deletion
+Residents delete their own account: Home → Account → Delete my account (requirement §18). Try it end to
+end on production with a test account before opening (requirement §20.2).
+
+## 9a. Scheduled jobs
+`select jobname, schedule from cron.job order by 1;` must show the IP-hash purges (`talk-`, `social-`,
+`market-purge-ip-hashes`), `market_purge_expired`, `weather-sync` and `notify-send`. The next day,
+`select jobname, status, return_message from cron.job_run_details d join cron.job j using (jobid) order by start_time desc limit 20;`
+shows them succeeding.
 
 ## 10. Before the public launch
-- [ ] Family/friends playtest done, feedback triaged (PLAN.md M16)
+- [ ] Operator's end-to-end playtest on production done (PLAN.md M15)
 - [ ] Supabase upgraded to **Pro** (no pausing, daily backups)
 - [ ] Low-end phone check on a real device
-- [ ] Error monitoring with Sentry (free plan; requirement.md §20.1 — deferred by the operator on 2026-11-23 until after the family/friends playtest)
+- [ ] Sentry receives a test error (step 5a)
+- [ ] Account deletion tried on production (step 9)
+- [ ] Yesterday's scheduled jobs succeeded (step 9a)

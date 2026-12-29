@@ -69,16 +69,16 @@ export async function drawCard(t: CardText): Promise<Blob> {
   ctx.roundRect(60, 70, 700, 470, 28);
   ctx.fill();
   ctx.fillStyle = '#c23b2c';
-  ctx.font = '700 34px Outfit, system-ui, sans-serif';
+  ctx.font = '700 34px "Outfit Variable", system-ui, sans-serif';
   ctx.fillText('MakeCalgaryTalk', 100, 135);
   ctx.fillStyle = '#1d1d1f';
-  ctx.font = '700 58px Outfit, system-ui, sans-serif';
+  ctx.font = '700 58px "Outfit Variable", system-ui, sans-serif';
   wrap(ctx, t.headline, 620).slice(0, 3).forEach((l, i) => ctx.fillText(l, 100, 225 + i * 68));
   ctx.fillStyle = '#4a4a4f';
-  ctx.font = '500 30px Outfit, system-ui, sans-serif';
+  ctx.font = '500 30px "Outfit Variable", system-ui, sans-serif';
   wrap(ctx, t.sub, 620).slice(0, 2).forEach((l, i) => ctx.fillText(l, 100, 440 + i * 38));
   ctx.fillStyle = '#c23b2c';
-  ctx.font = '600 26px Outfit, system-ui, sans-serif';
+  ctx.font = '600 26px "Outfit Variable", system-ui, sans-serif';
   ctx.fillText(t.link, 100, 510);
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the image.'))), 'image/png'));
 }

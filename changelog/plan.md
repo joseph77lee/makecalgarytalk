@@ -11,6 +11,19 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v3.43
+**Changed:** M15 to 🟦 In progress with its first Handoff note; scope items added for headers, the IP-hash purge and the deploy build; Sentry split into the app part (done) and the account part; NPC lines and Polyfork licence ticked.
+
+**Why:** The operator said to go on with M15. Checking the launch guide and the Privacy Policy against the code showed gaps the plan did not list.
+
+**Previous (verbatim):**
+- `| Plan version | v3.42 |`
+- `| Current module | M15 Launch Readiness (next; M14E ✅ 2026-12-28) |`
+- `| 4 | M15 | Launch Readiness | all | M10–M14E | ⬜ |`, `### M15 — Launch Readiness ⬜`
+- `- [ ] Sentry error monitoring`
+- `- [ ] Historical facts and NPC lines checked against official sources`
+- `- [ ] Polyfork licence re-check; credits`
+
 ### 2026-12-28 — v3.42
 **Changed:** M14E to ✅ Done; the current module is M15.
 

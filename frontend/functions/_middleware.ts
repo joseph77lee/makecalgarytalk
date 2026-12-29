@@ -4,8 +4,11 @@
  * `?community=` and `?invite=` the page's title and Open Graph tags are filled in here from the
  * public `growth_og` RPC (anon key; day-level public facts only). Everything else passes through.
  *
+ * Runs only for `/` (`public/_routes.json`), so files never use up the daily Functions requests.
+ *
  * Environment (Pages → Settings → Variables): SUPABASE_URL, SUPABASE_ANON_KEY.
  */
+import { SECURITY_HEADERS } from '../src/app/securityHeaders';
 import { injectMeta, metaTags, ogTarget, type OgMeta } from '../src/modules/growth/og';
 
 interface Env {
@@ -19,7 +22,15 @@ interface Context {
   next: () => Promise<Response>;
 }
 
-export async function onRequest({ request, env, next }: Context): Promise<Response> {
+export async function onRequest(context: Context): Promise<Response> {
+  const res = await withPreview(context);
+  const headers = new Headers(res.headers);
+  // `public/_headers` does not reach responses that pass through a Function.
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+async function withPreview({ request, env, next }: Context): Promise<Response> {
   const res = await next();
   const url = new URL(request.url);
   const target = request.method === 'GET' ? ogTarget(url.search) : null;

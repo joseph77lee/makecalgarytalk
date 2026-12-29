@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.42 |
+| Plan version | v3.43 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-28 |
 | Based on | `requirement.md` v2.33 |
-| Current module | M15 Launch Readiness (next; M14E ✅ 2026-12-28) |
+| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the operator's accounts, `docs/launch.md`) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -73,7 +73,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ✅ |
 | 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | ✅ |
 | 4 | M14E | House Market Section | BE + FE | M14D | ✅ |
-| 4 | M15 | Launch Readiness | all | M10–M14E | ⬜ |
+| 4 | M15 | Launch Readiness | all | M10–M14E | 🟦 |
 | — | | **Stage 4 playtest → public opening** | | | |
 
 Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M14E → M15 → (playtest, opening).
@@ -740,20 +740,33 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Tested:** DB 1014 (new `market_house_record.test.sql` 46: privacy filter cases, private-looking note stays private, anon vs signed in, history keys only title/kind/month, 89 vs 91 days, no prices/partners/😕/no-show text, blocked viewer, mine, my record and other trades, recent_done, reports below/at 3, queue, author, restore); unit 454; `npm run check:devices` (Chats → Home → Market added): 42 passed / 10 skipped, 3 desktop/tablet sheets stalled for 17 min under load and passed when rerun alone; throwaway screen check of Chats, Home → Market (both tabs, opening a chat), the house section (signed in, Report reasons) and as a visitor, with a 24-character name on iphone-se, ipad-mini and desktop.
 - **Not tested / known gaps:** a pre-v2.17 note (column default `note_public = false` keeps them private; covered only by the same `note_public` check); the operator restore/remove buttons for notes only through SQL (`market.restore_note`), not the AdminSheet screen; real phones. House sheets look see-through over busy map UI (existing BottomSheet style, not changed here).
 
-### M15 — Launch Readiness ⬜
+### M15 — Launch Readiness 🟦
 **Goal:** open the finished v1.0 to the public.
 
 **Scope**
 - [ ] Production Supabase (Canada Central) and Cloudflare Pages/R2 setup; secrets in environment variables; edge rate limiting
 - [ ] Sentry error monitoring
+  - [x] In the app: reports what broke without who, error screens for the page and for the map
+  - [ ] Sentry project and `VITE_SENTRY_DSN` (operator)
+- [x] Security and cache headers for the page and the files; the site loads nothing from another site by itself (own font files)
+- [x] IP hashes of guestbook entries and listings deleted after 30 days (only Talk had the job)
+- [x] Deploy build that includes the 3D models (`npm run build:pages`); launch guide brought up to v2
 - [ ] Phone performance check on a low-end Android and an iPhone at all zoom levels, in snow and rain, at night
-- [ ] Historical facts and NPC lines checked against official sources
-- [ ] Polyfork licence re-check; credits
+- [x] NPC lines checked against sources (`docs/npc-lines.md`); the operator re-reads them before opening
+- [x] Polyfork licence re-check; credits
 - [ ] Seed content for 2–3 communities; first month of daily questions scheduled
 - [ ] Full end-to-end playtest by the operator on production
 - [ ] Public opening
 
 **Done when:** the operator has played the production site end to end and decides to open it.
+
+**Handoff (in progress)**
+- **Monitoring:** `common/monitoring.ts` starts only with `VITE_SENTRY_DSN` and downloads Sentry (92 KB) separately. Sentry 11 collects more by default than version 10, so the integrations are named one by one and `scrubEvent` drops user, breadcrumbs, extra data and the page query and cleans error text; at most 10 reports a page. `ErrorBoundary` wraps the app (`PageBroken`) and the map (`MapBroken`), so a map failure leaves Places, the market and Home working.
+- **Headers:** Cloudflare applies `public/_headers` to files only, so `functions/_middleware.ts` sets the same ones on the page; both come from `src/app/securityHeaders.ts` (a test keeps them equal). `public/_routes.json` runs the Function only for `/`; without it every file request would use the daily Functions allowance. A new outside service must be added to the policy. `npm run preview` uses it, plus the local Supabase.
+- **Font:** Outfit comes from `@fontsource-variable/outfit`; Google Fonts sent every visitor's IP address to Google, which the Privacy Policy did not say.
+- **IP hashes:** `social.purge_ip_hashes`, `market.purge_ip_hashes` (daily); a DB test fails when a new table keeps `ip_hash` without a purge.
+- **Tested:** DB 1066 (new `common_ip_hash_purge.test.sql` 8); unit 488; the production build under the real policy on iphone-se (WebKit) and desktop (Chromium): map, models, font, bot check and email code, a scrubbed test error, the map file missing; no request to another site except the bot check. `npm run check:devices` 33 passed, 21 skipped, 1 failed: the live two-person chat needs the listing `Kids hockey skates` from `dev-seed-market-trades.sql`, which the DB does not hold (it passed the same day with that listing; no chat code changed since).
+- **Not tested:** Cloudflare itself (headers, Function, `_routes.json`), a real Sentry project, Realtime, Stripe and Google sign-in under the policy in production, real phones.
 
 ---
 

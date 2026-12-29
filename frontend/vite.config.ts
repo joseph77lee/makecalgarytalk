@@ -4,6 +4,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { SECURITY_HEADERS } from './src/app/securityHeaders.ts';
 
 // `npm run dev:phone` (mode "phone", dev only): HTTPS with a self-signed certificate on the local
 // network so a phone on the same Wi-Fi can open the site (and later use its GPS, which browsers
@@ -52,11 +53,6 @@ export default defineConfig(({ mode }) => ({
             handler: 'CacheFirst',
             options: { cacheName: 'models', expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 60 }, cacheableResponse: { statuses: [0, 200] } },
           },
-          {
-            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
-          },
         ],
       },
     }),
@@ -72,6 +68,14 @@ export default defineConfig(({ mode }) => ({
           proxy: { '/supabase': { target: LOCAL_SUPABASE, changeOrigin: true, ws: true, rewrite: (path: string) => path.replace(/^\/supabase/, '') } },
         }
       : {}),
+  },
+  // `npm run preview` answers with the production security headers, plus the local Supabase.
+  preview: {
+    headers: {
+      ...SECURITY_HEADERS,
+      'Strict-Transport-Security': 'max-age=0',
+      'Content-Security-Policy': SECURITY_HEADERS['Content-Security-Policy'].replace('connect-src', `connect-src ${LOCAL_SUPABASE} ws://127.0.0.1:55421`),
+    },
   },
   test: {
     environment: 'node',
