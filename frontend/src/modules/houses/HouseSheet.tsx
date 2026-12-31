@@ -103,7 +103,7 @@ export function HouseSheet({
                     <div className="space-y-1.5">
                       {house.posts.length === 0 && <p className="text-sm text-muted">Nothing yet.</p>}
                       {house.posts.map((p) => (
-                        <ReportedFold key={p.id} reported={p.iReported} className="rounded-xl bg-chip px-3 py-1.5">
+                        <ReportedFold key={p.id} reported={p.iFolded} className="rounded-xl bg-chip px-3 py-1.5">
                           <p className="rounded-xl bg-chip px-3 py-2 text-sm">
                             <span className="line-clamp-3">{p.body}</span>
                             <span className="text-xs text-muted">Helpful {p.helpfulCount}</span>

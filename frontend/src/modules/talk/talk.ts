@@ -48,6 +48,8 @@ export interface Post {
   photosHidden: boolean;
   /** I reported it as it is now. */
   iReported: boolean;
+  /** Folded for me: I reported it and the operator has not restored it since (requirement v2.43 §12.1). */
+  iFolded: boolean;
   /** Changed by its author after posting (requirement v2.36; no time is shown). */
   edited: boolean;
 }
@@ -140,6 +142,7 @@ export function parsePost(raw: unknown): Post {
     photos: Array.isArray(o.photos) ? o.photos.filter((x): x is string => typeof x === 'string') : [],
     photosHidden: o.photos_hidden === true,
     iReported: o.i_reported === true,
+    iFolded: o.i_folded === true,
     edited: o.edited === true,
   };
 }

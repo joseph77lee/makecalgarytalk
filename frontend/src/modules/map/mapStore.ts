@@ -145,11 +145,11 @@ interface MapState {
 /** Everything the map shows, loaded together; reloaded after posting and on tab changes. */
 const same = <T>(prev: T, next: T): T => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
 
-/** The newest post for the fort's speech bubble: its id marks the board as seen; the words skip posts I reported. */
+/** The newest post for the fort's speech bubble: its id marks the board as seen; the words skip posts folded for me. */
 export function latestFor(posts: Obj[]): { id: string; body: string } | null {
   const id = posts[0]?.id;
   if (typeof id !== 'string') return null;
-  const body = posts.find((p) => p.i_reported !== true && typeof p.body === 'string')?.body;
+  const body = posts.find((p) => p.i_folded !== true && typeof p.body === 'string')?.body;
   return { id, body: typeof body === 'string' ? body : '' };
 }
 

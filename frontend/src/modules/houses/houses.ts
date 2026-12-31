@@ -36,7 +36,7 @@ export interface MyPost {
   day: string;
   daysAgo: number;
   helpfulCount: number;
-  iReported: boolean;
+  iFolded: boolean;
 }
 
 export interface House {
@@ -75,7 +75,7 @@ function parsePosts(raw: unknown): MyPost[] {
   if (!Array.isArray(raw)) return fail('posts');
   return raw.map((r) => {
     const o = r as Obj;
-    return { id: str(o, 'id'), body: str(o, 'body'), day: str(o, 'day'), daysAgo: int(o, 'days_ago'), helpfulCount: int(o, 'helpful_count'), iReported: o.i_reported === true };
+    return { id: str(o, 'id'), body: str(o, 'body'), day: str(o, 'day'), daysAgo: int(o, 'days_ago'), helpfulCount: int(o, 'helpful_count'), iFolded: o.i_folded === true };
   });
 }
 

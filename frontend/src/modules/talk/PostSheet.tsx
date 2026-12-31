@@ -93,8 +93,8 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
 
   const report = async (reason: PostReportReason, details: string) => {
     await reportPost(client, postId, reason, details);
-    setPost((p) => p && { ...p, iReported: true });
-    patch(postId, { iReported: true });
+    setPost((p) => p && { ...p, iReported: true, iFolded: true });
+    patch(postId, { iReported: true, iFolded: true });
     // It leaves my map bubble, too.
     onChanged?.();
     // An urgent report may have hidden the photos: show what others see now, and say so.

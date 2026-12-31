@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.54 |
+| Plan version | v3.55 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
-| Based on | `requirement.md` v2.42 |
+| Based on | `requirement.md` v2.43 |
 | Current module | M12 Operations (🟨 Ready for playtest again: the operator dashboard in its own tab, requirement v2.42); then M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
@@ -534,6 +534,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Requirement v2.7 additions (2026-12-14, after the operator's review):** comments and guestbook entries have a Report link (`talk_report_comment`, `social_report_entry`; same 3-qualified-reports rule; a hidden one is taken off at once with `removed_at` + `hidden_at`, so no read function changed); they are in the operator's queue (restore / remove with Materials revoked — the owner's guestbook Materials too) and can be sanctioned by item. **Suspensions** tab lists sanctions in force with **Lift** (`ops_sanctions`, `ops_lift`). A banned resident's house fades over 30 Calgary days (`houses.fade_of` → `fade` in `houses_settlement`; the map shrinks and sinks it under dormant vines, then stops drawing it; the lot stays in the list so no house moves; lifting brings it back). A suspension leaves no public mark (operator's choice: only bans fade). pgTAP `moderation.test.sql` (25). Checked: Ben's house at 15 days of a ban (smaller, vines), lifted from Ann's phone screen; the comment report reasons.
 - **Not done / not tested / for the operator:** choosing the email provider and SMTP secrets (launch); trade reminder emails tested in pgTAP only (not sent through Mailpit); suspended residents can still change their house name/status line and give Helpful (not routed through require_writer); metrics are computed on read (fine at launch scale; snapshot later if slow); the Market switch, catalogue and questions screens were only spot-checked on the phone.
 - **Dashboard (requirement v2.42, 2026-12-31):** `AdminSheet` is gone; Home → **Open dashboard** opens `/?operator=<menu>` in a new tab. `app/OperatorShell.tsx` does sign-in and the operator check (display only; the server still refuses), `ops/OperatorPage.tsx` is downloaded only there, and the map is not. It is a parameter of `/`, not a path, so `_routes.json`, the headers and the service worker needed no change. Opened menus stay mounted (drafts live there) and read their data again when shown, when the tab is shown again and with Refresh; a failed refresh keeps the screen. When the sign-in ends, the tools are hidden, not dropped, so the same operator gets the drafts back. Remove, Remove photos, Warn, Suspend, Ban and the market switch ask first. The email link and Google return to Home (Auth allows only the plain address); the 6-digit code stays on the page. Visits to the dashboard are not counted in the metrics.
+- **Restore and the reporter (requirement v2.43):** `talk.posts.restored_at`; posts carry `i_reported` (the button) and `i_folded` (board, house, Resident picks, map bubble). Only posts fold, so other kinds needed nothing. Remove photos does not unfold. `ops_restore.test.sql` runs hide, Restore and Remove on all five kinds.
 - **Tested (v2.42):** unit 512; `device-checks/operator.spec.ts` on all 11 devices; the real server in WebKit and Chromium: new tab from Home, a failed refresh, the sign-in ending in another tab and coming back, the question before leaving with a draft, dark mode. **Not tested:** real phones, the installed app (where the new tab opens), Google and the email link in production; the actions on reports were answered by the test, not by the server (their SQL did not change). iOS Safari may not ask before closing a tab.
 
 ### M13 — Growth & Sharing ✅

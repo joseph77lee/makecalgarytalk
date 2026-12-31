@@ -30,7 +30,7 @@ describe('map label preference', () => {
 });
 
 describe('the fort bubble', () => {
-  const post = (id: string, i_reported = false) => ({ id, body: `body ${id}`, i_reported });
+  const post = (id: string, i_folded = false) => ({ id, body: `body ${id}`, i_folded });
   it('shows the newest post', () => expect(latestFor([post('a'), post('b')])).toEqual({ id: 'a', body: 'body a' }));
   it('skips the words of a post I reported but still marks it as the newest', () => expect(latestFor([post('a', true), post('b')])).toEqual({ id: 'a', body: 'body b' }));
   it('has no words when I reported them all, and nothing without posts', () => {

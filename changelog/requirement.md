@@ -11,6 +11,14 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.43
+**Changed:** §12.1: a post the operator restored is no longer folded for the residents who reported it.
+
+**Why:** Operator decision (2026-12-31): after Restore the reporter still read "You reported this post", as if nothing had been decided. v2.39 did not say what happens after a restore.
+
+**Previous (verbatim):** `An edited post shows again.` (kept; one sentence added)
+- Header: `| Document version | v2.42 |`
+
 ### 2026-12-31 — v2.42
 **Changed:** §20.1: the admin screen is a full page in its own browser tab, laid out for a computer first; what each menu keeps, and which actions ask first.
 

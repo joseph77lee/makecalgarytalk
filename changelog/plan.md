@@ -11,6 +11,14 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.55
+**Changed:** M12 (still 🟨): Restore also unfolds a post for its reporters (requirement v2.43); new DB test for Restore on all five kinds.
+
+**Why:** Found by the operator while checking the dashboard.
+
+**Previous (verbatim):**
+- `| Plan version | v3.54 |`, `| Based on | `requirement.md` v2.42 |`
+
 ### 2026-12-31 — v3.54
 **Changed:** M12 reopened for the operator dashboard as a page of its own (requirement v2.42), now 🟨; its handoff describes the page.
 
