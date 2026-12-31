@@ -11,6 +11,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.56
+**Changed:** M12 ✅ again; M15 is the current module.
+
+**Why:** The operator checked the dashboard and the Restore change and confirmed both.
+
+**Previous (verbatim):**
+- `| Plan version | v3.55 |`
+- `| Current module | M12 Operations (🟨 Ready for playtest again: the operator dashboard in its own tab, requirement v2.42); then M15 Launch Readiness (` …
+- `| 4 | M12 | Operations | BE + FE | M11 | 🟨 |`, `### M12 — Operations 🟨`
+- `- [ ] operator has checked the v2.42 dashboard and confirmed`
+
 ### 2026-12-31 — v3.55
 **Changed:** M12 (still 🟨): Restore also unfolds a post for its reporters (requirement v2.43); new DB test for Restore on all five kinds.
 

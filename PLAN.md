@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.55 |
+| Plan version | v3.56 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.43 |
-| Current module | M12 Operations (🟨 Ready for playtest again: the operator dashboard in its own tab, requirement v2.42); then M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |
+| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -65,7 +65,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | — | | **Stage 3 playtest** | | M8–M9 | |
 | 4 | M10 | Railway Era | BE + FE (R3F) | M9 | ✅ |
 | 4 | M11 | Verification & Marketplace | BE + FE | M10 | ✅ |
-| 4 | M12 | Operations | BE + FE | M11 | 🟨 |
+| 4 | M12 | Operations | BE + FE | M11 | ✅ |
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | ✅ |
 | 4 | M14 | Payments & Legal | BE + FE | M12 | ✅ |
 | 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | ✅ |
@@ -504,7 +504,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** phone 390×844 in the browser: 18+ gate → verification (2 earlier days seeded locally, real check with an emulated position) → "Verified resident" → sale listed (+3) → Ben proposes Tue 2:30 PM at CPS District 8 → Ann confirms → both done → both reviews (+10 toast); map shows the hall and two stalls. Unit 344, pgTAP 624.
 - **Not done / not tested / for the operator:** email reminders (day before, 1 hour before) are M12; reading listings needs no 18+ declaration (only posting and trading do) — confirm; no listing photos; no chat between traders (spot + time only, by design for safety); past trades list beyond live ones; operator tools for reports and the switch are M12 (admin); trade Materials daily cap 3 not tested in pgTAP (it is materials.rule); real phone geolocation accuracy not tested; e2e: the first test is slow locally (≈3 min with three 3D pages) and timed out once under load — passed on rerun.
 
-### M12 — Operations 🟨
+### M12 — Operations ✅
 **Goal:** the operator can run the site in 30–45 minutes a day.
 
 **Scope**
@@ -517,7 +517,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Email notifications: new guestbook entry, trade reminders (day before, 1 hour before); per-type toggles; max 3 per day; transactional email service
 - [x] Reports on comments and guestbook entries; lift a suspension or ban; a banned resident's house fades over 30 days (requirement v2.7)
 - [x] Operator dashboard as a page of its own in a new tab, computer first (requirement v2.42)
-- [ ] operator has checked the v2.42 dashboard and confirmed
+- [x] operator has checked the v2.42 dashboard and confirmed (2026-12-31)
 
 **Done when:** the operator handles a report, schedules a week of questions, posts Calgary Today and reads the metrics on a phone; emails arrive via the local mail server.
 
