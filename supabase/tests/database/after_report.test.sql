@@ -2,6 +2,8 @@
 begin;
 select plan(47);
 
+-- The market is open whatever the local switch or era says.
+update eras.settings set market_override = true;
 delete from ops.log; delete from ops.operators; delete from accounts.sanctions; delete from verification.verified;
 delete from market.trades; delete from market.listings; delete from social.guestbook;
 delete from talk.reports; delete from talk.comments; delete from talk.posts; delete from materials.entries; delete from photos.files;
