@@ -11,6 +11,20 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.47
+**Changed:** §16: six hidden places across the city map (Nose Hill, Scotsman's Hill, the western woods, Fish Creek, the eastern prairie, a lonely field), with their rules; §4a, §11 (no Materials), §21.2, §22 and the glossary follow.
+
+**Why:** Operator decision (2026-12-31): away from the fort there was little to see, so nobody had a reason to explore the city map. Places found by chance are fun and worth sharing. In v1.0, before the public opening.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.46 |`
+- §4a: `No Materials.` at the end of the NPC journal item (kept; one sentence added)
+- §11: "Hold the Wall, one-line polls, NPC taps and the hidden cat give **no Materials** (badges/decorations only)."
+- §16: no item (new; the other items are unchanged)
+- §21.2, stage 4: `Sentry, metrics, phone performance check, credits page |`
+- §22: `- Historical dates and facts in the build map and NPC lines (official sources).`
+- Glossary: `| NPC journal | Record of NPC jobs met; completing an era gives a badge |`
+
 ### 2026-12-31 — v2.46
 **Changed:** §14: the return summary card shows new comments on my posts; comments, Helpful and guestbook notes count from the moment of my last visit.
 

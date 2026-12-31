@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.60 |
+| Plan version | v3.61 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
-| Based on | `requirement.md` v2.46 |
-| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
+| Based on | `requirement.md` v2.47 |
+| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M14H Hidden Places (⬜) is built before the opening. M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -75,10 +75,11 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14E | House Market Section | BE + FE | M14D | ✅ |
 | 4 | M14F | Listing Photos | BE + FE | M14E | ✅ |
 | 4 | M14G | Post Photos | BE + FE | M14F | ✅ |
-| 4 | M15 | Launch Readiness | all | M10–M14G | 🟦 |
+| 4 | M14H | Hidden Places | BE + FE | M14G | ⬜ |
+| 4 | M15 | Launch Readiness | all | M10–M14H | 🟦 |
 | — | | **Stage 4 playtest → public opening** | | | |
 
-Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M14E → M14F → M14G → M15 → (playtest, opening).
+Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M14E → M14F → M14G → M14H → M15 → (playtest, opening).
 
 ---
 
@@ -828,6 +829,28 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Tested for v2.40:** DB 1337 (new `talk_delete_comment.test.sql` 24); unit 508; 56 scripted scenarios of writing, photos, editing, deleting, reporting, the operator screen, comments and listings on the production build with 11 test accounts, on iPhone SE and iPad Mini (WebKit), Galaxy S9+ and desktop (Chromium). Midnight was simulated by moving rows back a day. `check:devices`: 33 passed, 21 skipped, 1 failed (the live chat, for its missing seed listing).
 - **Tested for v2.41:** unit 508, build; the new-listing sheet on iPhone SE and iPad Mini dark (WebKit), Galaxy S9+ and desktop (Chromium): empty closes at once, with a title ✕ and Escape ask, Keep writing keeps the title, Discard closes; the write sheet again. On iPhone SE and desktop only: a photo alone asks, a tap outside asks (phones; desktop has no backdrop), posting closes without asking (the server's reply was simulated). `check:devices` not run again.
 - **Not tested:** real phones (camera and HEIC photos), a slow connection, the 21 skipped device checks and the live chat, production Storage and its schedule.
+
+### M14H — Hidden Places ⬜
+**Goal:** residents come upon six fun places while exploring the city map (requirement v2.47 §16).
+
+**Scope**
+- [ ] Facts about the real places (Nose Hill, Scotsman's Hill, Fish Creek) checked against official sources
+- [ ] Six places at fixed spots in the right part of the city, clear of water, roads, houses, villages and trees; the same spot on every load and device
+- [ ] Nose Hill: boulder; a bison comes and scratches its back
+- [ ] Scotsman's Hill: painter at an easel; the painting shows today's skyline
+- [ ] Western woods: cabin in a big tree; the rope ladder drops and an owl flies off
+- [ ] Fish Creek: beaver dam; the beaver slaps its tail and hides
+- [ ] Eastern prairie: ground squirrel town; they pop up here and there
+- [ ] Lonely field: rattling outhouse; a moose walks out
+- [ ] Not marked on the map or in the places list; NPCs now and then drop a rumour about one
+- [ ] The server records each place once per resident; the journal on Home shows "Discoveries n / 6"; all six give a badge; no Materials
+- [ ] Every place right in all four seasons, in snow and at night, and in both the Fort and the Railway Era
+- [ ] Map stays within its triangle budget; the places animate only at alley zoom
+
+**Done when:** the operator has found all six places on a phone, seen the count and the badge on Home, and confirmed it.
+- [ ] operator has checked it and confirmed
+
+**Out of scope:** places that show only at some times (ghost wagon light at night, a snowman in sunglasses on chinook days, an ice-fishing hut on a winter lake); more than six places.
 
 ### M15 — Launch Readiness 🟦
 **Goal:** open the finished v1.0 to the public.

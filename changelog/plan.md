@@ -11,6 +11,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.61
+**Changed:** New module M14H Hidden Places (requirement v2.47), ⬜, built before the public opening; M15 depends on it.
+
+**Why:** Operator decision (2026-12-31): six places to come upon by chance give residents a reason to explore the city map and something to share when the site opens.
+
+**Previous (verbatim):**
+- `| Plan version | v3.60 |`, `| Based on | `requirement.md` v2.46 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |`
+- `| 4 | M15 | Launch Readiness | all | M10–M14G | 🟦 |`
+- `Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M14E → M14F → M14G → M15 → (playtest, opening).`
+
 ### 2026-12-31 — v3.60
 **Changed:** M1 and M5 ✅ again; M15 is the current module. M12 is merged but stays 🟨 until the operator has tested the unsubscribe email.
 
