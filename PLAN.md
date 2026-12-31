@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.59 |
+| Plan version | v3.60 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.46 |
-| Current module | M1 Talk & Materials (🟨 Ready for playtest again: the write sheet says where a post shows, requirement v2.44) M12 Operations (🟨 again: unsubscribe links, v2.45) and M5 Relationships (🟨 again: comments in the return summary, v2.46); then M15 Launch Readiness (🟦) |
+| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -48,12 +48,12 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | Stage | # | Module | Area | Depends on | Status |
 |---|---|---|---|---|---|
 | 1 | M0 | Foundation | FE + BE | — | ✅ |
-| 1 | M1 | Talk & Materials | BE + FE | M0 | 🟨 |
+| 1 | M1 | Talk & Materials | BE + FE | M0 | ✅ |
 | 1 | M2 | Houses | BE + FE | M1 | ✅ |
 | 1 | M3 | Daily Question | BE + FE | M1, M2 | ✅ |
 | 1 | M4 | Fort Map & First Screen | FE (R3F) + data | M2, M3 | ✅ |
 | — | | **Stage 1 playtest** | | M0–M4 | |
-| 2 | M5 | Relationships | BE + FE | M4 | 🟨 |
+| 2 | M5 | Relationships | BE + FE | M4 | ✅ |
 | 2 | M6 | Community Stages | BE + FE (R3F) | M4 | ✅ |
 | 2 | M7 | Construction & Votes | BE + FE (R3F) | M6 | ✅ |
 | 2 | M7A | Look Pass | FE (R3F) + data | M7 | ✅ |
@@ -113,7 +113,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Not tested:** **Google sign-in** (no OAuth client configured locally; the button shows only with `VITE_GOOGLE_SIGNIN=true` — rename the old `VITE_GOOGLE_LINKING` key in `frontend/.env.local`), `npm run dev:phone` on a real phone, Calgary-midnight refresh in a live browser (logic unit-tested only).
 - **Follow-ups:** M1 adds the Playwright e2e suite (first real user flow) and CI for it; Google OAuth client setup belongs to M15 (production) or earlier if the operator wants to test it.
 
-### M1 — Talk & Materials 🟨
+### M1 — Talk & Materials ✅
 **Goal:** residents can post, react and comment; every rewarded action lands in an append-only Materials ledger with server-enforced caps.
 
 **Scope**
@@ -140,7 +140,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 **Done when:** two users can post, react and comment on the Fort Calgary board (opened from the places list) with categories and scope chips; tests prove every cap and anti-abuse rule at the boundaries (Calgary midnight, 20 characters, 24 h, once per author, duplicate action IDs).
 - [x] operator has played it (2026-12-10)
 - [x] The write sheet names my community and says when a post will not show in the hall it was opened from; the boards' button is "Write" (requirement v2.44)
-- [ ] operator has checked the v2.44 wording and confirmed
+- [x] operator accepted the v2.44 wording and asked for the merge (2026-12-31; what was tried by hand was not recorded)
 
 **Handoff**
 - **Where a post shows (requirement v2.44):** `audienceText` in `talk.ts` builds the line; `App.tsx` passes my hall and the other community's hall that is open. Still open: signing in from `+` with Google or an email link comes back to the map, not to the write sheet (the 6-digit code does continue).
@@ -237,7 +237,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 
 **Stage 1 playtest:** sign up, choose community, answer the welcome question, see the cabin on the map, post, react, comment, level to Lv3 with a second account.
 
-### M5 — Relationships 🟨
+### M5 — Relationships ✅
 **Goal:** reasons to visit each other's houses and come back.
 
 **Scope**
@@ -249,7 +249,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Return summary card and "the town moved while you were away" line (from real Talk only)
 - [x] Dormant vines rendered on the map
 - [x] Return summary: new comments on my posts; Helpful and guestbook notes also from later the same day (requirement v2.46)
-- [ ] operator has checked the comment line and confirmed
+- [x] operator accepted the return summary and asked for the merge (2026-12-31; what was tried by hand was not recorded)
 
 **Out of scope:** email notifications (M12), paid gifts (Update), private messages (Update).
 **Done when:** two users exchange guestbook entries, see footprint counts, a wreath, a gift, and a correct return summary after a day away.
@@ -526,7 +526,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Operator dashboard as a page of its own in a new tab, computer first (requirement v2.42)
 - [x] operator has checked the v2.42 dashboard and confirmed (2026-12-31)
 - [x] Unsubscribe links in every notification email: a page without sign-in, and the mail apps' one-click (requirement v2.45)
-- [ ] operator has checked the unsubscribe page and confirmed
+- [ ] operator has checked the unsubscribe email and page and confirmed (merged on 2026-12-31 at the operator's request, test still to do)
 
 **Done when:** the operator handles a report, schedules a week of questions, posts Calgary Today and reads the metrics on a phone; emails arrive via the local mail server.
 

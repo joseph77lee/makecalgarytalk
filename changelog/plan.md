@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.60
+**Changed:** M1 and M5 ✅ again; M15 is the current module. M12 is merged but stays 🟨 until the operator has tested the unsubscribe email.
+
+**Why:** The operator asked for the merge and will test the unsubscribe email later.
+
+**Previous (verbatim):**
+- `| Plan version | v3.59 |`
+- `| Current module | M1 Talk & Materials (🟨 Ready for playtest again: the write sheet says where a post shows, requirement v2.44) M12 Operations (🟨 again: unsubscribe links, v2.45) and M5 Relationships (🟨 again: comments in the return summary, v2.46); then M15 Launch Readiness (🟦) |`
+- M1 and M5 were 🟨 in the overview and their headings; `- [ ] operator has checked the v2.44 wording and confirmed`, `- [ ] operator has checked the comment line and confirmed`, `- [ ] operator has checked the unsubscribe page and confirmed`
+
 ### 2026-12-31 — v3.59
 **Changed:** M5 reopened for comments in the return summary (requirement v2.46), now 🟨.
 
