@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.57 |
+| Plan version | v3.58 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
-| Based on | `requirement.md` v2.44 |
-| Current module | M1 Talk & Materials (🟨 Ready for playtest again: the write sheet says where a post shows, requirement v2.44); then M15 Launch Readiness (🟦) |
+| Based on | `requirement.md` v2.45 |
+| Current module | M1 Talk & Materials (🟨 Ready for playtest again: the write sheet says where a post shows, requirement v2.44) and M12 Operations (🟨 again: unsubscribe links, v2.45); then M15 Launch Readiness (🟦) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -65,7 +65,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | — | | **Stage 3 playtest** | | M8–M9 | |
 | 4 | M10 | Railway Era | BE + FE (R3F) | M9 | ✅ |
 | 4 | M11 | Verification & Marketplace | BE + FE | M10 | ✅ |
-| 4 | M12 | Operations | BE + FE | M11 | ✅ |
+| 4 | M12 | Operations | BE + FE | M11 | 🟨 |
 | 4 | M13 | Growth & Sharing | BE + FE | M10 | ✅ |
 | 4 | M14 | Payments & Legal | BE + FE | M12 | ✅ |
 | 4 | M14A | Map HUD, Controls & Loading | FE (UI + R3F) | M14 | ✅ |
@@ -508,7 +508,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** phone 390×844 in the browser: 18+ gate → verification (2 earlier days seeded locally, real check with an emulated position) → "Verified resident" → sale listed (+3) → Ben proposes Tue 2:30 PM at CPS District 8 → Ann confirms → both done → both reviews (+10 toast); map shows the hall and two stalls. Unit 344, pgTAP 624.
 - **Not done / not tested / for the operator:** email reminders (day before, 1 hour before) are M12; reading listings needs no 18+ declaration (only posting and trading do) — confirm; no listing photos; no chat between traders (spot + time only, by design for safety); past trades list beyond live ones; operator tools for reports and the switch are M12 (admin); trade Materials daily cap 3 not tested in pgTAP (it is materials.rule); real phone geolocation accuracy not tested; e2e: the first test is slow locally (≈3 min with three 3D pages) and timed out once under load — passed on rerun.
 
-### M12 — Operations ✅
+### M12 — Operations 🟨
 **Goal:** the operator can run the site in 30–45 minutes a day.
 
 **Scope**
@@ -522,6 +522,8 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Reports on comments and guestbook entries; lift a suspension or ban; a banned resident's house fades over 30 days (requirement v2.7)
 - [x] Operator dashboard as a page of its own in a new tab, computer first (requirement v2.42)
 - [x] operator has checked the v2.42 dashboard and confirmed (2026-12-31)
+- [x] Unsubscribe links in every notification email: a page without sign-in, and the mail apps' one-click (requirement v2.45)
+- [ ] operator has checked the unsubscribe page and confirmed
 
 **Done when:** the operator handles a report, schedules a week of questions, posts Calgary Today and reads the metrics on a phone; emails arrive via the local mail server.
 
@@ -537,6 +539,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Checked (2026-12-14):** phone 390×844 as Ann: operator card → reports (warned Ben, restored the post), Calgary Today posted (badge + source in Fort Calgary), 3 questions imported (2 scheduled), metrics; as Ben: the warning notice. Guestbook email received in Mailpit through `notify-send` (403 without the secret). Unit 353, pgTAP 700 (`ops` 52, `notify` 24), e2e 2.
 - **Requirement v2.7 additions (2026-12-14, after the operator's review):** comments and guestbook entries have a Report link (`talk_report_comment`, `social_report_entry`; same 3-qualified-reports rule; a hidden one is taken off at once with `removed_at` + `hidden_at`, so no read function changed); they are in the operator's queue (restore / remove with Materials revoked — the owner's guestbook Materials too) and can be sanctioned by item. **Suspensions** tab lists sanctions in force with **Lift** (`ops_sanctions`, `ops_lift`). A banned resident's house fades over 30 Calgary days (`houses.fade_of` → `fade` in `houses_settlement`; the map shrinks and sinks it under dormant vines, then stops drawing it; the lot stays in the list so no house moves; lifting brings it back). A suspension leaves no public mark (operator's choice: only bans fade). pgTAP `moderation.test.sql` (25). Checked: Ben's house at 15 days of a ban (smaller, vines), lifted from Ann's phone screen; the comment report reasons.
 - **Not done / not tested / for the operator:** choosing the email provider and SMTP secrets (launch); trade reminder emails tested in pgTAP only (not sent through Mailpit); suspended residents can still change their house name/status line and give Helpful (not routed through require_writer); metrics are computed on read (fine at launch scale; snapshot later if slow); the Market switch, catalogue and questions screens were only spot-checked on the phone.
+- **Unsubscribe (requirement v2.45):** one token per resident in `notify.unsubscribe`, made when the first email is claimed; `/?unsubscribe=<token>&emails=<kind>` opens `UnsubscribePage` (before the operator page and the map in `App.tsx`). Edge Function `notify-unsubscribe` answers the one-click POST; it must be deployed with `notify-send`. The headers are left out when the Supabase address is not https (local), so Gmail's own button can only be checked in production. **Tested:** a real email in the local mailbox, its link on iPhone SE, Galaxy S9+, iPad Mini dark and desktop (opening changes nothing; one kind, all, an unknown link, no connection), the one-click POST with good, unknown and damaged links; DB 41 in `notify.test.sql`. **Not tested:** Gmail and Apple Mail, real phones.
 - **Dashboard (requirement v2.42, 2026-12-31):** `AdminSheet` is gone; Home → **Open dashboard** opens `/?operator=<menu>` in a new tab. `app/OperatorShell.tsx` does sign-in and the operator check (display only; the server still refuses), `ops/OperatorPage.tsx` is downloaded only there, and the map is not. It is a parameter of `/`, not a path, so `_routes.json`, the headers and the service worker needed no change. Opened menus stay mounted (drafts live there) and read their data again when shown, when the tab is shown again and with Refresh; a failed refresh keeps the screen. When the sign-in ends, the tools are hidden, not dropped, so the same operator gets the drafts back. Remove, Remove photos, Warn, Suspend, Ban and the market switch ask first. The email link and Google return to Home (Auth allows only the plain address); the 6-digit code stays on the page. Visits to the dashboard are not counted in the metrics.
 - **Restore and the reporter (requirement v2.43):** `talk.posts.restored_at`; posts carry `i_reported` (the button) and `i_folded` (board, house, Resident picks, map bubble). Only posts fold, so other kinds needed nothing. Remove photos does not unfold. `ops_restore.test.sql` runs hide, Restore and Remove on all five kinds.
 - **Tested (v2.42):** unit 512; `device-checks/operator.spec.ts` on all 11 devices; the real server in WebKit and Chromium: new tab from Home, a failed refresh, the sign-in ending in another tab and coming back, the question before leaving with a draft, dark mode. **Not tested:** real phones, the installed app (where the new tab opens), Google and the email link in production; the actions on reports were answered by the test, not by the server (their SQL did not change). iOS Safari may not ask before closing a tab.

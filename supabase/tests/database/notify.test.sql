@@ -4,7 +4,7 @@
 -- and stops new ones; at most 3 sent a Calgary day; the sender is service-role only; failures retry, then
 -- give up; stale reminders and legacy check-ins are skipped.
 begin;
-select plan(28);
+select plan(41);
 
 delete from notify.outbox; delete from notify.prefs;
 delete from market.reviews; delete from market.trades; delete from market.listings;
@@ -122,6 +122,32 @@ set local role service_role;
 select public.notify_claim(20);
 reset role;
 select is((select reason from notify.outbox where subject = 'Old check-in'), 'too late', 'a check-in more than 12 hours late is not sent');
+
+-- Unsubscribe links (requirement v2.45): no sign-in, only the token
+select is((select count(distinct x ->> 'unsubscribe_token')::int from claimed, jsonb_array_elements(j) x), 1, 'every email to Ann carries the same token');
+select is((select x ->> 'unsubscribe_token' from claimed, jsonb_array_elements(j) x limit 1),
+  (select token::text from notify.unsubscribe where user_id = 'a0000000-0000-4000-8000-0000000002a1'), 'her own');
+select isnt(notify.unsubscribe_token('a0000000-0000-4000-8000-0000000002a1'), notify.unsubscribe_token('b0000000-0000-4000-8000-0000000002b1'), 'Ben has another one');
+select is(notify.pref_kind('trade_cancelled'), 'trade_reminder', 'a cancel email links to the trade setting');
+select set_config('t.ann', notify.unsubscribe_token('a0000000-0000-4000-8000-0000000002a1')::text, true);
+delete from notify.prefs; delete from notify.outbox;
+insert into notify.outbox (user_id, kind, ref, send_after, subject, body) values
+  ('a0000000-0000-4000-8000-0000000002a1', 'guestbook', gen_random_uuid(), now(), 'Queued note', 'x'),
+  ('a0000000-0000-4000-8000-0000000002a1', 'trade_cancelled', gen_random_uuid(), now(), 'Queued trade', 'x');
+set local role anon;
+select set_config('request.jwt.claims', '{"role": "anon"}', true);
+select is(public.notify_unsubscribe_info(current_setting('t.ann')::uuid), '{"guestbook": true, "trade_reminder": true}'::jsonb, 'signed out, the link shows what is on');
+select is(public.notify_unsubscribe(gen_random_uuid()), null, 'an unknown link does nothing');
+select throws_ok($$ select public.notify_unsubscribe(current_setting('t.ann')::uuid, 'newsletter') $$, '22023', 'unknown notification', 'only known kinds');
+select throws_ok($$ select notify.set_enabled('b0000000-0000-4000-8000-0000000002b1', 'guestbook', false) $$, '42501', null, 'nobody turns emails off by user id');
+select is(public.notify_unsubscribe(current_setting('t.ann')::uuid, 'guestbook'), '{"guestbook": false, "trade_reminder": true}'::jsonb, 'one kind goes off');
+reset role;
+select is((select array_agg(subject || ' ' || status order by subject) from notify.outbox), array['Queued note skipped', 'Queued trade pending'], 'and only its queued emails are dropped');
+set local role anon;
+select is(public.notify_unsubscribe(current_setting('t.ann')::uuid), '{"guestbook": false, "trade_reminder": false}'::jsonb, 'then all of them');
+reset role;
+select is((select count(*)::int from notify.outbox where status = 'pending'), 0, 'nothing is left to send');
+select is((select count(*)::int from notify.prefs where user_id = 'b0000000-0000-4000-8000-0000000002b1'), 0, 'Ben''s settings are untouched');
 
 select * from finish();
 rollback;

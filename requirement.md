@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.44 |
+| Document version | v2.45 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -415,7 +415,7 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 - **Return summary card** [v1.0]: after an absence, one card shows new buildings, visitor counts, reactions on my posts, open votes, new market items.
 - **"The town moved while you were away"** [v1.0]: e.g. "Village hall 72% complete, +14% since yesterday" (from real Talk only).
 - **Hold the Wall** [v1.0]: on severe-weather days (blizzard, hail, storm) a 10-second "Hold the Wall" button; the defence is the number of participants; reward is a badge/decoration only.
-- **Email notifications** [v1.0]: new guestbook entry, trade appointment reminders and cancelled appointments. Each type can be turned off; max 3 per day. Web push [Update]; weekly digest email [Update].
+- **Email notifications** [v1.0]: new guestbook entry, trade appointment reminders and cancelled appointments. Each type can be turned off; max 3 per day. **Unsubscribe (v2.45):** every one of these emails has an Unsubscribe link that works without signing in and does not expire. It opens a page with "Turn off <kind> emails" and "Turn off all emails"; opening the page changes nothing, only a button does. Mail apps get the standard one-click unsubscribe, which turns off that email's kind. Sign-in emails are not affected. No emails about comments on my posts (decided 2026-12-31; look again after the trial run). Web push [Update]; weekly digest email [Update].
 - **Ticker** [v1.0] (in the map's top card): current Calgary weather and temperature, residents who visited today (count), residents left until the next era.
 - **Shareable era card** [v1.0]: auto-generated image "Calgary: 23 residents until the Railway Era" with my invite link; OG previews for shared links.
 - **PWA** [v1.0]: "Add to Home Screen" with a one-time prompt after sign-up.

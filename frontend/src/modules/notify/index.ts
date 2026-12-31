@@ -1,2 +1,3 @@
 export { NotifySettings } from './NotifySettings';
-export { parsePrefs, type NotifyKind, type NotifyPrefs } from './notify';
+export { UnsubscribePage } from './UnsubscribePage';
+export { parsePrefs, unsubscribeLink, type NotifyKind, type NotifyPrefs } from './notify';

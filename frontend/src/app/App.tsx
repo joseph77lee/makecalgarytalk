@@ -7,7 +7,7 @@ import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, 
 import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
 import { declareAdult, HouseMarketSection, MarketScreen, MyMarketCard, subscribeTradeLive, TrustedTraderBadge, useHouseMarketShown, useMarket } from '../modules/market';
 import { SupportCard, usePayments } from '../modules/payments';
-import { NotifySettings } from '../modules/notify';
+import { NotifySettings, UnsubscribePage, unsubscribeLink } from '../modules/notify';
 import { isOperatorPage, OperatorCard, trackVisit } from '../modules/ops';
 import { OperatorShell } from './OperatorShell';
 import { InstallPrompt, InviteCard, InviteWelcome, useGrowth, useInviteClaim } from '../modules/growth';
@@ -961,6 +961,7 @@ export function App() {
       </Suspense>
     );
   }
+  if (unsubscribeLink(window.location.search)) return <UnsubscribePage client={getSupabaseClient(config.config)} />;
   if (isOperatorPage(window.location.search)) return <OperatorShell client={getSupabaseClient(config.config)} />;
   return <Shell client={getSupabaseClient(config.config)} />;
 }

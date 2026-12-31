@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.58
+**Changed:** M12 reopened for unsubscribe links in the notification emails (requirement v2.45), now 🟨.
+
+**Why:** Needed before the site sends emails to the public.
+
+**Previous (verbatim):**
+- `| Plan version | v3.57 |`, `| Based on | `requirement.md` v2.44 |`
+- `| Current module | M1 Talk & Materials (🟨 Ready for playtest again: the write sheet says where a post shows, requirement v2.44); then M15 Launch Readiness (🟦) |`
+- `| 4 | M12 | Operations | BE + FE | M11 | ✅ |`, `### M12 — Operations ✅`
+
 ### 2026-12-31 — v3.57
 **Changed:** M1 reopened for the write sheet's top line and the boards' Write button (requirement v2.44), now 🟨.
 
