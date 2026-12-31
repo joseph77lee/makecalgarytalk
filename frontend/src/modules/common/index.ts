@@ -16,7 +16,7 @@ export { useServerTimeRefresh } from './useServerTimeRefresh';
 export { errorMessage, showToast, useToasts, type Toast } from './toast';
 export { Toaster } from './Toaster';
 export { BottomSheet } from './BottomSheet';
-export { ReportButton, ReportReasons, SMALL_BUTTON } from './ReportButton';
+export { ReportButton, ReportReasons, SMALL_BUTTON, type SendReport } from './ReportButton';
 export { MapLoadingOverlay, SkeletonLines } from './Loading';
 export { mapLoadStage, type MapLoadStage } from './loadStage';
 export { ErrorBoundary, MapBroken, PageBroken } from './ErrorBoundary';

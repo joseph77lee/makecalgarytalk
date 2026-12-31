@@ -18,6 +18,8 @@ export interface QueueItem {
   hidden: boolean;
   reports: number;
   reasons: string[];
+  /** What the reporters added in their own words; never who they are. */
+  details: { reason: string; text: string }[];
   /** Posts changed since a report: the text the reporter saw. */
   reportedText: string | null;
   /** Listings and posts: the photo ids. */
@@ -113,6 +115,7 @@ export function parseQueue(raw: unknown): QueueItem[] {
       hidden: q.hidden === true,
       reports: num(q, 'reports'),
       reasons: arr(q.reasons, 'reasons').filter((x): x is string => typeof x === 'string'),
+      details: arr(q.details ?? [], 'details').map((d) => ({ reason: str(obj(d, 'detail'), 'reason'), text: str(obj(d, 'detail'), 'text') })),
       reportedText: strOrNull(q, 'reported_text'),
       photosHidden: q.photos_hidden === true,
       photos: arr(q.photos ?? [], 'photos').filter((x): x is string => typeof x === 'string'),

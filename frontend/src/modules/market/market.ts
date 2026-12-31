@@ -893,8 +893,8 @@ export const fetchHouseListings = (c: SupabaseClient, houseId: string, offset: n
   rpc(c, 'market_house_listings', { house_id: houseId, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'listings').map(parseListing));
 export const fetchHouseNotes = (c: SupabaseClient, houseId: string, offset: number) =>
   rpc(c, 'market_house_notes', { house_id: houseId, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'notes').map(parseNote));
-export const reportNote = (c: SupabaseClient, noteId: string, reason: NoteReportReason) =>
-  rpc(c, 'market_report_note', { note_id: noteId, reason }, () => undefined);
+export const reportNote = (c: SupabaseClient, noteId: string, reason: NoteReportReason, details: string) =>
+  rpc(c, 'market_report_note', { note_id: noteId, reason, details }, () => undefined);
 export const fetchStalls = (c: SupabaseClient) => rpc(c, 'market_stalls', undefined, parseStalls);
 export const declareAdult = (c: SupabaseClient) => rpc(c, 'market_declare_adult', { wording_version: ADULT_WORDING }, parseMe);
 export const createListing = (
@@ -957,7 +957,7 @@ export const completeListing = (c: SupabaseClient, listingId: string, tradeId: s
   });
 export const reviewTrade = (c: SupabaseClient, id: string, good: boolean, note = '') => rpc(c, 'market_review', { trade_id: id, good, note }, parseTrade);
 export const reportNoShow = (c: SupabaseClient, id: string, note = '') => rpc(c, 'market_report_no_show', { trade_id: id, note }, parseTrade);
-export const reportListing = (c: SupabaseClient, id: string, reason: ListingReportReason) => rpc(c, 'market_report', { listing_id: id, reason }, () => true);
+export const reportListing = (c: SupabaseClient, id: string, reason: ListingReportReason, details: string) => rpc(c, 'market_report', { listing_id: id, reason, details }, () => true);
 export const fetchVerification = (c: SupabaseClient) => rpc(c, 'verification_status', undefined, parseVerification);
 export const checkLocation = (c: SupabaseClient, p: { lat: number; lng: number; accuracy: number }) =>
   rpc(c, 'verification_check', { lat: p.lat, lng: p.lng, accuracy: p.accuracy }, parseVerification);

@@ -90,6 +90,15 @@ function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: Q
       )}
       <PhotoStrip client={client} photos={item.photos} title={`Reported ${QUEUE_LABEL[item.kind].toLowerCase()}`} />
       {item.reasons.length > 0 && <p className="text-muted">Reasons: {item.reasons.join(', ')}</p>}
+      {item.details.length > 0 && (
+        <ul className="space-y-1" aria-label="What reporters added">
+          {item.details.map((d, i) => (
+            <li key={i} className="rounded-lg border border-line px-2 py-1 whitespace-pre-wrap break-words">
+              “{d.text}” <span className="text-muted">({d.reason})</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap gap-1.5">
         <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'restore'), onQueue)} className={`${btn} bg-panel`}>
           Restore

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { errorMessage, ReportButton, showToast } from '../common';
+import { ReportButton } from '../common';
 import {
   DONE_LABEL,
   fetchHouseListings,
@@ -41,14 +41,10 @@ function ReportNote({ client, note, onDone }: { client: SupabaseClient; note: Ho
     <ReportButton
       small
       reasons={NOTE_REASONS}
-      onReport={(reason) =>
-        reportNote(client, note.id, reason)
-          .then(() => {
-            showToast('Thanks. We will review it.');
-            onDone();
-          })
-          .catch((e) => showToast(errorMessage(e), 'error'))
-      }
+      onReport={async (reason, details) => {
+        await reportNote(client, note.id, reason, details);
+        onDone();
+      }}
     />
   );
 }

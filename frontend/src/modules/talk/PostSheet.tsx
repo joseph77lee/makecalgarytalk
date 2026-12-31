@@ -5,7 +5,7 @@ import { rewardText, useMyMaterials } from '../materials';
 import { useBoards } from './boardStore';
 import { PostCard } from './PostCard';
 import { viewerBlockedText, type Viewer } from './viewer';
-import { addComment, COMMENT_MAX, dayLabel, earningHint, deletePost, fetchPost, postReportReasons, reportComment, reportPost, type Comment, type Post, type PostReportReason } from './talk';
+import { addComment, COMMENT_MAX, dayLabel, earningHint, deletePost, fetchPost, postReportReasons, reportComment, reportPost, reportWarning, type Comment, type Post, type PostReportReason } from './talk';
 import { ReportLink } from './ReportLink';
 import { WriteSheet } from './WriteSheet';
 
@@ -89,23 +89,15 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
     }
   };
 
-  const report = async (reason: PostReportReason) => {
-    const blocked = viewerBlockedText(viewer);
-    if (blocked) return showToast(blocked);
-    try {
-      await reportPost(client, postId, reason);
-      setReporting(false);
-      showToast('Thanks. We will review it.');
-      // An urgent report may have hidden the photos: show what others see now.
-      const d = await fetchPost(client, postId).catch(() => null);
-      if (d) {
-        apply(d);
-        patch(postId, { photos: d.post.photos, photosHidden: d.post.photosHidden });
-        onChanged?.();
-      }
-    } catch (err) {
-      showToast(errorMessage(err), 'error');
-    }
+  const report = async (reason: PostReportReason, details: string) => {
+    await reportPost(client, postId, reason, details);
+    // An urgent report may have hidden the photos: show what others see now, and say so.
+    const d = await fetchPost(client, postId).catch(() => null);
+    if (!d) return;
+    apply(d);
+    patch(postId, { photos: d.post.photos, photosHidden: d.post.photosHidden });
+    onChanged?.();
+    if (d.post.photosHidden && !post?.photosHidden) return 'Report sent. The photos are hidden until we have checked them.';
   };
 
   const remove = async () => {
@@ -213,7 +205,16 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
                   </button>
                 </>
               ) : (
-                <button type="button" aria-expanded={reporting} onClick={() => setReporting(true)} className={BUTTON}>
+                <button
+                  type="button"
+                  aria-expanded={reporting}
+                  onClick={() => {
+                    const blocked = viewerBlockedText(viewer);
+                    if (blocked) showToast(blocked);
+                    else setReporting(true);
+                  }}
+                  className={BUTTON}
+                >
                   Report
                 </button>
               )
@@ -233,7 +234,14 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
               </div>
             </div>
           )}
-          {reporting && !shown.mine && <ReportReasons reasons={postReportReasons(shown.photos.length > 0)} onReport={report} onCancel={() => setReporting(false)} />}
+          {reporting && !shown.mine && (
+            <ReportReasons
+              reasons={postReportReasons(shown.photos.length > 0)}
+              warning={(r) => reportWarning(r, shown.photos.length > 0)}
+              onReport={report}
+              onClose={() => setReporting(false)}
+            />
+          )}
           <section aria-label="Comments" className="space-y-2">
             <h3 className="text-sm font-semibold text-muted">
               {comments.length} comment{comments.length === 1 ? '' : 's'}
@@ -247,11 +255,7 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
                 <p className="whitespace-pre-wrap break-words">{c.body}</p>
                 {!c.mine && viewerBlockedText(viewer) === null && (
                   <ReportLink
-                    onReport={(reason) =>
-                      reportComment(client, c.id, reason)
-                        .then(() => showToast('Thanks. We will review it.'))
-                        .catch((err) => showToast(errorMessage(err), 'error'))
-                    }
+                    onReport={(reason, details) => reportComment(client, c.id, reason, details)}
                   />
                 )}
               </div>

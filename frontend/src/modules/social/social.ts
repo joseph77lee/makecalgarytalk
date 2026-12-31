@@ -162,7 +162,7 @@ export const deleteEntry = (c: SupabaseClient, id: string) => rpc(c, 'social_gue
 export const blockAuthor = (c: SupabaseClient, id: string) => rpc(c, 'social_block_author', { entry_id: id }, none);
 export const fetchBlockedList = (c: SupabaseClient) => rpc(c, 'social_blocked_list', {}, parseBlockedList);
 export const unblockNeighbour = (c: SupabaseClient, key: string) => rpc(c, 'social_unblock', { public_key: key }, (r) => r === true);
-export const reportEntry = (c: SupabaseClient, id: string, reason: string) => rpc(c, 'social_report_entry', { entry_id: id, reason }, none);
+export const reportEntry = (c: SupabaseClient, id: string, reason: string, details: string) => rpc(c, 'social_report_entry', { entry_id: id, reason, details }, none);
 export const setFavourite = (c: SupabaseClient, houseId: string, on: boolean) => rpc(c, 'social_set_favourite', { house_id: houseId, favourite: on }, none);
 export const fetchMine = (c: SupabaseClient) => rpc(c, 'social_mine', {}, parseMine);
 export const placeItem = (c: SupabaseClient, itemId: string, slot: number | null) => rpc(c, 'social_place_item', { item_id: itemId, slot }, none);

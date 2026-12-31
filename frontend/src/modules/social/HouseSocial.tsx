@@ -146,11 +146,7 @@ export function HouseSocial({ client, houseId, mine, canWrite, part = 'all', sta
             <p className="whitespace-pre-wrap break-words text-sm">{g.body}</p>
             {!g.mine && canWrite && (
               <ReportLink
-                onReport={(reason) =>
-                  reportEntry(client, g.id, reason)
-                    .then(() => showToast('Thanks. We will review it.'))
-                    .catch((e) => showToast(errorMessage(e), 'error'))
-                }
+                onReport={async (reason, details) => void (await reportEntry(client, g.id, reason, details))}
               />
             )}
             {g.canDelete && (

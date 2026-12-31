@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mergePage, patchPosts } from './boardStore';
 import { matchesPlaceQuery, normalizePlaceQuery, shouldShowHallsExpanded } from './placesFilter';
 import { viewerBlockedText } from './viewer';
-import { boardKey, dayLabel, earningHint, editHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, type Post } from './talk';
+import { boardKey, dayLabel, earningHint, editHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, reportWarning, type Post } from './talk';
 
 const raw = {
   id: 'p1',
@@ -152,5 +152,14 @@ describe('editing a post', () => {
     expect(editHint(long, long + '!')).toMatch(/Edited/);
     expect(editHint('short', 'shorter')).toMatch(/Edited/);
     expect(editHint(long, '  ')).toBe('Write a few words.');
+  });
+});
+
+describe('reportWarning', () => {
+  it('warns about the photos only when an urgent reason can hide them', () => {
+    expect(reportWarning('graphic', true)).toMatch(/photos may be hidden/);
+    expect(reportWarning('personal_info', true)).toMatch(/photos may be hidden/);
+    expect(reportWarning('personal_info', false)).toBeNull();
+    expect(reportWarning('spam', true)).toBeNull();
   });
 });

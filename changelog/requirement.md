@@ -11,6 +11,14 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.37
+**Changed:** §12.1: a report is sent with a **Send report** button after choosing a reason, with optional details; the form says beforehand when the photos may be hidden. Applies to posts, comments, guestbook entries, 👍 notes and listings.
+
+**Why:** Operator playtest of M14G (2026-12-31): tapping a reason sent the report at once and the photos vanished without a word, which was startling.
+
+**Previous (verbatim):** nothing about how a report is sent, except §13.3 "Report asks for a reason first (v2.36)" (kept).
+- Header: `| Document version | v2.36 |`
+
 ### 2026-12-31 — v2.36
 **Changed:**
 - §7.2: an open post shows its photos above the text; authors can edit their own post or answer.

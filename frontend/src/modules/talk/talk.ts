@@ -19,6 +19,10 @@ export function postReportReasons(hasPhotos: boolean): { value: PostReportReason
   return [{ value: 'graphic', label: 'Nudity or violence' }, ...personal, ...REPORT_REASONS.filter((r) => r.value !== 'personal_info')];
 }
 
+/** Said before sending: an urgent report can take the photos away at once. */
+export const reportWarning = (reason: PostReportReason, hasPhotos: boolean): string | null =>
+  hasPhotos && (reason === 'graphic' || reason === 'personal_info') ? 'The photos may be hidden from everyone until we have checked them.' : null;
+
 export interface Post {
   id: string;
   category: Category | 'market';
@@ -254,13 +258,13 @@ export async function setHelpful(
   return { helpfulCount: int(o, 'helpful_count', 'helpful'), iHelpful: bool(o, 'i_helpful', 'helpful'), earned: int(o, 'earned', 'helpful') };
 }
 
-export async function reportComment(client: SupabaseClient, commentId: string, reason: ReportReason): Promise<void> {
-  const { error } = await client.rpc('talk_report_comment', { comment_id: commentId, reason });
+export async function reportComment(client: SupabaseClient, commentId: string, reason: ReportReason, details: string): Promise<void> {
+  const { error } = await client.rpc('talk_report_comment', { comment_id: commentId, reason, details });
   if (error) throw new Error(error.message);
 }
 
-export async function reportPost(client: SupabaseClient, postId: string, reason: PostReportReason): Promise<void> {
-  const { error } = await client.rpc('talk_report', { post_id: postId, reason });
+export async function reportPost(client: SupabaseClient, postId: string, reason: PostReportReason, details: string): Promise<void> {
+  const { error } = await client.rpc('talk_report', { post_id: postId, reason, details });
   if (error) throw new Error(error.message);
 }
 

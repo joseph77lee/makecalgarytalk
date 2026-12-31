@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.36 |
+| Document version | v2.37 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -347,6 +347,7 @@ Show **personal contribution** next to the era bar: "This era: 12 Talks, 2 resid
 - **Auto-hide:** a post, comment or guestbook entry is hidden when 3 different qualified residents report it. Qualified = house **Lv3+ and account 7+ days old**, or a verified resident. The operator reviews hidden items daily and restores or removes them.
 - **Photos on posts (v2.35):** one report for **Nudity or violence** or **Personal information**, from any resident who is not suspended or banned, hides the post's **photos** at once; the text stays, with a line saying the photos wait for the operator. Other reasons follow the 3-report rule for the whole post. Photos the operator restored are not hidden by a single report again. Photos added later by an edit can be. Editing keeps the reports; the operator also sees the text as it was when reported, and a neighbour may report an edited post again.
 - Operator actions: hide, remove (a whole post, or only its photos), warn, suspend, ban, and lift a suspension or ban (admin screen, §20.1). Removed posts revoke their Materials. A banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back). A suspension shows no public mark.
+- **Sending a report (v2.37):** Report opens a form: choose a reason, add details if you like (up to 300 characters), then **Send report**; nothing is sent or hidden before that. When a reason can hide the photos, the form says so before sending and a message says it afterwards. The operator sees the details in the queue, not who wrote them; a reporter's details are deleted with the report or with their account, and are in their data download.
 - Banned: personal information, hate, harassment, election campaigning or party promotion, spam ads, prohibited market items (weapons, drugs, alcohol, tobacco/cannabis, animals, recalled items, etc.).
 - AI pre-flagging of risky posts [Update].
 

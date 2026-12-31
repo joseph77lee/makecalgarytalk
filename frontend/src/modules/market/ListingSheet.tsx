@@ -371,11 +371,7 @@ export function ListingSheet({
             {!l.mine && me?.signedIn && (
               <ReportButton
                 reasons={LISTING_REPORT_REASONS}
-                onReport={(reason) =>
-                  reportListing(client, l.id, reason)
-                    .then(() => showToast('Thanks. We will review it.'))
-                    .catch((e) => showToast(errorMessage(e), 'error'))
-                }
+                onReport={async (reason, details) => void (await reportListing(client, l.id, reason, details))}
               />
             )}
           </div>
