@@ -124,7 +124,6 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
     return (
       <WriteSheet
         client={client}
-        hallName={null}
         edit={post}
         onClose={() => setEditing(false)}
         onPosted={() => {

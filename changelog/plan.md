@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.57
+**Changed:** M1 reopened for the write sheet's top line and the boards' Write button (requirement v2.44), now 🟨.
+
+**Why:** The operator asked where a post goes; a first-time user could not tell either, and "Write here" in another community's hall was wrong.
+
+**Previous (verbatim):**
+- `| Plan version | v3.56 |`, `| Based on | `requirement.md` v2.43 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |`
+- `| 1 | M1 | Talk & Materials | BE + FE | M0 | ✅ |`, `### M1 — Talk & Materials ✅`
+
 ### 2026-12-31 — v3.56
 **Changed:** M12 ✅ again; M15 is the current module.
 

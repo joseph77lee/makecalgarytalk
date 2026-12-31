@@ -315,3 +315,17 @@ export async function fetchByAuthors(client: SupabaseClient, authorKeys: string[
   if (error) throw new Error(error.message);
   return parsePosts(data);
 }
+
+/**
+ * Where a new post shows, after "Everyone in Calgary can read this." (requirement v2.44 §7.4).
+ * `myHall`: my community's hall once it has one; `fromHall`: another community's hall the sheet was opened from.
+ */
+export function audienceText(community: string, myHall: string | null, fromHall: string | null): string {
+  return [
+    `It shows your community: ${community}.`,
+    myHall && `It also shows in ${myHall}.`,
+    fromHall && `It won't show in ${fromHall}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
