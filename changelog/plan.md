@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.50
+**Changed:** M14G also folds reported posts for their reporter and tells authors about removals.
+
+**Why:** The operator wants both before the opening (requirement v2.39).
+
+**Previous (verbatim):**
+- `| Plan version | v3.49 |`, `| Based on | `requirement.md` v2.38 |`
+- `- **For an update:** fold a post for the resident who reported it; tell an author when the operator removes a post (until then use Warn with a reason).`
+
 ### 2026-12-31 — v3.49
 **Changed:** M14G gets the "after a report" scope line; two ideas noted for an update.
 

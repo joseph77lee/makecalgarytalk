@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { errorMessage, showToast, useServerTime, photosHiddenText } from '../common';
+import { errorMessage, showToast, useServerTime, photosHiddenText, ReportedFold } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { PhotoCover, PhotoStrip } from '../photos';
 import { useBoards } from './boardStore';
@@ -29,7 +29,16 @@ function sourceHost(url: string): string {
   }
 }
 
-export function PostCard({ client, post, viewer, onOpen, full, highlight, actions }: Props) {
+/** A post in a list or, with `full`, opened. In lists, one I reported is folded. */
+export function PostCard(props: Props) {
+  return (
+    <ReportedFold reported={!props.full && props.post.iReported && !props.post.mine} className="panel px-3 py-2">
+      <Card {...props} />
+    </ReportedFold>
+  );
+}
+
+function Card({ client, post, viewer, onOpen, full, highlight, actions }: Props) {
   const patch = useBoards((s) => s.patch);
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const today = useServerTime((s) => s.value?.calgaryDay);

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readShowLabels, writeShowLabels } from './labelPrefs';
-import { parseMapHouses } from './mapStore';
+import { latestFor, parseMapHouses } from './mapStore';
 
 const house = { id: 'h', community_code: 'MAH', owner_name: 'Bo', level: 3, colour: null, dormant: false, lanterns: 0, slot_seed: 1, mine: false };
 
@@ -26,5 +26,15 @@ describe('map label preference', () => {
     expect(readShowLabels()).toBe(false);
     writeShowLabels(true);
     expect(readShowLabels()).toBe(true);
+  });
+});
+
+describe('the fort bubble', () => {
+  const post = (id: string, i_reported = false) => ({ id, body: `body ${id}`, i_reported });
+  it('shows the newest post', () => expect(latestFor([post('a'), post('b')])).toEqual({ id: 'a', body: 'body a' }));
+  it('skips the words of a post I reported but still marks it as the newest', () => expect(latestFor([post('a', true), post('b')])).toEqual({ id: 'a', body: 'body b' }));
+  it('has no words when I reported them all, and nothing without posts', () => {
+    expect(latestFor([post('a', true)])).toEqual({ id: 'a', body: '' });
+    expect(latestFor([])).toBeNull();
   });
 });

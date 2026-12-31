@@ -70,6 +70,16 @@ describe('resolveDevChoice', () => {
 });
 
 describe('standing', () => {
+  it('reads what the operator removed and says why', async () => {
+    const { parseStanding, removedWhy } = await import('./standing');
+    const removed = { id: 'r1', what: 'post', excerpt: 'Buy now', reason: 'spam', note: null, day: '2026-12-31' };
+    const r = parseStanding({ blocked: false, notice: null, removed }).removed!;
+    expect(removedWhy(r)).toMatch(/spam/);
+    expect(removedWhy({ ...r, note: 'Please use the market.' })).toBe('Please use the market.');
+    expect(removedWhy({ ...r, reason: 'other' })).toMatch(/rules/);
+    expect(parseStanding({ blocked: false, notice: null }).removed).toBeNull();
+    expect(() => parseStanding({ blocked: false, notice: null, removed: { ...removed, what: 'house' } })).toThrow();
+  });
   it('reads a suspension notice and the block', async () => {
     const { parseStanding, dayName } = await import('./standing');
     const s = parseStanding({ blocked: true, blocked_kind: 'suspend', until_day: '2026-12-17', notice: { id: 'n1', kind: 'suspend', reason: 'Spam', until_day: '2026-12-17', day: '2026-12-14' } });

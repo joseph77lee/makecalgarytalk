@@ -104,14 +104,15 @@ function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: Q
           Restore
         </button>
         {(item.kind === 'post' || item.kind === 'listing') && item.photos.length > 0 && (
-          <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove_photos'), onQueue)} className={`${btn} bg-panel text-accent`}>
+          <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove_photos', reason.trim()), onQueue)} className={`${btn} bg-panel text-accent`}>
             Remove photos
           </button>
         )}
-        <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove'), onQueue)} className={`${btn} bg-accent text-on-accent`}>
+        <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove', reason.trim()), onQueue)} className={`${btn} bg-accent text-on-accent`}>
           {item.kind === 'post' ? 'Remove post' : 'Remove'}
         </button>
       </div>
+      <p className="text-[12px] text-muted">Removing tells the author: with your reason below, or else the reported one.</p>
       <div className="flex flex-wrap items-end gap-1.5">
         <label className="min-w-40 flex-1">
           <span className="text-[12px] text-muted">Reason for the author</span>

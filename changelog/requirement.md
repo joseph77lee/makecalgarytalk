@@ -11,6 +11,14 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.39
+**Changed:** §12.1: a reported post is folded for its reporter; authors are told when the operator removes something of theirs.
+
+**Why:** Operator decision (2026-12-31): both belong before the opening, not in an update. Reporters kept meeting the post they had reported, and a removed post disappeared without a word.
+
+**Previous (verbatim):** nothing about either (v2.38 left them for an update).
+- Header: `| Document version | v2.38 |`
+
 ### 2026-12-31 — v2.38
 **Changed:**
 - §12.1: urgent reports always reach the operator; the Report button turns into "Reported"; neutral wording for others while photos are checked.

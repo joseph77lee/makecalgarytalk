@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.38 |
+| Document version | v2.39 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -349,6 +349,8 @@ Show **personal contribution** next to the era bar: "This era: 12 Talks, 2 resid
 - Operator actions: hide, remove (a whole post, or only its photos), warn, suspend, ban, and lift a suspension or ban (admin screen, §20.1). Removed posts revoke their Materials. A banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back). A suspension shows no public mark.
 - **Sending a report (v2.37):** Report opens a form: choose a reason, add details if you like (up to 300 characters), then **Send report**; nothing is sent or hidden before that. When a reason can hide the photos, the form says so before sending and a message says it afterwards. The operator sees the details in the queue, not who wrote them; a reporter's details are deleted with the report or with their account, and are in their data download.
 - **After a report (v2.38):** the button turns into **Reported** (an edited post can be reported again). A report for personal information, nudity or violence, or hate always reaches the operator, whoever sent it (not from suspended or banned accounts); it counts toward hiding only when the reporter is qualified. While photos wait for the operator, others read only "Photos are being checked."; the author reads that they were reported. Posts keep the one-report rule for anyone, because early on few residents are qualified; listings need a qualified reporter (§13.3).
+- **For the reporter (v2.39):** a post I reported is folded for me alone ("You reported this post · Show") on the board, a house and the Resident picks, and stays out of my map bubble. An edited post shows again.
+- **For the author (v2.39):** when the operator removes a post, comment, guestbook entry, 👍 note or listing, or only its photos, its author sees one notice on the next visit: what was removed, its first words, and why (the operator's own reason, or else the one reported most), never who reported it. The words are erased once read, the notice after 90 days.
 - Banned: personal information, hate, harassment, election campaigning or party promotion, spam ads, prohibited market items (weapons, drugs, alcohol, tobacco/cannabis, animals, recalled items, etc.).
 - AI pre-flagging of risky posts [Update].
 

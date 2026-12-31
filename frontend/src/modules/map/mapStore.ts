@@ -145,6 +145,14 @@ interface MapState {
 /** Everything the map shows, loaded together; reloaded after posting and on tab changes. */
 const same = <T>(prev: T, next: T): T => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next);
 
+/** The newest post for the fort's speech bubble: its id marks the board as seen; the words skip posts I reported. */
+export function latestFor(posts: Obj[]): { id: string; body: string } | null {
+  const id = posts[0]?.id;
+  if (typeof id !== 'string') return null;
+  const body = posts.find((p) => p.i_reported !== true && typeof p.body === 'string')?.body;
+  return { id, body: typeof body === 'string' ? body : '' };
+}
+
 export const useMapData = create<MapState>((set, get) => ({
   houses: [],
   signposts: [],
@@ -183,7 +191,7 @@ export const useMapData = create<MapState>((set, get) => ({
       const [houses, signposts, board, newCount, residents, yards, stages, buildings] = await Promise.all([
         client.rpc('houses_settlement'),
         client.rpc('questions_signposts'),
-        client.rpc('talk_board', { community: null, category: null, before: null, page_size: 1 }),
+        client.rpc('talk_board', { community: null, category: null, before: null, page_size: 5 }),
         client.rpc('talk_new_count', { seen_post: readSeen() }),
         client.rpc('accounts_resident_count'),
         client.rpc('social_yards'),
@@ -192,7 +200,7 @@ export const useMapData = create<MapState>((set, get) => ({
       ]);
       for (const r of [houses, signposts, board, newCount, residents, yards]) if (r.error) throw new Error(r.error.message);
       const first = Array.isArray(board.data) && board.data.length > 0 ? (board.data[0] as Obj) : null;
-      const nextLatest = first && typeof first.id === 'string' && typeof first.body === 'string' ? { id: first.id, body: first.body } : null;
+      const nextLatest = first ? latestFor(board.data as Obj[]) : null;
       // Preserve array/object references when server data has not changed so 3D NPCs, animals,
       // carts, and boats keep moving seamlessly when opening or closing panels/tabs.
       set((prev) => ({

@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.49 |
+| Plan version | v3.50 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
-| Based on | `requirement.md` v2.38 |
+| Based on | `requirement.md` v2.39 |
 | Current module | M14G Post Photos (🟨 Ready for playtest); M15 is paused until it is done |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
@@ -781,6 +781,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Playtest changes (v2.36): photos above the text; Edit, Delete and Report as buttons beside Helpful; edit my own post or answer; the same Report button on comments, guestbook entries, 👍 notes and listings
 - [x] Report form (v2.37): reason, optional details, Send report; says when the photos may be hidden; the operator reads the details
 - [x] After a report (v2.38): urgent reports always reach the operator; "Reported"; neutral wording; listing photos hidden by one qualified urgent report, seller told
+- [x] Before opening (v2.39): a reported post is folded for its reporter; authors are told when the operator removes something
 
 **Done when:** the operator has posted photos from a phone, seen them as another resident, reported and restored them, deleted a post, and confirmed it.
 - [ ] operator has checked it on PC and on a phone
@@ -797,13 +798,14 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Editing (v2.36):** `talk_edit_post` compares with what is stored, so a save without a change is not "Edited". Photos left out are deleted; only newly added ones clear `photos_checked_at`. No edit while the post or its photos are hidden (delete still works). It never earns; under 20 characters takes the Materials back, and lengthening again does not return them.
 - **Reports after an edit:** `talk.reports.body_seen` keeps the text as reported (deleted with the post after 30 days); the operator sees "Edited since. When reported: …". The same neighbour can report again after an edit, still as one report.
 - **After a report (v2.38):** `listed` on each report table means urgent and not settled: in the queue even when `qualified` is false (shown as "+ N from new residents"). Restore and Remove photos clear both. Listings got `photos_hidden_at` / `photos_checked_at` like posts; listing reasons are now codes. Restore also works on comments and guestbook entries that were reported but never hidden (it failed before).
-- **For an update:** fold a post for the resident who reported it; tell an author when the operator removes a post (until then use Warn with a reason).
+- **Folding and removal notices (v2.39):** `ReportedFold` in `common` wraps a post wherever its text is listed (board, house, picks); a new list of posts needs it too. `ops_moderate` takes an optional `note` and writes `accounts.removals`; `StandingNotice` shows them after any warning. Each module's `removal_info` gives the words and the reason reported most.
 - **One Report button:** `ReportButton` / `ReportReasons` in `common`, used by posts, comments, guestbook, 👍 notes and listings; listings used to send a report on one tap. Callers only send: `ReportReasons` shows the thanks or the error, and stays open with the text when sending fails. Details are in `details` on each module's report table, checked by `common.report_details`. Remove and Block on guestbook entries got the same button style.
 - **Local:** uploads need `supabase functions serve` with `PHOTO_CLEAN_SECRET`.
 - **Tested:** DB 1158 (new `talk_post_photos.test.sql` 56); unit 496; e2e 2; real uploads through the local functions on iphone-se and iPad Mini dark (WebKit) and desktop (Chromium) with a 24-character name: five photos picked, an unreadable file, metadata removed, swipe, arrows, full screen, an urgent report, the author's view, deleting; the operator screen (Restore) on desktop; a listing posted with a photo and an older listing's cover after the move. `npm run check:devices`: 32 passed, 21 skipped, 2 failed: the Write sheet on desktop (fixed, then passed on all 11 devices) and the live two-person chat, whose seed listing `Kids hockey skates` is not in this database.
 - **Tested for v2.36:** DB 1201 (new `talk_edit_post.test.sql` 43); unit 498; e2e 2; on iphone-se and iPad Mini dark (WebKit) and desktop (Chromium), with a 24-character name: photos first, editing text, category and photos, "Edited", a post without Edit for others, Report with reasons on a post, comment, guestbook entry, 👍 note and listing, delete; "Edited since" and Remove photos on the desktop operator screen. `check:devices`: 33 passed, 21 skipped, 1 failed (the live chat again, for its missing seed listing).
 - **Tested for v2.37:** DB 1230 (new `report_details.test.sql` 29); unit 499; the report form on a post, guestbook entry, 👍 note and listing on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium): nothing sent before Send report, a failed send keeps the text, photos hidden with a message; the details on the desktop operator screen. `check:devices` not run again.
 - **Tested for v2.38:** DB 1277 (new `after_report.test.sql` 47); unit 502; on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium): "Reported" and the neutral line on a post and a listing, the seller's two notices; the listing with Remove photos on the desktop operator screen. `check:devices` not run again.
+- **Tested for v2.39:** DB 1313 (new `removal_notices.test.sql` 36); unit 506; on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium), with a 24-character name: the fold after Back, Show, the fold on a house, removing with and without the operator's own reason, the author's notice and putting it away. Not on screen: the fold in Resident picks, notices for photos, comments, guestbook entries, 👍 notes and listings (DB tests only). `check:devices` not run again.
 - **Not tested:** real phones (camera and HEIC photos), a slow connection, editing an answer on screen (DB test only), the 21 skipped device checks and the live chat, production Storage and its schedule.
 
 ### M15 — Launch Readiness ⏸ (paused for M14G)

@@ -24,3 +24,4 @@ export { reportError, startMonitoring } from './monitoring';
 export { newActionId } from './actionId';
 export { reveal } from './reveal';
 export { PHOTOS_HIDDEN_SENT, photosHiddenText, reportWarning } from './photoReports';
+export { ReportedFold } from './ReportedFold';

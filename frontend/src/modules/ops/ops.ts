@@ -224,8 +224,8 @@ async function rpc<T>(c: SupabaseClient, fn: string, args: Record<string, unknow
 
 export const fetchIsOperator = (c: SupabaseClient) => rpc(c, 'ops_me', undefined, (r) => obj(r, 'me').operator === true);
 export const fetchQueue = (c: SupabaseClient) => rpc(c, 'ops_queue', undefined, parseQueue);
-export const moderate = (c: SupabaseClient, kind: QueueItem['kind'], id: string, action: 'restore' | 'remove' | 'remove_photos') =>
-  rpc(c, 'ops_moderate', { kind, item_id: id, action }, parseQueue);
+export const moderate = (c: SupabaseClient, kind: QueueItem['kind'], id: string, action: 'restore' | 'remove' | 'remove_photos', note = '') =>
+  rpc(c, 'ops_moderate', { kind, item_id: id, action, note }, parseQueue);
 export const sanction = (c: SupabaseClient, a: { kind: QueueItem['kind']; id: string; sanction: 'warn' | 'suspend' | 'ban'; reason: string; days: number | null }) =>
   rpc(c, 'ops_sanction', { kind: a.kind, item_id: a.id, sanction: a.sanction, reason: a.reason, days: a.days }, (r) => strOrNull(obj(r, 'sanction'), 'author_name'));
 export interface SanctionInForce {

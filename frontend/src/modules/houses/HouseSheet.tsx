@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, SkeletonLines } from '../common';
+import { BottomSheet, errorMessage, ReportedFold, SkeletonLines } from '../common';
 import { HouseIcon } from './HouseIcon';
 import { parseHouse, type House } from './houses';
 
@@ -103,10 +103,12 @@ export function HouseSheet({
                     <div className="space-y-1.5">
                       {house.posts.length === 0 && <p className="text-sm text-muted">Nothing yet.</p>}
                       {house.posts.map((p) => (
-                        <p key={p.id} className="rounded-xl bg-chip px-3 py-2 text-sm">
-                          <span className="line-clamp-3">{p.body}</span>
-                          <span className="text-xs text-muted">Helpful {p.helpfulCount}</span>
-                        </p>
+                        <ReportedFold key={p.id} reported={p.iReported} className="rounded-xl bg-chip px-3 py-1.5">
+                          <p className="rounded-xl bg-chip px-3 py-2 text-sm">
+                            <span className="line-clamp-3">{p.body}</span>
+                            <span className="text-xs text-muted">Helpful {p.helpfulCount}</span>
+                          </p>
+                        </ReportedFold>
                       ))}
                     </div>
                   ) : (
