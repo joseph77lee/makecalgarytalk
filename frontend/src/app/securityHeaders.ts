@@ -10,8 +10,8 @@ export const SECURITY_HEADERS: Record<string, string> = {
     "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    // blob: the 3D models' textures and the share cards.
-    "img-src 'self' data: blob:",
+    // blob: the 3D models' textures and the share cards. Supabase: listing photos.
+    "img-src 'self' data: blob: https://*.supabase.co",
     "media-src 'self' blob:",
     "connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io https://cloudflareinsights.com https://challenges.cloudflare.com",
     'frame-src https://challenges.cloudflare.com',

@@ -18,12 +18,13 @@ import {
   type RecordListing,
   type Trade,
 } from './market';
+import { Cover } from './ListingPhotos';
 import { ListingSheet } from './ListingSheet';
 import { TradeChatSheet } from './TradeChatSheet';
 import { usePaged } from './usePaged';
 
 /** One of my listings: title, price and where it stands (requirement v2.28 Home → Market). */
-export function MyListingRow({ l, month, onOpen }: { l: MyListing; month?: string | null; onOpen: () => void }) {
+export function MyListingRow({ client, l, month, onOpen }: { client: SupabaseClient; l: MyListing; month?: string | null; onOpen: () => void }) {
   const state = myListingState(l);
   const finished = l.status === 'closed';
   return (
@@ -33,19 +34,22 @@ export function MyListingRow({ l, month, onOpen }: { l: MyListing; month?: strin
         onClick={onOpen}
         className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left ${finished ? 'bg-chip/60 text-muted' : 'bg-chip'}`}
       >
-        <span className="min-w-0">
+        <Cover client={client} photos={l.photos} />
+        <span className="min-w-0 flex-1">
           <b className={`block truncate text-[13.5px] ${finished ? '' : 'text-ink'}`}>{l.title}</b>
-          <span className="block text-[12px] text-muted">
-            {myPriceLabel(l)}
-            {l.done && month ? ` · ${month}` : ''}
+          <span className="flex items-center justify-between gap-2 text-[12px] text-muted">
+            <span className="shrink-0">
+              {myPriceLabel(l)}
+              {l.done && month ? ` · ${month}` : ''}
+            </span>
+            <span
+              className={`min-w-0 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                l.reserved ? 'border border-amber-500/45 bg-amber-500/15 text-amber-800 dark:text-amber-200' : 'bg-panel text-muted'
+              }`}
+            >
+              {state}
+            </span>
           </span>
-        </span>
-        <span
-          className={`max-w-[55%] shrink-0 truncate rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-            l.reserved ? 'border border-amber-500/45 bg-amber-500/15 text-amber-800 dark:text-amber-200' : 'bg-panel text-muted'
-          }`}
-        >
-          {state}
         </span>
       </button>
     </li>
@@ -171,7 +175,7 @@ export function MyMarketCard({ client }: { client: SupabaseClient }) {
               ) : (
                 <ul className="space-y-1.5" aria-label="My listings">
                   {listings.items.map((l) => (
-                    <MyListingRow key={l.id} l={l} month={l.doneMonth} onOpen={() => setOpenId(l.id)} />
+                    <MyListingRow key={l.id} client={client} l={l} month={l.doneMonth} onOpen={() => setOpenId(l.id)} />
                   ))}
                 </ul>
               )}

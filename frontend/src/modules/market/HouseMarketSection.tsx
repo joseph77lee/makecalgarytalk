@@ -16,6 +16,7 @@ import {
   type Trade,
 } from './market';
 import { useMarket } from './store';
+import { Cover } from './ListingPhotos';
 import { ListingSheet } from './ListingSheet';
 import { TradeChatSheet } from './TradeChatSheet';
 import { LoadMore, NoteList } from './MyMarketCard';
@@ -110,7 +111,8 @@ export function HouseMarketSection({ client, houseId, viewer }: { client: Supaba
             {shownListings.map((l) => (
               <li key={l.id}>
                 <button type="button" onClick={() => setOpenId(l.id)} className="flex w-full items-center justify-between gap-2 rounded-xl bg-chip px-3 py-2 text-left">
-                  <b className="min-w-0 truncate text-[13.5px]">{l.title}</b>
+                  <Cover client={client} photos={l.photos} />
+                  <b className="min-w-0 flex-1 truncate text-[13.5px]">{l.title}</b>
                   <span className="shrink-0 text-[13px] font-bold">
                     {l.reserved ? 'Reserved · ' : ''}
                     {priceLabel(l)}

@@ -11,6 +11,17 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-28 — v2.34
+**Changed:**
+- §13.3: listings can have up to 4 optional photos; how they are checked, kept, deleted and reported.
+- §19.1: listing photos are kept in Supabase Storage.
+
+**Why:** Operator decision on 2026-12-28, before launch: neighbours want to see the item. The same limit for everyone, because clear photos make trades safer for both sides and a new seller needs them most; tying the number to house level was considered and dropped.
+
+**Previous (verbatim):** §13.3 had no rule about photos.
+- Header: `| Document version | v2.33 |`
+- `| Files (GLB models, photos) | Self-hosted static files (Cloudflare Pages/R2) or Supabase Storage |`
+
 ### 2026-12-28 — v2.33
 **Changed:**
 - §13.3, §19.4 and principle 7: the market's Browse list updates live (one shared, empty "the list changed" signal while the Market tab is open; visitors too).

@@ -11,6 +11,28 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-30 — v3.45
+**Changed:** M14F Listing Photos ✅ (with arrows on the photos for mouse users); M15 is the current module again.
+
+**Why:** The operator checked listing photos on PC and on a phone and asked to merge.
+
+**Previous (verbatim):**
+- `| Plan version | v3.44 |`, `| Last updated | 2026-12-28 |`
+- `| Current module | M14F Listing Photos (🟨 Ready for playtest); M15 is paused until it is done |`
+- `| 4 | M14F | Listing Photos | BE + FE | M14E | 🟨 |`, `### M14F — Listing Photos 🟨`
+- `| 4 | M15 | Launch Readiness | all | M10–M14F | ⏸ Paused for M14F |`, `### M15 — Launch Readiness ⏸ (paused for M14F)`
+
+### 2026-12-28 — v3.44
+**Changed:** new module M14F Listing Photos before M15; M15 paused until it is done, with one new item (Privacy Policy and Terms against the current trade flow).
+
+**Why:** The operator asked for photos on listings before launch. While adding them to the Privacy Policy, older trade wording there no longer matched the app.
+
+**Previous (verbatim):**
+- `| Plan version | v3.43 |`, `| Based on | `requirement.md` v2.33 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the operator's accounts, `docs/launch.md`) |`
+- `| 4 | M15 | Launch Readiness | all | M10–M14E | 🟦 |`, `### M15 — Launch Readiness 🟦`
+- `M14D → M14E → M15 → (playtest, opening).`
+
 ### 2026-12-28 — v3.43
 **Changed:** M15 to 🟦 In progress with its first Handoff note; scope items added for headers, the IP-hash purge and the deploy build; Sentry split into the app part (done) and the account part; NPC lines and Polyfork licence ticked.
 
