@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.46 |
+| Document version | v2.47 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -112,7 +112,7 @@ NPCs make the map feel alive and give people something to watch and play with. T
 
 **Tap actions** [v1.0]
 - **Tap an NPC:** it stops, turns toward the camera, reacts (wave, jump, bow, tip hat, laugh) with an emote bubble (!, ♥, ♪), then says one short line: local trivia ("The fort was built here in 1875"), a seasonal line, or a gentle hint toward Talk ("The crier has a new question today"). Lines rotate so repeat taps stay fun. Lines come from a reviewed list; historical lines are checked against official sources.
-- **NPC journal:** each job met is recorded; meeting every job of an era gives a cosmetic badge ("Met everyone in the fort"). No Materials.
+- **NPC journal:** each job met is recorded; meeting every job of an era gives a cosmetic badge ("Met everyone in the fort"). No Materials. The same journal counts the hidden places found (§16).
 - **Tap other things:** house → door opens and chimney puffs; tree → leaves shake (snow falls off in winter); horse → head toss; dog → wag and bark bubble; flag → stronger wave; water → ripple; notice board → opens that board's posts.
 - Optional short vibration on Android (`navigator.vibrate`); sound off by default.
 
@@ -331,7 +331,7 @@ Materials come only from Talk and reactions. Each Material counts for me, my com
 | Guestbook entry (both writer and owner) | 1 | 5 (once per person per day) |
 | Invited friend writes first Talk | 20 | 10 per month |
 
-Hold the Wall, one-line polls, NPC taps and the hidden cat give **no Materials** (badges/decorations only).
+Hold the Wall, one-line polls, NPC taps, the hidden cat and the hidden places give **no Materials** (badges/decorations only).
 
 Anti-abuse:
 - Posts and comments under 20 characters earn nothing.
@@ -450,6 +450,21 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 - **December festival** [v1.0]: lights, snowmen, carolling NPCs.
 - Stampede bunting and parade, era-transition fireworks beyond Railway [Update].
 - **Hidden cat in the alleys** [v1.0]: find it for a badge.
+- **Hidden places across the city map** [v1.0]: six places residents come upon by chance.
+
+  | Place | What is there | When tapped |
+  | --- | --- | --- |
+  | Nose Hill | A big boulder left by the glacier | A bison comes and scratches its back on it |
+  | Scotsman's Hill | A painter at an easel | The painting shows today's Calgary skyline |
+  | The western woods | A cabin high in a big tree | A rope ladder drops and an owl flies off |
+  | Fish Creek | A beaver dam | The beaver slaps the water with its tail and hides |
+  | The eastern prairie | A ground squirrel town | Ground squirrels pop up here and there |
+  | A lonely field | A rattling outhouse | The door opens and a moose walks out |
+
+  - They are never marked on the map or in the places list. Now and then an NPC drops a rumour about one.
+  - Each one found is counted in the NPC journal ("Discoveries 2 / 6"); finding all six gives a badge. No Materials.
+  - No modern building stands on the 1875 map (§5.2): the future is only hinted at, as in the painting.
+  - Indigenous sites and history are never used for these places. Real places and facts are checked against official sources first (§22).
 - Community time capsules, wandering pedlar NPC, one new prop in the square each day [Update].
 
 ## 17. Monetisation
@@ -611,14 +626,14 @@ If first-Talk conversion or 7-day return is low, fix the daily question and the 
 | 1 | Posts with categories, the Fort Calgary board (category and scope chips, Popular), notice board, places list, write sheet, Helpful, comments, reports; houses Lv1–8 with era styles; daily question with Resident picks, signposts and lanterns; fort map (Prologue + Fort Era) as the first screen with board badges, server time/season |
 | 2 | Guestbook, footprints, housewarming, decoration gifts, neighbour favourites, return summary card, dormant vines, earned decorations; community stages, settlement areas, independence move, persona building vote, construction progress, weekly building vote with live tally, one-line polls |
 | 3 | ECCC weather sync, seasons/weather/time on the map with GPU effects, Hold the Wall; NPCs (walk cycle, all Fort Era jobs, schedules, weather reactions, tap reactions and lines, NPC journal); December festival; hidden cat; zoom levels |
-| 4 | Railway Era models and the 50-resident cutscene, original-resident badges, Era Museum snapshots; location verification and the safe marketplace with the operator switch; admin screen; email notifications; invite links, era share card, OG previews, PWA; Stripe (support + supporter packs, Stripe Tax); Terms, Privacy Policy, account deletion, 18+ checks; Sentry, metrics, phone performance check, credits page |
+| 4 | Railway Era models and the 50-resident cutscene, original-resident badges, Era Museum snapshots; location verification and the safe marketplace with the operator switch; admin screen; email notifications; invite links, era share card, OG previews, PWA; Stripe (support + supporter packs, Stripe Tax); Terms, Privacy Policy, account deletion, 18+ checks; Sentry, metrics, phone performance check, credits page; hidden places across the city map |
 
 ### 21.3 After launch (updates)
 Era 3+ models and features (role elections, events calendar, league, help board), group buildings (§7.5), local business buildings, sponsors, market boost, custom houses, era-limited and festival skins, paid gifts, photoreal cinematic layer, web push, weekly digest email, AI moderation, weekday fixed content, era slider and onboarding journey, private messages.
 
 ## 22. Open items to verify
 
-- Historical dates and facts in the build map and NPC lines (official sources).
+- Historical dates and facts in the build map, NPC lines and hidden places (official sources).
 - Whether the safety tips may name Calgary Police district office lobbies as public meeting places (confirm with CPS).
 - Polyfork free-plan licence terms (re-check each kit's Licensing section before launch).
 - Whether Alberta PIPA applies in addition to PIPEDA (Alberta has its own private-sector privacy law).
@@ -671,7 +686,8 @@ Era 3+ models and features (role elections, events calendar, league, help board)
 | Era Museum | Saved snapshots of the whole city at each era transition |
 | Original resident | Badge for everyone who joined during an era |
 | NPC | A non-controllable map character with a job and schedule; never represents a real resident |
-| NPC journal | Record of NPC jobs met; completing an era gives a badge |
+| NPC journal | Record of NPC jobs met and hidden places found; completing an era's jobs or all the places gives a badge |
+| Hidden place | One of six unmarked spots on the city map that react when tapped (§16) |
 | Marketplace switch | Operator switch that opens the marketplace and verification (default: at 50 total residents) |
 | Pickup address | The giver's address, sent in a trade chat only to the partner the listing is reserved for; removed 48 hours after sending (24 hours after Done) |
 | Trust score | A trader's record: 👍 reviews received from different neighbours (once per pair per 30 days) and completed trades the receiver confirmed; 😕 reviews and no-show reports go to the operator only |
