@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.50 |
+| Plan version | v3.51 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.39 |
-| Current module | M14G Post Photos (🟨 Ready for playtest); M15 is paused until it is done |
+| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -74,8 +74,8 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | ✅ |
 | 4 | M14E | House Market Section | BE + FE | M14D | ✅ |
 | 4 | M14F | Listing Photos | BE + FE | M14E | ✅ |
-| 4 | M14G | Post Photos | BE + FE | M14F | 🟨 |
-| 4 | M15 | Launch Readiness | all | M10–M14G | ⏸ Paused for M14G |
+| 4 | M14G | Post Photos | BE + FE | M14F | ✅ |
+| 4 | M15 | Launch Readiness | all | M10–M14G | 🟦 |
 | — | | **Stage 4 playtest → public opening** | | | |
 
 Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M14E → M14F → M14G → M15 → (playtest, opening).
@@ -767,7 +767,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Playtest fix (2026-12-30):** with a mouse there was no way to the next photo in a listing. ‹ › (drawn icons, centred) now sit on the photos wherever a mouse or trackpad is present (touch-only devices swipe as before), and the arrow keys work in full screen. Checked with 4 photos on iphone-se, iPad Mini dark and desktop Safari (WebKit) and desktop Chromium.
 - **Not tested by the agent:** real phones (the operator confirmed it on theirs; whether camera and HEIC photos were both tried was not recorded), a slow connection, production Storage and its schedule.
 
-### M14G — Post Photos 🟨
+### M14G — Post Photos ✅
 **Goal:** neighbours show what they are talking about (requirement v2.35 §7.2, §12.1).
 
 **Scope**
@@ -784,7 +784,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Before opening (v2.39): a reported post is folded for its reporter; authors are told when the operator removes something
 
 **Done when:** the operator has posted photos from a phone, seen them as another resident, reported and restored them, deleted a post, and confirmed it.
-- [ ] operator has checked it on PC and on a phone
+- [x] operator has checked it and confirmed (2026-12-31; which devices was not recorded)
 
 **Out of scope:** photos on comments, answers, guestbook entries or Calgary Today; automatic image checks.
 
@@ -805,10 +805,10 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Tested for v2.36:** DB 1201 (new `talk_edit_post.test.sql` 43); unit 498; e2e 2; on iphone-se and iPad Mini dark (WebKit) and desktop (Chromium), with a 24-character name: photos first, editing text, category and photos, "Edited", a post without Edit for others, Report with reasons on a post, comment, guestbook entry, 👍 note and listing, delete; "Edited since" and Remove photos on the desktop operator screen. `check:devices`: 33 passed, 21 skipped, 1 failed (the live chat again, for its missing seed listing).
 - **Tested for v2.37:** DB 1230 (new `report_details.test.sql` 29); unit 499; the report form on a post, guestbook entry, 👍 note and listing on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium): nothing sent before Send report, a failed send keeps the text, photos hidden with a message; the details on the desktop operator screen. `check:devices` not run again.
 - **Tested for v2.38:** DB 1277 (new `after_report.test.sql` 47); unit 502; on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium): "Reported" and the neutral line on a post and a listing, the seller's two notices; the listing with Remove photos on the desktop operator screen. `check:devices` not run again.
-- **Tested for v2.39:** DB 1313 (new `removal_notices.test.sql` 36); unit 506; on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium), with a 24-character name: the fold after Back, Show, the fold on a house, removing with and without the operator's own reason, the author's notice and putting it away. Not on screen: the fold in Resident picks, notices for photos, comments, guestbook entries, 👍 notes and listings (DB tests only). `check:devices` not run again.
+- **Tested for v2.39:** DB 1313 (new `removal_notices.test.sql` 36); unit 506; on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium), with a 24-character name: the fold after Back, Show, the fold on a house, removing with and without the operator's own reason, the author's notice and putting it away. Not on screen: the fold in Resident picks, notices for photos, comments, guestbook entries and listings (DB tests only). The notice for a removed 👍 note is not tested at all. `check:devices` not run again.
 - **Not tested:** real phones (camera and HEIC photos), a slow connection, editing an answer on screen (DB test only), the 21 skipped device checks and the live chat, production Storage and its schedule.
 
-### M15 — Launch Readiness ⏸ (paused for M14G)
+### M15 — Launch Readiness 🟦
 **Goal:** open the finished v1.0 to the public.
 
 **Scope**

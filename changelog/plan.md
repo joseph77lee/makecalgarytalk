@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.51
+**Changed:** M14G ✅; M15 is the current module again.
+
+**Why:** The operator played M14G and confirmed it.
+
+**Previous (verbatim):**
+- `| Plan version | v3.50 |`, `| Current module | M14G Post Photos (🟨 Ready for playtest); M15 is paused until it is done |`
+- `| 4 | M14G | Post Photos | BE + FE | M14F | 🟨 |`, `| 4 | M15 | Launch Readiness | all | M10–M14G | ⏸ Paused for M14G |`
+- `### M14G — Post Photos 🟨`, `### M15 — Launch Readiness ⏸ (paused for M14G)`
+
 ### 2026-12-31 — v3.50
 **Changed:** M14G also folds reported posts for their reporter and tells authors about removals.
 
