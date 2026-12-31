@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
+import { BottomSheet, errorMessage, newActionId, ReportButton, showToast } from '../common';
 import {
   closeListing,
   completeListing,
@@ -9,6 +9,7 @@ import {
   handoverText,
   paymentLabel,
   KIND_LABEL,
+  LISTING_REPORT_REASONS,
   myPriceLabel,
   priceLabel,
   soldPrice,
@@ -368,17 +369,14 @@ export function ListingSheet({
               </>
             )}
             {!l.mine && me?.signedIn && (
-              <button
-                type="button"
-                onClick={() =>
-                  void reportListing(client, l.id, 'Reported from the listing')
-                    .then(() => showToast('Thanks — the listing was reported.'))
+              <ReportButton
+                reasons={LISTING_REPORT_REASONS}
+                onReport={(reason) =>
+                  reportListing(client, l.id, reason)
+                    .then(() => showToast('Thanks. We will review it.'))
                     .catch((e) => showToast(errorMessage(e), 'error'))
                 }
-                className="min-h-9 rounded-full bg-chip px-3 text-[13px] font-semibold"
-              >
-                Report
-              </button>
+              />
             )}
           </div>
         </div>

@@ -18,6 +18,8 @@ export interface QueueItem {
   hidden: boolean;
   reports: number;
   reasons: string[];
+  /** Posts changed since a report: the text the reporter saw. */
+  reportedText: string | null;
   /** Listings and posts: the photo ids. */
   photos: string[];
   /** Posts: only the photos are hidden, after an urgent report (requirement v2.35 §12.1). */
@@ -111,6 +113,7 @@ export function parseQueue(raw: unknown): QueueItem[] {
       hidden: q.hidden === true,
       reports: num(q, 'reports'),
       reasons: arr(q.reasons, 'reasons').filter((x): x is string => typeof x === 'string'),
+      reportedText: strOrNull(q, 'reported_text'),
       photosHidden: q.photos_hidden === true,
       photos: arr(q.photos ?? [], 'photos').filter((x): x is string => typeof x === 'string'),
     };

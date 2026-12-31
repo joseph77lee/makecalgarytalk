@@ -538,6 +538,16 @@ export interface HouseRecord {
   notesCount: number;
 }
 
+/** Why a listing is reported; the operator reads these words (requirement v2.36 §13.3). */
+export const LISTING_REPORT_REASONS = [
+  { value: 'Scam or spam', label: 'Scam or spam' },
+  { value: 'Item not allowed', label: 'Item not allowed' },
+  { value: 'Nudity or violence', label: 'Nudity or violence' },
+  { value: 'Personal information', label: 'Personal information' },
+  { value: 'Something else', label: 'Something else' },
+] as const;
+export type ListingReportReason = (typeof LISTING_REPORT_REASONS)[number]['value'];
+
 export const NOTE_REPORT_REASONS = ['personal_info', 'spam', 'hate', 'other'] as const;
 export type NoteReportReason = (typeof NOTE_REPORT_REASONS)[number];
 export const NOTE_REPORT_LABEL: Record<NoteReportReason, string> = {
@@ -947,7 +957,7 @@ export const completeListing = (c: SupabaseClient, listingId: string, tradeId: s
   });
 export const reviewTrade = (c: SupabaseClient, id: string, good: boolean, note = '') => rpc(c, 'market_review', { trade_id: id, good, note }, parseTrade);
 export const reportNoShow = (c: SupabaseClient, id: string, note = '') => rpc(c, 'market_report_no_show', { trade_id: id, note }, parseTrade);
-export const reportListing = (c: SupabaseClient, id: string, reason: string) => rpc(c, 'market_report', { listing_id: id, reason }, () => true);
+export const reportListing = (c: SupabaseClient, id: string, reason: ListingReportReason) => rpc(c, 'market_report', { listing_id: id, reason }, () => true);
 export const fetchVerification = (c: SupabaseClient) => rpc(c, 'verification_status', undefined, parseVerification);
 export const checkLocation = (c: SupabaseClient, p: { lat: number; lng: number; accuracy: number }) =>
   rpc(c, 'verification_check', { lat: p.lat, lng: p.lng, accuracy: p.accuracy }, parseVerification);

@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.47
+**Changed:** M14G got new scope before its next playtest (it stays 🟨): photos above the text, editing my own post, one button style for Edit / Delete / Report, a reason for listing reports.
+
+**Why:** The operator's first playtest of M14G (requirement v2.36).
+
+**Previous (verbatim):**
+- `| Plan version | v3.46 |`, `| Based on | `requirement.md` v2.35 |`
+- `**Out of scope:** photos on comments, answers, guestbook entries or Calgary Today; editing a post; automatic image checks.`
+
 ### 2026-12-30 — v3.46
 **Changed:** new module M14G Post Photos before M15; M15 paused until it is done.
 

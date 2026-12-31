@@ -46,6 +46,8 @@ export interface Post {
   /** Photo ids in order (requirement v2.35); empty for others while the photos are hidden. */
   photos: string[];
   photosHidden: boolean;
+  /** Changed by its author after posting (requirement v2.36; no time is shown). */
+  edited: boolean;
 }
 
 export interface Notice {
@@ -134,6 +136,7 @@ export function parsePost(raw: unknown): Post {
     sourceUrl: typeof o.source_url === 'string' && o.source_url.startsWith('https://') ? o.source_url : null,
     photos: Array.isArray(o.photos) ? o.photos.filter((x): x is string => typeof x === 'string') : [],
     photosHidden: o.photos_hidden === true,
+    edited: o.edited === true,
   };
 }
 
@@ -259,6 +262,30 @@ export async function reportComment(client: SupabaseClient, commentId: string, r
 export async function reportPost(client: SupabaseClient, postId: string, reason: PostReportReason): Promise<void> {
   const { error } = await client.rpc('talk_report', { post_id: postId, reason });
   if (error) throw new Error(error.message);
+}
+
+/** Changes my own post; `photoIds` null leaves its photos alone (answers). `earned` is negative when Materials went back. */
+export async function editPost(
+  client: SupabaseClient,
+  input: { postId: string; category: Post['category']; body: string; photoIds: string[] | null },
+): Promise<{ post: Post; earned: number }> {
+  const { data, error } = await client.rpc('talk_edit_post', {
+    post_id: input.postId,
+    category: input.category,
+    body: input.body,
+    photo_ids: input.photoIds,
+  });
+  if (error) throw new Error(error.message);
+  const o = obj(data, 'edit post');
+  return { post: parsePost(o.post), earned: int(o, 'earned', 'edit post') };
+}
+
+/** Under "Save": why it waits, or what the change does. */
+export function editHint(before: string, after: string): string {
+  if (!after.trim()) return 'Write a few words.';
+  if (before.trim().length >= MIN_EARNING_CHARS && after.trim().length < MIN_EARNING_CHARS)
+    return `Under ${MIN_EARNING_CHARS} characters, the Materials it earned are taken back.`;
+  return 'It will say “Edited”.';
 }
 
 /** My own post or answer, with its comments and photos (requirement v2.35 §7.2). */

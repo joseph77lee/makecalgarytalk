@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { errorMessage, showToast } from '../common';
+import { errorMessage, ReportButton, showToast } from '../common';
 import {
   DONE_LABEL,
   fetchHouseListings,
@@ -12,7 +12,6 @@ import {
   trustLine,
   type HouseNote,
   type Listing,
-  type NoteReportReason,
   type Trade,
 } from './market';
 import { useMarket } from './store';
@@ -34,42 +33,23 @@ export function TrustedTraderBadge({ client, houseId, viewer }: { client: Supaba
   );
 }
 
+const NOTE_REASONS = NOTE_REPORT_REASONS.map((value) => ({ value, label: NOTE_REPORT_LABEL[value] }));
+
 function ReportNote({ client, note, onDone }: { client: SupabaseClient; note: HouseNote; onDone: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   if (!note.canReport) return null;
-  if (!open)
-    return (
-      <button type="button" onClick={() => setOpen(true)} className="shrink-0 font-semibold text-muted underline-offset-2 hover:text-accent hover:underline">
-        Report
-      </button>
-    );
   return (
-    <span className="flex w-full flex-wrap gap-1" role="group" aria-label="Why report this note?">
-      {NOTE_REPORT_REASONS.map((r: NoteReportReason) => (
-        <button
-          key={r}
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            reportNote(client, note.id, r)
-              .then(() => {
-                showToast('Reported — thank you. The team will look at it.');
-                onDone();
-              })
-              .catch((e) => showToast(errorMessage(e), 'error'))
-              .finally(() => setBusy(false));
-          }}
-          className="rounded-full border border-line bg-panel px-2 py-0.5 text-[11px] font-semibold text-ink disabled:opacity-50"
-        >
-          {NOTE_REPORT_LABEL[r]}
-        </button>
-      ))}
-      <button type="button" onClick={() => setOpen(false)} aria-label="Cancel report" className="px-1 text-[11px] text-muted">
-        ✕
-      </button>
-    </span>
+    <ReportButton
+      small
+      reasons={NOTE_REASONS}
+      onReport={(reason) =>
+        reportNote(client, note.id, reason)
+          .then(() => {
+            showToast('Thanks. We will review it.');
+            onDone();
+          })
+          .catch((e) => showToast(errorMessage(e), 'error'))
+      }
+    />
   );
 }
 

@@ -83,6 +83,11 @@ function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: Q
         <span className={item.hidden || item.photosHidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : item.photosHidden ? 'Photos hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}</span>
       </p>
       <p className="whitespace-pre-wrap break-words">{item.body}</p>
+      {item.reportedText && (
+        <p className="rounded-lg border border-line px-2 py-1 whitespace-pre-wrap break-words">
+          <b>Edited since. When reported:</b> {item.reportedText}
+        </p>
+      )}
       <PhotoStrip client={client} photos={item.photos} title={`Reported ${QUEUE_LABEL[item.kind].toLowerCase()}`} />
       {item.reasons.length > 0 && <p className="text-muted">Reasons: {item.reasons.join(', ')}</p>}
       <div className="flex flex-wrap gap-1.5">

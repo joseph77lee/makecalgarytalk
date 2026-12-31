@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast, useServerTime } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
@@ -16,6 +16,8 @@ interface Props {
   full?: boolean;
   /** Just posted: briefly outlined so the writer finds it. */
   highlight?: boolean;
+  /** Buttons at the end of the Helpful row (Edit and Delete, or Report). */
+  actions?: ReactNode;
 }
 
 /** The site name of a source link ("newsroom.calgary.ca"). */
@@ -27,7 +29,7 @@ function sourceHost(url: string): string {
   }
 }
 
-export function PostCard({ client, post, viewer, onOpen, full, highlight }: Props) {
+export function PostCard({ client, post, viewer, onOpen, full, highlight, actions }: Props) {
   const patch = useBoards((s) => s.patch);
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const today = useServerTime((s) => s.value?.calgaryDay);
@@ -70,11 +72,18 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
         <span>
           <b className="text-ink">{post.mine ? 'You' : (post.authorName ?? 'A neighbour')}</b>
           {post.communityName && ` · ${post.communityName}`} · {dayLabel(post.day, post.daysAgo, today)}
+          {post.edited && ' · Edited'}
         </span>
       </header>
       {post.question && <p className="mb-0.5 text-[12.5px] italic text-muted">Answer to “{post.question}”</p>}
       {post.hidden && (
         <p className="mb-1 rounded-lg bg-chip px-2 py-1 text-xs text-accent">Hidden after reports. The operator will review it.</p>
+      )}
+      {/* The open post: photos first, then the words, as on a market listing. */}
+      {full && post.photos.length > 0 && (
+        <div className="mt-1.5 mb-2">
+          <PhotoStrip client={client} photos={post.photos} title="Post" />
+        </div>
       )}
       {onOpen ? (
         <button type="button" onClick={() => onOpen(post.id)} className="flex w-full items-start gap-2.5 text-left">
@@ -83,11 +92,6 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
         </button>
       ) : (
         <p className={`whitespace-pre-wrap break-words ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
-      )}
-      {full && post.photos.length > 0 && (
-        <div className="mt-2">
-          <PhotoStrip client={client} photos={post.photos} title="Post" />
-        </div>
       )}
       {post.photosHidden && (
         <p className="mt-1.5 rounded-lg bg-chip px-2 py-1 text-xs text-muted">
@@ -128,6 +132,7 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
             Comments · {post.commentCount}
           </button>
         )}
+        {actions && <span className="ml-auto flex gap-1.5">{actions}</span>}
       </footer>
     </article>
   );

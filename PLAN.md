@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.46 |
+| Plan version | v3.47 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-30 |
-| Based on | `requirement.md` v2.35 |
+| Last updated | 2026-12-31 |
+| Based on | `requirement.md` v2.36 |
 | Current module | M14G Post Photos (🟨 Ready for playtest); M15 is paused until it is done |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
@@ -778,11 +778,12 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Operator queue: the photos, Restore, Remove photos, Remove post
 - [x] Data export, Privacy Policy, Terms and launch guide
 - [x] Listing photos still work after the move
+- [x] Playtest changes (v2.36): photos above the text; Edit, Delete and Report as buttons beside Helpful; edit my own post or answer; the same Report button on comments, guestbook entries, 👍 notes and listings
 
 **Done when:** the operator has posted photos from a phone, seen them as another resident, reported and restored them, deleted a post, and confirmed it.
 - [ ] operator has checked it on PC and on a phone
 
-**Out of scope:** photos on comments, answers, guestbook entries or Calgary Today; editing a post; automatic image checks.
+**Out of scope:** photos on comments, answers, guestbook entries or Calgary Today; automatic image checks.
 
 **Handoff**
 - **Shared module:** schema `photos` (`files`, `trash`) and `frontend/src/modules/photos`. Each module decides who may upload (`market_photo_begin`, `talk_photo_begin`), then calls `photos.attach / ids / drop_item`. `photos` never calls another module. Edge Functions are now `photos-upload` (form field `for`: `listing` or `post`) and `photos-clean`; the bucket is `photos`.
@@ -791,9 +792,13 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Remove photos** was added to the operator screen: with only Restore or Remove post, a good text with one bad photo could not be settled.
 - **Deleting a post:** `talk_delete_post` uses the same path as an operator removal, so the photos go at once and the Materials are revoked, now also for answers (operator removals did not revoke those before). The daily cap still counts the deleted post, so writing it again the same day may earn nothing. Rows are erased after 30 days (`talk-purge-deleted-posts`).
 - **Hidden photos:** nobody else gets their ids any more, but someone who already had a photo's address can open it until the photo is removed.
+- **Editing (v2.36):** `talk_edit_post` compares with what is stored, so a save without a change is not "Edited". Photos left out are deleted; only newly added ones clear `photos_checked_at`. No edit while the post or its photos are hidden (delete still works). It never earns; under 20 characters takes the Materials back, and lengthening again does not return them.
+- **Reports after an edit:** `talk.reports.body_seen` keeps the text as reported (deleted with the post after 30 days); the operator sees "Edited since. When reported: …". The same neighbour can report again after an edit, still as one report.
+- **One Report button:** `ReportButton` / `ReportReasons` in `common`, used by posts, comments, guestbook, 👍 notes and listings; listings used to send a report on one tap. Remove and Block on guestbook entries got the same button style.
 - **Local:** uploads need `supabase functions serve` with `PHOTO_CLEAN_SECRET`.
 - **Tested:** DB 1158 (new `talk_post_photos.test.sql` 56); unit 496; e2e 2; real uploads through the local functions on iphone-se and iPad Mini dark (WebKit) and desktop (Chromium) with a 24-character name: five photos picked, an unreadable file, metadata removed, swipe, arrows, full screen, an urgent report, the author's view, deleting; the operator screen (Restore) on desktop; a listing posted with a photo and an older listing's cover after the move. `npm run check:devices`: 32 passed, 21 skipped, 2 failed: the Write sheet on desktop (fixed, then passed on all 11 devices) and the live two-person chat, whose seed listing `Kids hockey skates` is not in this database.
-- **Not tested:** real phones (camera and HEIC photos), a slow connection, the Remove photos button on screen (DB test only), the 21 skipped device checks and the live chat, production Storage and its schedule.
+- **Tested for v2.36:** DB 1201 (new `talk_edit_post.test.sql` 43); unit 498; e2e 2; on iphone-se and iPad Mini dark (WebKit) and desktop (Chromium), with a 24-character name: photos first, editing text, category and photos, "Edited", a post without Edit for others, Report with reasons on a post, comment, guestbook entry, 👍 note and listing, delete; "Edited since" and Remove photos on the desktop operator screen. `check:devices`: 33 passed, 21 skipped, 1 failed (the live chat again, for its missing seed listing).
+- **Not tested:** real phones (camera and HEIC photos), a slow connection, editing an answer on screen (DB test only), the 21 skipped device checks and the live chat, production Storage and its schedule.
 
 ### M15 — Launch Readiness ⏸ (paused for M14G)
 **Goal:** open the finished v1.0 to the public.

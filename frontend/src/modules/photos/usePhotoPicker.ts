@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast } from '../common';
-import { MAX_PHOTOS, UnusablePhoto, uploadPhoto, type PhotoKind } from './photos';
+import { MAX_PHOTOS, photoUrl, UnusablePhoto, uploadPhoto, type PhotoKind } from './photos';
 
 export interface PickedPhoto {
   key: number;
-  file: File;
+  /** Missing for a photo the post already has. */
+  file?: File;
   /** The photo on this device, shown while it uploads. */
   preview: string;
   state: 'uploading' | 'ready' | 'failed';
   id?: string;
 }
 
-/** The photos of a new listing or post; each uploads as soon as it is picked. */
-export function usePhotoPicker(client: SupabaseClient, kind: PhotoKind) {
-  const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+/** The photos of a listing or post being written (`existing`: those it already has); each uploads as soon as it is picked. */
+export function usePhotoPicker(client: SupabaseClient, kind: PhotoKind, existing: string[] = []) {
+  const [photos, setPhotos] = useState<PickedPhoto[]>(() =>
+    existing.map((id, i) => ({ key: -1 - i, preview: photoUrl(client, id, true), state: 'ready', id })),
+  );
   const nextKey = useRef(0);
   const previews = useRef<string[]>([]);
   useEffect(() => {
@@ -24,6 +27,7 @@ export function usePhotoPicker(client: SupabaseClient, kind: PhotoKind) {
 
   const remove = (key: number) => setPhotos((all) => all.filter((p) => p.key !== key));
   const send = (p: PickedPhoto) => {
+    if (!p.file) return;
     const put = (change: Partial<PickedPhoto>) => setPhotos((all) => all.map((x) => (x.key === p.key ? { ...x, ...change } : x)));
     put({ state: 'uploading' });
     uploadPhoto(client, kind, p.file)

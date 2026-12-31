@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mergePage, patchPosts } from './boardStore';
 import { matchesPlaceQuery, normalizePlaceQuery, shouldShowHallsExpanded } from './placesFilter';
 import { viewerBlockedText } from './viewer';
-import { boardKey, dayLabel, earningHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, type Post } from './talk';
+import { boardKey, dayLabel, earningHint, editHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, type Post } from './talk';
 
 const raw = {
   id: 'p1',
@@ -138,5 +138,19 @@ describe('post photos', () => {
   it('offers "Nudity or violence" only for posts with photos, urgent reasons first', () => {
     expect(postReportReasons(true).map((r) => r.value)).toEqual(['graphic', 'personal_info', 'spam', 'hate', 'other']);
     expect(postReportReasons(false).map((r) => r.value)).toEqual(['spam', 'personal_info', 'hate', 'other']);
+  });
+});
+
+describe('editing a post', () => {
+  it('reads whether a post was edited', () => {
+    expect(parsePost({ ...raw, edited: true }).edited).toBe(true);
+    expect(parsePost(raw).edited).toBe(false);
+  });
+  it('warns only when an earning post gets shorter than 20 characters', () => {
+    const long = 'x'.repeat(20);
+    expect(editHint(long, 'x'.repeat(19))).toMatch(/taken back/);
+    expect(editHint(long, long + '!')).toMatch(/Edited/);
+    expect(editHint('short', 'shorter')).toMatch(/Edited/);
+    expect(editHint(long, '  ')).toBe('Write a few words.');
   });
 });

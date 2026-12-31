@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, showToast, SkeletonLines, useServerTime } from '../common';
+import { BottomSheet, errorMessage, newActionId, ReportReasons, reveal, showToast, SkeletonLines, useServerTime } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { useBoards } from './boardStore';
 import { PostCard } from './PostCard';
 import { viewerBlockedText, type Viewer } from './viewer';
 import { addComment, COMMENT_MAX, dayLabel, earningHint, deletePost, fetchPost, postReportReasons, reportComment, reportPost, type Comment, type Post, type PostReportReason } from './talk';
 import { ReportLink } from './ReportLink';
+import { WriteSheet } from './WriteSheet';
 
-/** What opens at the end of the sheet scrolls into view; on a small phone it would sit under the composer. */
-const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+const BUTTON = 'min-h-9 rounded-full border border-line bg-chip px-3 text-[13.5px] font-semibold';
 
 interface DetailProps {
   client: SupabaseClient;
@@ -38,6 +38,7 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
   const [sending, setSending] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [deleting, setDeleting] = useState<'ask' | 'busy' | null>(null);
+  const [editing, setEditing] = useState(false);
   const invalidate = useBoards((s) => s.invalidate);
   // One action ID per comment draft, so a retry after a network error is not posted twice.
   const actionId = useRef(newActionId());
@@ -122,6 +123,23 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
     }
   };
 
+  if (editing && post) {
+    return (
+      <WriteSheet
+        client={client}
+        hallName={null}
+        edit={post}
+        onClose={() => setEditing(false)}
+        onPosted={() => {
+          setEditing(false);
+          invalidate();
+          onChanged?.();
+          reload().catch((e) => showToast(errorMessage(e), 'error'));
+        }}
+      />
+    );
+  }
+
   const composer = shown ? (
     <form onSubmit={send} className="space-y-1">
       <div className="flex items-end gap-2">
@@ -176,7 +194,46 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
       {!shown && !error && <SkeletonLines rows={2} label="Loading post…" />}
       {shown && (
         <div className="space-y-3">
-          <PostCard client={client} post={shown} viewer={viewer} full />
+          <PostCard
+            client={client}
+            post={shown}
+            viewer={viewer}
+            full
+            actions={
+              shown.mine ? (
+                <>
+                  {/* While reports wait for the operator the server refuses changes. */}
+                  {!shown.hidden && !shown.photosHidden && (
+                    <button type="button" onClick={() => setEditing(true)} className={BUTTON}>
+                      Edit
+                    </button>
+                  )}
+                  <button type="button" aria-expanded={deleting !== null} onClick={() => setDeleting('ask')} className={BUTTON}>
+                    Delete
+                  </button>
+                </>
+              ) : (
+                <button type="button" aria-expanded={reporting} onClick={() => setReporting(true)} className={BUTTON}>
+                  Report
+                </button>
+              )
+            }
+          />
+          {deleting && shown.mine && (
+            <div ref={reveal} className="space-y-2 rounded-xl border border-line bg-chip p-3 text-[13px]" role="group" aria-label="Delete this post?">
+              <p className="font-semibold">Delete this post?</p>
+              <p>It goes away for everyone, with its comments{shown.photos.length > 0 && ' and photos'}. Materials it earned are taken back. This cannot be undone.</p>
+              <div className="flex flex-wrap justify-end gap-1.5">
+                <button type="button" disabled={deleting === 'busy'} onClick={() => setDeleting(null)} className="min-h-9 rounded-full bg-panel px-3 font-semibold">
+                  Keep it
+                </button>
+                <button type="button" disabled={deleting === 'busy'} onClick={() => void remove()} className="min-h-9 rounded-full bg-accent px-3 font-semibold text-on-accent disabled:opacity-60">
+                  {deleting === 'busy' ? 'Deleting…' : 'Yes, delete'}
+                </button>
+              </div>
+            </div>
+          )}
+          {reporting && !shown.mine && <ReportReasons reasons={postReportReasons(shown.photos.length > 0)} onReport={report} onCancel={() => setReporting(false)} />}
           <section aria-label="Comments" className="space-y-2">
             <h3 className="text-sm font-semibold text-muted">
               {comments.length} comment{comments.length === 1 ? '' : 's'}
@@ -200,56 +257,6 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
               </div>
             ))}
           </section>
-          {shown.mine && (
-            <div className="border-t border-line pt-2">
-              {!deleting ? (
-                <button type="button" onClick={() => setDeleting('ask')} className="min-h-9 text-sm text-muted underline-offset-2 hover:underline">
-                  Delete post
-                </button>
-              ) : (
-                <div ref={reveal} className="space-y-2 rounded-xl border border-line bg-chip p-3 text-[13px]" role="group" aria-label="Delete this post?">
-                  <p className="font-semibold">Delete this post?</p>
-                  <p>It goes away for everyone, with its comments{shown.photos.length > 0 && ' and photos'}. Materials it earned are taken back. This cannot be undone.</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" autoFocus disabled={deleting === 'busy'} onClick={() => setDeleting(null)} className="min-h-9 rounded-full bg-panel px-3 font-semibold">
-                      Keep it
-                    </button>
-                    <button type="button" disabled={deleting === 'busy'} onClick={() => void remove()} className="min-h-9 rounded-full bg-accent px-3 font-semibold text-on-accent disabled:opacity-60">
-                      {deleting === 'busy' ? 'Deleting…' : 'Delete post'}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          {!shown.mine && (
-            <div className="border-t border-line pt-2">
-              {!reporting ? (
-                <button type="button" onClick={() => setReporting(true)} className="text-sm text-muted underline-offset-2 hover:underline">
-                  Report this post
-                </button>
-              ) : (
-                <div ref={reveal} className="space-y-1.5">
-                  <p className="text-sm font-semibold">What is wrong with it?</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {postReportReasons(shown.photos.length > 0).map((r) => (
-                      <button
-                        key={r.value}
-                        type="button"
-                        onClick={() => report(r.value)}
-                        className="min-h-9 rounded-full border border-line bg-chip px-3 text-[13.5px]"
-                      >
-                        {r.label}
-                      </button>
-                    ))}
-                    <button type="button" onClick={() => setReporting(false)} className="min-h-9 px-2 text-[13.5px] text-muted">
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )}
     </BottomSheet>
