@@ -5,6 +5,7 @@ export interface Entry {
   body: string;
   authorName: string | null;
   mine: boolean;
+  iReported: boolean;
   canDelete: boolean;
   day: string;
   daysAgo: number;
@@ -74,6 +75,7 @@ export function parseEntry(raw: unknown): Entry {
     body: str(x, 'body'),
     authorName: strOrNull(x, 'author_name'),
     mine: bool(x, 'mine'),
+    iReported: x.i_reported === true,
     canDelete: bool(x, 'can_delete'),
     day: str(x, 'day'),
     daysAgo: int(x, 'days_ago'),

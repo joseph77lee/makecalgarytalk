@@ -175,7 +175,7 @@ select isnt(public.market_house_notes(pg_temp.v('house'), 1, 1) -> 0 ->> 'id', p
   'See all notes pages through them');
 reset role;
 select is((select array_agg(distinct k order by k) from r_eve, jsonb_array_elements(r -> 'notes') x, jsonb_object_keys(x) k),
-  array['can_report', 'community_name', 'id', 'month', 'note'], 'notes carry no author name');
+  array['can_report', 'community_name', 'i_reported', 'id', 'month', 'note'], 'notes carry no author name');
 select ok((select bool_and(x ->> 'note' <> 'Great buyer') from r_eve, jsonb_array_elements(r -> 'notes') x), 'only notes about Ann');
 select is((select r -> 'trust' ->> 'neighbours' from r_eve)::int, 2, 'trust counts 👍 from different neighbours (Ben, Cy once each)');
 select ok((select r::text from r_eve) !~ '403-555', 'the private-looking note is never returned');

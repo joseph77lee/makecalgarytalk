@@ -11,6 +11,17 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.38
+**Changed:**
+- §12.1: urgent reports always reach the operator; the Report button turns into "Reported"; neutral wording for others while photos are checked.
+- §13.3: one urgent report by a qualified resident hides a listing's photos; the same reporter rules as Talk (qualified = verified, or Lv3+ and 7+ days) and a daily limit; the seller is told.
+
+**Why:** Operator review of the report flow (2026-12-31). A new resident's report of a home address reached nobody; a second report looked sent but was ignored; the same reason worked differently on posts and listings; sellers were not told why a listing went quiet. Listings need a qualified reporter because a listing without photos hardly sells, so one new account must not be able to take them away. Left for an update: folding a reported post for its reporter, and telling authors when the operator removes a post.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.37 |`
+- §13.3: `**Reports:** Report asks for a reason first (v2.36) and covers the photos; the operator sees them in the report queue, and a hidden listing hides them. No automatic image check and no photos in chats in v1.0.`
+
 ### 2026-12-31 — v2.37
 **Changed:** §12.1: a report is sent with a **Send report** button after choosing a reason, with optional details; the form says beforehand when the photos may be hidden. Applies to posts, comments, guestbook entries, 👍 notes and listings.
 

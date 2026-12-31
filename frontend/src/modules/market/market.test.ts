@@ -40,6 +40,7 @@ import {
   stageLabel,
   trustLine,
   type Trade,
+  listingReportReasons,
 } from './market';
 
 const trust = { neighbours: 2, completed: 3, trusted: false, verified: true };
@@ -362,12 +363,19 @@ describe('Chats and the house record (requirement v2.28)', () => {
       notes: [{ id: 'n1', note: 'Friendly', community_name: 'Auburn Bay', month: 'Dec 2026', can_report: false }],
     });
     expect(mine.counts).toEqual({ active: 1, done: 120, others: 4, notes: 7 });
-    expect(mine.notes[0]).toEqual({ id: 'n1', note: 'Friendly', communityName: 'Auburn Bay', month: 'Dec 2026', canReport: false });
+    expect(mine.notes[0]).toEqual({ id: 'n1', note: 'Friendly', communityName: 'Auburn Bay', month: 'Dec 2026', canReport: false, iReported: false });
     expect(parseHouseRecord({ open: false })).toMatchObject({ open: false, listings: [], notes: [] });
     const h = parseHouseRecord({
       open: true, mine: false, hidden: false, members_only: true, trust: null, listings: [], listings_count: 12, recent: [{ title: 'Lamp', kind: 'sell', month: 'Dec 2026' }], recent_count: 37, notes: [], notes_count: 0,
     });
     expect(h).toMatchObject({ listingsCount: 12, recentCount: 37, notesCount: 0 });
     expect(h).toMatchObject({ membersOnly: true, trust: null, recent: [{ title: 'Lamp', kind: 'sell', month: 'Dec 2026' }] });
+  });
+});
+
+describe('listingReportReasons', () => {
+  it('offers "Nudity or violence" only when there are photos', () => {
+    expect(listingReportReasons(true).map((r) => r.value)).toEqual(['spam', 'not_allowed', 'graphic', 'personal_info', 'other']);
+    expect(listingReportReasons(false).map((r) => r.value)).toEqual(['spam', 'not_allowed', 'personal_info', 'other']);
   });
 });

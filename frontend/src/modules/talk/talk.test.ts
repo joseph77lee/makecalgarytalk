@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mergePage, patchPosts } from './boardStore';
 import { matchesPlaceQuery, normalizePlaceQuery, shouldShowHallsExpanded } from './placesFilter';
 import { viewerBlockedText } from './viewer';
-import { boardKey, dayLabel, earningHint, editHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, reportWarning, type Post } from './talk';
+import { photosHiddenText, reportWarning } from '../common';
+import { boardKey, dayLabel, earningHint, editHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, type Post } from './talk';
 
 const raw = {
   id: 'p1',
@@ -51,7 +52,7 @@ describe('parsePost', () => {
 describe('parseComment', () => {
   it('parses a comment', () => {
     expect(parseComment({ id: 'c1', body: 'hi', author_name: 'Ben', mine: true, day: '2026-12-08', days_ago: 1 })).toEqual({
-      id: 'c1', body: 'hi', authorName: 'Ben', mine: true, day: '2026-12-08', daysAgo: 1,
+      id: 'c1', body: 'hi', authorName: 'Ben', mine: true, iReported: false, day: '2026-12-08', daysAgo: 1,
     });
   });
 });
@@ -161,5 +162,16 @@ describe('reportWarning', () => {
     expect(reportWarning('personal_info', true)).toMatch(/photos may be hidden/);
     expect(reportWarning('personal_info', false)).toBeNull();
     expect(reportWarning('spam', true)).toBeNull();
+  });
+});
+
+describe('after a report', () => {
+  it('knows what I reported; older answers count as not reported', () => {
+    expect(parsePost({ ...raw, i_reported: true }).iReported).toBe(true);
+    expect(parsePost(raw).iReported).toBe(false);
+  });
+  it('tells the author why, and others nothing about a report', () => {
+    expect(photosHiddenText(true)).toMatch(/reported/);
+    expect(photosHiddenText(false)).not.toMatch(/report/);
   });
 });

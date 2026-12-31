@@ -132,6 +132,9 @@ export interface Listing {
   hidden: boolean;
   /** Photo ids in order, the cover first (requirement v2.34). */
   photos: string[];
+  /** Reported photos wait for the operator; only the owner still gets them. */
+  photosHidden: boolean;
+  iReported: boolean;
 }
 
 /** Where an appointment is: the giver's place, or a place typed in. */
@@ -332,6 +335,8 @@ export function parseListing(raw: unknown): Listing {
     daysAgo: num(l, 'days_ago'),
     warnings: arr(l.warnings, 'warnings').filter((w): w is ScamWarning => w === 'prepayment' || w === 'overpayment'),
     hidden: bool(l, 'hidden'),
+    photosHidden: l.photos_hidden === true,
+    iReported: l.i_reported === true,
     photos: Array.isArray(l.photos) ? l.photos.filter((p): p is string => typeof p === 'string') : [],
   };
 }
@@ -503,6 +508,7 @@ export interface HouseNote {
   communityName: string | null;
   month: string;
   canReport: boolean;
+  iReported: boolean;
 }
 
 /** My own market record (Home → Market, requirement v2.28 §9). */
@@ -538,15 +544,18 @@ export interface HouseRecord {
   notesCount: number;
 }
 
-/** Why a listing is reported; the operator reads these words (requirement v2.36 §13.3). */
-export const LISTING_REPORT_REASONS = [
-  { value: 'Scam or spam', label: 'Scam or spam' },
-  { value: 'Item not allowed', label: 'Item not allowed' },
-  { value: 'Nudity or violence', label: 'Nudity or violence' },
-  { value: 'Personal information', label: 'Personal information' },
-  { value: 'Something else', label: 'Something else' },
-] as const;
-export type ListingReportReason = (typeof LISTING_REPORT_REASONS)[number]['value'];
+export type ListingReportReason = 'spam' | 'not_allowed' | 'graphic' | 'personal_info' | 'other';
+
+/** Why a listing is reported (requirement v2.38 §13.3); "Nudity or violence" is about its photos. */
+export function listingReportReasons(hasPhotos: boolean): { value: ListingReportReason; label: string }[] {
+  return [
+    { value: 'spam', label: 'Scam or spam' },
+    { value: 'not_allowed', label: 'Item not allowed' },
+    ...(hasPhotos ? [{ value: 'graphic', label: 'Nudity or violence' } as const] : []),
+    { value: 'personal_info', label: 'Personal information' },
+    { value: 'other', label: 'Something else' },
+  ];
+}
 
 export const NOTE_REPORT_REASONS = ['personal_info', 'spam', 'hate', 'other'] as const;
 export type NoteReportReason = (typeof NOTE_REPORT_REASONS)[number];
@@ -559,7 +568,7 @@ export const NOTE_REPORT_LABEL: Record<NoteReportReason, string> = {
 
 function parseNote(raw: unknown): HouseNote {
   const n = obj(raw, 'note');
-  return { id: str(n, 'id'), note: str(n, 'note'), communityName: strOrNull(n, 'community_name'), month: str(n, 'month'), canReport: bool(n, 'can_report') };
+  return { id: str(n, 'id'), note: str(n, 'note'), communityName: strOrNull(n, 'community_name'), month: str(n, 'month'), canReport: bool(n, 'can_report'), iReported: n.i_reported === true };
 }
 
 export function parseMyRecord(raw: unknown): MyRecord {

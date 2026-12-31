@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, ReportButton, showToast } from '../common';
+import { BottomSheet, errorMessage, newActionId, PHOTOS_HIDDEN_SENT, photosHiddenText, ReportButton, reportWarning, showToast } from '../common';
 import {
   closeListing,
   completeListing,
@@ -9,7 +9,7 @@ import {
   handoverText,
   paymentLabel,
   KIND_LABEL,
-  LISTING_REPORT_REASONS,
+  listingReportReasons,
   myPriceLabel,
   priceLabel,
   soldPrice,
@@ -81,12 +81,15 @@ export function ListingSheet({
   id,
   onSignIn,
   onOpenChat,
+  onReported,
   onClose,
 }: {
   client: SupabaseClient;
   id: string;
   onSignIn?: () => void;
   onOpenChat: (t: Trade) => void;
+  /** Its photos may be hidden now: a list that shows it reloads. */
+  onReported?: () => void;
   onClose: () => void;
 }) {
   const me = useMarket((s) => s.me);
@@ -163,7 +166,9 @@ export function ListingSheet({
       {!d && !error && <p className="text-sm text-muted">Loading…</p>}
       {l && d && (
         <div className="space-y-3 text-sm">
+          {l.hidden && <p className="rounded-xl bg-chip px-3 py-2 text-[12.5px] text-accent">Your listing was reported. Only you see it until we have checked it.</p>}
           <PhotoStrip client={client} photos={l.photos} title={l.title} />
+          {l.photosHidden && <p className="rounded-xl bg-chip px-3 py-2 text-[12.5px] text-muted">{photosHiddenText(l.mine)}</p>}
           <div>
             <p className="text-[18px] font-bold">{l.mine ? myPriceLabel(l) : priceLabel(l)}</p>
             <p className="text-muted">
@@ -370,8 +375,19 @@ export function ListingSheet({
             )}
             {!l.mine && me?.signedIn && (
               <ReportButton
-                reasons={LISTING_REPORT_REASONS}
-                onReport={async (reason, details) => void (await reportListing(client, l.id, reason, details))}
+                reasons={listingReportReasons(l.photos.length > 0)}
+                warning={(r) => reportWarning(r, l.photos.length > 0)}
+                reported={l.iReported}
+                onReport={async (reason, details) => {
+                  await reportListing(client, l.id, reason, details);
+                  // One urgent report can hide the photos: show what others see now, and say so.
+                  const now = await fetchListing(client, l.id).catch(() => null);
+                  if (!now) return;
+                  setD(now);
+                  void reloadList(client);
+                  onReported?.();
+                  if (now.listing.photosHidden && !l.photosHidden) return PHOTOS_HIDDEN_SENT;
+                }}
               />
             )}
           </div>

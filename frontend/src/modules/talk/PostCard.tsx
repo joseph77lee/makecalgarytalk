@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { errorMessage, showToast, useServerTime } from '../common';
+import { errorMessage, showToast, useServerTime, photosHiddenText } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { PhotoCover, PhotoStrip } from '../photos';
 import { useBoards } from './boardStore';
@@ -77,7 +77,7 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight, action
       </header>
       {post.question && <p className="mb-0.5 text-[12.5px] italic text-muted">Answer to “{post.question}”</p>}
       {post.hidden && (
-        <p className="mb-1 rounded-lg bg-chip px-2 py-1 text-xs text-accent">Hidden after reports. The operator will review it.</p>
+        <p className="mb-1 rounded-lg bg-chip px-2 py-1 text-xs text-accent">Your post was reported. Only you see it until we have checked it.</p>
       )}
       {/* The open post: photos first, then the words, as on a market listing. */}
       {full && post.photos.length > 0 && (
@@ -95,7 +95,7 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight, action
       )}
       {post.photosHidden && (
         <p className="mt-1.5 rounded-lg bg-chip px-2 py-1 text-xs text-muted">
-          {post.mine ? 'Only you see the photos now: they were reported. The operator will check them.' : 'Photos hidden after a report. The operator will check them.'}
+          {photosHiddenText(post.mine)}
         </p>
       )}
       {post.placeName && <p className="mt-1 text-xs font-semibold text-accent">Place: {post.placeName}</p>}

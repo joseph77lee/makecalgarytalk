@@ -35,16 +35,14 @@ export function TrustedTraderBadge({ client, houseId, viewer }: { client: Supaba
 
 const NOTE_REASONS = NOTE_REPORT_REASONS.map((value) => ({ value, label: NOTE_REPORT_LABEL[value] }));
 
-function ReportNote({ client, note, onDone }: { client: SupabaseClient; note: HouseNote; onDone: () => void }) {
+function ReportNote({ client, note }: { client: SupabaseClient; note: HouseNote }) {
   if (!note.canReport) return null;
   return (
     <ReportButton
       small
       reasons={NOTE_REASONS}
-      onReport={async (reason, details) => {
-        await reportNote(client, note.id, reason, details);
-        onDone();
-      }}
+      reported={note.iReported}
+      onReport={async (reason, details) => void (await reportNote(client, note.id, reason, details))}
     />
   );
 }
@@ -58,23 +56,24 @@ function ReportNote({ client, note, onDone }: { client: SupabaseClient; note: Ho
  */
 export function HouseMarketSection({ client, houseId, viewer }: { client: SupabaseClient; houseId: string; viewer: string }) {
   const { record, reload } = useHouseRecord(client, houseId, viewer);
+  // Goes up after a report, so the opened lists load again too.
+  const [round, setRound] = useState(0);
   const loadMe = useMarket((s) => s.loadMe);
   const [openId, setOpenId] = useState<string | null>(null);
   const [chat, setChat] = useState<Trade | null>(null);
-  const [reported, setReported] = useState<string[]>([]);
   const [allListings, setAllListings] = useState(false);
   const [allNotes, setAllNotes] = useState(false);
   // The listing sheet reads the market "me" (signed in, verified); refresh it when the viewer changes.
   useEffect(() => {
     void loadMe(client);
   }, [client, viewer, loadMe]);
-  const listings = usePaged<Listing>(`l-${houseId}-${viewer}`, (o) => fetchHouseListings(client, houseId, o), record?.listingsCount ?? 0, allListings);
-  const notes = usePaged<HouseNote>(`n-${houseId}-${viewer}-${reported.length}`, (o) => fetchHouseNotes(client, houseId, o), record?.notesCount ?? 0, allNotes);
+  const listings = usePaged<Listing>(`l-${houseId}-${viewer}-${round}`, (o) => fetchHouseListings(client, houseId, o), record?.listingsCount ?? 0, allListings);
+  const notes = usePaged<HouseNote>(`n-${houseId}-${viewer}`, (o) => fetchHouseNotes(client, houseId, o), record?.notesCount ?? 0, allNotes);
 
   if (!record || !record.open || record.hidden) return null;
   const empty = record.listingsCount === 0 && record.recentCount === 0 && record.notesCount === 0 && (record.trust?.completed ?? 0) === 0;
   const shownListings = allListings ? listings.items : record.listings;
-  const shownNotes = (allNotes ? notes.items : record.notes).filter((n) => !reported.includes(n.id));
+  const shownNotes = allNotes ? notes.items : record.notes;
   const sub = 'text-[12px] font-semibold text-muted';
   return (
     <div className="space-y-2" aria-label="Market on this house">
@@ -134,14 +133,7 @@ export function HouseMarketSection({ client, houseId, viewer }: { client: Supaba
                 empty=""
                 action={(n) =>
                   record.mine ? null : (
-                    <ReportNote
-                      client={client}
-                      note={n}
-                      onDone={() => {
-                        setReported((x) => [...x, n.id]);
-                        reload();
-                      }}
-                    />
+                    <ReportNote client={client} note={n} />
                   )
                 }
               />
@@ -155,7 +147,10 @@ export function HouseMarketSection({ client, houseId, viewer }: { client: Supaba
           )}
         </>
       )}
-      {openId && <ListingSheet key={openId} client={client} id={openId} onOpenChat={(t) => setChat(t)} onClose={() => setOpenId(null)} />}
+      {openId && <ListingSheet key={openId} client={client} id={openId} onOpenChat={(t) => setChat(t)} onReported={() => {
+        reload();
+        setRound((n) => n + 1);
+      }} onClose={() => setOpenId(null)} />}
       {chat && <TradeChatSheet key={chat.id} client={client} trade={chat} onChange={(t) => setChat(t)} onClose={() => setChat(null)} />}
     </div>
   );

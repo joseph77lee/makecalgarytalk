@@ -47,10 +47,10 @@ select is((select details from talk.comment_reports where reporter_id = 'a000000
 -- The other three
 select public.social_report_entry(pg_temp.id('entry'), 'hate', 'Rude to my guests');
 select is((select details from social.guestbook_reports), 'Rude to my guests', 'guestbook entry');
-select public.market_report(pg_temp.id('listing'), 'Scam or spam', 'Asks for a deposit');
+select public.market_report(pg_temp.id('listing'), 'spam', 'Asks for a deposit');
 select is((select details from market.reports), 'Asks for a deposit', 'listing');
 select throws_ok($$ select public.social_report_entry(pg_temp.id('entry'), 'hate', repeat('x', 301)) $$, '22023', null, 'entry: too long');
-select throws_ok($$ select public.market_report(pg_temp.id('listing'), 'Scam or spam', repeat('x', 301)) $$, '22023', null, 'listing: too long');
+select throws_ok($$ select public.market_report(pg_temp.id('listing'), 'spam', repeat('x', 301)) $$, '22023', null, 'listing: too long');
 select throws_ok($$ select public.talk_report_comment(pg_temp.id('comment'), 'spam', repeat('x', 301)) $$, '22023', null, 'comment: too long');
 select throws_ok($$ select public.market_report_note(gen_random_uuid(), 'spam', repeat('x', 301)) $$, '22023', null, '👍 note: too long');
 

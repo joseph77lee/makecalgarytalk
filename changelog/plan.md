@@ -11,6 +11,13 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.49
+**Changed:** M14G gets the "after a report" scope line; two ideas noted for an update.
+
+**Why:** The operator's review of the report flow (requirement v2.38).
+
+**Previous (verbatim):** `| Plan version | v3.48 |`, `| Based on | `requirement.md` v2.37 |`
+
 ### 2026-12-31 — v3.48
 **Changed:** M14G gets one more scope line: the report form with optional details and a Send button.
 

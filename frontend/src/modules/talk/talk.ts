@@ -19,10 +19,6 @@ export function postReportReasons(hasPhotos: boolean): { value: PostReportReason
   return [{ value: 'graphic', label: 'Nudity or violence' }, ...personal, ...REPORT_REASONS.filter((r) => r.value !== 'personal_info')];
 }
 
-/** Said before sending: an urgent report can take the photos away at once. */
-export const reportWarning = (reason: PostReportReason, hasPhotos: boolean): string | null =>
-  hasPhotos && (reason === 'graphic' || reason === 'personal_info') ? 'The photos may be hidden from everyone until we have checked them.' : null;
-
 export interface Post {
   id: string;
   category: Category | 'market';
@@ -50,6 +46,8 @@ export interface Post {
   /** Photo ids in order (requirement v2.35); empty for others while the photos are hidden. */
   photos: string[];
   photosHidden: boolean;
+  /** I reported it as it is now. */
+  iReported: boolean;
   /** Changed by its author after posting (requirement v2.36; no time is shown). */
   edited: boolean;
 }
@@ -80,6 +78,7 @@ export interface Comment {
   mine: boolean;
   day: string;
   daysAgo: number;
+  iReported: boolean;
 }
 
 /** Posts and comments of 20+ characters earn Materials (requirement.md §11). */
@@ -140,6 +139,7 @@ export function parsePost(raw: unknown): Post {
     sourceUrl: typeof o.source_url === 'string' && o.source_url.startsWith('https://') ? o.source_url : null,
     photos: Array.isArray(o.photos) ? o.photos.filter((x): x is string => typeof x === 'string') : [],
     photosHidden: o.photos_hidden === true,
+    iReported: o.i_reported === true,
     edited: o.edited === true,
   };
 }
@@ -151,6 +151,7 @@ export function parseComment(raw: unknown): Comment {
     body: str(o, 'body', 'comment'),
     authorName: strOrNull(o, 'author_name', 'comment'),
     mine: bool(o, 'mine', 'comment'),
+    iReported: o.i_reported === true,
     day: day(o, 'comment'),
     daysAgo: int(o, 'days_ago', 'comment'),
   };

@@ -80,7 +80,7 @@ function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: Q
         <span>
           {QUEUE_LABEL[item.kind]} · <b className="text-ink">{item.authorName ?? 'deleted'}</b> · {item.communityName ?? 'Calgary'} · {item.day}
         </span>
-        <span className={item.hidden || item.photosHidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : item.photosHidden ? 'Photos hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}</span>
+        <span className={item.hidden || item.photosHidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : item.photosHidden ? 'Photos hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}{item.otherReports > 0 && ` + ${item.otherReports} from new residents`}</span>
       </p>
       <p className="whitespace-pre-wrap break-words">{item.body}</p>
       {item.reportedText && (
@@ -103,7 +103,7 @@ function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: Q
         <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'restore'), onQueue)} className={`${btn} bg-panel`}>
           Restore
         </button>
-        {item.kind === 'post' && item.photos.length > 0 && (
+        {(item.kind === 'post' || item.kind === 'listing') && item.photos.length > 0 && (
           <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove_photos'), onQueue)} className={`${btn} bg-panel text-accent`}>
             Remove photos
           </button>

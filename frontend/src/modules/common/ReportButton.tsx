@@ -88,13 +88,29 @@ export function ReportReasons<R extends string>({ reasons, warning, onReport, on
   );
 }
 
+interface ButtonProps<R extends string> {
+  reasons: readonly ReportReasonOption<R>[];
+  warning?: (reason: R) => string | null;
+  onReport: SendReport<R>;
+  /** I reported it before: the button says so and does nothing. */
+  reported: boolean;
+  small?: boolean;
+}
+
 /** One "Report" button for everything neighbours write; it opens the form in its place. */
-export function ReportButton<R extends string>({ reasons, onReport, small = false }: { reasons: readonly ReportReasonOption<R>[]; onReport: SendReport<R>; small?: boolean }) {
+export function ReportButton<R extends string>({ reasons, warning, onReport, reported, small = false }: ButtonProps<R>) {
   const [open, setOpen] = useState(false);
-  if (open) return <ReportReasons reasons={reasons} onReport={onReport} onClose={() => setOpen(false)} />;
+  const [sent, setSent] = useState(false);
+  const done = sent || reported;
+  const send: SendReport<R> = async (reason, details) => {
+    const line = await onReport(reason, details);
+    setSent(true);
+    return line;
+  };
+  if (open) return <ReportReasons reasons={reasons} warning={warning} onReport={send} onClose={() => setOpen(false)} />;
   return (
-    <button type="button" onClick={() => setOpen(true)} className={small ? SMALL_BUTTON : 'min-h-9 rounded-full bg-chip px-3 text-[13px] font-semibold'}>
-      Report
+    <button type="button" disabled={done} onClick={() => setOpen(true)} className={`${small ? SMALL_BUTTON : 'min-h-9 rounded-full bg-chip px-3 text-[13px] font-semibold'} disabled:opacity-60`}>
+      {done ? 'Reported' : 'Report'}
     </button>
   );
 }

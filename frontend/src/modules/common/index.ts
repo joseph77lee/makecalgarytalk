@@ -23,3 +23,4 @@ export { ErrorBoundary, MapBroken, PageBroken } from './ErrorBoundary';
 export { reportError, startMonitoring } from './monitoring';
 export { newActionId } from './actionId';
 export { reveal } from './reveal';
+export { PHOTOS_HIDDEN_SENT, photosHiddenText, reportWarning } from './photoReports';

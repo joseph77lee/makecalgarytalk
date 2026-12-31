@@ -146,6 +146,7 @@ export function HouseSocial({ client, houseId, mine, canWrite, part = 'all', sta
             <p className="whitespace-pre-wrap break-words text-sm">{g.body}</p>
             {!g.mine && canWrite && (
               <ReportLink
+                reported={g.iReported}
                 onReport={async (reason, details) => void (await reportEntry(client, g.id, reason, details))}
               />
             )}
