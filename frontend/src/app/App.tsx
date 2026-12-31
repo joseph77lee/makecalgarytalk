@@ -8,7 +8,8 @@ import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discov
 import { declareAdult, HouseMarketSection, MarketScreen, MyMarketCard, subscribeTradeLive, TrustedTraderBadge, useHouseMarketShown, useMarket } from '../modules/market';
 import { SupportCard, usePayments } from '../modules/payments';
 import { NotifySettings } from '../modules/notify';
-import { OperatorCard, trackVisit } from '../modules/ops';
+import { isOperatorPage, OperatorCard, trackVisit } from '../modules/ops';
+import { OperatorShell } from './OperatorShell';
 import { InstallPrompt, InviteCard, InviteWelcome, useGrowth, useInviteClaim } from '../modules/growth';
 import { ArrivalOverlay, EraAboutSheet, EraChip, EraProgress, MuseumBanner, useEras } from '../modules/eras';
 import { devWeatherOverride, HoldTheWall, useWeather, WeatherTicker } from '../modules/weather';
@@ -953,5 +954,6 @@ export function App() {
       </Suspense>
     );
   }
+  if (isOperatorPage(window.location.search)) return <OperatorShell client={getSupabaseClient(config.config)} />;
   return <Shell client={getSupabaseClient(config.config)} />;
 }

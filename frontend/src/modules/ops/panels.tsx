@@ -1,168 +1,41 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, showToast } from '../common';
-import { PhotoStrip } from '../photos';
-import { fetchNotices, type Notice } from '../talk';
+import { showToast } from '../common';
+import { fetchNotices } from '../talk';
+import { useAction, useLoaded, useUnsaved, type View } from './hooks';
 import {
   fetchCatalogue,
   fetchSanctions,
   fetchServerCost,
-  type ServerCost,
   liftSanction,
-  QUEUE_LABEL,
-  type SanctionInForce,
   fetchMetrics,
-  fetchQueue,
   fetchQuestions,
   fetchSwitch,
   importQuestions,
-  moderate,
   parseImport,
   percent,
   postNotice,
   postToday,
   removeNotice,
-  sanction,
   scheduleQuestion,
   updateCatalogue,
-  type BankQuestion,
   type CatalogueItem,
   type MarketMode,
-  type MarketSwitch,
-  type Metrics,
-  type QueueItem,
-  type UpcomingDay,
 } from './ops';
+import { Ask, btn, input, Waiting } from './ui';
 
-type Section = 'reports' | 'sanctions' | 'today' | 'questions' | 'market' | 'catalogue' | 'metrics';
-const SECTIONS: [Section, string][] = [
-  ['reports', 'Reports'],
-  ['sanctions', 'Suspensions'],
-  ['today', 'Calgary Today'],
-  ['questions', 'Questions'],
-  ['market', 'Market'],
-  ['catalogue', 'Buildings'],
-  ['metrics', 'Metrics'],
-];
-
-const btn = 'min-h-9 rounded-full px-3 text-[13px] font-semibold disabled:opacity-50';
-const input = 'mt-1 min-h-10 w-full rounded-lg border border-line bg-panel px-2';
-
-/** Runs an operator action with a toast on failure. */
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const run = async <T,>(f: () => Promise<T>, ok?: (v: T) => void) => {
-    setBusy(true);
-    try {
-      const v = await f();
-      ok?.(v);
-    } catch (e) {
-      showToast(errorMessage(e), 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { busy, run };
+interface Props {
+  client: SupabaseClient;
+  view: View;
 }
 
-function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: QueueItem; onQueue: (q: QueueItem[]) => void }) {
+export function Suspensions({ client, view }: Props) {
   const { busy, run } = useAction();
-  const [reason, setReason] = useState('');
-  const [days, setDays] = useState('3');
-  const give = (s: 'warn' | 'suspend' | 'ban') =>
-    run(
-      () => sanction(client, { kind: item.kind, id: item.id, sanction: s, reason: reason.trim(), days: s === 'suspend' ? Number(days) : null }),
-      (name) => showToast(`${s === 'warn' ? 'Warned' : s === 'suspend' ? 'Suspended' : 'Banned'} ${name ?? 'the author'}.`),
-    );
-  return (
-    <article className="space-y-1.5 rounded-xl bg-chip px-3 py-2 text-[13px]">
-      <p className="flex justify-between gap-2 text-muted">
-        <span>
-          {QUEUE_LABEL[item.kind]} · <b className="text-ink">{item.authorName ?? 'deleted'}</b> · {item.communityName ?? 'Calgary'} · {item.day}
-        </span>
-        <span className={item.hidden || item.photosHidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : item.photosHidden ? 'Photos hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}{item.otherReports > 0 && ` + ${item.otherReports} from new residents`}</span>
-      </p>
-      <p className="whitespace-pre-wrap break-words">{item.body}</p>
-      {item.reportedText && (
-        <p className="rounded-lg border border-line px-2 py-1 whitespace-pre-wrap break-words">
-          <b>Edited since. When reported:</b> {item.reportedText}
-        </p>
-      )}
-      <PhotoStrip client={client} photos={item.photos} title={`Reported ${QUEUE_LABEL[item.kind].toLowerCase()}`} />
-      {item.reasons.length > 0 && <p className="text-muted">Reasons: {item.reasons.join(', ')}</p>}
-      {item.details.length > 0 && (
-        <ul className="space-y-1" aria-label="What reporters added">
-          {item.details.map((d, i) => (
-            <li key={i} className="rounded-lg border border-line px-2 py-1 whitespace-pre-wrap break-words">
-              “{d.text}” <span className="text-muted">({d.reason})</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-wrap gap-1.5">
-        <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'restore'), onQueue)} className={`${btn} bg-panel`}>
-          Restore
-        </button>
-        {(item.kind === 'post' || item.kind === 'listing') && item.photos.length > 0 && (
-          <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove_photos', reason.trim()), onQueue)} className={`${btn} bg-panel text-accent`}>
-            Remove photos
-          </button>
-        )}
-        <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove', reason.trim()), onQueue)} className={`${btn} bg-accent text-on-accent`}>
-          {item.kind === 'post' ? 'Remove post' : 'Remove'}
-        </button>
-      </div>
-      <p className="text-[12px] text-muted">Removing tells the author: with your reason below, or else the reported one.</p>
-      <div className="flex flex-wrap items-end gap-1.5">
-        <label className="min-w-40 flex-1">
-          <span className="text-[12px] text-muted">Reason for the author</span>
-          <input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} className={input} />
-        </label>
-        <button type="button" disabled={busy || !reason.trim()} onClick={() => void give('warn')} className={`${btn} bg-panel`}>
-          Warn
-        </button>
-        <label className="w-16">
-          <span className="text-[12px] text-muted">Days</span>
-          <input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value.replace(/\D/g, ''))} className={input} />
-        </label>
-        <button type="button" disabled={busy || !reason.trim() || !days} onClick={() => void give('suspend')} className={`${btn} bg-panel`}>
-          Suspend
-        </button>
-        <button type="button" disabled={busy || !reason.trim()} onClick={() => void give('ban')} className={`${btn} bg-panel text-accent`}>
-          Ban
-        </button>
-      </div>
-    </article>
+  const { data: list, error, set: setList, load } = useLoaded(
+    useCallback(() => fetchSanctions(client), [client]),
+    view,
   );
-}
-
-function Reports({ client }: { client: SupabaseClient }) {
-  const [q, setQ] = useState<QueueItem[] | null>(null);
-  useEffect(() => {
-    fetchQueue(client)
-      .then(setQ)
-      .catch((e) => showToast(errorMessage(e), 'error'));
-  }, [client]);
-  if (!q) return <p className="text-muted">Loading…</p>;
-  if (q.length === 0) return <p className="text-muted">Nothing to review. Hidden and reported posts, comments, guestbook entries, listings and market 👍 notes appear here.</p>;
-  return (
-    <div className="space-y-2">
-      {q.map((item) => (
-        <ReportItem key={`${item.kind}-${item.id}`} client={client} item={item} onQueue={setQ} />
-      ))}
-    </div>
-  );
-}
-
-function Sanctions({ client }: { client: SupabaseClient }) {
-  const { busy, run } = useAction();
-  const [list, setList] = useState<SanctionInForce[] | null>(null);
-  useEffect(() => {
-    fetchSanctions(client)
-      .then(setList)
-      .catch((e) => showToast(errorMessage(e), 'error'));
-  }, [client]);
-  if (!list) return <p className="text-muted">Loading…</p>;
+  if (!list || error) return <Waiting error={error} onRetry={load} />;
   if (list.length === 0) return <p className="text-muted">No suspensions or bans in force.</p>;
   return (
     <ul className="space-y-1.5">
@@ -181,20 +54,18 @@ function Sanctions({ client }: { client: SupabaseClient }) {
   );
 }
 
-function Today({ client }: { client: SupabaseClient }) {
+export function Today({ client, view }: Props) {
   const { busy, run } = useAction();
   const [body, setBody] = useState('');
   const [url, setUrl] = useState('');
   const [notice, setNotice] = useState('');
-  const [notices, setNotices] = useState<Notice[]>([]);
-  const load = useCallback(() => {
-    fetchNotices(client)
-      .then(setNotices)
-      .catch(() => {});
-  }, [client]);
-  useEffect(load, [load]);
+  const { data: notices, error, load } = useLoaded(
+    useCallback(() => fetchNotices(client), [client]),
+    view,
+  );
+  useUnsaved('today', [body, url, notice].some((t) => t.trim() !== ''));
   return (
-    <div className="space-y-4">
+    <div className="grid items-start gap-6 lg:grid-cols-2">
       <section className="space-y-1.5">
         <h3 className="font-bold">Calgary Today</h3>
         <p className="text-[12.5px] text-muted">Posted by the Town Crier in the main stream. Summarise public information in your own words and link the source. Never copy Facebook group posts.</p>
@@ -240,10 +111,11 @@ function Today({ client }: { client: SupabaseClient }) {
         >
           Pin notice
         </button>
+        {(!notices || error) && <Waiting error={error} onRetry={load} />}
         <ul className="space-y-1">
-          {notices.map((n) => (
+          {notices?.map((n) => (
             <li key={n.id} className="flex items-start justify-between gap-2 rounded-lg bg-chip px-2 py-1.5 text-[13px]">
-              <span className="whitespace-pre-wrap">{n.body}</span>
+              <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{n.body}</span>
               <button type="button" disabled={busy} onClick={() => void run(() => removeNotice(client, n.id), load)} className={`${btn} shrink-0 bg-panel`}>
                 Take down
               </button>
@@ -255,20 +127,20 @@ function Today({ client }: { client: SupabaseClient }) {
   );
 }
 
-function Questions({ client }: { client: SupabaseClient }) {
+export function Questions({ client, view }: Props) {
   const { busy, run } = useAction();
-  const [data, setData] = useState<{ upcoming: UpcomingDay[]; bank: BankQuestion[] } | null>(null);
+  const { data, error, set: setData, load } = useLoaded(
+    useCallback(() => fetchQuestions(client), [client]),
+    view,
+  );
   const [text, setText] = useState('');
-  useEffect(() => {
-    fetchQuestions(client)
-      .then(setData)
-      .catch((e) => showToast(errorMessage(e), 'error'));
-  }, [client]);
+  useUnsaved('questions', text.trim() !== '');
   const parsed = text.trim() ? parseImport(text) : null;
   return (
-    <div className="space-y-4">
+    <div className="grid items-start gap-6 lg:grid-cols-2">
       <section className="space-y-1.5">
         <h3 className="font-bold">Next 14 days</h3>
+        {(!data || error) && <Waiting error={error} onRetry={load} />}
         {data?.upcoming.map((d) => (
           <label key={d.day} className="block text-[13px]">
             <span className="text-muted">
@@ -319,20 +191,20 @@ function Questions({ client }: { client: SupabaseClient }) {
   );
 }
 
-function MarketSwitchPanel({ client }: { client: SupabaseClient }) {
+export function MarketSwitchPanel({ client, view }: Props) {
   const { busy, run } = useAction();
-  const [s, setS] = useState<MarketSwitch | null>(null);
-  useEffect(() => {
-    fetchSwitch(client)
-      .then(setS)
-      .catch((e) => showToast(errorMessage(e), 'error'));
-  }, [client]);
-  if (!s) return <p className="text-muted">Loading…</p>;
-  const modes: [MarketMode, string][] = [
-    ['auto', 'Automatic (opens with the Railway Era)'],
-    ['on', 'Open now'],
-    ['off', 'Closed'],
+  const { data: s, error, set: setS, load } = useLoaded(
+    useCallback(() => fetchSwitch(client), [client]),
+    view,
+  );
+  const [next, setNext] = useState<MarketMode | null>(null);
+  if (!s || error) return <Waiting error={error} onRetry={load} />;
+  const modes: [MarketMode, string, string][] = [
+    ['auto', 'Automatic (opens with the Railway Era)', s.railwayReached ? 'The Railway Era has arrived, so the market is open for everyone.' : 'The market is closed until Calgary reaches 50 residents, then it opens by itself.'],
+    ['on', 'Open now', 'Every resident sees the Market tab and can trade right away.'],
+    ['off', 'Closed', 'The Market tab and verification disappear for everyone. Listings and trades are kept.'],
   ];
+  const asked = next === s.mode ? undefined : modes.find(([m]) => m === next);
   return (
     <div className="space-y-2 text-[13.5px]">
       <p>
@@ -341,28 +213,37 @@ function MarketSwitchPanel({ client }: { client: SupabaseClient }) {
       </p>
       {modes.map(([m, label]) => (
         <label key={m} className="flex min-h-10 items-center gap-2">
-          <input type="radio" name="market-mode" checked={s.mode === m} disabled={busy} onChange={() => void run(() => fetchSwitch(client, m), setS)} />
+          <input type="radio" name="market-mode" checked={(asked?.[0] ?? s.mode) === m} disabled={busy} onChange={() => setNext(m)} />
           {label}
         </label>
       ))}
+      {asked && (
+        <Ask
+          question={`Change the marketplace to “${asked[1]}”?`}
+          text={asked[2]}
+          yes="Change"
+          busy={busy}
+          onYes={() => void run(() => fetchSwitch(client, asked[0]), setS).then(() => setNext(null))}
+          onNo={() => setNext(null)}
+        />
+      )}
       <p className="text-[12.5px] text-muted">Closing it hides the Market tab and verification; listings and trades stay in the database.</p>
     </div>
   );
 }
 
-function ServerCostPanel({ client }: { client: SupabaseClient }) {
+export function ServerCostPanel({ client, view }: Props) {
   const { busy, run } = useAction();
-  const [c, setC] = useState<ServerCost | null>(null);
-  const [dollars, setDollars] = useState('');
-  useEffect(() => {
-    fetchServerCost(client)
-      .then((x) => {
-        setC(x);
-        setDollars(String(x.monthlyCostCents / 100));
-      })
-      .catch((e) => showToast(errorMessage(e), 'error'));
-  }, [client]);
-  if (!c) return null;
+  const { data: c, error, set: setC, load } = useLoaded(
+    useCallback(() => fetchServerCost(client), [client]),
+    view,
+  );
+  /** null: not touched, the saved cost shows. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const saved = c ? String(c.monthlyCostCents / 100) : '';
+  const dollars = typed ?? saved;
+  useUnsaved('server-cost', typed !== null && typed !== saved);
+  if (!c || error) return <Waiting error={error} onRetry={load} />;
   return (
     <div className="space-y-1.5 border-t border-line pt-3 text-[13.5px]">
       <p className="font-bold">Server costs bar</p>
@@ -372,9 +253,12 @@ function ServerCostPanel({ client }: { client: SupabaseClient }) {
       <div className="flex items-end gap-1.5">
         <label className="w-32">
           <span className="text-[12px] text-muted">Monthly cost ($)</span>
-          <input inputMode="decimal" value={dollars} onChange={(e) => setDollars(e.target.value.replace(/[^\d.]/g, ''))} className={input} />
+          <input inputMode="decimal" value={dollars} onChange={(e) => setTyped(e.target.value.replace(/[^\d.]/g, ''))} className={input} />
         </label>
-        <button type="button" disabled={busy || !(Number(dollars) > 0)} onClick={() => void run(() => fetchServerCost(client, Math.round(Number(dollars) * 100)), setC)} className={`${btn} bg-panel`}>
+        <button type="button" disabled={busy || !(Number(dollars) > 0)} onClick={() => void run(() => fetchServerCost(client, Math.round(Number(dollars) * 100)), (x) => {
+                setC(x);
+                setTyped(null);
+              })} className={`${btn} bg-panel`}>
           Save
         </button>
       </div>
@@ -387,6 +271,7 @@ function CatalogueRow({ client, b, onList }: { client: SupabaseClient; b: Catalo
   const [name, setName] = useState(b.name);
   const [goal, setGoal] = useState(String(b.goal));
   const changed = name !== b.name || Number(goal) !== b.goal;
+  useUnsaved(`building-${b.key}`, changed);
   return (
     <li className="space-y-1 rounded-lg bg-chip px-2 py-1.5 text-[13px]">
       <div className="flex items-center justify-between gap-2">
@@ -400,7 +285,7 @@ function CatalogueRow({ client, b, onList }: { client: SupabaseClient; b: Catalo
       </div>
       <div className="flex gap-1.5">
         <input value={name} onChange={(e) => setName(e.target.value)} aria-label={`Name of ${b.key}`} className={`${input} mt-0 flex-1`} />
-        <input inputMode="numeric" value={goal} onChange={(e) => setGoal(e.target.value.replace(/\D/g, ''))} aria-label={`Goal of ${b.key}`} className={`${input} mt-0 w-20`} />
+        <input inputMode="numeric" value={goal} onChange={(e) => setGoal(e.target.value.replace(/\D/g, ''))} aria-label={`Goal of ${b.key}`} className={`${input} mt-0 max-w-20`} />
         <button type="button" disabled={busy || !changed} onClick={() => void run(() => updateCatalogue(client, { key: b.key, name, goal: Number(goal), active: b.active }), onList)} className={`${btn} bg-panel`}>
           Save
         </button>
@@ -409,18 +294,16 @@ function CatalogueRow({ client, b, onList }: { client: SupabaseClient; b: Catalo
   );
 }
 
-function Catalogue({ client }: { client: SupabaseClient }) {
-  const [list, setList] = useState<CatalogueItem[] | null>(null);
-  useEffect(() => {
-    fetchCatalogue(client)
-      .then(setList)
-      .catch((e) => showToast(errorMessage(e), 'error'));
-  }, [client]);
-  if (!list) return <p className="text-muted">Loading…</p>;
+export function Buildings({ client, view }: Props) {
+  const { data: list, error, set: setList, load } = useLoaded(
+    useCallback(() => fetchCatalogue(client), [client]),
+    view,
+  );
+  if (!list || error) return <Waiting error={error} onRetry={load} />;
   return (
     <div className="space-y-1.5">
       <p className="text-[12.5px] text-muted">Rename a building, change its Materials goal, or take it out of future votes. Open votes and built buildings are not changed. New buildings need a 3D model first.</p>
-      <ul className="space-y-1.5">
+      <ul className="grid gap-1.5 lg:grid-cols-2">
         {list.map((b) => (
           <CatalogueRow key={`${b.key}-${b.name}-${b.goal}-${b.active}`} client={client} b={b} onList={setList} />
         ))}
@@ -439,20 +322,18 @@ function Stat({ label, value, note }: { label: string; value: ReactNode; note?: 
   );
 }
 
-function MetricsPanel({ client }: { client: SupabaseClient }) {
-  const [m, setM] = useState<Metrics | null>(null);
-  useEffect(() => {
-    fetchMetrics(client)
-      .then(setM)
-      .catch((e) => showToast(errorMessage(e), 'error'));
-  }, [client]);
-  if (!m) return <p className="text-muted">Loading…</p>;
+export function MetricsPanel({ client, view }: Props) {
+  const { data: m, error, load } = useLoaded(
+    useCallback(() => fetchMetrics(client), [client]),
+    view,
+  );
+  if (!m || error) return <Waiting error={error} onRetry={load} />;
   const week = m.days.slice(0, 7);
   const sum = (k: keyof (typeof m.days)[number]) => week.reduce((a, d) => a + (d[k] as number), 0);
   const today = m.days[0];
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-2 gap-1.5 md:grid-cols-4">
         <Stat label="Residents" value={m.residents} />
         <Stat label="First-Talk conversion" value={percent(m.firstTalk.answered, m.firstTalk.signups)} note={`target 60% · ${m.firstTalk.answered}/${m.firstTalk.signups} (30 days)`} />
         <Stat label="7-day return" value={percent(m.return7.returned, m.return7.cohort)} note={`target 25% · ${m.return7.returned}/${m.return7.cohort}`} />
@@ -517,35 +398,5 @@ function MetricsPanel({ client }: { client: SupabaseClient }) {
       )}
       <p className="text-[12px] text-muted">Day-level counts only (Calgary days). Visits are counted once per browser a day.</p>
     </div>
-  );
-}
-
-/** The operator's admin screen (requirement.md v2.6 §20.1), sized for a phone. */
-export function AdminSheet({ client, onClose }: { client: SupabaseClient; onClose: () => void }) {
-  const [section, setSection] = useState<Section>('reports');
-  return (
-    <BottomSheet title="Operator" onClose={onClose}>
-      <div className="mb-3 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Operator sections">
-        {SECTIONS.map(([s, label]) => (
-          <button key={s} type="button" role="tab" aria-selected={section === s} onClick={() => setSection(s)} className={`${btn} shrink-0 ${section === s ? 'bg-accent text-on-accent' : 'bg-chip'}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="text-sm">
-        {section === 'reports' && <Reports client={client} />}
-        {section === 'sanctions' && <Sanctions client={client} />}
-        {section === 'today' && <Today client={client} />}
-        {section === 'questions' && <Questions client={client} />}
-        {section === 'market' && (
-          <>
-            <MarketSwitchPanel client={client} />
-            <ServerCostPanel client={client} />
-          </>
-        )}
-        {section === 'catalogue' && <Catalogue client={client} />}
-        {section === 'metrics' && <MetricsPanel client={client} />}
-      </div>
-    </BottomSheet>
   );
 }

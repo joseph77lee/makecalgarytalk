@@ -47,7 +47,7 @@ function Picks({ client, code }: { client: SupabaseClient; code: string }) {
     <ol className="space-y-1.5" aria-label="Resident picks">
       {picks.map((p) => (
         <li key={p.id} className="rounded-xl bg-chip px-3 py-2">
-          <ReportedFold reported={p.iReported} what="answer">
+          <ReportedFold reported={p.iFolded} what="answer">
             <p className="text-[12.5px] text-muted">
               <b className="text-ink">{p.mine ? 'You' : (p.authorName ?? 'A neighbour')}</b>
               {p.communityName && ` · ${p.communityName}`} · Helpful {p.helpfulCount}

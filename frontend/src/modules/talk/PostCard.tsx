@@ -32,7 +32,7 @@ function sourceHost(url: string): string {
 /** A post in a list or, with `full`, opened. In lists, one I reported is folded. */
 export function PostCard(props: Props) {
   return (
-    <ReportedFold reported={!props.full && props.post.iReported && !props.post.mine} className="panel px-3 py-2">
+    <ReportedFold reported={!props.full && props.post.iFolded && !props.post.mine} className="panel px-3 py-2">
       <Card {...props} />
     </ReportedFold>
   );

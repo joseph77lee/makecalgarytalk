@@ -21,7 +21,7 @@ export interface Pick {
   placeName: string | null;
   helpfulCount: number;
   mine: boolean;
-  iReported: boolean;
+  iFolded: boolean;
 }
 
 /** Answers of 20+ characters earn Materials, like posts. */
@@ -71,7 +71,7 @@ export function parsePicks(raw: unknown): Pick[] {
       placeName: strOrNull(o, 'place_name'),
       helpfulCount: int(o, 'helpful_count'),
       mine: bool(o, 'mine'),
-      iReported: o.i_reported === true,
+      iFolded: o.i_folded === true,
     };
   });
 }

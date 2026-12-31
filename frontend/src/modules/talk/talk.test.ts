@@ -170,6 +170,8 @@ describe('after a report', () => {
   it('knows what I reported; older answers count as not reported', () => {
     expect(parsePost({ ...raw, i_reported: true }).iReported).toBe(true);
     expect(parsePost(raw).iReported).toBe(false);
+    expect(parsePost({ ...raw, i_reported: true, i_folded: false }).iFolded).toBe(false);
+    expect(parsePost({ ...raw, i_folded: true }).iFolded).toBe(true);
   });
   it('tells the author why, and others nothing about a report', () => {
     expect(photosHiddenText(true)).toMatch(/reported/);

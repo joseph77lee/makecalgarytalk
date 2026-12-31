@@ -13,7 +13,7 @@ const USERS: { choice: DevChoice; label: string }[] = [
  * Development only (never in production builds): shows the server time values the client
  * receives (requirement.md v2.0 §15.1) so they can be checked on screen.
  */
-export function DevPanel({ client }: { client: SupabaseClient }) {
+export function DevPanel({ client, place = 'bottom-[calc(max(10px,env(safe-area-inset-bottom))+76px)] right-3' }: { client: SupabaseClient; place?: string }) {
   const [open, setOpen] = useState(false);
   const { value, offsetMs, error } = useServerTime();
   const now = useNow(1_000);
@@ -21,7 +21,7 @@ export function DevPanel({ client }: { client: SupabaseClient }) {
   const who = useAccount((st) => (st.status === 'signedIn' ? (st.profile?.displayName ?? '…') : st.status === 'loading' ? '…' : 'Visitor'));
 
   return (
-    <div className="fixed bottom-[calc(max(10px,env(safe-area-inset-bottom))+76px)] right-3 z-30 max-w-[calc(100vw-24px)] text-xs">
+    <div className={`fixed ${place} z-30 max-w-[calc(100vw-24px)] text-xs`}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

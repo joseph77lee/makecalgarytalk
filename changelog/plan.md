@@ -11,6 +11,35 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.56
+**Changed:** M12 ✅ again; M15 is the current module.
+
+**Why:** The operator checked the dashboard and the Restore change and confirmed both.
+
+**Previous (verbatim):**
+- `| Plan version | v3.55 |`
+- `| Current module | M12 Operations (🟨 Ready for playtest again: the operator dashboard in its own tab, requirement v2.42); then M15 Launch Readiness (` …
+- `| 4 | M12 | Operations | BE + FE | M11 | 🟨 |`, `### M12 — Operations 🟨`
+- `- [ ] operator has checked the v2.42 dashboard and confirmed`
+
+### 2026-12-31 — v3.55
+**Changed:** M12 (still 🟨): Restore also unfolds a post for its reporters (requirement v2.43); new DB test for Restore on all five kinds.
+
+**Why:** Found by the operator while checking the dashboard.
+
+**Previous (verbatim):**
+- `| Plan version | v3.54 |`, `| Based on | `requirement.md` v2.42 |`
+
+### 2026-12-31 — v3.54
+**Changed:** M12 reopened for the operator dashboard as a page of its own (requirement v2.42), now 🟨; its handoff describes the page.
+
+**Why:** The operator needs a full screen for careful work, before opening (M15).
+
+**Previous (verbatim):**
+- `| Plan version | v3.53 |`, `| Based on | `requirement.md` v2.41 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |`
+- `| 4 | M12 | Operations | BE + FE | M11 | ✅ |`, `### M12 — Operations ✅`
+
 ### 2026-12-31 — v3.53
 **Changed:** M14G ✅ again, with the question before closing the new-listing sheet; M15 is the current module.
 
