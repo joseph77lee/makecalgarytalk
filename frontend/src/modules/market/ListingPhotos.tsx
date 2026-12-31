@@ -9,7 +9,17 @@ export function Cover({ client, photos }: { client: SupabaseClient; photos: stri
   return <img src={photoUrl(client, photos[0], true)} alt="" loading="lazy" className="size-14 shrink-0 rounded-lg bg-line object-cover" />;
 }
 
-const ROUND = 'grid size-11 place-items-center rounded-full border border-white/40 bg-black/60 text-[20px] font-bold text-white';
+const ROUND = 'grid size-11 place-items-center rounded-full border border-white/40 bg-black/60 text-white';
+
+// Drawn, not typed: a ‹ or ✕ from the font does not sit in the middle of the circle.
+const ICON = { prev: 'M15.5 5l-7 7 7 7', next: 'M8.5 5l7 7-7 7', close: 'M6 6l12 12M18 6L6 18' };
+function Icon({ d }: { d: string }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
 
 /** Which photo a strip shows; the last one may stop short of its own left edge, hence the rounding. */
 const step = (strip: HTMLElement) => Math.max(1, strip.scrollWidth > strip.clientWidth ? (strip.lastElementChild as HTMLElement).offsetLeft / Math.max(1, strip.children.length - 1) : strip.clientWidth);
@@ -39,10 +49,10 @@ export function ListingPhotos({ client, photos, title }: { client: SupabaseClien
         {photos.length > 1 && (
           <>
             <button type="button" disabled={at === 0} onClick={() => show(strip.current, at - 1)} aria-label="Previous photo" className={`${arrow} left-2`}>
-              ‹
+              <Icon d={ICON.prev} />
             </button>
             <button type="button" disabled={at === photos.length - 1} onClick={() => show(strip.current, at + 1)} aria-label="Next photo" className={`${arrow} right-2`}>
-              ›
+              <Icon d={ICON.next} />
             </button>
           </>
         )}
@@ -86,18 +96,18 @@ function PhotoViewer({ client, photos, title, start, onClose }: { client: Supaba
         ))}
       </ul>
       <button type="button" autoFocus onClick={onClose} aria-label="Close photo" className={`${ROUND} absolute top-[max(12px,env(safe-area-inset-top))] right-3`}>
-        ✕
+        <Icon d={ICON.close} />
       </button>
       {photos.length > 1 && (
         <div className="absolute inset-x-0 bottom-[max(16px,env(safe-area-inset-bottom))] flex items-center justify-center gap-4 text-white">
           <button type="button" disabled={at === 0} onClick={() => show(strip.current, at - 1)} aria-label="Previous photo" className={`${ROUND} disabled:opacity-30`}>
-            ‹
+            <Icon d={ICON.prev} />
           </button>
           <span className="rounded-full bg-black/60 px-2 text-[14px] tabular-nums" aria-live="polite">
             {at + 1} / {photos.length}
           </span>
           <button type="button" disabled={at === photos.length - 1} onClick={() => show(strip.current, at + 1)} aria-label="Next photo" className={`${ROUND} disabled:opacity-30`}>
-            ›
+            <Icon d={ICON.next} />
           </button>
         </div>
       )}
