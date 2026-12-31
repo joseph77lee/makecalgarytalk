@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, showToast, SkeletonLines, useServerTime } from '../common';
+import { BottomSheet, errorMessage, newActionId, PHOTOS_HIDDEN_SENT, ReportReasons, reportWarning, reveal, showToast, SkeletonLines, useServerTime } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { useBoards } from './boardStore';
 import { PostCard } from './PostCard';
 import { viewerBlockedText, type Viewer } from './viewer';
-import { addComment, COMMENT_MAX, dayLabel, earningHint, fetchPost, REPORT_REASONS, reportComment, reportPost, type Comment, type Post, type ReportReason } from './talk';
+import { addComment, COMMENT_MAX, dayLabel, earningHint, deletePost, fetchPost, postReportReasons, reportComment, reportPost, type Comment, type Post, type PostReportReason } from './talk';
 import { ReportLink } from './ReportLink';
+import { WriteSheet } from './WriteSheet';
+
+const BUTTON = 'min-h-9 rounded-full border border-line bg-chip px-3 text-[13.5px] font-semibold';
 
 interface DetailProps {
   client: SupabaseClient;
@@ -14,6 +17,8 @@ interface DetailProps {
   viewer: Viewer;
   /** Back to the board list (when rendered inside BoardSheet without a nested modal). */
   onBack?: () => void;
+  /** The post was deleted, or its photos may now be hidden: lists that show it reload. */
+  onChanged?: () => void;
   /** Close the entire sheet. */
   onClose: () => void;
 }
@@ -22,7 +27,7 @@ interface DetailProps {
  * Full-height single-sheet post detail + sticky bottom comment composer (requirement.md v2.8).
  * Replaces the old nested modal-over-modal so reading and commenting feel comfortable on a phone.
  */
-export function PostSheet({ client, postId, viewer, onBack, onClose }: DetailProps) {
+export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }: DetailProps) {
   const patch = useBoards((s) => s.patch);
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const today = useServerTime((s) => s.value?.calgaryDay);
@@ -32,6 +37,9 @@ export function PostSheet({ client, postId, viewer, onBack, onClose }: DetailPro
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [deleting, setDeleting] = useState<'ask' | 'busy' | null>(null);
+  const [editing, setEditing] = useState(false);
+  const invalidate = useBoards((s) => s.invalidate);
   // One action ID per comment draft, so a retry after a network error is not posted twice.
   const actionId = useRef(newActionId());
 
@@ -81,17 +89,51 @@ export function PostSheet({ client, postId, viewer, onBack, onClose }: DetailPro
     }
   };
 
-  const report = async (reason: ReportReason) => {
-    const blocked = viewerBlockedText(viewer);
-    if (blocked) return showToast(blocked);
+  const report = async (reason: PostReportReason, details: string) => {
+    await reportPost(client, postId, reason, details);
+    setPost((p) => p && { ...p, iReported: true });
+    patch(postId, { iReported: true });
+    // It leaves my map bubble, too.
+    onChanged?.();
+    // An urgent report may have hidden the photos: show what others see now, and say so.
+    const d = await fetchPost(client, postId).catch(() => null);
+    if (!d) return;
+    apply(d);
+    patch(postId, { photos: d.post.photos, photosHidden: d.post.photosHidden });
+    if (d.post.photosHidden && !post?.photosHidden) return PHOTOS_HIDDEN_SENT;
+  };
+
+  const remove = async () => {
+    setDeleting('busy');
     try {
-      await reportPost(client, postId, reason);
-      setReporting(false);
-      showToast('Thanks. We will review it.');
+      await deletePost(client, postId);
+      invalidate();
+      onChanged?.();
+      void refreshMaterials(client);
+      showToast('Your post is deleted.');
+      (onBack ?? onClose)();
     } catch (err) {
+      setDeleting('ask');
       showToast(errorMessage(err), 'error');
     }
   };
+
+  if (editing && post) {
+    return (
+      <WriteSheet
+        client={client}
+        hallName={null}
+        edit={post}
+        onClose={() => setEditing(false)}
+        onPosted={() => {
+          setEditing(false);
+          invalidate();
+          onChanged?.();
+          reload().catch((e) => showToast(errorMessage(e), 'error'));
+        }}
+      />
+    );
+  }
 
   const composer = shown ? (
     <form onSubmit={send} className="space-y-1">
@@ -147,7 +189,63 @@ export function PostSheet({ client, postId, viewer, onBack, onClose }: DetailPro
       {!shown && !error && <SkeletonLines rows={2} label="Loading post…" />}
       {shown && (
         <div className="space-y-3">
-          <PostCard client={client} post={shown} viewer={viewer} full />
+          <PostCard
+            client={client}
+            post={shown}
+            viewer={viewer}
+            full
+            actions={
+              shown.mine ? (
+                <>
+                  {/* While reports wait for the operator the server refuses changes. */}
+                  {!shown.hidden && !shown.photosHidden && (
+                    <button type="button" onClick={() => setEditing(true)} className={BUTTON}>
+                      Edit
+                    </button>
+                  )}
+                  <button type="button" aria-expanded={deleting !== null} onClick={() => setDeleting('ask')} className={BUTTON}>
+                    Delete
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  aria-expanded={reporting}
+                  disabled={shown.iReported}
+                  onClick={() => {
+                    const blocked = viewerBlockedText(viewer);
+                    if (blocked) showToast(blocked);
+                    else setReporting(true);
+                  }}
+                  className={`${BUTTON} disabled:opacity-60`}
+                >
+                  {shown.iReported ? 'Reported' : 'Report'}
+                </button>
+              )
+            }
+          />
+          {deleting && shown.mine && (
+            <div ref={reveal} className="space-y-2 rounded-xl border border-line bg-chip p-3 text-[13px]" role="group" aria-label="Delete this post?">
+              <p className="font-semibold">Delete this post?</p>
+              <p>It goes away for everyone, with its comments{shown.photos.length > 0 && ' and photos'}. Materials it earned are taken back. This cannot be undone.</p>
+              <div className="flex flex-wrap justify-end gap-1.5">
+                <button type="button" disabled={deleting === 'busy'} onClick={() => setDeleting(null)} className="min-h-9 rounded-full bg-panel px-3 font-semibold">
+                  Keep it
+                </button>
+                <button type="button" disabled={deleting === 'busy'} onClick={() => void remove()} className="min-h-9 rounded-full bg-accent px-3 font-semibold text-on-accent disabled:opacity-60">
+                  {deleting === 'busy' ? 'Deleting…' : 'Yes, delete'}
+                </button>
+              </div>
+            </div>
+          )}
+          {reporting && !shown.mine && (
+            <ReportReasons
+              reasons={postReportReasons(shown.photos.length > 0)}
+              warning={(r) => reportWarning(r, shown.photos.length > 0)}
+              onReport={report}
+              onClose={() => setReporting(false)}
+            />
+          )}
           <section aria-label="Comments" className="space-y-2">
             <h3 className="text-sm font-semibold text-muted">
               {comments.length} comment{comments.length === 1 ? '' : 's'}
@@ -161,44 +259,13 @@ export function PostSheet({ client, postId, viewer, onBack, onClose }: DetailPro
                 <p className="whitespace-pre-wrap break-words">{c.body}</p>
                 {!c.mine && viewerBlockedText(viewer) === null && (
                   <ReportLink
-                    onReport={(reason) =>
-                      reportComment(client, c.id, reason)
-                        .then(() => showToast('Thanks. We will review it.'))
-                        .catch((err) => showToast(errorMessage(err), 'error'))
-                    }
+                    reported={c.iReported}
+                    onReport={(reason, details) => reportComment(client, c.id, reason, details)}
                   />
                 )}
               </div>
             ))}
           </section>
-          {!shown.mine && (
-            <div className="border-t border-line pt-2">
-              {!reporting ? (
-                <button type="button" onClick={() => setReporting(true)} className="text-sm text-muted underline-offset-2 hover:underline">
-                  Report this post
-                </button>
-              ) : (
-                <div className="space-y-1.5">
-                  <p className="text-sm font-semibold">What is wrong with it?</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {REPORT_REASONS.map((r) => (
-                      <button
-                        key={r.value}
-                        type="button"
-                        onClick={() => report(r.value)}
-                        className="min-h-9 rounded-full border border-line bg-chip px-3 text-[13.5px]"
-                      >
-                        {r.label}
-                      </button>
-                    ))}
-                    <button type="button" onClick={() => setReporting(false)} className="min-h-9 px-2 text-[13.5px] text-muted">
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )}
     </BottomSheet>

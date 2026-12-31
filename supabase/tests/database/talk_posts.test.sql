@@ -91,8 +91,8 @@ select is((public.talk_board(null, null, current_setting('t.ben_post')::uuid, 1)
 -- Public data: days only, never clock times
 select is(
   (select array_agg(k order by k) from jsonb_object_keys(public.talk_board() -> 0) k),
-  array['author_key', 'author_name', 'body', 'category', 'comment_count', 'community_code', 'community_name', 'crier', 'day', 'days_ago',
-        'helpful_count', 'hidden', 'i_helpful', 'id', 'mine', 'place_name', 'popular', 'question', 'source_url'],
+  array['author_key', 'author_name', 'body', 'category', 'comment_count', 'community_code', 'community_name', 'crier', 'day', 'days_ago', 'edited',
+        'helpful_count', 'hidden', 'i_helpful', 'i_reported', 'id', 'mine', 'photos', 'photos_hidden', 'place_name', 'popular', 'question', 'source_url'],
   'a post exposes its day but no timestamps'
 );
 select is(public.talk_board() -> 0 ->> 'days_ago', '0', 'days_ago is 0 for today''s posts');

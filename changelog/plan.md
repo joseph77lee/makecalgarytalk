@@ -11,6 +11,59 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.51
+**Changed:** M14G ✅; M15 is the current module again.
+
+**Why:** The operator played M14G and confirmed it.
+
+**Previous (verbatim):**
+- `| Plan version | v3.50 |`, `| Current module | M14G Post Photos (🟨 Ready for playtest); M15 is paused until it is done |`
+- `| 4 | M14G | Post Photos | BE + FE | M14F | 🟨 |`, `| 4 | M15 | Launch Readiness | all | M10–M14G | ⏸ Paused for M14G |`
+- `### M14G — Post Photos 🟨`, `### M15 — Launch Readiness ⏸ (paused for M14G)`
+
+### 2026-12-31 — v3.50
+**Changed:** M14G also folds reported posts for their reporter and tells authors about removals.
+
+**Why:** The operator wants both before the opening (requirement v2.39).
+
+**Previous (verbatim):**
+- `| Plan version | v3.49 |`, `| Based on | `requirement.md` v2.38 |`
+- `- **For an update:** fold a post for the resident who reported it; tell an author when the operator removes a post (until then use Warn with a reason).`
+
+### 2026-12-31 — v3.49
+**Changed:** M14G gets the "after a report" scope line; two ideas noted for an update.
+
+**Why:** The operator's review of the report flow (requirement v2.38).
+
+**Previous (verbatim):** `| Plan version | v3.48 |`, `| Based on | `requirement.md` v2.37 |`
+
+### 2026-12-31 — v3.48
+**Changed:** M14G gets one more scope line: the report form with optional details and a Send button.
+
+**Why:** The operator's second playtest (requirement v2.37).
+
+**Previous (verbatim):** `| Plan version | v3.47 |`, `| Based on | `requirement.md` v2.36 |`
+
+### 2026-12-31 — v3.47
+**Changed:** M14G got new scope before its next playtest (it stays 🟨): photos above the text, editing my own post, one button style for Edit / Delete / Report, a reason for listing reports.
+
+**Why:** The operator's first playtest of M14G (requirement v2.36).
+
+**Previous (verbatim):**
+- `| Plan version | v3.46 |`, `| Based on | `requirement.md` v2.35 |`
+- `**Out of scope:** photos on comments, answers, guestbook entries or Calgary Today; editing a post; automatic image checks.`
+
+### 2026-12-30 — v3.46
+**Changed:** new module M14G Post Photos before M15; M15 paused until it is done.
+
+**Why:** The operator asked for photos on board posts before launch (requirement v2.35).
+
+**Previous (verbatim):**
+- `| Plan version | v3.45 |`, `| Based on | `requirement.md` v2.34 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |`
+- `| 4 | M15 | Launch Readiness | all | M10–M14F | 🟦 |`, `### M15 — Launch Readiness 🟦`
+- `M14E → M14F → M15 → (playtest, opening).`
+
 ### 2026-12-30 — v3.45
 **Changed:** M14F Listing Photos ✅ (with arrows on the photos for mouse users); M15 is the current module again.
 

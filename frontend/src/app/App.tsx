@@ -471,6 +471,8 @@ function Sheets({
   const profile = useAccount((s) => s.profile);
   const userKey = profile?.userId ?? 'visitor';
   const houses = useMapData((s) => s.houses);
+  // A deleted post also leaves the map (speech bubble, badge, signposts).
+  const reloadMap = () => void useMapData.getState().load(client);
   const stages = useMapData((s) => s.stages);
   const hallPlaces = useMemo(() => hallsFrom(stages), [stages]);
   const favouriteKeys = useFavourites((s) => s.keys);
@@ -512,6 +514,7 @@ function Sheets({
       )}
       {open?.place === 'fort' && (
         <BoardSheet
+          onPostsChanged={reloadMap}
           client={client}
           viewer={viewer}
           community={null}
@@ -549,6 +552,7 @@ function Sheets({
       )}
       {open?.place === 'hall' && (
         <BoardSheet
+          onPostsChanged={reloadMap}
           client={client}
           viewer={viewer}
           community={open.codes[0]}

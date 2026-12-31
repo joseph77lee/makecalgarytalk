@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Category = 'general' | 'question' | 'event' | 'safety';
 export type ReportReason = 'spam' | 'personal_info' | 'hate' | 'other';
+/** Posts with photos have one more reason (requirement v2.35 §12.1). */
+export type PostReportReason = ReportReason | 'graphic';
 
 export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'spam', label: 'Spam or ads' },
@@ -10,6 +12,12 @@ export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'other', label: 'Something else' },
 ];
 
+/** The reasons for one post: the urgent ones, which hide its photos at once, come first. */
+export function postReportReasons(hasPhotos: boolean): { value: PostReportReason; label: string }[] {
+  if (!hasPhotos) return REPORT_REASONS;
+  const personal = REPORT_REASONS.filter((r) => r.value === 'personal_info');
+  return [{ value: 'graphic', label: 'Nudity or violence' }, ...personal, ...REPORT_REASONS.filter((r) => r.value !== 'personal_info')];
+}
 
 export interface Post {
   id: string;
@@ -35,6 +43,13 @@ export interface Post {
   crier: boolean;
   /** Its public source (https only). */
   sourceUrl: string | null;
+  /** Photo ids in order (requirement v2.35); empty for others while the photos are hidden. */
+  photos: string[];
+  photosHidden: boolean;
+  /** I reported it as it is now. */
+  iReported: boolean;
+  /** Changed by its author after posting (requirement v2.36; no time is shown). */
+  edited: boolean;
 }
 
 export interface Notice {
@@ -63,6 +78,7 @@ export interface Comment {
   mine: boolean;
   day: string;
   daysAgo: number;
+  iReported: boolean;
 }
 
 /** Posts and comments of 20+ characters earn Materials (requirement.md §11). */
@@ -121,6 +137,10 @@ export function parsePost(raw: unknown): Post {
     hidden: bool(o, 'hidden', 'post'),
     crier: o.crier === true,
     sourceUrl: typeof o.source_url === 'string' && o.source_url.startsWith('https://') ? o.source_url : null,
+    photos: Array.isArray(o.photos) ? o.photos.filter((x): x is string => typeof x === 'string') : [],
+    photosHidden: o.photos_hidden === true,
+    iReported: o.i_reported === true,
+    edited: o.edited === true,
   };
 }
 
@@ -131,6 +151,7 @@ export function parseComment(raw: unknown): Comment {
     body: str(o, 'body', 'comment'),
     authorName: strOrNull(o, 'author_name', 'comment'),
     mine: bool(o, 'mine', 'comment'),
+    iReported: o.i_reported === true,
     day: day(o, 'comment'),
     daysAgo: int(o, 'days_ago', 'comment'),
   };
@@ -208,12 +229,13 @@ export async function fetchPost(client: SupabaseClient, id: string): Promise<{ p
 
 export async function createPost(
   client: SupabaseClient,
-  input: { actionId: string; category: Category; body: string },
+  input: { actionId: string; category: Category; body: string; photoIds: string[] },
 ): Promise<{ post: Post; earned: number }> {
   const { data, error } = await client.rpc('talk_create_post', {
     action_id: input.actionId,
     category: input.category,
     body: input.body,
+    photo_ids: input.photoIds,
   });
   if (error) throw new Error(error.message);
   const o = obj(data, 'create post');
@@ -237,13 +259,43 @@ export async function setHelpful(
   return { helpfulCount: int(o, 'helpful_count', 'helpful'), iHelpful: bool(o, 'i_helpful', 'helpful'), earned: int(o, 'earned', 'helpful') };
 }
 
-export async function reportComment(client: SupabaseClient, commentId: string, reason: ReportReason): Promise<void> {
-  const { error } = await client.rpc('talk_report_comment', { comment_id: commentId, reason });
+export async function reportComment(client: SupabaseClient, commentId: string, reason: ReportReason, details: string): Promise<void> {
+  const { error } = await client.rpc('talk_report_comment', { comment_id: commentId, reason, details });
   if (error) throw new Error(error.message);
 }
 
-export async function reportPost(client: SupabaseClient, postId: string, reason: ReportReason): Promise<void> {
-  const { error } = await client.rpc('talk_report', { post_id: postId, reason });
+export async function reportPost(client: SupabaseClient, postId: string, reason: PostReportReason, details: string): Promise<void> {
+  const { error } = await client.rpc('talk_report', { post_id: postId, reason, details });
+  if (error) throw new Error(error.message);
+}
+
+/** Changes my own post; `photoIds` null leaves its photos alone (answers). `earned` is negative when Materials went back. */
+export async function editPost(
+  client: SupabaseClient,
+  input: { postId: string; category: Post['category']; body: string; photoIds: string[] | null },
+): Promise<{ post: Post; earned: number }> {
+  const { data, error } = await client.rpc('talk_edit_post', {
+    post_id: input.postId,
+    category: input.category,
+    body: input.body,
+    photo_ids: input.photoIds,
+  });
+  if (error) throw new Error(error.message);
+  const o = obj(data, 'edit post');
+  return { post: parsePost(o.post), earned: int(o, 'earned', 'edit post') };
+}
+
+/** Under "Save": why it waits, or what the change does. */
+export function editHint(before: string, after: string): string {
+  if (!after.trim()) return 'Write a few words.';
+  if (before.trim().length >= MIN_EARNING_CHARS && after.trim().length < MIN_EARNING_CHARS)
+    return `Under ${MIN_EARNING_CHARS} characters, the Materials it earned are taken back.`;
+  return 'It will say “Edited”.';
+}
+
+/** My own post or answer, with its comments and photos (requirement v2.35 §7.2). */
+export async function deletePost(client: SupabaseClient, postId: string): Promise<void> {
+  const { error } = await client.rpc('talk_delete_post', { post_id: postId });
   if (error) throw new Error(error.message);
 }
 

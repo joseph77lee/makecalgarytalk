@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPhoto, cleanJpeg } from '../../../../supabase/functions/market-photo/jpeg.ts';
+import { checkPhoto, cleanJpeg } from '../../../../supabase/functions/photos-upload/jpeg.ts';
 import { fitSize, photoHint } from './photos';
 
 const seg = (marker: number, ...data: number[]) => [0xff, marker, (data.length + 2) >> 8, (data.length + 2) & 255, ...data];
@@ -55,14 +55,14 @@ describe('cleanJpeg', () => {
   });
 });
 
-describe('photos of a new listing', () => {
+describe('photos of a new listing or post', () => {
   it('fits the longer side and never enlarges', () => {
     expect(fitSize(4032, 3024, 1280)).toEqual({ w: 1280, h: 960 });
     expect(fitSize(3024, 4032, 1280)).toEqual({ w: 960, h: 1280 });
     expect(fitSize(300, 200, 1280)).toEqual({ w: 300, h: 200 });
     expect(fitSize(20000, 3, 1280)).toEqual({ w: 1280, h: 1 });
   });
-  it('says what Post listing waits for', () => {
+  it('says what posting waits for', () => {
     expect(photoHint([])).toBeNull();
     expect(photoHint(['ready', 'ready'])).toBeNull();
     expect(photoHint(['failed', 'uploading'])).toBe('Adding your photos…');

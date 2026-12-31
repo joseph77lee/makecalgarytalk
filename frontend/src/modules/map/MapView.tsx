@@ -711,7 +711,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
               )}
               <span className="min-w-0">
                 <b className="block">Fort Calgary</b>
-                {latest && <span className="block truncate text-muted">“{bubbleLine(latest.body, 30)}”</span>}
+                {latest?.body && <span className="block truncate text-muted">“{bubbleLine(latest.body, 30)}”</span>}
               </span>
             </button>
           ),

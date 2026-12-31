@@ -18,7 +18,7 @@ import {
   type RecordListing,
   type Trade,
 } from './market';
-import { Cover } from './ListingPhotos';
+import { PhotoCover } from '../photos';
 import { ListingSheet } from './ListingSheet';
 import { TradeChatSheet } from './TradeChatSheet';
 import { usePaged } from './usePaged';
@@ -34,7 +34,7 @@ export function MyListingRow({ client, l, month, onOpen }: { client: SupabaseCli
         onClick={onOpen}
         className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left ${finished ? 'bg-chip/60 text-muted' : 'bg-chip'}`}
       >
-        <Cover client={client} photos={l.photos} />
+        <PhotoCover client={client} photos={l.photos} />
         <span className="min-w-0 flex-1">
           <b className={`block truncate text-[13.5px] ${finished ? '' : 'text-ink'}`}>{l.title}</b>
           <span className="flex items-center justify-between gap-2 text-[12px] text-muted">
@@ -63,12 +63,12 @@ export function NoteList({ notes, empty, action }: { notes: HouseNote[]; empty: 
       {notes.map((n) => (
         <li key={n.id} className="rounded-xl bg-chip px-3 py-2 text-[13px] [overflow-wrap:anywhere]">
           <p>“{n.note}”</p>
-          <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px] text-muted">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11.5px] text-muted">
             <span>
               A neighbour in {n.communityName ?? 'Calgary'} · {n.month}
             </span>
             {action?.(n)}
-          </p>
+          </div>
         </li>
       ))}
     </ul>

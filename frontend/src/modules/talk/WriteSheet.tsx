@@ -2,13 +2,16 @@ import { useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
+import { PhotoPicker, photoHint, usePhotoPicker } from '../photos';
 import { useBoards } from './boardStore';
-import { CATEGORIES, CATEGORY_LABEL, createPost, earningHint, POST_MAX, type Category } from './talk';
+import { CATEGORIES, CATEGORY_LABEL, createPost, earningHint, editHint, editPost, POST_MAX, type Category, type Post } from './talk';
 
 interface Props {
   client: SupabaseClient;
   /** My community's hall, once it exists (M6); null until then. */
   hallName: string | null;
+  /** My own post to change instead of a new one (requirement v2.36 §7.2); an answer keeps its question and has no photos. */
+  edit?: Post;
   onPosted: (postId: string) => void;
   onClose: () => void;
 }
@@ -32,21 +35,35 @@ const chip = (on: boolean, isSafety = false) =>
   }`;
 
 /** The write sheet (requirement.md v2.1 §7.4): no place to choose; it says who reads the post. */
-export function WriteSheet({ client, hallName, onPosted, onClose }: Props) {
+export function WriteSheet({ client, hallName, edit, onPosted, onClose }: Props) {
   const invalidate = useBoards((s) => s.invalidate);
   const refresh = useMyMaterials((s) => s.refresh);
-  const [category, setCategory] = useState<Category>('general');
-  const [body, setBody] = useState('');
+  const [category, setCategory] = useState<Category>(edit && edit.category !== 'market' ? edit.category : 'general');
+  const [body, setBody] = useState(edit?.body ?? '');
   const [sending, setSending] = useState(false);
   // One action ID per draft: a retry after a network error never posts twice.
   const actionId = useRef(newActionId());
 
+  const picker = usePhotoPicker(client, 'post', edit?.photos);
+  const answer = !!edit?.question;
+  const photoIds = picker.photos.flatMap((p) => p.id ?? []);
+  const waiting = photoHint(picker.photos.map((p) => p.state));
+
+  const changed = !edit || body.trim() !== edit.body || category !== edit.category || photoIds.join() !== edit.photos.join();
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!body.trim()) return;
+    if (!body.trim() || waiting || !changed) return;
     setSending(true);
     try {
-      const r = await createPost(client, { actionId: actionId.current, category, body });
+      if (edit) {
+        const r = await editPost(client, { postId: edit.id, category: answer ? edit.category : category, body, photoIds: answer ? null : photoIds });
+        if (r.earned !== 0) void refresh(client);
+        showToast('Saved');
+        onPosted(edit.id);
+        return;
+      }
+      const r = await createPost(client, { actionId: actionId.current, category, body, photoIds });
       actionId.current = newActionId();
       invalidate();
       void refresh(client);
@@ -60,19 +77,22 @@ export function WriteSheet({ client, hallName, onPosted, onClose }: Props) {
   };
 
   return (
-    <BottomSheet title="Write" onClose={onClose}>
+    <BottomSheet title={edit ? 'Edit post' : 'Write'} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
-        <p className="rounded-xl bg-chip px-3 py-2 text-sm" data-testid="audience">
-          <b>Everyone in Calgary can read this</b> on the Fort Calgary board.
-          {hallName && <> It also shows in {hallName}.</>}
-        </p>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
+        {!edit && (
+          <p className="rounded-xl bg-chip px-3 py-2 text-sm" data-testid="audience">
+            <b>Everyone in Calgary can read this</b> on the Fort Calgary board.
+            {hallName && <> It also shows in {hallName}.</>}
+          </p>
+        )}
+        {edit?.question && <p className="text-[13px] italic text-muted">Answer to “{edit.question}”</p>}
+        {!answer && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Category">
           {CATEGORIES.map((c) => (
             <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={chip(category === c, c === 'safety')}>
               {c === 'safety' ? `⚠ ${CATEGORY_LABEL[c]}` : CATEGORY_LABEL[c]}
             </button>
           ))}
-        </div>
+        </div>}
         <textarea
           className="min-h-32 w-full resize-y rounded-xl border border-line bg-chip px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
           placeholder={PLACEHOLDER[category]}
@@ -81,12 +101,13 @@ export function WriteSheet({ client, hallName, onPosted, onClose }: Props) {
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
+        {!answer && <PhotoPicker {...picker} />}
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted">
-            {body.trim() ? earningHint(body) : 'Be kind. No personal information.'} · {body.length}/{POST_MAX}
+            {waiting ?? (picker.photos.length > 0 && !body.trim() ? 'Add a few words to post your photos.' : <>{edit ? editHint(edit.body, body) : body.trim() ? earningHint(body) : 'Be kind. No personal information.'} · {body.length}/{POST_MAX}</>)}
           </span>
-          <button type="submit" disabled={sending || !body.trim()} className="min-h-11 flex-none rounded-xl bg-accent px-5 font-semibold text-on-accent disabled:opacity-60">
-            {sending ? 'Posting…' : 'Post'}
+          <button type="submit" disabled={sending || !body.trim() || waiting !== null || !changed} className="min-h-11 flex-none rounded-xl bg-accent px-5 font-semibold text-on-accent disabled:opacity-60">
+            {edit ? (sending ? 'Saving…' : 'Save') : sending ? 'Posting…' : 'Post'}
           </button>
         </div>
       </form>

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { errorMessage, showToast, useServerTime } from '../common';
+import { errorMessage, showToast, useServerTime, photosHiddenText, ReportedFold } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
+import { PhotoCover, PhotoStrip } from '../photos';
 import { useBoards } from './boardStore';
 import { CATEGORY_LABEL, dayLabel, setHelpful, type Post } from './talk';
 import { viewerBlockedText, type Viewer } from './viewer';
@@ -15,6 +16,8 @@ interface Props {
   full?: boolean;
   /** Just posted: briefly outlined so the writer finds it. */
   highlight?: boolean;
+  /** Buttons at the end of the Helpful row (Edit and Delete, or Report). */
+  actions?: ReactNode;
 }
 
 /** The site name of a source link ("newsroom.calgary.ca"). */
@@ -26,7 +29,16 @@ function sourceHost(url: string): string {
   }
 }
 
-export function PostCard({ client, post, viewer, onOpen, full, highlight }: Props) {
+/** A post in a list or, with `full`, opened. In lists, one I reported is folded. */
+export function PostCard(props: Props) {
+  return (
+    <ReportedFold reported={!props.full && props.post.iReported && !props.post.mine} className="panel px-3 py-2">
+      <Card {...props} />
+    </ReportedFold>
+  );
+}
+
+function Card({ client, post, viewer, onOpen, full, highlight, actions }: Props) {
   const patch = useBoards((s) => s.patch);
   const refreshMaterials = useMyMaterials((s) => s.refresh);
   const today = useServerTime((s) => s.value?.calgaryDay);
@@ -69,18 +81,31 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
         <span>
           <b className="text-ink">{post.mine ? 'You' : (post.authorName ?? 'A neighbour')}</b>
           {post.communityName && ` · ${post.communityName}`} · {dayLabel(post.day, post.daysAgo, today)}
+          {post.edited && ' · Edited'}
         </span>
       </header>
       {post.question && <p className="mb-0.5 text-[12.5px] italic text-muted">Answer to “{post.question}”</p>}
       {post.hidden && (
-        <p className="mb-1 rounded-lg bg-chip px-2 py-1 text-xs text-accent">Hidden after reports. The operator will review it.</p>
+        <p className="mb-1 rounded-lg bg-chip px-2 py-1 text-xs text-accent">Your post was reported. Only you see it until we have checked it.</p>
+      )}
+      {/* The open post: photos first, then the words, as on a market listing. */}
+      {full && post.photos.length > 0 && (
+        <div className="mt-1.5 mb-2">
+          <PhotoStrip client={client} photos={post.photos} title="Post" />
+        </div>
       )}
       {onOpen ? (
-        <button type="button" onClick={() => onOpen(post.id)} className="block w-full text-left">
-          <p className={`whitespace-pre-wrap break-words ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
+        <button type="button" onClick={() => onOpen(post.id)} className="flex w-full items-start gap-2.5 text-left">
+          <p className={`min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
+          <PhotoCover client={client} photos={post.photos} count />
         </button>
       ) : (
         <p className={`whitespace-pre-wrap break-words ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
+      )}
+      {post.photosHidden && (
+        <p className="mt-1.5 rounded-lg bg-chip px-2 py-1 text-xs text-muted">
+          {photosHiddenText(post.mine)}
+        </p>
       )}
       {post.placeName && <p className="mt-1 text-xs font-semibold text-accent">Place: {post.placeName}</p>}
       {post.sourceUrl && (
@@ -116,6 +141,7 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
             Comments · {post.commentCount}
           </button>
         )}
+        {actions && <span className="ml-auto flex gap-1.5">{actions}</span>}
       </footer>
     </article>
   );

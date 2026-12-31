@@ -132,6 +132,9 @@ export interface Listing {
   hidden: boolean;
   /** Photo ids in order, the cover first (requirement v2.34). */
   photos: string[];
+  /** Reported photos wait for the operator; only the owner still gets them. */
+  photosHidden: boolean;
+  iReported: boolean;
 }
 
 /** Where an appointment is: the giver's place, or a place typed in. */
@@ -332,6 +335,8 @@ export function parseListing(raw: unknown): Listing {
     daysAgo: num(l, 'days_ago'),
     warnings: arr(l.warnings, 'warnings').filter((w): w is ScamWarning => w === 'prepayment' || w === 'overpayment'),
     hidden: bool(l, 'hidden'),
+    photosHidden: l.photos_hidden === true,
+    iReported: l.i_reported === true,
     photos: Array.isArray(l.photos) ? l.photos.filter((p): p is string => typeof p === 'string') : [],
   };
 }
@@ -503,6 +508,7 @@ export interface HouseNote {
   communityName: string | null;
   month: string;
   canReport: boolean;
+  iReported: boolean;
 }
 
 /** My own market record (Home → Market, requirement v2.28 §9). */
@@ -538,6 +544,19 @@ export interface HouseRecord {
   notesCount: number;
 }
 
+export type ListingReportReason = 'spam' | 'not_allowed' | 'graphic' | 'personal_info' | 'other';
+
+/** Why a listing is reported (requirement v2.38 §13.3); "Nudity or violence" is about its photos. */
+export function listingReportReasons(hasPhotos: boolean): { value: ListingReportReason; label: string }[] {
+  return [
+    { value: 'spam', label: 'Scam or spam' },
+    { value: 'not_allowed', label: 'Item not allowed' },
+    ...(hasPhotos ? [{ value: 'graphic', label: 'Nudity or violence' } as const] : []),
+    { value: 'personal_info', label: 'Personal information' },
+    { value: 'other', label: 'Something else' },
+  ];
+}
+
 export const NOTE_REPORT_REASONS = ['personal_info', 'spam', 'hate', 'other'] as const;
 export type NoteReportReason = (typeof NOTE_REPORT_REASONS)[number];
 export const NOTE_REPORT_LABEL: Record<NoteReportReason, string> = {
@@ -549,7 +568,7 @@ export const NOTE_REPORT_LABEL: Record<NoteReportReason, string> = {
 
 function parseNote(raw: unknown): HouseNote {
   const n = obj(raw, 'note');
-  return { id: str(n, 'id'), note: str(n, 'note'), communityName: strOrNull(n, 'community_name'), month: str(n, 'month'), canReport: bool(n, 'can_report') };
+  return { id: str(n, 'id'), note: str(n, 'note'), communityName: strOrNull(n, 'community_name'), month: str(n, 'month'), canReport: bool(n, 'can_report'), iReported: n.i_reported === true };
 }
 
 export function parseMyRecord(raw: unknown): MyRecord {
@@ -883,8 +902,8 @@ export const fetchHouseListings = (c: SupabaseClient, houseId: string, offset: n
   rpc(c, 'market_house_listings', { house_id: houseId, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'listings').map(parseListing));
 export const fetchHouseNotes = (c: SupabaseClient, houseId: string, offset: number) =>
   rpc(c, 'market_house_notes', { house_id: houseId, offset_n: offset, page_size: PAGE }, (r) => arr(r, 'notes').map(parseNote));
-export const reportNote = (c: SupabaseClient, noteId: string, reason: NoteReportReason) =>
-  rpc(c, 'market_report_note', { note_id: noteId, reason }, () => undefined);
+export const reportNote = (c: SupabaseClient, noteId: string, reason: NoteReportReason, details: string) =>
+  rpc(c, 'market_report_note', { note_id: noteId, reason, details }, () => undefined);
 export const fetchStalls = (c: SupabaseClient) => rpc(c, 'market_stalls', undefined, parseStalls);
 export const declareAdult = (c: SupabaseClient) => rpc(c, 'market_declare_adult', { wording_version: ADULT_WORDING }, parseMe);
 export const createListing = (
@@ -947,7 +966,7 @@ export const completeListing = (c: SupabaseClient, listingId: string, tradeId: s
   });
 export const reviewTrade = (c: SupabaseClient, id: string, good: boolean, note = '') => rpc(c, 'market_review', { trade_id: id, good, note }, parseTrade);
 export const reportNoShow = (c: SupabaseClient, id: string, note = '') => rpc(c, 'market_report_no_show', { trade_id: id, note }, parseTrade);
-export const reportListing = (c: SupabaseClient, id: string, reason: string) => rpc(c, 'market_report', { listing_id: id, reason }, () => true);
+export const reportListing = (c: SupabaseClient, id: string, reason: ListingReportReason, details: string) => rpc(c, 'market_report', { listing_id: id, reason, details }, () => true);
 export const fetchVerification = (c: SupabaseClient) => rpc(c, 'verification_status', undefined, parseVerification);
 export const checkLocation = (c: SupabaseClient, p: { lat: number; lng: number; accuracy: number }) =>
   rpc(c, 'verification_check', { lat: p.lat, lng: p.lng, accuracy: p.accuracy }, parseVerification);

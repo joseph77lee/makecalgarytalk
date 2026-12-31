@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
+import { BottomSheet, errorMessage, newActionId, ReportedFold, showToast } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { ANSWER_MAX, answeredLine, crierCaption, fetchPicks, PLACE_MAX, sendAnswer, type Pick } from './questions';
 import { suggestPlaces } from './communityPlaces';
@@ -47,12 +47,14 @@ function Picks({ client, code }: { client: SupabaseClient; code: string }) {
     <ol className="space-y-1.5" aria-label="Resident picks">
       {picks.map((p) => (
         <li key={p.id} className="rounded-xl bg-chip px-3 py-2">
-          <p className="text-[12.5px] text-muted">
-            <b className="text-ink">{p.mine ? 'You' : (p.authorName ?? 'A neighbour')}</b>
-            {p.communityName && ` · ${p.communityName}`} · Helpful {p.helpfulCount}
-          </p>
-          <p className="whitespace-pre-wrap break-words">{p.body}</p>
-          {p.placeName && <p className="text-xs font-semibold text-accent">Place: {p.placeName}</p>}
+          <ReportedFold reported={p.iReported} what="answer">
+            <p className="text-[12.5px] text-muted">
+              <b className="text-ink">{p.mine ? 'You' : (p.authorName ?? 'A neighbour')}</b>
+              {p.communityName && ` · ${p.communityName}`} · Helpful {p.helpfulCount}
+            </p>
+            <p className="whitespace-pre-wrap break-words">{p.body}</p>
+            {p.placeName && <p className="text-xs font-semibold text-accent">Place: {p.placeName}</p>}
+          </ReportedFold>
         </li>
       ))}
     </ol>

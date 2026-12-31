@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { errorMessage, newActionId, showToast } from '../common';
+import { errorMessage, newActionId, showToast, SMALL_BUTTON } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { itemName } from './items';
 import {
@@ -146,21 +146,18 @@ export function HouseSocial({ client, houseId, mine, canWrite, part = 'all', sta
             <p className="whitespace-pre-wrap break-words text-sm">{g.body}</p>
             {!g.mine && canWrite && (
               <ReportLink
-                onReport={(reason) =>
-                  reportEntry(client, g.id, reason)
-                    .then(() => showToast('Thanks. We will review it.'))
-                    .catch((e) => showToast(errorMessage(e), 'error'))
-                }
+                reported={g.iReported}
+                onReport={async (reason, details) => void (await reportEntry(client, g.id, reason, details))}
               />
             )}
             {g.canDelete && (
               <div className="mt-1 space-y-1.5 text-xs">
-                <div className="flex gap-3">
-                  <button type="button" className="text-muted underline" onClick={() => void act(() => deleteEntry(client, g.id), 'Note removed')}>
+                <div className="flex flex-wrap gap-1.5">
+                  <button type="button" className={SMALL_BUTTON} onClick={() => void act(() => deleteEntry(client, g.id), 'Note removed')}>
                     Remove
                   </button>
                   {mine && !g.mine && confirmBlockId !== g.id && (
-                    <button type="button" className="text-accent underline" onClick={() => setConfirmBlockId(g.id)}>
+                    <button type="button" className={SMALL_BUTTON} onClick={() => setConfirmBlockId(g.id)}>
                       Block this person
                     </button>
                   )}

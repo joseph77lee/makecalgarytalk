@@ -11,6 +11,71 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.39
+**Changed:** §12.1: a reported post is folded for its reporter; authors are told when the operator removes something of theirs.
+
+**Why:** Operator decision (2026-12-31): both belong before the opening, not in an update. Reporters kept meeting the post they had reported, and a removed post disappeared without a word.
+
+**Previous (verbatim):** nothing about either (v2.38 left them for an update).
+- Header: `| Document version | v2.38 |`
+
+### 2026-12-31 — v2.38
+**Changed:**
+- §12.1: urgent reports always reach the operator; the Report button turns into "Reported"; neutral wording for others while photos are checked.
+- §13.3: one urgent report by a qualified resident hides a listing's photos; the same reporter rules as Talk (qualified = verified, or Lv3+ and 7+ days) and a daily limit; the seller is told.
+
+**Why:** Operator review of the report flow (2026-12-31). A new resident's report of a home address reached nobody; a second report looked sent but was ignored; the same reason worked differently on posts and listings; sellers were not told why a listing went quiet. Listings need a qualified reporter because a listing without photos hardly sells, so one new account must not be able to take them away. Left for an update: folding a reported post for its reporter, and telling authors when the operator removes a post.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.37 |`
+- §13.3: `**Reports:** Report asks for a reason first (v2.36) and covers the photos; the operator sees them in the report queue, and a hidden listing hides them. No automatic image check and no photos in chats in v1.0.`
+
+### 2026-12-31 — v2.37
+**Changed:** §12.1: a report is sent with a **Send report** button after choosing a reason, with optional details; the form says beforehand when the photos may be hidden. Applies to posts, comments, guestbook entries, 👍 notes and listings.
+
+**Why:** Operator playtest of M14G (2026-12-31): tapping a reason sent the report at once and the photos vanished without a word, which was startling.
+
+**Previous (verbatim):** nothing about how a report is sent, except §13.3 "Report asks for a reason first (v2.36)" (kept).
+- Header: `| Document version | v2.36 |`
+
+### 2026-12-31 — v2.36
+**Changed:**
+- §7.2: an open post shows its photos above the text; authors can edit their own post or answer.
+- §12.1: photos added after the operator's check can be hidden by one report again; the operator sees the text as it was reported.
+- §13.3: Report on a listing asks for a reason first.
+
+**Why:** Operator decision after the first look at M14G (2026-12-30): the same order as the market, editing as well as deleting, and real buttons for both. The edit rules keep a post from being swapped for something else unseen after it got Helpful or reports. One tap on Report used to send the report at once.
+
+**Previous (verbatim):** nothing about editing posts.
+- Header: `| Document version | v2.35 |`, `| Last updated | 2026-12-30 |`
+```
+- **Post photos (v2.35):** optional, **up to 4**, for everyone who can write; a post always has text. Lists show one small photo with "+N"; the open post shows them all (swipe, arrows with a mouse, full screen on tap). The same privacy steps and checks as listing photos (§13.3). They stay as long as the post, and earn no extra Materials. Not on comments, daily answers, guestbook entries or Calgary Today.
+- **Photos on posts (v2.35):** one report for **Nudity or violence** or **Personal information**, from any resident who is not suspended or banned, hides the post's **photos** at once; the text stays, with a line saying the photos wait for the operator. Other reasons follow the 3-report rule for the whole post. Photos the operator restored are not hidden by a single report again.
+  - **Reports:** the listing's Report covers its photos; the operator sees them in the report queue, and a hidden listing hides them. No automatic image check and no photos in chats in v1.0.
+```
+
+### 2026-12-30 — v2.35
+**Changed:**
+- §7.2: posts can have up to 4 optional photos; authors can delete their own posts.
+- §7.4: the write sheet has the photo picker.
+- §12.1: a post with photos reported for nudity or violence, or for personal information, has its photos (not its text) hidden at the first report; new report reason "Nudity or violence"; the operator can remove only the photos.
+- §13.3: the limit of 60 uploads in 24 hours counts listing and post photos together.
+- §18: what happens to a post its author deletes.
+- §19.1: post photos are kept in Supabase Storage too.
+
+**Why:** Operator decision on 2026-12-30, before launch: neighbourhood news is much clearer with a picture. Posts are open to every resident from 13, unlike the market, and in the first week nobody meets the "7+ days old" rule for auto-hide, so urgent photo reports act at once while other reasons keep the 3-report rule. Authors could not delete a post, which photos make necessary.
+
+**Previous (verbatim):** §7.2, §12.1 and §18 had no rule about photos on posts or deleting one's own post.
+- Header: `| Document version | v2.34 |`, `| Last updated | 2026-12-28 |`
+```
+- Reactions in v1.0: **Helpful**, comments, report.
+2. Category chips (General selected) and the text.
+- **Auto-hide:** a post, comment or guestbook entry is hidden when 3 different qualified residents report it. Qualified = house **Lv3+ and account 7+ days old**, or a verified resident. The operator reviews hidden items daily and restores or removes them.
+- Operator actions: hide, remove, warn, suspend, ban, and lift a suspension or ban (admin screen, §20.1). Removed posts revoke their Materials. A banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back). A suspension shows no public mark.
+  - **Privacy and checks:** the browser makes each photo smaller and drops what the camera wrote into it (place, time); the server accepts only JPEG within the size limits and removes that data once more before storing. Files have random names; nobody but the server can write or list them. At most 60 uploads per resident in 24 hours.
+| Files | GLB models: self-hosted static files (Cloudflare Pages). Listing photos: Supabase Storage (§13.3) |
+```
+
 ### 2026-12-28 — v2.34
 **Changed:**
 - §13.3: listings can have up to 4 optional photos; how they are checked, kept, deleted and reported.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, showToast } from '../common';
-import { ListingPhotos } from '../market';
+import { PhotoStrip } from '../photos';
 import { fetchNotices, type Notice } from '../talk';
 import {
   fetchCatalogue,
@@ -80,19 +80,39 @@ function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: Q
         <span>
           {QUEUE_LABEL[item.kind]} · <b className="text-ink">{item.authorName ?? 'deleted'}</b> · {item.communityName ?? 'Calgary'} · {item.day}
         </span>
-        <span className={item.hidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}</span>
+        <span className={item.hidden || item.photosHidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : item.photosHidden ? 'Photos hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}{item.otherReports > 0 && ` + ${item.otherReports} from new residents`}</span>
       </p>
       <p className="whitespace-pre-wrap break-words">{item.body}</p>
-      <ListingPhotos client={client} photos={item.photos} title="Reported listing" />
+      {item.reportedText && (
+        <p className="rounded-lg border border-line px-2 py-1 whitespace-pre-wrap break-words">
+          <b>Edited since. When reported:</b> {item.reportedText}
+        </p>
+      )}
+      <PhotoStrip client={client} photos={item.photos} title={`Reported ${QUEUE_LABEL[item.kind].toLowerCase()}`} />
       {item.reasons.length > 0 && <p className="text-muted">Reasons: {item.reasons.join(', ')}</p>}
+      {item.details.length > 0 && (
+        <ul className="space-y-1" aria-label="What reporters added">
+          {item.details.map((d, i) => (
+            <li key={i} className="rounded-lg border border-line px-2 py-1 whitespace-pre-wrap break-words">
+              “{d.text}” <span className="text-muted">({d.reason})</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="flex flex-wrap gap-1.5">
         <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'restore'), onQueue)} className={`${btn} bg-panel`}>
           Restore
         </button>
-        <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove'), onQueue)} className={`${btn} bg-accent text-on-accent`}>
-          Remove
+        {(item.kind === 'post' || item.kind === 'listing') && item.photos.length > 0 && (
+          <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove_photos', reason.trim()), onQueue)} className={`${btn} bg-panel text-accent`}>
+            Remove photos
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove', reason.trim()), onQueue)} className={`${btn} bg-accent text-on-accent`}>
+          {item.kind === 'post' ? 'Remove post' : 'Remove'}
         </button>
       </div>
+      <p className="text-[12px] text-muted">Removing tells the author: with your reason below, or else the reported one.</p>
       <div className="flex flex-wrap items-end gap-1.5">
         <label className="min-w-40 flex-1">
           <span className="text-[12px] text-muted">Reason for the author</span>

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mergePage, patchPosts } from './boardStore';
 import { matchesPlaceQuery, normalizePlaceQuery, shouldShowHallsExpanded } from './placesFilter';
 import { viewerBlockedText } from './viewer';
-import { boardKey, dayLabel, earningHint, parseComment, parseNotice, parsePost, parsePosts, type Post } from './talk';
+import { photosHiddenText, reportWarning } from '../common';
+import { boardKey, dayLabel, earningHint, editHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, type Post } from './talk';
 
 const raw = {
   id: 'p1',
@@ -51,7 +52,7 @@ describe('parsePost', () => {
 describe('parseComment', () => {
   it('parses a comment', () => {
     expect(parseComment({ id: 'c1', body: 'hi', author_name: 'Ben', mine: true, day: '2026-12-08', days_ago: 1 })).toEqual({
-      id: 'c1', body: 'hi', authorName: 'Ben', mine: true, day: '2026-12-08', daysAgo: 1,
+      id: 'c1', body: 'hi', authorName: 'Ben', mine: true, iReported: false, day: '2026-12-08', daysAgo: 1,
     });
   });
 });
@@ -126,5 +127,51 @@ describe('placesFilter', () => {
     expect(shouldShowHallsExpanded(20, true, '')).toBe(true);
     expect(shouldShowHallsExpanded(2, false, '')).toBe(false);
     expect(shouldShowHallsExpanded(20, false, 'auburn')).toBe(true);
+  });
+});
+
+describe('post photos', () => {
+  it('reads the photo ids and whether they are hidden', () => {
+    expect(parsePost({ ...raw, photos: ['a', 'b'], photos_hidden: false })).toMatchObject({ photos: ['a', 'b'], photosHidden: false });
+    expect(parsePost({ ...raw, photos: [], photos_hidden: true })).toMatchObject({ photos: [], photosHidden: true });
+    expect(parsePost(raw)).toMatchObject({ photos: [], photosHidden: false });
+  });
+  it('offers "Nudity or violence" only for posts with photos, urgent reasons first', () => {
+    expect(postReportReasons(true).map((r) => r.value)).toEqual(['graphic', 'personal_info', 'spam', 'hate', 'other']);
+    expect(postReportReasons(false).map((r) => r.value)).toEqual(['spam', 'personal_info', 'hate', 'other']);
+  });
+});
+
+describe('editing a post', () => {
+  it('reads whether a post was edited', () => {
+    expect(parsePost({ ...raw, edited: true }).edited).toBe(true);
+    expect(parsePost(raw).edited).toBe(false);
+  });
+  it('warns only when an earning post gets shorter than 20 characters', () => {
+    const long = 'x'.repeat(20);
+    expect(editHint(long, 'x'.repeat(19))).toMatch(/taken back/);
+    expect(editHint(long, long + '!')).toMatch(/Edited/);
+    expect(editHint('short', 'shorter')).toMatch(/Edited/);
+    expect(editHint(long, '  ')).toBe('Write a few words.');
+  });
+});
+
+describe('reportWarning', () => {
+  it('warns about the photos only when an urgent reason can hide them', () => {
+    expect(reportWarning('graphic', true)).toMatch(/photos may be hidden/);
+    expect(reportWarning('personal_info', true)).toMatch(/photos may be hidden/);
+    expect(reportWarning('personal_info', false)).toBeNull();
+    expect(reportWarning('spam', true)).toBeNull();
+  });
+});
+
+describe('after a report', () => {
+  it('knows what I reported; older answers count as not reported', () => {
+    expect(parsePost({ ...raw, i_reported: true }).iReported).toBe(true);
+    expect(parsePost(raw).iReported).toBe(false);
+  });
+  it('tells the author why, and others nothing about a report', () => {
+    expect(photosHiddenText(true)).toMatch(/reported/);
+    expect(photosHiddenText(false)).not.toMatch(/report/);
   });
 });

@@ -26,6 +26,14 @@ describe('ops parsers', () => {
     const q = parseQueue({ posts: [{ ...item, kind: 'post' }], listings: [{ ...item, id: 'y', kind: 'listing' }] });
     expect(q.map((i) => i.kind)).toEqual(['post', 'listing']);
     expect(q[0].reasons).toEqual(['spam']);
+    expect(q[0].photosHidden).toBe(false);
+    expect(q[0].reportedText).toBeNull();
+    expect(q[0].details).toEqual([]);
+    expect(q[0].otherReports).toBe(0);
+    expect(parseQueue({ posts: [{ ...item, kind: 'post', other_reports: 2 }], listings: [] })[0].otherReports).toBe(2);
+    expect(parseQueue({ posts: [{ ...item, kind: 'post', details: [{ reason: 'hate', text: 'Names my street' }] }], listings: [] })[0].details).toEqual([{ reason: 'hate', text: 'Names my street' }]);
+    expect(parseQueue({ posts: [{ ...item, kind: 'post', reported_text: 'before' }], listings: [] })[0].reportedText).toBe('before');
+    expect(parseQueue({ posts: [{ ...item, kind: 'post', photos: ['a'], photos_hidden: true }], listings: [] })[0]).toMatchObject({ photos: ['a'], photosHidden: true });
     expect(() => parseQueue({ posts: [] })).toThrow();
     const more = parseQueue({ posts: [], listings: [], comments: [{ ...item, kind: 'comment' }], entries: [{ ...item, id: 'z', kind: 'entry' }] });
     expect(more.map((i) => i.kind)).toEqual(['comment', 'entry']);
