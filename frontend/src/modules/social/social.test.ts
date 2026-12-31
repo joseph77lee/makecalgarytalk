@@ -25,8 +25,10 @@ describe('parseMine', () => {
 describe('summary', () => {
   it('shows nothing on a first visit', () => expect(parseSummary({ show: false }).show).toBe(false));
   it('lists only real changes', () => {
-    const s = parseSummary({ show: true, days_away: 2, new_posts: 5, helpful_received: 1, visitors: 0, guestbook: 2, new_neighbours: 0 });
-    expect(summaryLines(s)).toEqual(['5 new posts on the Fort Calgary board', '1 Helpful on your posts', '2 new notes in your guestbook']);
+    const s = parseSummary({ show: true, days_away: 2, new_posts: 5, comments: 2, helpful_received: 1, visitors: 0, guestbook: 2, new_neighbours: 0 });
+    expect(summaryLines(s)).toEqual(['2 new comments on your posts', '5 new posts on the Fort Calgary board', '1 Helpful on your posts', '2 new notes in your guestbook']);
+    expect(summaryLines({ ...s, comments: 1 })[0]).toBe('1 new comment on your posts');
+    expect(summaryLines({ ...s, comments: 0 })[0]).toBe('5 new posts on the Fort Calgary board');
   });
 });
 

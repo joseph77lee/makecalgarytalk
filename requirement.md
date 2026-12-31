@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.45 |
+| Document version | v2.46 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -412,7 +412,7 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 - **Housewarming** [v1.0]: a banner for one day after a level-up; congratulation entries hang a wreath.
 - **Decoration gifts** [v1.0]: give an earned decoration to a friend's house; only after a relationship exists (guestbook exchange or completed trade). Paid gifts [Update].
 - **Neighbour favourites** [v1.0]: favourite residents' posts float to the top of boards, and their houses are marked on the map.
-- **Return summary card** [v1.0]: after an absence, one card shows new buildings, visitor counts, reactions on my posts, open votes, new market items.
+- **Return summary card** [v1.0]: after an absence, one card shows new buildings, visitor counts, new comments (v2.46) and reactions on my posts, open votes, new market items. Comments come first, without my own, removed ones and those of people I blocked. Comments, Helpful and guestbook notes count from the moment of my last visit; the rest from the day after.
 - **"The town moved while you were away"** [v1.0]: e.g. "Village hall 72% complete, +14% since yesterday" (from real Talk only).
 - **Hold the Wall** [v1.0]: on severe-weather days (blizzard, hail, storm) a 10-second "Hold the Wall" button; the defence is the number of participants; reward is a badge/decoration only.
 - **Email notifications** [v1.0]: new guestbook entry, trade appointment reminders and cancelled appointments. Each type can be turned off; max 3 per day. **Unsubscribe (v2.45):** every one of these emails has an Unsubscribe link that works without signing in and does not expire. It opens a page with "Turn off <kind> emails" and "Turn off all emails"; opening the page changes nothing, only a button does. Mail apps get the standard one-click unsubscribe, which turns off that email's kind. Sign-in emails are not affected. No emails about comments on my posts (decided 2026-12-31; look again after the trial run). Web push [Update]; weekly digest email [Update].

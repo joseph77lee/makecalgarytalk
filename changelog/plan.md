@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.59
+**Changed:** M5 reopened for comments in the return summary (requirement v2.46), now 🟨.
+
+**Why:** A resident should see that their post was answered.
+
+**Previous (verbatim):**
+- `| Plan version | v3.58 |`, `| Based on | `requirement.md` v2.45 |`
+- `| Current module |` … `and M12 Operations (🟨 again: unsubscribe links, v2.45); then` …
+- `| 2 | M5 | Relationships | BE + FE | M4 | ✅ |`, `### M5 — Relationships ✅`
+
 ### 2026-12-31 — v3.58
 **Changed:** M12 reopened for unsubscribe links in the notification emails (requirement v2.45), now 🟨.
 

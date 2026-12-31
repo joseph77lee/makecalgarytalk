@@ -46,6 +46,8 @@ export interface Summary {
   show: boolean;
   daysAway: number;
   newPosts: number;
+  /** Neighbours' comments on my posts since my last visit. */
+  comments: number;
   helpfulReceived: number;
   visitors: number;
   guestbook: number;
@@ -116,11 +118,12 @@ export function parseMine(raw: unknown): Mine {
 
 export function parseSummary(raw: unknown): Summary {
   const x = o(raw, 'summary');
-  if (!bool(x, 'show')) return { show: false, daysAway: 0, newPosts: 0, helpfulReceived: 0, visitors: 0, guestbook: 0, newNeighbours: 0 };
+  if (!bool(x, 'show')) return { show: false, daysAway: 0, newPosts: 0, comments: 0, helpfulReceived: 0, visitors: 0, guestbook: 0, newNeighbours: 0 };
   return {
     show: true,
     daysAway: int(x, 'days_away'),
     newPosts: int(x, 'new_posts'),
+    comments: int(x, 'comments'),
     helpfulReceived: int(x, 'helpful_received'),
     visitors: int(x, 'visitors'),
     guestbook: int(x, 'guestbook'),
@@ -140,6 +143,8 @@ export function parseBlockedList(raw: unknown): BlockedNeighbour[] {
 export function summaryLines(s: Summary): string[] {
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const lines: string[] = [];
+  // About me first: an answer to my post is the best reason to have come back.
+  if (s.comments > 0) lines.push(`${plural(s.comments, 'new comment')} on your posts`);
   if (s.newPosts > 0) lines.push(`${plural(s.newPosts, 'new post')} on the Fort Calgary board`);
   if (s.helpfulReceived > 0) lines.push(`${plural(s.helpfulReceived, 'Helpful')} on your posts`);
   if (s.guestbook > 0) lines.push(`${plural(s.guestbook, 'new note')} in your guestbook`);

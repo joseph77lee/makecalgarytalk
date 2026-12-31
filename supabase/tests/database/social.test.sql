@@ -1,7 +1,7 @@
 -- Module: social — guestbook rules and Materials, footprints, blocks, favourites, badges, items,
 -- gifts, housewarming and wreath, the return summary.
 begin;
-select plan(43);
+select plan(49);
 
 delete from social.guestbook; delete from social.visits; delete from social.blocks; delete from social.favourites;
 delete from social.items; delete from social.badges; delete from social.seen;
@@ -129,6 +129,53 @@ select ok((select (r ->> 'show')::boolean and (r ->> 'days_away')::int = 2 and (
            from (select public.social_return_summary() as r) x), 'after two days away: a summary with the new guestbook entry (no visitors)');
 select is(public.social_return_summary() ->> 'show', 'false', 'the summary shows once');
 reset role;
+
+-- Comments on my posts since the moment of my last visit (requirement v2.46). Ann was last here two days ago at noon.
+delete from talk.comments; delete from social.blocks; delete from social.guestbook; delete from materials.entries;
+-- Helpful and guestbook notes: one before she left, one later the same day, one the next day.
+insert into materials.entries (user_id, amount, reason, ref, calgary_day, created_at)
+select 'a0000000-0000-4000-8000-0000000000a1', 1, 'helpful_received', gen_random_uuid(), common.calgary_day(t), t
+from (select common.calgary_day_start(common.calgary_day(now()) - 2) + make_interval(hours => h) as t from unnest(array[11, 13, 30]) h) x;
+insert into social.guestbook (house_id, author_id, action_id, body, calgary_day, created_at)
+select current_setting('t.ann_house')::uuid, 'b0000000-0000-4000-8000-0000000000b1', gen_random_uuid(), 'Hello', common.calgary_day(t), t
+from (select common.calgary_day_start(common.calgary_day(now()) - 2) + make_interval(hours => h) as t from unnest(array[11, 13, 30]) h) x;
+insert into talk.posts (id, author_id, action_id, category, community_code, body, calgary_day, removed_at) values
+  ('c0000000-0000-4000-8000-0000000000c1', 'a0000000-0000-4000-8000-0000000000a1', gen_random_uuid(), 'question', 'MAH', 'Is the rink open?', common.calgary_day(now()) - 2, null),
+  ('c0000000-0000-4000-8000-0000000000c2', 'a0000000-0000-4000-8000-0000000000a1', gen_random_uuid(), 'general', 'MAH', 'Removed', common.calgary_day(now()) - 2, now()),
+  ('c0000000-0000-4000-8000-0000000000c3', 'b0000000-0000-4000-8000-0000000000b1', gen_random_uuid(), 'general', 'AUB', 'Not hers', common.calgary_day(now()) - 2, null);
+create function pg_temp.visited() returns void language sql as $$
+  update social.seen set last_day = common.calgary_day(now()) - 2, last_at = common.calgary_day_start(common.calgary_day(now()) - 2) + interval '12 hours'
+  where user_id = 'a0000000-0000-4000-8000-0000000000a1' $$;
+create function pg_temp.said(post text, who uuid, hours integer, gone boolean default false) returns void language sql as $$
+  insert into talk.comments (post_id, author_id, action_id, body, calgary_day, created_at, removed_at)
+  select post::uuid, who, gen_random_uuid(), 'Yes', common.calgary_day(t), t, case when gone then now() end
+  from (select common.calgary_day_start(common.calgary_day(now()) - 2) + make_interval(hours => hours) as t) x $$;
+select pg_temp.said('c0000000-0000-4000-8000-0000000000c1', 'b0000000-0000-4000-8000-0000000000b1', 11);       -- before she left
+select pg_temp.said('c0000000-0000-4000-8000-0000000000c1', 'b0000000-0000-4000-8000-0000000000b1', 13);       -- the same day, after
+select pg_temp.said('c0000000-0000-4000-8000-0000000000c1', 'b0000000-0000-4000-8000-0000000000b1', 30);       -- the next day
+select pg_temp.said('c0000000-0000-4000-8000-0000000000c1', '90000000-0000-4000-8000-000000000091', 30);       -- another neighbour
+select pg_temp.said('c0000000-0000-4000-8000-0000000000c1', 'b0000000-0000-4000-8000-0000000000b1', 31, true); -- removed
+select pg_temp.said('c0000000-0000-4000-8000-0000000000c1', 'a0000000-0000-4000-8000-0000000000a1', 30);       -- her own
+select pg_temp.said('c0000000-0000-4000-8000-0000000000c2', 'b0000000-0000-4000-8000-0000000000b1', 30);       -- on a removed post
+select pg_temp.said('c0000000-0000-4000-8000-0000000000c3', '90000000-0000-4000-8000-000000000091', 30);       -- on Ben's post
+select pg_temp.visited();
+set local role authenticated;
+select set_config('t.summary', public.social_return_summary()::text, true);
+select is((current_setting('t.summary')::jsonb ->> 'comments')::int, 3, 'comments since she left count, also the same day; not removed ones, her own or on other posts');
+select is((current_setting('t.summary')::jsonb ->> 'helpful_received')::int, 2, 'Helpful since she left, also the same day');
+select is((current_setting('t.summary')::jsonb ->> 'guestbook')::int, 2, 'and guestbook notes');
+reset role;
+select pg_temp.visited();
+insert into social.blocks (owner_id, blocked_id) values ('a0000000-0000-4000-8000-0000000000a1', 'b0000000-0000-4000-8000-0000000000b1');
+set local role authenticated;
+select is((public.social_return_summary() ->> 'comments')::int, 1, 'nor those of a neighbour she blocked');
+reset role;
+delete from social.blocks;
+update social.seen set last_day = common.calgary_day(now()) - 2, last_at = null where user_id = 'a0000000-0000-4000-8000-0000000000a1';
+set local role authenticated;
+select is((public.social_return_summary() ->> 'comments')::int, 2, 'a visit from before this change counts from the next day');
+reset role;
+select is((select last_at from social.seen where user_id = 'a0000000-0000-4000-8000-0000000000a1'), now(), 'the moment of this visit is kept for the next one');
 
 select * from finish();
 rollback;

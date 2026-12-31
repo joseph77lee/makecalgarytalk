@@ -11,6 +11,15 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.46
+**Changed:** §14: the return summary card shows new comments on my posts; comments, Helpful and guestbook notes count from the moment of my last visit.
+
+**Why:** Operator decision (2026-12-31): nothing told a resident that their post was answered; the card does it without emails. Counting from the day after the last visit missed everything from later the same day.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.45 |`
+- §14: `one card shows new buildings, visitor counts, reactions on my posts, open votes, new market items.`
+
 ### 2026-12-31 — v2.45
 **Changed:** §14: every notification email has an Unsubscribe link that works without signing in, a page for it, and the mail apps' one-click unsubscribe. Emails about comments are decided against for now.
 
