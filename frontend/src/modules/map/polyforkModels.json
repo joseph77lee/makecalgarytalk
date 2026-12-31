@@ -1134,12 +1134,12 @@
     },
     "plant.grass": {
       "polyfork": "grass-tuft-a40a08",
-      "width": 0.55,
+      "width": 0.35,
       "simplify": 0.45
     },
     "plant.wildflower": {
       "polyfork": "wildflower-68d3a1",
-      "width": 0.5,
+      "width": 0.17,
       "simplify": 0.45
     },
     "prop.firewood": {
@@ -1149,7 +1149,7 @@
     },
     "prop.barrel": {
       "polyfork": "wooden-barrel-ab50ca",
-      "width": 0.55,
+      "width": 0.42,
       "simplify": 0.5
     }
   }

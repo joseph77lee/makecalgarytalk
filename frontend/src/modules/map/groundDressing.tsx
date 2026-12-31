@@ -45,7 +45,8 @@ export function GroundDressing({ items, season, snow }: { items: Dressing[]; sea
     meshes.current.forEach((mesh, k) => {
       if (!mesh) return;
       let n = 0;
-      if (close)
+      // No wildflowers in winter.
+      if (close && !(season === 'winter' && DRESSING_KINDS[k] === 'plant.wildflower'))
         for (const d of byKind[k]) {
           if ((d.x - x) ** 2 + (d.z - z) ** 2 > r2) continue;
           mesh.setMatrixAt(n++, m.compose(v.set(d.x, terrainHeight(d.x, d.z) - 0.02, d.z), q.setFromAxisAngle(up, d.rotation), s.setScalar(d.scale)));
@@ -62,7 +63,7 @@ export function GroundDressing({ items, season, snow }: { items: Dressing[]; sea
     // Nothing drawn until the first frame knows where the camera looks.
     else for (const mesh of meshes.current) if (mesh) mesh.count = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [byKind, models]);
+  }, [byKind, models, season]);
 
   useFrame((state) => {
     const t = (state.controls as unknown as { target?: THREE.Vector3 } | null)?.target;
