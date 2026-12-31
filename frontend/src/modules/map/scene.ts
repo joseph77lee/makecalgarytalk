@@ -7,6 +7,7 @@ import { Color } from 'three';
 import { corridorClearance } from './cityData';
 import sceneData from './fortScene.json';
 import { naturalGround, waterEdgeDistance, waterSurface } from './terrain';
+import { treeScale } from './treePick';
 
 export type Vec2 = [number, number];
 export interface River {
@@ -266,6 +267,7 @@ export function groundHeight(x: number, z: number): number {
 export interface TreeSpot {
   x: number;
   z: number;
+  /** Times the model's own height (treePick.ts treeScale). */
   scale: number;
   conifer: boolean;
   shade: number;
@@ -290,8 +292,10 @@ export function treeSpots(count = 700, seed = 11): TreeSpot[] {
     const conifer = z < -40 && rnd() < 0.8;
     const nearWater = bank < 12;
     if (!conifer && !nearWater && rnd() > (r < 45 ? 0.18 : 0.3)) continue;
-    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 1.8)) continue;
-    out.push({ x, z, scale: 0.8 + rnd() * 0.6, conifer, shade: rnd() });
+    if (out.some((t) => Math.hypot(t.x - x, t.z - z) < 3)) continue;
+    const size = rnd();
+    const look = { conifer, shade: rnd() };
+    out.push({ x, z, ...look, scale: treeScale(look, size) });
   }
   return out;
 }
@@ -317,7 +321,9 @@ export function cityTreeSpots(count = 2400, seed = 23): TreeSpot[] {
     if (rnd() > chance) continue;
     const near = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].flatMap((dz) => grid.get(key(x + dx * cell, z + dz * cell)) ?? []));
     if (near.some((t) => Math.hypot(t.x - x, t.z - z) < 3)) continue;
-    const t = { x, z, scale: 1.2 + rnd() * 0.8, conifer: foothills ? rnd() < 0.8 : rnd() < 0.25, shade: rnd() };
+    const size = rnd();
+    const look = { conifer: foothills ? rnd() < 0.8 : rnd() < 0.25, shade: rnd() };
+    const t = { x, z, ...look, scale: treeScale(look, size) };
     out.push(t);
     const k = key(x, z);
     grid.set(k, [...(grid.get(k) ?? []), t]);

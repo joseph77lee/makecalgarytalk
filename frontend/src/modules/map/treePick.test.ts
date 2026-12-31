@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import manifest from './polyforkModels.json';
 import { cityTreeSpots, treeSpots } from './scene';
-import { NEAR_TREE_RADIUS, nearTrees, TREE_KINDS, treeKind } from './treePick';
+import { NEAR_TREE_RADIUS, nearTrees, TREE_KINDS, TREE_METRES, treeHeight, treeKind, treeScale, UNITS_PER_METRE } from './treePick';
 
 const MODELS = manifest.models as Record<string, unknown>;
 
@@ -18,6 +18,26 @@ describe('map trees', () => {
       expect(treeKind(t)).toBe(k);
     }
     expect([...used].sort()).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('stands every tree at its real height beside people, by one rule near the fort and across the city', () => {
+    const person = manifest.models['person.man'].height;
+    for (const group of [treeSpots(), cityTreeSpots()]) {
+      expect(group.length).toBeGreaterThan(500);
+      for (const t of group) {
+        const [low, high] = TREE_METRES[TREE_KINDS[treeKind(t)]];
+        const metres = treeHeight(t) / UNITS_PER_METRE;
+        expect(metres).toBeGreaterThanOrEqual(low - 1e-6);
+        expect(metres).toBeLessThanOrEqual(high + 1e-6);
+        // Even a young pine is taller than two people; nothing is a giant.
+        expect(treeHeight(t) / person).toBeGreaterThan(2.5);
+        expect(treeHeight(t) / person).toBeLessThan(10.5);
+      }
+    }
+    // The ends of the range are exactly the shortest and the tallest.
+    const pine = { conifer: true, shade: 0 };
+    expect(treeHeight({ x: 0, z: 0, ...pine, scale: treeScale(pine, 0) }) / UNITS_PER_METRE).toBeCloseTo(12);
+    expect(treeHeight({ x: 0, z: 0, ...pine, scale: treeScale(pine, 1) }) / UNITS_PER_METRE).toBeCloseTo(17);
   });
 
   it('picks only the trees near the camera, few enough for a phone', () => {

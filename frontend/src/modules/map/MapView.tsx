@@ -12,6 +12,7 @@ import { buildingModelKey } from './buildingSpecs';
 import { HouseInstances, type HouseInstance } from './houseInstances';
 import { FortModelV2 } from './upgradedLandmarks';
 import { Trees } from './trees';
+import { crownRadius } from './treePick';
 import { GroundDressing } from './groundDressing';
 import { houseDressing, treeDressing } from './dressing';
 import {
@@ -579,7 +580,7 @@ function CameraRig({ pan }: { pan: number }) {
 
 /** The Fort Era map (requirement.md v2.1 §4, §7.1): the first screen, under the panels. */
 /** The CPR line's corridor (trees there are cleared when the railway arrives). */
-const RAIL_CLEAR = new SegmentIndex(6, 2);
+const RAIL_CLEAR = new SegmentIndex(6, 4);
 for (const l of LINES) if (l.kind === 'rail') RAIL_CLEAR.add(l.points, CORRIDOR_HALF.rail);
 
 export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false, cutscene = null, onCutsceneEnd, market = NO_MARKET, onOpenMarket }: MapViewProps) {
@@ -626,18 +627,23 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
   const plans = useMemo(() => layout.villages.map((v) => villagePlan(v.codes)).filter((p): p is VillagePlan => !!p), [layout.villages]);
   // Trees around the fort and across the city view, kept off roads, houses, squares and building lots.
   const trees = useMemo(() => {
-    const clear = new SegmentIndex(6, 2);
-    for (const r of layout.roads) clear.add(r.points, r.width / 2 + 0.5);
+    const clear = new SegmentIndex(6, 4);
+    for (const r of layout.roads) clear.add(r.points, r.width / 2);
     const lots = [...SETTLEMENT_LOTS, ...layout.villages.flatMap((v) => villageLots(v))];
-    return [...treeSpots(), ...cityTreeSpots()].filter(
-      (t) =>
-        clear.clearance(t.x, t.z) > 0 &&
-        !placed.some((p) => Math.abs(p.x - t.x) < 3 && Math.abs(p.z - t.z) < 3) &&
+    return [...treeSpots(), ...cityTreeSpots()].filter((t) => {
+      const crown = crownRadius(t);
+      // Room for the house itself, its yard and the crown, so no tree hides the house beside it.
+      const fromHouse = 3.2 + crown;
+      return (
+        // A conifer's skirt reaches the ground, so it stands back from the road; people walk under the others.
+        clear.clearance(t.x, t.z) > (t.conifer ? crown : 0.5) &&
+        !placed.some((p) => Math.abs(p.x - t.x) < fromHouse && Math.abs(p.z - t.z) < fromHouse) &&
         !layout.villages.some((v) => Math.hypot(v.x - t.x, v.z - t.z) < VILLAGE_SQUARE + 3) &&
-        !lots.some(([x, z]) => Math.abs(x - t.x) < LOT_HALF + 1 && Math.abs(z - t.z) < LOT_HALF + 1) &&
+        !lots.some(([x, z]) => Math.abs(x - t.x) < LOT_HALF + crown && Math.abs(z - t.z) < LOT_HALF + crown) &&
         // The railway cleared its line and its lots.
-        !(railway && (RAIL_CLEAR.clearance(t.x, t.z) < 1.4 || onRailwayLot(t.x, t.z, 1.5))),
-    );
+        !(railway && (RAIL_CLEAR.clearance(t.x, t.z) < Math.max(1.4, crown) || onRailwayLot(t.x, t.z, Math.max(1.5, crown))))
+      );
+    });
   }, [placed, layout, railway]);
   // Ground dressing (showcase tab 1): rocks, grass and flowers at the foot of some trees, firewood or a barrel by houses.
   const dressing = useMemo(() => {

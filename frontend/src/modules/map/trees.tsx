@@ -13,7 +13,7 @@ import { LOD_DISTANCE } from './houseInstances';
 import { lifeLink } from './lifeLink';
 import { loadNature, makeTreeMaterial, type PreparedNature } from './natureAssets';
 import { LEAVES, terrainHeight, type MapSeason, type TreeSpot } from './scene';
-import { NEAR_TREE_RADIUS, nearTrees, TREE_KINDS, treeKind } from './treePick';
+import { crownRadius, NEAR_TREE_RADIUS, nearTrees, TREE_KINDS, treeHeight, treeKind } from './treePick';
 
 /** How far the target moves before the near set is worked out again. */
 const REPICK_STEP = 4;
@@ -21,6 +21,9 @@ const REPICK_STEP = 4;
 /** One shader each for every Polyfork tree on the map (broadleaf foliage takes the season; conifers stay green). */
 const BROAD_MAT = makeTreeMaterial();
 const CONIFER_MAT = makeTreeMaterial();
+
+/** Height of the far conifers' cone before scaling. */
+const CONE_HEIGHT = 1.7;
 
 const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 
@@ -73,7 +76,10 @@ export function Trees({ season, snow, spots }: { season: MapSeason; snow: number
     const s = new THREE.Vector3();
     if (part === 'trunk') return m.compose(v.set(t.x, y + 0.75 * t.scale, t.z), q, s.setScalar(t.scale));
     if (part === 'crown') return m.compose(v.set(t.x, y + 2.4 * t.scale, t.z), q.setFromEuler(new THREE.Euler(wobble, t.shade * 6, wobble * 0.7)), s.set(1.05 * t.scale, 1.35 * t.scale, 1.05 * t.scale));
-    return m.compose(v.set(t.x, y + 1.7 * t.scale, t.z), q.setFromEuler(new THREE.Euler(wobble, 0, wobble * 0.7)), s.set(1.1 * t.scale, 2 * t.scale, 1.1 * t.scale));
+    // As tall and wide as the model it stands in for, so a conifer does not change size as the camera nears.
+    const h = treeHeight(t);
+    const r = crownRadius(t);
+    return m.compose(v.set(t.x, y + h / 2, t.z), q.setFromEuler(new THREE.Euler(wobble, 0, wobble * 0.7)), s.set(r, h / CONE_HEIGHT, r));
   };
   const polyMatrix = (t: TreeSpot, wobble = 0) =>
     m.compose(new THREE.Vector3(t.x, terrainHeight(t.x, t.z), t.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(wobble, t.shade * 6, wobble * 0.7)), new THREE.Vector3().setScalar(t.scale));
@@ -192,7 +198,7 @@ export function Trees({ season, snow, spots }: { season: MapSeason; snow: number
     const t = spots[spot];
     if (!t) return;
     shake.current = { spot, t: 0 };
-    lifeLink.treeTapped(t.x, terrainHeight(t.x, t.z) + (t.conifer ? 2.6 : 2.4) * t.scale, t.z, snow > 0.3);
+    lifeLink.treeTapped(t.x, terrainHeight(t.x, t.z) + 0.62 * treeHeight(t), t.z, snow > 0.3);
   };
   const tapCode = (conifer: boolean) => (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6 || e.instanceId === undefined) return;
@@ -217,7 +223,7 @@ export function Trees({ season, snow, spots }: { season: MapSeason; snow: number
         <meshStandardMaterial flatShading roughness={0.9} />
       </instancedMesh>
       <instancedMesh ref={cones} args={[undefined, undefined, conifers.length]} castShadow onClick={tapCode(true)}>
-        <coneGeometry args={[1, 1.7, 7]} />
+        <coneGeometry args={[1, CONE_HEIGHT, 7]} />
         <meshStandardMaterial flatShading roughness={0.9} />
       </instancedMesh>
       {models.map((model, k) =>
