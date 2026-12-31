@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.44 |
+| Plan version | v3.45 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-28 |
+| Last updated | 2026-12-30 |
 | Based on | `requirement.md` v2.34 |
-| Current module | M14F Listing Photos (🟨 Ready for playtest); M15 is paused until it is done |
+| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -73,8 +73,8 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14C | Visitor, Home & Market Flows | BE + FE | M14B | ✅ |
 | 4 | M14D | Market Safe Trade Chat, Blocks & Onboarding Rewards | BE + FE | M14C | ✅ |
 | 4 | M14E | House Market Section | BE + FE | M14D | ✅ |
-| 4 | M14F | Listing Photos | BE + FE | M14E | 🟨 |
-| 4 | M15 | Launch Readiness | all | M10–M14F | ⏸ Paused for M14F |
+| 4 | M14F | Listing Photos | BE + FE | M14E | ✅ |
+| 4 | M15 | Launch Readiness | all | M10–M14F | 🟦 |
 | — | | **Stage 4 playtest → public opening** | | | |
 
 Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M14E → M14F → M15 → (playtest, opening).
@@ -741,7 +741,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Tested:** DB 1014 (new `market_house_record.test.sql` 46: privacy filter cases, private-looking note stays private, anon vs signed in, history keys only title/kind/month, 89 vs 91 days, no prices/partners/😕/no-show text, blocked viewer, mine, my record and other trades, recent_done, reports below/at 3, queue, author, restore); unit 454; `npm run check:devices` (Chats → Home → Market added): 42 passed / 10 skipped, 3 desktop/tablet sheets stalled for 17 min under load and passed when rerun alone; throwaway screen check of Chats, Home → Market (both tabs, opening a chat), the house section (signed in, Report reasons) and as a visitor, with a 24-character name on iphone-se, ipad-mini and desktop.
 - **Not tested / known gaps:** a pre-v2.17 note (column default `note_public = false` keeps them private; covered only by the same `note_public` check); the operator restore/remove buttons for notes only through SQL (`market.restore_note`), not the AdminSheet screen; real phones. House sheets look see-through over busy map UI (existing BottomSheet style, not changed here).
 
-### M14F — Listing Photos 🟨
+### M14F — Listing Photos ✅
 **Goal:** neighbours see the item before they write (requirement v2.34 §13.3).
 
 **Scope**
@@ -752,6 +752,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Privacy Policy, Terms and launch guide
 
 **Done when:** the operator has posted a listing with photos from a phone, seen it as another resident, and confirmed it.
+- [x] operator has checked it on PC and on a phone (2026-12-30)
 
 **Out of scope:** changing the photos of a posted listing (listings cannot be edited), photos in chats, automatic image checks.
 
@@ -762,10 +763,10 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Home → Market rows** now show the state under the title, so a title still fits beside a cover on a small phone.
 - **Local:** uploads need `supabase functions serve` (CI has no Storage service, so its DB job skips the bucket).
 - **Tested:** DB 1102 (new `market_photos.test.sql` 36); unit 494; real uploads through the local functions on iphone-se and iPad Mini dark (WebKit) and desktop (Chromium): a turned 12-megapixel JPEG with GPS data, a PNG, an unreadable file, a cut connection, five photos picked, a direct call with GPS data and hidden trailing bytes (all removed), too big / not a photo / bad sign-in refused, all screens, operator removal and file deletion. `npm run check:devices`: 33 passed, 21 skipped, 1 failed for its missing listing `Kids hockey skates`; that check passed when run again with the listing.
-- **Playtest fix (2026-12-30):** with a mouse there was no way to the next photo in a listing. ‹ › now sit on the photos wherever a mouse or trackpad is present (touch-only devices swipe as before), and the arrow keys work in full screen. Checked with 4 photos on iphone-se, iPad Mini dark and desktop Safari (WebKit) and desktop Chromium.
-- **Not tested:** real phones (camera, HEIC from an iPhone library), a slow connection, production Storage and its schedule.
+- **Playtest fix (2026-12-30):** with a mouse there was no way to the next photo in a listing. ‹ › (drawn icons, centred) now sit on the photos wherever a mouse or trackpad is present (touch-only devices swipe as before), and the arrow keys work in full screen. Checked with 4 photos on iphone-se, iPad Mini dark and desktop Safari (WebKit) and desktop Chromium.
+- **Not tested by the agent:** real phones (the operator confirmed it on theirs; whether camera and HEIC photos were both tried was not recorded), a slow connection, production Storage and its schedule.
 
-### M15 — Launch Readiness ⏸ (paused for M14F)
+### M15 — Launch Readiness 🟦
 **Goal:** open the finished v1.0 to the public.
 
 **Scope**

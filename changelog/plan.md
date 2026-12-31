@@ -11,6 +11,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-30 — v3.45
+**Changed:** M14F Listing Photos ✅ (with arrows on the photos for mouse users); M15 is the current module again.
+
+**Why:** The operator checked listing photos on PC and on a phone and asked to merge.
+
+**Previous (verbatim):**
+- `| Plan version | v3.44 |`, `| Last updated | 2026-12-28 |`
+- `| Current module | M14F Listing Photos (🟨 Ready for playtest); M15 is paused until it is done |`
+- `| 4 | M14F | Listing Photos | BE + FE | M14E | 🟨 |`, `### M14F — Listing Photos 🟨`
+- `| 4 | M15 | Launch Readiness | all | M10–M14F | ⏸ Paused for M14F |`, `### M15 — Launch Readiness ⏸ (paused for M14F)`
+
 ### 2026-12-28 — v3.44
 **Changed:** new module M14F Listing Photos before M15; M15 paused until it is done, with one new item (Privacy Policy and Terms against the current trade flow).
 
