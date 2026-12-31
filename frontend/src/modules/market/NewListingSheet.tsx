@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
+import { BottomSheet, DiscardConfirm, errorMessage, newActionId, showToast } from '../common';
 import { PhotoPicker, photoHint, usePhotoPicker } from '../photos';
 import { createListing, KIND_LABEL, LISTING_KINDS, parsePrice, postHint, type Handover, type ListingKind } from './market';
 import { useMarket } from './store';
@@ -26,6 +26,10 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
   const picker = usePhotoPicker(client, 'listing');
   const hint = postHint(kind, title, cents) ?? photoHint(picker.photos.map((p) => p.state));
   const ready = hint === null;
+  // Closing by accident must not lose what was written, as when writing a post (requirement v2.41 §13.3).
+  const [leaving, setLeaving] = useState(false);
+  const unsaved = [title, body, price].some((x) => x.trim() !== '') || picker.photos.length > 0;
+  const close = () => (unsaved && !busy ? setLeaving(true) : onClose());
   const post = async () => {
     setBusy(true);
     try {
@@ -50,7 +54,7 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
     }
   };
   return (
-    <BottomSheet title="New listing" onClose={onClose}>
+    <BottomSheet title="New listing" onClose={close}>
       <div className="space-y-3 text-sm">
         <fieldset className="flex flex-wrap gap-1.5">
           <legend className="sr-only">Kind</legend>
@@ -116,6 +120,9 @@ export function NewListingSheet({ client, onClose }: { client: SupabaseClient; o
         <button type="button" disabled={!ready || busy} onClick={() => void post()} className="min-h-11 w-full rounded-xl bg-accent font-semibold text-on-accent disabled:opacity-50">
           Post listing
         </button>
+        {leaving && unsaved && (
+          <DiscardConfirm question="Discard this listing?" text="What you wrote is not saved." onKeep={() => setLeaving(false)} onDiscard={onClose} />
+        )}
       </div>
     </BottomSheet>
   );

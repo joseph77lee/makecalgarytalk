@@ -11,6 +11,14 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.41
+**Changed:** §13.3: closing the new-listing sheet with something unsaved asks first, as when writing a post.
+
+**Why:** The same loss as in §7.4 (v2.40), in a longer form; asked for by the operator.
+
+**Previous (verbatim):** nothing about it.
+- Header: `| Document version | v2.40 |`
+
 ### 2026-12-31 — v2.40
 **Changed:**
 - §7.2, §18: authors can delete their own comment.

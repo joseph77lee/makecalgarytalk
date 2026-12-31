@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.40 |
+| Document version | v2.41 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -380,6 +380,7 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 - **Verified residents only** can post listings (sell, free, swap, looking for) and start trade messages or requests. Unverified residents and visitors can browse listings.
 - **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Messages, appointments, listing states and unread badges update **live** while the app is open, and so does the **Browse** list while it is on screen — new, reserved, reopened and sold listings, for visitors too (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the chat ends, except chats with an open report or no-show report, which are held until resolved. A chat with no message for 30 days ends by itself ("Ended — no reply") unless its listing is reserved for it.
 - **Listing:** kind, title, description, price (sell), the **handover** — tick one or both of *pickup at my place* (door, porch or garage; ticked by default) and *meet somewhere else* — and, for sale listings, the **payment** accepted — tick *cash* (ticked by default), *e-Transfer*, or both. No date, and never an address (only the community name is shown). "Looking for" listings have no handover or payment choice: the person who brings the item offers it in the chat.
+- **Unsaved listing (v2.41):** closing the new-listing sheet with something written or a photo added asks first, as when writing a post (§7.4).
 - **Listing photos (v2.34):** optional, **up to 4** on every kind of listing, the same for every verified resident (never tied to house level or payment). They are picked when the listing is written; the first is the cover, shown small on Browse, on the house and in Home → Market. In the listing they are swiped sideways and open full screen with a tap. The form asks to leave out faces, house numbers and licence plates.
   - **Privacy and checks:** the browser makes each photo smaller and drops what the camera wrote into it (place, time); the server accepts only JPEG within the size limits and removes that data once more before storing. Files have random names; nobody but the server can write or list them. At most 60 uploads per resident in 24 hours, listing and post photos together.
   - **Keeping:** deleted 30 days after the listing is closed or done (held while a report or no-show report is open, or the listing is hidden), at once when the operator removes the listing or the account is deleted, and after a day when never posted.

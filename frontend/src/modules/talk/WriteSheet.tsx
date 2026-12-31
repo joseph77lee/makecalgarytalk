@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, reveal, showToast } from '../common';
+import { BottomSheet, DiscardConfirm, errorMessage, newActionId, showToast } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { PhotoPicker, photoHint, usePhotoPicker } from '../photos';
 import { useBoards } from './boardStore';
@@ -116,18 +116,12 @@ export function WriteSheet({ client, hallName, edit, onPosted, onClose }: Props)
           </button>
         </div>
         {leaving && unsaved && (
-          <div ref={reveal} className="space-y-2 rounded-xl border border-line bg-chip p-3 text-[13px]" role="group" aria-label={edit ? 'Discard your changes?' : 'Discard this post?'}>
-            <p className="font-semibold">{edit ? 'Discard your changes?' : 'Discard this post?'}</p>
-            <p>{edit ? 'Your post stays as it was.' : 'What you wrote is not saved.'}</p>
-            <div className="flex flex-wrap justify-end gap-1.5">
-              <button type="button" onClick={() => setLeaving(false)} className="min-h-9 rounded-full bg-panel px-3 font-semibold">
-                Keep writing
-              </button>
-              <button type="button" onClick={onClose} className="min-h-9 rounded-full bg-accent px-3 font-semibold text-on-accent">
-                Discard
-              </button>
-            </div>
-          </div>
+          <DiscardConfirm
+            question={edit ? 'Discard your changes?' : 'Discard this post?'}
+            text={edit ? 'Your post stays as it was.' : 'What you wrote is not saved.'}
+            onKeep={() => setLeaving(false)}
+            onDiscard={onClose}
+          />
         )}
       </form>
     </BottomSheet>

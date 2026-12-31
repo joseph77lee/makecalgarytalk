@@ -11,6 +11,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.53
+**Changed:** M14G ✅ again, with the question before closing the new-listing sheet; M15 is the current module.
+
+**Why:** The operator accepted the v2.40 changes and asked for this one and the merge.
+
+**Previous (verbatim):**
+- `| Plan version | v3.52 |`, `| Based on | `requirement.md` v2.40 |`
+- `| Current module | M14G Post Photos (🟨 Ready for playtest again: fixes from the final posting test, requirement v2.40); then M15 Launch Readiness (🟦) |`
+- `| 4 | M14G | Post Photos | BE + FE | M14F | 🟨 |`, `### M14G — Post Photos 🟨`
+- `- [ ] operator has checked the v2.40 changes and confirmed`
+- `The listing form still closes without asking.`
+
 ### 2026-12-31 — v3.52
 **Changed:** M14G reopened for the fixes from the final posting test (requirement v2.40), now 🟨; its handoff has the test results.
 
