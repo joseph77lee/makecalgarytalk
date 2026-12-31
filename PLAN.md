@@ -762,6 +762,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Home → Market rows** now show the state under the title, so a title still fits beside a cover on a small phone.
 - **Local:** uploads need `supabase functions serve` (CI has no Storage service, so its DB job skips the bucket).
 - **Tested:** DB 1102 (new `market_photos.test.sql` 36); unit 494; real uploads through the local functions on iphone-se and iPad Mini dark (WebKit) and desktop (Chromium): a turned 12-megapixel JPEG with GPS data, a PNG, an unreadable file, a cut connection, five photos picked, a direct call with GPS data and hidden trailing bytes (all removed), too big / not a photo / bad sign-in refused, all screens, operator removal and file deletion. `npm run check:devices`: 33 passed, 21 skipped, 1 failed for its missing listing `Kids hockey skates`; that check passed when run again with the listing.
+- **Playtest fix (2026-12-30):** with a mouse there was no way to the next photo in a listing. ‹ › now sit on the photos wherever a mouse or trackpad is present (touch-only devices swipe as before), and the arrow keys work in full screen. Checked with 4 photos on iphone-se, iPad Mini dark and desktop Safari (WebKit) and desktop Chromium.
 - **Not tested:** real phones (camera, HEIC from an iPhone library), a slow connection, production Storage and its schedule.
 
 ### M15 — Launch Readiness ⏸ (paused for M14F)
