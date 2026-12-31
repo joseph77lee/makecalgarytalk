@@ -18,8 +18,10 @@ export interface QueueItem {
   hidden: boolean;
   reports: number;
   reasons: string[];
-  /** Listings: the photo ids. */
+  /** Listings and posts: the photo ids. */
   photos: string[];
+  /** Posts: only the photos are hidden, after an urgent report (requirement v2.35 §12.1). */
+  photosHidden: boolean;
 }
 
 export type MarketMode = 'auto' | 'on' | 'off';
@@ -109,6 +111,7 @@ export function parseQueue(raw: unknown): QueueItem[] {
       hidden: q.hidden === true,
       reports: num(q, 'reports'),
       reasons: arr(q.reasons, 'reasons').filter((x): x is string => typeof x === 'string'),
+      photosHidden: q.photos_hidden === true,
       photos: arr(q.photos ?? [], 'photos').filter((x): x is string => typeof x === 'string'),
     };
   });
@@ -212,7 +215,7 @@ async function rpc<T>(c: SupabaseClient, fn: string, args: Record<string, unknow
 
 export const fetchIsOperator = (c: SupabaseClient) => rpc(c, 'ops_me', undefined, (r) => obj(r, 'me').operator === true);
 export const fetchQueue = (c: SupabaseClient) => rpc(c, 'ops_queue', undefined, parseQueue);
-export const moderate = (c: SupabaseClient, kind: QueueItem['kind'], id: string, action: 'restore' | 'remove') =>
+export const moderate = (c: SupabaseClient, kind: QueueItem['kind'], id: string, action: 'restore' | 'remove' | 'remove_photos') =>
   rpc(c, 'ops_moderate', { kind, item_id: id, action }, parseQueue);
 export const sanction = (c: SupabaseClient, a: { kind: QueueItem['kind']; id: string; sanction: 'warn' | 'suspend' | 'ban'; reason: string; days: number | null }) =>
   rpc(c, 'ops_sanction', { kind: a.kind, item_id: a.id, sanction: a.sanction, reason: a.reason, days: a.days }, (r) => strOrNull(obj(r, 'sanction'), 'author_name'));

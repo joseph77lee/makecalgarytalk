@@ -30,6 +30,8 @@ interface Props {
   secondaryTab?: { label: string; content: ReactNode };
   /** Public keys of my favourite neighbours: their latest posts show in a strip. */
   favouriteKeys?: string[];
+  /** A post was deleted or its photos hidden here: other places that show posts reload. */
+  onPostsChanged?: () => void;
   onWrite: () => void;
   onClose: () => void;
 }
@@ -62,6 +64,7 @@ export function BoardSheet({
   members,
   secondaryTab,
   favouriteKeys,
+  onPostsChanged,
   onWrite,
   onClose,
 }: Props) {
@@ -74,6 +77,8 @@ export function BoardSheet({
   const [searchDraft, setSearchDraft] = useState('');
   const [search, setSearch] = useState('');
   const [popular, setPopular] = useState<Post[]>([]);
+  // Popular and favourites are loaded here, not in the store: reload them when a post changed.
+  const [changes, setChanges] = useState(0);
   const [member, setMember] = useState<string | null>(null);
 
   // Debounce server search slightly while typing so we don't fire an RPC on every keystroke.
@@ -103,7 +108,7 @@ export function BoardSheet({
     return () => {
       alive = false;
     };
-  }, [client, scope]);
+  }, [client, scope, changes]);
 
   const [favPosts, setFavPosts] = useState<Post[]>([]);
   const favKey = (favouriteKeys ?? []).join(',');
@@ -115,7 +120,7 @@ export function BoardSheet({
     return () => {
       alive = false;
     };
-  }, [client, favKey]);
+  }, [client, favKey, changes]);
 
   const searching = search.length > 0;
   const showFavourites = !searching && category === null && community === null && scope === null && favPosts.length > 0;
@@ -132,6 +137,10 @@ export function BoardSheet({
         postId={openId}
         viewer={viewer}
         onBack={() => setOpenId(null)}
+        onChanged={() => {
+          setChanges((n) => n + 1);
+          onPostsChanged?.();
+        }}
         onClose={onClose}
       />
     );

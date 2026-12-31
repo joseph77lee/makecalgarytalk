@@ -1,11 +1,13 @@
 /**
- * Listing photos (requirement v2.34 §13.3): made smaller in the browser before the upload. Drawing
+ * Photos on listings and posts (requirement v2.35 §7.2, §13.3): made smaller in the browser before the upload. Drawing
  * them again also drops everything the camera wrote into the file (place, time); the server removes
- * it once more (supabase/functions/market-photo).
+ * it once more (supabase/functions/photos-upload).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const MAX_PHOTOS = 4;
+/** What a photo is for; the server checks who may add one. */
+export type PhotoKind = 'listing' | 'post';
 const UNREADABLE = 'This photo could not be opened. Try a JPG or PNG.';
 
 /** The file itself is the problem, so trying it again cannot help. */
@@ -17,7 +19,7 @@ export function fitSize(w: number, h: number, side: number): { w: number; h: num
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
 }
 
-/** Why "Post listing" waits for the photos, or null. */
+/** Why posting waits for the photos, or null. */
 export function photoHint(states: readonly ('uploading' | 'ready' | 'failed')[]): string | null {
   if (states.includes('uploading')) return 'Adding your photos…';
   const failed = states.filter((s) => s === 'failed').length;
@@ -26,7 +28,7 @@ export function photoHint(states: readonly ('uploading' | 'ready' | 'failed')[])
 }
 
 export function photoUrl(client: SupabaseClient, id: string, small = false): string {
-  return client.storage.from('market-photos').getPublicUrl(`${id}${small ? '-s' : ''}.jpg`).data.publicUrl;
+  return client.storage.from('photos').getPublicUrl(`${id}${small ? '-s' : ''}.jpg`).data.publicUrl;
 }
 
 async function toJpeg(img: HTMLImageElement, side: number, maxBytes: number): Promise<Blob> {
@@ -47,10 +49,11 @@ async function toJpeg(img: HTMLImageElement, side: number, maxBytes: number): Pr
   throw new UnusablePhoto('This photo is too detailed to add. Try another one.');
 }
 
-/** Shrinks a photo, uploads it and returns its id for `createListing`. */
-export async function uploadPhoto(client: SupabaseClient, file: File): Promise<string> {
+/** Shrinks a photo, uploads it and returns its id, to post it with. */
+export async function uploadPhoto(client: SupabaseClient, kind: PhotoKind, file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   const form = new FormData();
+  form.append('for', kind);
   try {
     const img = new Image();
     img.src = url;
@@ -62,7 +65,7 @@ export async function uploadPhoto(client: SupabaseClient, file: File): Promise<s
   } finally {
     URL.revokeObjectURL(url);
   }
-  const { data, error } = await client.functions.invoke<{ id?: string }>('market-photo', { body: form });
+  const { data, error } = await client.functions.invoke<{ id?: string }>('photos-upload', { body: form });
   if (error) {
     const context = (error as { context?: unknown }).context;
     const said = context instanceof Response ? ((await context.json().catch(() => null)) as { error?: string } | null) : null;

@@ -2,9 +2,9 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.34 |
+| Document version | v2.35 |
 | First written | 2026-11-16 |
-| Last updated | 2026-12-28 |
+| Last updated | 2026-12-30 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
 
 **How this document changes:** follow `CLAUDE.md` (changelog entry at the top of `changelog/requirement.md` first, with the previous text, then edit the body and bump the version). The full v1 text (v1.65) is kept verbatim in `changelog/requirement-v1.65.md` and at git tag `v1-final`.
@@ -192,6 +192,8 @@ All posts form **one stream**. Buildings on the map are **windows** onto it: tap
 - Each post carries the author's community automatically (shown as a tag).
 - **Popular**: a post with 5 or more Helpful is marked Popular and Popular posts of the last days lead the Fort Calgary board.
 - Reactions in v1.0: **Helpful**, comments, report.
+- **Post photos (v2.35):** optional, **up to 4**, for everyone who can write; a post always has text. Lists show one small photo with "+N"; the open post shows them all (swipe, arrows with a mouse, full screen on tap). The same privacy steps and checks as listing photos (§13.3). They stay as long as the post, and earn no extra Materials. Not on comments, daily answers, guestbook entries or Calgary Today.
+- **Delete post (v2.35):** authors can delete their own post or answer, after a confirmation. It disappears at once with its comments and photos, and the Materials it earned are taken back (§18).
 - Public post times are shown at **day level only** ("Today", "Yesterday", "Dec 3"), never as clock times (§18).
 
 ### 7.3 Places (windows onto the stream)
@@ -210,7 +212,7 @@ All posts form **one stream**. Buildings on the map are **windows** onto it: tap
 
 ### 7.4 Writing [v1.0]
 1. **Write (+)** opens the write sheet. Its top line says who will read the post: "Everyone in Calgary can read this" (plus "It also shows in <community> hall" once my community has a hall).
-2. Category chips (General selected) and the text.
+2. Category chips (General selected), the text, and up to 4 optional photos (§7.2).
 3. After posting, the map flies to Fort Calgary (or my hall) and its board opens with the new post highlighted.
 4. "Write" inside a hall board is the same post (the community is added automatically). Market posts are written from the market.
 5. [Update] Once I have joined group buildings, the sheet first asks "Where?": **Everyone (Fort Calgary)** or one of my groups, each with who reads it, chosen every time (no silent default).
@@ -342,7 +344,8 @@ Show **personal contribution** next to the era bar: "This era: 12 Talks, 2 resid
 
 ### 12.1 Moderation [v1.0]
 - **Auto-hide:** a post, comment or guestbook entry is hidden when 3 different qualified residents report it. Qualified = house **Lv3+ and account 7+ days old**, or a verified resident. The operator reviews hidden items daily and restores or removes them.
-- Operator actions: hide, remove, warn, suspend, ban, and lift a suspension or ban (admin screen, §20.1). Removed posts revoke their Materials. A banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back). A suspension shows no public mark.
+- **Photos on posts (v2.35):** one report for **Nudity or violence** or **Personal information**, from any resident who is not suspended or banned, hides the post's **photos** at once; the text stays, with a line saying the photos wait for the operator. Other reasons follow the 3-report rule for the whole post. Photos the operator restored are not hidden by a single report again.
+- Operator actions: hide, remove (a whole post, or only its photos), warn, suspend, ban, and lift a suspension or ban (admin screen, §20.1). Removed posts revoke their Materials. A banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back). A suspension shows no public mark.
 - Banned: personal information, hate, harassment, election campaigning or party promotion, spam ads, prohibited market items (weapons, drugs, alcohol, tobacco/cannabis, animals, recalled items, etc.).
 - AI pre-flagging of risky posts [Update].
 
@@ -371,7 +374,7 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 - **1:1 listing-bound trade messaging** (no public listing comments, no unsolicited DMs) with an unread badge on the Market tab and a coarse seller response-time bucket (`within an hour` / `same day` / `in a few days`, shown only after 3+ reply samples so individual activity times are never exposed). Messages, appointments, listing states and unread badges update **live** while the app is open, and so does the **Browse** list while it is on screen — new, reserved, reopened and sold listings, for visitors too (Supabase Realtime signal, §19.4). Trade messages are purged 30 days after the chat ends, except chats with an open report or no-show report, which are held until resolved. A chat with no message for 30 days ends by itself ("Ended — no reply") unless its listing is reserved for it.
 - **Listing:** kind, title, description, price (sell), the **handover** — tick one or both of *pickup at my place* (door, porch or garage; ticked by default) and *meet somewhere else* — and, for sale listings, the **payment** accepted — tick *cash* (ticked by default), *e-Transfer*, or both. No date, and never an address (only the community name is shown). "Looking for" listings have no handover or payment choice: the person who brings the item offers it in the chat.
 - **Listing photos (v2.34):** optional, **up to 4** on every kind of listing, the same for every verified resident (never tied to house level or payment). They are picked when the listing is written; the first is the cover, shown small on Browse, on the house and in Home → Market. In the listing they are swiped sideways and open full screen with a tap. The form asks to leave out faces, house numbers and licence plates.
-  - **Privacy and checks:** the browser makes each photo smaller and drops what the camera wrote into it (place, time); the server accepts only JPEG within the size limits and removes that data once more before storing. Files have random names; nobody but the server can write or list them. At most 60 uploads per resident in 24 hours.
+  - **Privacy and checks:** the browser makes each photo smaller and drops what the camera wrote into it (place, time); the server accepts only JPEG within the size limits and removes that data once more before storing. Files have random names; nobody but the server can write or list them. At most 60 uploads per resident in 24 hours, listing and post photos together.
   - **Keeping:** deleted 30 days after the listing is closed or done (held while a report or no-show report is open, or the listing is hidden), at once when the operator removes the listing or the account is deleted, and after a day when never posted.
   - **Reports:** the listing's Report covers its photos; the operator sees them in the report queue, and a hidden listing hides them. No automatic image check and no photos in chats in v1.0.
 - **Karrot-style flow in three steps — chat → reserved → done — and the giver changes the state by hand.** The **giver** is the person handing the item over: the owner, or on a "looking for" listing the chat partner who brings it. Every direction-dependent word (offers, quick replies, Selling/Buying, who reserves and completes, whose place) follows giver/receiver. **The chat window looks like a plain messenger:** messages only, no system lines or button cards between them. Everything about the trade sits in **one bottom group with the composer**, so the eyes stay at the bottom where the conversation goes on: a **deal line** right above the quick-reply chips and the message box, drawn as its own full-width tinted strip with a divider so it reads apart from the writing area (highlighted when something changed or the app asks) — one short line saying where the trade is, the next step's button (giver: Reserve → 🏠 Send address → ✓ Sold; receiver: 🏠 See address while reserved, "Did you get the item?" ✓ Yes, I received it a day after reserving, Tell me if it's available again, Review; buttons never carry a name; with two buttons on a narrow phone More stays on the title's line and the two buttons move to the line below) and a **More** button. The strip keeps only a short title (long names shortened) and at most one short fact; More starts with the guidance and details (payment, address expiry, reviews, the full name) and lists everything else: giver — Change the address, Cancel reservation, report a no-show, End chat; receiver — ✓ I received the item (until the strip asks), Cancel reservation, report a no-show, End chat. Panels (the address, forms, More) open right above the deal line (at most about half the screen, scrolling inside), the chips hide while a panel is open, and focusing the message box closes it. The header keeps only Back, the item and the other person, and Close. The quick-reply chips under the composer only shorten typing (offers, "Sounds good", "Price is firm"; "Accept offer" only after an offer).
@@ -469,6 +472,7 @@ Town Crier, Merchant guild master, Reeve, Mayor (weekly/monthly, pins and decora
 - **Ages:** 13+ to join; 18+ for marketplace and payments (self-declared, recorded with the time and wording version).
 - **Email:** sign-in email is used only for sign-in and service notifications the user can turn off; any newsletter or digest needs separate explicit opt-in (consent time and wording version recorded).
 - **Account deletion:** self-serve in account settings. Personal data, posts, comments, guestbook entries, house and decorations are deleted within 30 days. Counts that never go backward (era totals, completed buildings) keep their numbers without any link to the person. Purchase records needed for tax are kept for the legally required period (Canada: 6 years) with minimal data. Market reviews written about others are removed with the author.
+- **Deleting one post:** its photos are deleted at once and nobody can see the post any more; its text and comments are erased after 30 days.
 - **Data location:** Supabase Canada Central region.
 - Contact: hello@makecalgarytalk.com. Pages: `/terms`, `/privacy`, `/credits`.
 - Data credits: City of Calgary Open Data (Open Government Licence – City of Calgary), OpenStreetMap (ODbL), ECCC weather.
@@ -488,7 +492,7 @@ All TypeScript (+ SQL), serverless. No always-on backend server.
 | Data | Supabase Postgres + PostGIS + Row Level Security |
 | Game rules | Postgres functions (RPC) and Edge Functions; validated on the server only |
 | Scheduled jobs (weather, snapshots, era checks, vote close) | pg_cron + Edge Functions |
-| Files | GLB models: self-hosted static files (Cloudflare Pages). Listing photos: Supabase Storage (§13.3) |
+| Files | GLB models: self-hosted static files (Cloudflare Pages). Listing and post photos: Supabase Storage (§7.2, §13.3) |
 | Payments | Stripe Checkout + Stripe Tax + webhook to Edge Function |
 | Email | Transactional email service (e.g. Resend) |
 | PWA | vite-plugin-pwa (install prompt; web push later) |

@@ -45,7 +45,7 @@ export function PhotoPicker({ photos, add, remove, retry }: ReturnType<typeof us
                 accept="image/*"
                 multiple
                 aria-label="Add photos"
-                className="sr-only"
+                className="sr-only text-base"
                 onChange={(e) => {
                   add([...(e.target.files ?? [])]);
                   e.target.value = '';

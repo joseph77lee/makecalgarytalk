@@ -3,10 +3,22 @@ import { createPortal } from 'react-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { photoUrl } from './photos';
 
-/** The small cover in a list row; nothing when the listing has no photo. */
-export function Cover({ client, photos }: { client: SupabaseClient; photos: string[] }) {
+/** The small cover in a list row; nothing without a photo. `count` says how many more there are ("+3"). */
+export function PhotoCover({ client, photos, count = false }: { client: SupabaseClient; photos: string[]; count?: boolean }) {
   if (!photos[0]) return null;
-  return <img src={photoUrl(client, photos[0], true)} alt="" loading="lazy" className="size-14 shrink-0 rounded-lg bg-line object-cover" />;
+  const img = <img src={photoUrl(client, photos[0], true)} alt={count ? 'Photo' : ''} loading="lazy" className={`${count ? 'size-18' : 'size-14'} shrink-0 rounded-lg bg-line object-cover`} />;
+  if (!count) return img;
+  return (
+    <span className="relative shrink-0">
+      {img}
+      {photos.length > 1 && (
+        <span className="absolute right-1 bottom-1 rounded-full bg-black/65 px-1.5 text-[11.5px] font-semibold text-white">
+          +{photos.length - 1}
+          <span className="sr-only"> more</span>
+        </span>
+      )}
+    </span>
+  );
 }
 
 const ROUND = 'grid size-11 place-items-center rounded-full border border-white/40 bg-black/60 text-white';
@@ -26,8 +38,8 @@ const step = (strip: HTMLElement) => Math.max(1, strip.scrollWidth > strip.clien
 const shown = (strip: HTMLElement) => Math.round(strip.scrollLeft / step(strip));
 const show = (strip: HTMLElement | null, i: number, behavior: ScrollBehavior = 'smooth') => strip?.scrollTo({ left: i * step(strip), behavior });
 
-/** Photos of an open listing: swipe sideways (arrows with a mouse), tap one to see it whole. */
-export function ListingPhotos({ client, photos, title }: { client: SupabaseClient; photos: string[]; title: string }) {
+/** Photos of an open listing or post: swipe sideways (arrows with a mouse), tap one to see it whole. */
+export function PhotoStrip({ client, photos, title }: { client: SupabaseClient; photos: string[]; title: string }) {
   const [viewing, setViewing] = useState<number | null>(null);
   const [at, setAt] = useState(0);
   const strip = useRef<HTMLUListElement>(null);

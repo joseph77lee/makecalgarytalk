@@ -11,6 +11,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-30 — v3.46
+**Changed:** new module M14G Post Photos before M15; M15 paused until it is done.
+
+**Why:** The operator asked for photos on board posts before launch (requirement v2.35).
+
+**Previous (verbatim):**
+- `| Plan version | v3.45 |`, `| Based on | `requirement.md` v2.34 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |`
+- `| 4 | M15 | Launch Readiness | all | M10–M14F | 🟦 |`, `### M15 — Launch Readiness 🟦`
+- `M14E → M14F → M15 → (playtest, opening).`
+
 ### 2026-12-30 — v3.45
 **Changed:** M14F Listing Photos ✅ (with arrows on the photos for mouse users); M15 is the current module again.
 

@@ -26,6 +26,8 @@ describe('ops parsers', () => {
     const q = parseQueue({ posts: [{ ...item, kind: 'post' }], listings: [{ ...item, id: 'y', kind: 'listing' }] });
     expect(q.map((i) => i.kind)).toEqual(['post', 'listing']);
     expect(q[0].reasons).toEqual(['spam']);
+    expect(q[0].photosHidden).toBe(false);
+    expect(parseQueue({ posts: [{ ...item, kind: 'post', photos: ['a'], photos_hidden: true }], listings: [] })[0]).toMatchObject({ photos: ['a'], photosHidden: true });
     expect(() => parseQueue({ posts: [] })).toThrow();
     const more = parseQueue({ posts: [], listings: [], comments: [{ ...item, kind: 'comment' }], entries: [{ ...item, id: 'z', kind: 'entry' }] });
     expect(more.map((i) => i.kind)).toEqual(['comment', 'entry']);

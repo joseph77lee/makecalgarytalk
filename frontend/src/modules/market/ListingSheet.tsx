@@ -23,7 +23,7 @@ import {
   type ListingDetail,
   type Trade,
 } from './market';
-import { ListingPhotos } from './ListingPhotos';
+import { PhotoStrip } from '../photos';
 import { SoldPriceField } from './SoldPriceField';
 import { useMarket } from './store';
 
@@ -162,7 +162,7 @@ export function ListingSheet({
       {!d && !error && <p className="text-sm text-muted">Loading…</p>}
       {l && d && (
         <div className="space-y-3 text-sm">
-          <ListingPhotos client={client} photos={l.photos} title={l.title} />
+          <PhotoStrip client={client} photos={l.photos} title={l.title} />
           <div>
             <p className="text-[18px] font-bold">{l.mine ? myPriceLabel(l) : priceLabel(l)}</p>
             <p className="text-muted">

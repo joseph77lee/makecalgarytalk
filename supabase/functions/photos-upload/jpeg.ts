@@ -1,6 +1,6 @@
 /**
- * Listing photos: checks that a file really is a JPEG and rebuilds it from its picture parts only
- * (requirement v2.34 §13.3). Everything a camera or an editor adds is left out: EXIF with the place
+ * Photos: checks that a file really is a JPEG and rebuilds it from its picture parts only
+ * (requirement v2.35 §7.2, §13.3). Everything a camera or an editor adds is left out: EXIF with the place
  * and time, XMP, thumbnails, comments, and anything after the end of the picture.
  */
 export interface CleanJpeg {

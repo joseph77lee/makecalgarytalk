@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, showToast } from '../common';
-import { ListingPhotos } from '../market';
+import { PhotoStrip } from '../photos';
 import { fetchNotices, type Notice } from '../talk';
 import {
   fetchCatalogue,
@@ -80,17 +80,22 @@ function ReportItem({ client, item, onQueue }: { client: SupabaseClient; item: Q
         <span>
           {QUEUE_LABEL[item.kind]} · <b className="text-ink">{item.authorName ?? 'deleted'}</b> · {item.communityName ?? 'Calgary'} · {item.day}
         </span>
-        <span className={item.hidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}</span>
+        <span className={item.hidden || item.photosHidden ? 'font-semibold text-accent' : ''}>{item.hidden ? 'Hidden' : item.photosHidden ? 'Photos hidden' : 'Visible'} · {item.reports} report{item.reports === 1 ? '' : 's'}</span>
       </p>
       <p className="whitespace-pre-wrap break-words">{item.body}</p>
-      <ListingPhotos client={client} photos={item.photos} title="Reported listing" />
+      <PhotoStrip client={client} photos={item.photos} title={`Reported ${QUEUE_LABEL[item.kind].toLowerCase()}`} />
       {item.reasons.length > 0 && <p className="text-muted">Reasons: {item.reasons.join(', ')}</p>}
       <div className="flex flex-wrap gap-1.5">
         <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'restore'), onQueue)} className={`${btn} bg-panel`}>
           Restore
         </button>
+        {item.kind === 'post' && item.photos.length > 0 && (
+          <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove_photos'), onQueue)} className={`${btn} bg-panel text-accent`}>
+            Remove photos
+          </button>
+        )}
         <button type="button" disabled={busy} onClick={() => void run(() => moderate(client, item.kind, item.id, 'remove'), onQueue)} className={`${btn} bg-accent text-on-accent`}>
-          Remove
+          {item.kind === 'post' ? 'Remove post' : 'Remove'}
         </button>
       </div>
       <div className="flex flex-wrap items-end gap-1.5">

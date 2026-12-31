@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mergePage, patchPosts } from './boardStore';
 import { matchesPlaceQuery, normalizePlaceQuery, shouldShowHallsExpanded } from './placesFilter';
 import { viewerBlockedText } from './viewer';
-import { boardKey, dayLabel, earningHint, parseComment, parseNotice, parsePost, parsePosts, type Post } from './talk';
+import { boardKey, dayLabel, earningHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, type Post } from './talk';
 
 const raw = {
   id: 'p1',
@@ -126,5 +126,17 @@ describe('placesFilter', () => {
     expect(shouldShowHallsExpanded(20, true, '')).toBe(true);
     expect(shouldShowHallsExpanded(2, false, '')).toBe(false);
     expect(shouldShowHallsExpanded(20, false, 'auburn')).toBe(true);
+  });
+});
+
+describe('post photos', () => {
+  it('reads the photo ids and whether they are hidden', () => {
+    expect(parsePost({ ...raw, photos: ['a', 'b'], photos_hidden: false })).toMatchObject({ photos: ['a', 'b'], photosHidden: false });
+    expect(parsePost({ ...raw, photos: [], photos_hidden: true })).toMatchObject({ photos: [], photosHidden: true });
+    expect(parsePost(raw)).toMatchObject({ photos: [], photosHidden: false });
+  });
+  it('offers "Nudity or violence" only for posts with photos, urgent reasons first', () => {
+    expect(postReportReasons(true).map((r) => r.value)).toEqual(['graphic', 'personal_info', 'spam', 'hate', 'other']);
+    expect(postReportReasons(false).map((r) => r.value)).toEqual(['spam', 'personal_info', 'hate', 'other']);
   });
 });

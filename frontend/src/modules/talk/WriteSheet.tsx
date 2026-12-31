@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
+import { PhotoPicker, photoHint, usePhotoPicker } from '../photos';
 import { useBoards } from './boardStore';
 import { CATEGORIES, CATEGORY_LABEL, createPost, earningHint, POST_MAX, type Category } from './talk';
 
@@ -41,12 +42,15 @@ export function WriteSheet({ client, hallName, onPosted, onClose }: Props) {
   // One action ID per draft: a retry after a network error never posts twice.
   const actionId = useRef(newActionId());
 
+  const picker = usePhotoPicker(client, 'post');
+  const waiting = photoHint(picker.photos.map((p) => p.state));
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!body.trim()) return;
+    if (!body.trim() || waiting) return;
     setSending(true);
     try {
-      const r = await createPost(client, { actionId: actionId.current, category, body });
+      const r = await createPost(client, { actionId: actionId.current, category, body, photoIds: picker.photos.flatMap((p) => p.id ?? []) });
       actionId.current = newActionId();
       invalidate();
       void refresh(client);
@@ -81,11 +85,12 @@ export function WriteSheet({ client, hallName, onPosted, onClose }: Props) {
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
+        <PhotoPicker {...picker} />
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted">
-            {body.trim() ? earningHint(body) : 'Be kind. No personal information.'} · {body.length}/{POST_MAX}
+            {waiting ?? (picker.photos.length > 0 && !body.trim() ? 'Add a few words to post your photos.' : <>{body.trim() ? earningHint(body) : 'Be kind. No personal information.'} · {body.length}/{POST_MAX}</>)}
           </span>
-          <button type="submit" disabled={sending || !body.trim()} className="min-h-11 flex-none rounded-xl bg-accent px-5 font-semibold text-on-accent disabled:opacity-60">
+          <button type="submit" disabled={sending || !body.trim() || waiting !== null} className="min-h-11 flex-none rounded-xl bg-accent px-5 font-semibold text-on-accent disabled:opacity-60">
             {sending ? 'Posting…' : 'Post'}
           </button>
         </div>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { errorMessage, showToast, useServerTime } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
+import { PhotoCover, PhotoStrip } from '../photos';
 import { useBoards } from './boardStore';
 import { CATEGORY_LABEL, dayLabel, setHelpful, type Post } from './talk';
 import { viewerBlockedText, type Viewer } from './viewer';
@@ -76,11 +77,22 @@ export function PostCard({ client, post, viewer, onOpen, full, highlight }: Prop
         <p className="mb-1 rounded-lg bg-chip px-2 py-1 text-xs text-accent">Hidden after reports. The operator will review it.</p>
       )}
       {onOpen ? (
-        <button type="button" onClick={() => onOpen(post.id)} className="block w-full text-left">
-          <p className={`whitespace-pre-wrap break-words ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
+        <button type="button" onClick={() => onOpen(post.id)} className="flex w-full items-start gap-2.5 text-left">
+          <p className={`min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere] ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
+          <PhotoCover client={client} photos={post.photos} count />
         </button>
       ) : (
         <p className={`whitespace-pre-wrap break-words ${full ? '' : 'line-clamp-6'}`}>{post.body}</p>
+      )}
+      {full && post.photos.length > 0 && (
+        <div className="mt-2">
+          <PhotoStrip client={client} photos={post.photos} title="Post" />
+        </div>
+      )}
+      {post.photosHidden && (
+        <p className="mt-1.5 rounded-lg bg-chip px-2 py-1 text-xs text-muted">
+          {post.mine ? 'Only you see the photos now: they were reported. The operator will check them.' : 'Photos hidden after a report. The operator will check them.'}
+        </p>
       )}
       {post.placeName && <p className="mt-1 text-xs font-semibold text-accent">Place: {post.placeName}</p>}
       {post.sourceUrl && (

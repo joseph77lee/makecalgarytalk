@@ -11,6 +11,28 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-30 — v2.35
+**Changed:**
+- §7.2: posts can have up to 4 optional photos; authors can delete their own posts.
+- §7.4: the write sheet has the photo picker.
+- §12.1: a post with photos reported for nudity or violence, or for personal information, has its photos (not its text) hidden at the first report; new report reason "Nudity or violence"; the operator can remove only the photos.
+- §13.3: the limit of 60 uploads in 24 hours counts listing and post photos together.
+- §18: what happens to a post its author deletes.
+- §19.1: post photos are kept in Supabase Storage too.
+
+**Why:** Operator decision on 2026-12-30, before launch: neighbourhood news is much clearer with a picture. Posts are open to every resident from 13, unlike the market, and in the first week nobody meets the "7+ days old" rule for auto-hide, so urgent photo reports act at once while other reasons keep the 3-report rule. Authors could not delete a post, which photos make necessary.
+
+**Previous (verbatim):** §7.2, §12.1 and §18 had no rule about photos on posts or deleting one's own post.
+- Header: `| Document version | v2.34 |`, `| Last updated | 2026-12-28 |`
+```
+- Reactions in v1.0: **Helpful**, comments, report.
+2. Category chips (General selected) and the text.
+- **Auto-hide:** a post, comment or guestbook entry is hidden when 3 different qualified residents report it. Qualified = house **Lv3+ and account 7+ days old**, or a verified resident. The operator reviews hidden items daily and restores or removes them.
+- Operator actions: hide, remove, warn, suspend, ban, and lift a suspension or ban (admin screen, §20.1). Removed posts revoke their Materials. A banned resident's house is covered by vines and fades over 30 Calgary days from the ban, then is no longer drawn (its lot stays reserved; lifting the ban brings it back). A suspension shows no public mark.
+  - **Privacy and checks:** the browser makes each photo smaller and drops what the camera wrote into it (place, time); the server accepts only JPEG within the size limits and removes that data once more before storing. Files have random names; nobody but the server can write or list them. At most 60 uploads per resident in 24 hours.
+| Files | GLB models: self-hosted static files (Cloudflare Pages). Listing photos: Supabase Storage (§13.3) |
+```
+
 ### 2026-12-28 — v2.34
 **Changed:**
 - §13.3: listings can have up to 4 optional photos; how they are checked, kept, deleted and reported.

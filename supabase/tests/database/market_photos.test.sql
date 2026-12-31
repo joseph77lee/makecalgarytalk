@@ -6,7 +6,7 @@ select plan(36);
 delete from market.note_reports; delete from market.reports; delete from market.watchers; delete from market.no_shows;
 update market.listings set reserved_trade_id = null, done_trade_id = null;
 delete from market.reviews; delete from market.trades; delete from market.listings; delete from market.adults;
-delete from market.photos; delete from market.photo_trash; delete from verification.verified;
+delete from photos.files; delete from photos.trash; delete from verification.verified;
 update eras.settings set market_override = true;
 
 insert into auth.users (id, aud, role, email, created_at, updated_at) values
@@ -28,7 +28,7 @@ create function pg_temp.ben() returns void language sql as $$ select pg_temp.as_
 create function pg_temp.pics(n int) returns uuid[] language plpgsql as $$
 declare ids uuid[] := '{}'; p uuid;
 begin
-  for i in 1..n loop p := public.market_photo_begin(); perform public.market_photo_ready(p); ids := ids || p; end loop;
+  for i in 1..n loop p := public.market_photo_begin(); perform public.photos_ready(p); ids := ids || p; end loop;
   return ids;
 end $$;
 create function pg_temp.post(title text, ids uuid[]) returns uuid language sql as $$
@@ -41,9 +41,9 @@ select throws_ok('select public.market_photo_begin()', '42501', null, 'a visitor
 select pg_temp.as_user('c1000000-0000-4000-8000-0000000000c1');
 select throws_ok('select public.market_photo_begin()', '42501', null, 'an unverified resident cannot add a photo');
 select ok(not has_function_privilege('anon', 'public.market_photo_begin()', 'execute'), 'anon has no upload function');
-select ok(not has_function_privilege('authenticated', 'public.market_photo_ready(uuid)', 'execute'), 'a resident cannot mark a file as checked');
-select ok(not has_function_privilege('authenticated', 'public.market_photo_trash(integer)', 'execute'), 'a resident cannot read the delete queue');
-select ok(not has_function_privilege('authenticated', 'public.market_photo_trashed(uuid[])', 'execute'), 'a resident cannot empty the delete queue');
+select ok(not has_function_privilege('authenticated', 'public.photos_ready(uuid)', 'execute'), 'a resident cannot mark a file as checked');
+select ok(not has_function_privilege('authenticated', 'public.photos_trash(integer)', 'execute'), 'a resident cannot read the delete queue');
+select ok(not has_function_privilege('authenticated', 'public.photos_trashed(uuid[])', 'execute'), 'a resident cannot empty the delete queue');
 
 -- Attaching
 select pg_temp.ann();
@@ -66,10 +66,10 @@ select throws_ok($$ select pg_temp.post('Not mine', (select ids from v where k =
 select is((select count(*)::int from market.listings where title = 'Not mine'), 0, 'and no listing is left behind');
 
 -- Daily limit
-insert into market.photos (owner_id) select 'b1000000-0000-4000-8000-0000000000b1' from generate_series(1, 59);
+insert into photos.files (owner_id) select 'b1000000-0000-4000-8000-0000000000b1' from generate_series(1, 59);
 select lives_ok('select public.market_photo_begin()', 'the 60th photo in a day is fine');
 select throws_ok('select public.market_photo_begin()', '54000', null, 'the 61st is refused');
-update market.photos set created_at = now() - interval '25 hours' where owner_id = 'b1000000-0000-4000-8000-0000000000b1';
+update photos.files set created_at = now() - interval '25 hours' where owner_id = 'b1000000-0000-4000-8000-0000000000b1';
 select lives_ok('select public.market_photo_begin()', 'and a day later there is room again');
 
 -- Hidden and moderated listings
@@ -79,41 +79,41 @@ select throws_ok($$ select public.market_listing((select id from v where k = 'fo
 select is((select jsonb_array_length(q -> 'photos') from jsonb_array_elements(market.moderation_queue()) q where q ->> 'id' = (select id::text from v where k = 'four')), 4, 'the operator sees them in the queue');
 
 -- Deleting
-select market.purge_photos();
-select is((select count(*)::int from market.photos where owner_id = 'b1000000-0000-4000-8000-0000000000b1' and created_at < now() - interval '24 hours'), 0, 'photos never posted go after a day');
-select ok(exists (select 1 from market.photos where id = (select ids[1] from v where k = 'loose')), 'a photo added today stays');
+select photos.purge_unused();
+select is((select count(*)::int from photos.files where owner_id = 'b1000000-0000-4000-8000-0000000000b1' and created_at < now() - interval '24 hours'), 0, 'photos never posted go after a day');
+select ok(exists (select 1 from photos.files where id = (select ids[1] from v where k = 'loose')), 'a photo added today stays');
 update market.listings set status = 'closed' where id = (select id from v where k = 'four');
 select ok((select closed_at is not null from market.listings where id = (select id from v where k = 'four')), 'closing is dated');
 update market.listings set closed_at = now() - interval '31 days' where id = (select id from v where k = 'four');
 select market.purge_photos();
-select is((select count(*)::int from market.photos where listing_id = (select id from v where k = 'four')), 4, 'a hidden listing keeps its photos for the operator');
+select is((select count(*)::int from photos.files where item_id = (select id from v where k = 'four')), 4, 'a hidden listing keeps its photos for the operator');
 update market.listings set hidden_at = null, closed_at = now() - interval '29 days' where id = (select id from v where k = 'four');
 select market.purge_photos();
-select is((select count(*)::int from market.photos where listing_id = (select id from v where k = 'four')), 4, '29 days after closing they are still there');
+select is((select count(*)::int from photos.files where item_id = (select id from v where k = 'four')), 4, '29 days after closing they are still there');
 update market.listings set closed_at = now() - interval '31 days' where id = (select id from v where k = 'four');
 insert into market.reports (listing_id, reporter_id, reason, qualified, calgary_day) select id, 'b1000000-0000-4000-8000-0000000000b1', 'x', true, common.calgary_day(now()) from v where k = 'four';
 select market.purge_photos();
-select is((select count(*)::int from market.photos where listing_id = (select id from v where k = 'four')), 4, 'a reported listing keeps them');
+select is((select count(*)::int from photos.files where item_id = (select id from v where k = 'four')), 4, 'a reported listing keeps them');
 update market.reports set qualified = false;
-delete from market.photo_trash;
+delete from photos.trash;
 select market.purge_photos();
-select is((select count(*)::int from market.photos where listing_id = (select id from v where k = 'four')), 0, '31 days after closing they are gone');
-select ok((select ids from v where k = 'four') <@ public.market_photo_trash(100), 'and their files are queued for deletion');
-select public.market_photo_trashed((select ids[1:1] from v where k = 'four'));
-select is(cardinality(public.market_photo_trash(100)), 3, 'a deleted file leaves the queue');
+select is((select count(*)::int from photos.files where item_id = (select id from v where k = 'four')), 0, '31 days after closing they are gone');
+select ok((select ids from v where k = 'four') <@ public.photos_trash(100), 'and their files are queued for deletion');
+select public.photos_trashed((select ids[1:1] from v where k = 'four'));
+select is(cardinality(public.photos_trash(100)), 3, 'a deleted file leaves the queue');
 
 -- Removed by the team; deleted account
 select pg_temp.ann();
 insert into v select 'bad', null, pg_temp.pics(2);
 update v set id = pg_temp.post('Bad photos', ids) where k = 'bad';
 select market.remove_listing((select id from v where k = 'bad'));
-select ok((select ids from v where k = 'bad') <@ public.market_photo_trash(100), 'removing a listing deletes its photos at once');
+select ok((select ids from v where k = 'bad') <@ public.photos_trash(100), 'removing a listing deletes its photos at once');
 insert into v select 'left', null, pg_temp.pics(2);
 update v set id = pg_temp.post('Ann leaves', ids) where k = 'left';
 select is(jsonb_array_length((select l -> 'photos' from jsonb_array_elements(public.accounts_export() -> 'market_listings') l where l ->> 'title' = 'Ann leaves')), 2, 'the data export names them');
 delete from auth.users where id = 'a1000000-0000-4000-8000-0000000000a1';
-select ok((select ids from v where k = 'left') <@ public.market_photo_trash(100), 'deleting the account deletes its photos');
-select is((select count(*)::int from market.photos where owner_id = 'a1000000-0000-4000-8000-0000000000a1'), 0, 'and no row is left');
+select ok((select ids from v where k = 'left') <@ public.photos_trash(100), 'deleting the account deletes its photos');
+select is((select count(*)::int from photos.files where owner_id = 'a1000000-0000-4000-8000-0000000000a1'), 0, 'and no row is left');
 -- A listing that opens again is not on the 30-day clock.
 update market.listings set status = 'open' where title = 'nothing';
 select is((select count(*)::int from market.listings where status = 'open' and closed_at is not null), 0, 'open listings have no closing date');

@@ -85,24 +85,24 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
   SMTP_HOST=inbucket, SMTP_PORT=1025>` and `curl -X POST -H "x-notify-secret: …"
   http://127.0.0.1:55421/functions/v1/notify-send`; mail shows at http://127.0.0.1:55424.
 
-## 2b-1. Listing photos (operator + Claude Code; PLAN.md M14F)
-- `supabase db push` makes the public bucket `market-photos` (JPEG only, 800 KB a file). Check it under Storage.
-- Deploy: `supabase functions deploy market-photo market-photo-clean` (the first checks the resident's
+## 2b-1. Photos on listings and posts (operator + Claude Code; PLAN.md M14F, M14G)
+- `supabase db push` makes the public bucket `photos` (JPEG only, 800 KB a file). Check it under Storage.
+- Deploy: `supabase functions deploy photos-upload photos-clean` (the first checks the resident's
   sign-in; the second accepts only its own secret header).
 - Secret (operator): `supabase secrets set PHOTO_CLEAN_SECRET=<long random>`.
 - Schedule the deletion of files every 5 minutes (SQL editor, `pg_net` enabled), secret in Vault:
   ```sql
   select vault.create_secret('<the same PHOTO_CLEAN_SECRET>', 'photo_clean_secret');
-  select cron.schedule('market-photo-clean', '*/5 * * * *', $$
+  select cron.schedule('photos-clean', '*/5 * * * *', $$
     select net.http_post(
-      url := 'https://<project-ref>.supabase.co/functions/v1/market-photo-clean',
+      url := 'https://<project-ref>.supabase.co/functions/v1/photos-clean',
       headers := jsonb_build_object('x-photo-clean-secret',
         (select decrypted_secret from vault.decrypted_secrets where name = 'photo_clean_secret')),
       timeout_milliseconds := 30000);
   $$);
   ```
 - Check: post a test listing with a photo taken on a phone, remove it as the operator; within 5 minutes
-  `select count(*) from market.photo_trash;` is 0 and the photo's address no longer opens (a browser
+  `select count(*) from photos.trash;` is 0 and the photo's address no longer opens (a browser
   that already showed it may keep it for an hour).
 - Locally: `supabase functions serve --env-file <file with PHOTO_CLEAN_SECRET>`.
 
@@ -211,7 +211,7 @@ end on production with a test account before opening (requirement §20.2).
 
 ## 9a. Scheduled jobs
 `select jobname, schedule from cron.job order by 1;` must show the IP-hash purges (`talk-`, `social-`,
-`market-purge-ip-hashes`), `market_purge_expired`, `market-purge-photos`, `market-photo-clean`,
+`market-purge-ip-hashes`), `market_purge_expired`, `market-purge-photos`, `photos-purge-unused`, `photos-clean`, `talk-purge-deleted-posts`,
 `weather-sync` and `notify-send`. The next day,
 `select jobname, status, return_message from cron.job_run_details d join cron.job j using (jobid) order by start_time desc limit 20;`
 shows them succeeding.
