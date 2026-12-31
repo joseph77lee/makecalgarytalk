@@ -26,14 +26,15 @@ Deno.serve(async (req) => {
   });
   const from = Deno.env.get('MAIL_FROM') ?? 'MakeCalgaryTalk <hello@makecalgarytalk.com>';
   const site = Deno.env.get('SITE_URL') ?? 'https://makecalgarytalk.com';
+  const api = Deno.env.get('SUPABASE_URL')!;
   const { data, error } = await db.rpc('notify_claim', { max_count: 20 });
   if (error) return Response.json({ ok: false, error: error.message }, { status: 502 });
   const queued = (data ?? []) as Queued[];
   let sent = 0;
   for (const q of queued) {
     try {
-      const mail = compose(q, site);
-      await transport.sendMail({ from, to: mail.to, subject: mail.subject, text: mail.text, html: mail.html });
+      const mail = compose(q, site, api);
+      await transport.sendMail({ from, to: mail.to, subject: mail.subject, text: mail.text, html: mail.html, headers: mail.headers });
       await db.rpc('notify_done', { outbox_id: q.id, ok: true });
       sent++;
     } catch (e) {

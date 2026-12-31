@@ -466,6 +466,11 @@ verify_jwt = false
 [functions.notify-send]
 verify_jwt = false
 
+# notify-unsubscribe is called by mail apps (one-click unsubscribe) with the token of the email, not a
+# user JWT (requirement v2.45 §14).
+[functions.notify-unsubscribe]
+verify_jwt = false
+
 # payments-webhook is called by Stripe and authenticates with its signature (STRIPE_WEBHOOK_SECRET),
 # not a user JWT (requirement.md v2.7 §17; PLAN.md M14 handoff).
 [functions.payments-webhook]

@@ -11,6 +11,15 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.45
+**Changed:** §14: every notification email has an Unsubscribe link that works without signing in, a page for it, and the mail apps' one-click unsubscribe. Emails about comments are decided against for now.
+
+**Why:** Operator decision (2026-12-31): the emails only said where to turn them off, which needed a sign-in. Comment emails would tire residents more than they bring them back.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.44 |`
+- §14: `Each type can be turned off; max 3 per day. Web push [Update]; weekly digest email [Update].`
+
 ### 2026-12-31 — v2.44
 **Changed:** §7.4: the write sheet names my community and says when a post will not show in the hall it was opened from; the button on every board is "Write".
 
