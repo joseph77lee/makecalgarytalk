@@ -51,6 +51,12 @@ describe('toasts', () => {
     expect(errorMessage(new Error('🏠 address'))).toBe('🏠 address');
   });
 
+  it('says plainly when the connection is lost, in every browser', () => {
+    for (const raw of ['TypeError: Failed to fetch', 'TypeError: Load failed', 'TypeError: NetworkError when attempting to fetch resource.']) {
+      expect(errorMessage(new Error(raw))).toBe('Could not connect. Check your internet and try again.');
+    }
+  });
+
   it('says plainly when a request was refused for lack of a sign-in', () => {
     for (const raw of ['permission denied for function market_reserve', 'sign in first', 'JWT expired']) {
       expect(errorMessage(new Error(raw))).toBe('Please sign in again.');
