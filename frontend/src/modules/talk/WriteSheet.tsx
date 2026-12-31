@@ -8,8 +8,8 @@ import { CATEGORIES, CATEGORY_LABEL, createPost, earningHint, editHint, editPost
 
 interface Props {
   client: SupabaseClient;
-  /** My community's hall, once it exists (M6); null until then. */
-  hallName: string | null;
+  /** Where a new post shows (`audienceText`); an edit does not say it. */
+  audience?: string;
   /** My own post to change instead of a new one (requirement v2.36 §7.2); an answer keeps its question and has no photos. */
   edit?: Post;
   onPosted: (postId: string) => void;
@@ -35,7 +35,7 @@ const chip = (on: boolean, isSafety = false) =>
   }`;
 
 /** The write sheet (requirement.md v2.1 §7.4): no place to choose; it says who reads the post. */
-export function WriteSheet({ client, hallName, edit, onPosted, onClose }: Props) {
+export function WriteSheet({ client, audience, edit, onPosted, onClose }: Props) {
   const invalidate = useBoards((s) => s.invalidate);
   const refresh = useMyMaterials((s) => s.refresh);
   const [category, setCategory] = useState<Category>(edit && edit.category !== 'market' ? edit.category : 'general');
@@ -86,8 +86,7 @@ export function WriteSheet({ client, hallName, edit, onPosted, onClose }: Props)
       <form onSubmit={submit} className="space-y-3">
         {!edit && (
           <p className="rounded-xl bg-chip px-3 py-2 text-sm" data-testid="audience">
-            <b>Everyone in Calgary can read this</b> on the Fort Calgary board.
-            {hallName && <> It also shows in {hallName}.</>}
+            <b>Everyone in Calgary can read this.</b> {audience}
           </p>
         )}
         {edit?.question && <p className="text-[13px] italic text-muted">Answer to “{edit.question}”</p>}

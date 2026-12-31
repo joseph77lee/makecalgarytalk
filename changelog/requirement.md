@@ -11,6 +11,16 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.44
+**Changed:** §7.4: the write sheet names my community and says when a post will not show in the hall it was opened from; the button on every board is "Write".
+
+**Why:** Operator decision (2026-12-31): the sheet did not say whether a post goes to one community or to everyone, and "Write here" in another community's hall promised a place where the post never appears.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.43 |`
+- §7.4: `1. **Write (+)** opens the write sheet. Its top line says who will read the post: "Everyone in Calgary can read this" (plus "It also shows in <community> hall" once my community has a hall).`
+- §7.4: `4. "Write" inside a hall board is the same post (the community is added automatically).` (the rest of the item is kept)
+
 ### 2026-12-31 — v2.43
 **Changed:** §12.1: a post the operator restored is no longer folded for the residents who reported it.
 

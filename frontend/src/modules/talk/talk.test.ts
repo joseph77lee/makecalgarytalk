@@ -3,7 +3,7 @@ import { mergePage, patchPosts } from './boardStore';
 import { matchesPlaceQuery, normalizePlaceQuery, shouldShowHallsExpanded } from './placesFilter';
 import { viewerBlockedText } from './viewer';
 import { photosHiddenText, reportWarning } from '../common';
-import { boardKey, dayLabel, earningHint, editHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, type Post } from './talk';
+import { audienceText, boardKey, dayLabel, earningHint, editHint, parseComment, parseNotice, parsePost, parsePosts, postReportReasons, type Post } from './talk';
 
 const raw = {
   id: 'p1',
@@ -99,6 +99,19 @@ describe('feed helpers', () => {
   it('patches one post', () => {
     const out = patchPosts([a, b], 'p2', { helpfulCount: 9 });
     expect(out.map((p) => p.helpfulCount)).toEqual([2, 9]);
+  });
+});
+
+describe('audienceText (where a new post shows)', () => {
+  it('names my community, and its hall only once there is one', () => {
+    expect(audienceText('Auburn Bay', null, null)).toBe('It shows your community: Auburn Bay.');
+    expect(audienceText('Mahogany', 'the Mahogany hall', null)).toBe('It shows your community: Mahogany. It also shows in the Mahogany hall.');
+  });
+  it('says when the post will not show in the hall it is written from', () => {
+    expect(audienceText('Auburn Bay', null, 'the Mahogany hall')).toBe("It shows your community: Auburn Bay. It won't show in the Mahogany hall.");
+    expect(audienceText('Auburn Bay', 'the Auburn Bay hall', 'the Mahogany hall')).toBe(
+      "It shows your community: Auburn Bay. It also shows in the Auburn Bay hall. It won't show in the Mahogany hall.",
+    );
   });
 });
 

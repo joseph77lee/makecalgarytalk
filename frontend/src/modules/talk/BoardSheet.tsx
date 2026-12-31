@@ -183,7 +183,7 @@ export function BoardSheet({
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-muted">{subtitle}</p>
           <button type="button" onClick={onWrite} className="min-h-9 flex-none rounded-full bg-accent px-3 text-[13.5px] font-semibold text-on-accent">
-            Write here
+            Write
           </button>
         </div>
 

@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.43 |
+| Document version | v2.44 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -213,10 +213,10 @@ All posts form **one stream**. Buildings on the map are **windows** onto it: tap
 - Neighbouring communities' talk is read in Fort Calgary (by their tags) or by visiting their halls on the map.
 
 ### 7.4 Writing [v1.0]
-1. **Write (+)** opens the write sheet. Its top line says who will read the post: "Everyone in Calgary can read this" (plus "It also shows in <community> hall" once my community has a hall).
+1. **Write (+)** opens the write sheet. Its top line says who will read the post and names my community: "Everyone in Calgary can read this. It shows your community: Auburn Bay." Once my community has a hall it adds "It also shows in the Auburn Bay hall." Opened from another community's hall, it adds "It won't show in the Mahogany hall."
 2. Category chips (General selected), the text, and up to 4 optional photos (§7.2).
 3. After posting, the map flies to Fort Calgary (or my hall) and its board opens with the new post highlighted.
-4. "Write" inside a hall board is the same post (the community is added automatically). Market posts are written from the market.
+4. The button on every board is called **Write** (never "Write here": the post does not stay in that building). Inside a hall board it is the same post (my own community is added automatically). Market posts are written from the market.
 5. **Unsaved words (v2.40):** closing the write or edit sheet (✕, Escape, a tap beside it) with something written or a photo added asks first: **Keep writing** or **Discard**.
 6. [Update] Once I have joined group buildings, the sheet first asks "Where?": **Everyone (Fort Calgary)** or one of my groups, each with who reads it, chosen every time (no silent default).
 

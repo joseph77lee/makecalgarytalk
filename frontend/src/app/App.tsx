@@ -19,7 +19,7 @@ import { BuildSection } from '../modules/construction';
 import { PollsStrip } from '../modules/polls';
 import { BlockedNeighboursCard, HouseSocial, MySocialCard, ReturnSummary, useFavourites, useHouseSocialState } from '../modules/social';
 import { useMyMaterials } from '../modules/materials';
-import { BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type HallPlace, type Place, type Viewer } from '../modules/talk';
+import { audienceText, BoardSheet, NoticeSheet, PlacesList, useBoards, WriteSheet, type HallPlace, type Place, type Viewer } from '../modules/talk';
 import { BottomNav, type Tab } from './BottomNav';
 
 // Dev-only panel: the import is inside a DEV check so production builds leave it out.
@@ -423,8 +423,8 @@ function hallsFrom(stages: CommunityStage[]): HallPlace[] {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Where my posts also show: my community's hall once it has one (requirement.md v2.1 §7.6). */
-function myHallName(stages: CommunityStage[], code: string | null): string | null {
+/** A community's hall by name, once it has one (requirement.md v2.1 §7.6). */
+function hallName(stages: CommunityStage[], code: string | null): string | null {
   const s = code ? stages.find((x) => x.code === code) : undefined;
   if (!s || s.stage === 'flag') return null;
   return s.stage === 'alley' ? `the ${s.name} hall` : `the ${s.name} village hall`;
@@ -482,6 +482,8 @@ function Sheets({
   const favouriteKeys = useFavourites((s) => s.keys);
   const myCommunity = profile?.communityCode && profile.communityName ? { code: profile.communityCode, name: profile.communityName } : null;
   const hasMyHouse = viewer === 'ready' && houses.some((h) => h.mine);
+  // Writing from another community's hall: the post will not show there.
+  const otherHall = open?.place === 'hall' && myCommunity && !open.codes.includes(myCommunity.code) ? hallName(stages, open.codes[0]) : null;
   const openHallPolity = open?.place === 'hall' ? hallPolity(stages, open.codes) : null;
   return (
     <>
@@ -580,7 +582,12 @@ function Sheets({
       {open?.place === 'notices' && <NoticeSheet client={client} onClose={() => onOpen(null)} />}
       {writing &&
         (viewer === 'ready' ? (
-          <WriteSheet client={client} hallName={myHallName(stages, profile?.communityCode ?? null)} onPosted={onPosted} onClose={() => onWriting(false)} />
+          <WriteSheet
+            client={client}
+            audience={myCommunity ? audienceText(myCommunity.name, hallName(stages, myCommunity.code), otherHall) : undefined}
+            onPosted={onPosted}
+            onClose={() => onWriting(false)}
+          />
         ) : (
           <BottomSheet title="Join your neighbours" onClose={() => onWriting(false)}>
             <AccountPanel client={client} reason="Sign in to share news with your neighbours." />

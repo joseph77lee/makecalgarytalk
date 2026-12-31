@@ -86,7 +86,7 @@ test('residents write into one stream and read it through Fort Calgary', async (
   await ready(ann, '1', 'Ann', 'Mahogany');
   await ann.getByRole('button', { name: 'Write' }).click();
   const write = ann.getByRole('dialog', { name: 'Write' });
-  await expect(write.getByTestId('audience')).toContainText('Everyone in Calgary can read this');
+  await expect(write.getByTestId('audience')).toContainText('Everyone in Calgary can read this. It shows your community: Mahogany.');
   await write.getByRole('button', { name: 'Question' }).click();
   await write.getByLabel('Post text').fill(text);
   await write.getByRole('button', { name: 'Post', exact: true }).click();
