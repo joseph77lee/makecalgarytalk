@@ -468,6 +468,9 @@ function Sheets({
   onGoHome: () => void;
 }) {
   const viewer = useViewer();
+  // Right after a shared link opens, nobody knows yet who is looking: do not tell a resident to sign in.
+  const unknown = useAccount((s) => s.status === 'loading' || (s.status === 'signedIn' && !s.profile && !s.error));
+  const boardViewer = unknown ? 'loading' : viewer;
   const profile = useAccount((s) => s.profile);
   const userKey = profile?.userId ?? 'visitor';
   const houses = useMapData((s) => s.houses);
@@ -516,7 +519,7 @@ function Sheets({
         <BoardSheet
           onPostsChanged={reloadMap}
           client={client}
-          viewer={viewer}
+          viewer={boardViewer}
           community={null}
           title="Fort Calgary"
           subtitle="Everything Calgary residents post"
@@ -554,7 +557,7 @@ function Sheets({
         <BoardSheet
           onPostsChanged={reloadMap}
           client={client}
-          viewer={viewer}
+          viewer={boardViewer}
           community={open.codes[0]}
           members={open.codes.length > 1 ? open.codes.map((c) => ({ code: c, name: stages.find((s) => s.code === c)?.name ?? c })) : undefined}
           title={open.codes.length > 1 ? `${open.name} village hall` : `${open.name} hall`}

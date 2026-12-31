@@ -11,6 +11,28 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.41
+**Changed:** §13.3: closing the new-listing sheet with something unsaved asks first, as when writing a post.
+
+**Why:** The same loss as in §7.4 (v2.40), in a longer form; asked for by the operator.
+
+**Previous (verbatim):** nothing about it.
+- Header: `| Document version | v2.40 |`
+
+### 2026-12-31 — v2.40
+**Changed:**
+- §7.2, §18: authors can delete their own comment.
+- §7.4: closing the write or edit sheet with something unsaved asks first.
+- §12.1: reports sent while suspended or banned never count toward hiding, on posts, comments, guestbook entries, 👍 notes and listings.
+
+**Why:** Found while writing the final test scenarios before the opening; the operator approved all three (2026-12-31). A phone number written in a comment by mistake could only be removed by the operator, a tap beside the write sheet lost the whole post, and a suspended account could still help hide a neighbour's post.
+
+**Previous (verbatim):** nothing about deleting comments or unsaved words.
+- Header: `| Document version | v2.39 |`
+- §7.4: `5. [Update] Once I have joined group buildings, the sheet first asks` … (now item 6, otherwise unchanged)
+- §12.1: `Qualified = house **Lv3+ and account 7+ days old**, or a verified resident.` (kept; one sentence added)
+- §18: `**Deleting one post:** its photos are deleted at once and nobody can see the post any more; its text and comments are erased after 30 days.` (kept; one sentence added)
+
 ### 2026-12-31 — v2.39
 **Changed:** §12.1: a reported post is folded for its reporter; authors are told when the operator removes something of theirs.
 

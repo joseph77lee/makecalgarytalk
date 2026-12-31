@@ -2,10 +2,10 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.51 |
+| Plan version | v3.53 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
-| Based on | `requirement.md` v2.39 |
+| Based on | `requirement.md` v2.41 |
 | Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
@@ -782,6 +782,9 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Report form (v2.37): reason, optional details, Send report; says when the photos may be hidden; the operator reads the details
 - [x] After a report (v2.38): urgent reports always reach the operator; "Reported"; neutral wording; listing photos hidden by one qualified urgent report, seller told
 - [x] Before opening (v2.39): a reported post is folded for its reporter; authors are told when the operator removes something
+- [x] Final posting test (v2.40): delete my own comment; the write and edit sheets ask before losing words; reports by suspended accounts never count; plain words for a lost connection; no "Sign in" to a resident whose sign-in is still loading
+- [x] The new-listing sheet asks before losing words, too (v2.41)
+- [x] operator accepted the v2.40 changes and asked for the merge (2026-12-31; what was tried by hand was not recorded)
 
 **Done when:** the operator has posted photos from a phone, seen them as another resident, reported and restored them, deleted a post, and confirmed it.
 - [x] operator has checked it and confirmed (2026-12-31; which devices was not recorded)
@@ -806,7 +809,10 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Tested for v2.37:** DB 1230 (new `report_details.test.sql` 29); unit 499; the report form on a post, guestbook entry, 👍 note and listing on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium): nothing sent before Send report, a failed send keeps the text, photos hidden with a message; the details on the desktop operator screen. `check:devices` not run again.
 - **Tested for v2.38:** DB 1277 (new `after_report.test.sql` 47); unit 502; on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium): "Reported" and the neutral line on a post and a listing, the seller's two notices; the listing with Remove photos on the desktop operator screen. `check:devices` not run again.
 - **Tested for v2.39:** DB 1313 (new `removal_notices.test.sql` 36); unit 506; on iphone-se, iPad Mini dark (WebKit) and desktop (Chromium), with a 24-character name: the fold after Back, Show, the fold on a house, removing with and without the operator's own reason, the author's notice and putting it away. Not on screen: the fold in Resident picks, notices for photos, comments, guestbook entries and listings (DB tests only). The notice for a removed 👍 note is not tested at all. `check:devices` not run again.
-- **Not tested:** real phones (camera and HEIC photos), a slow connection, editing an answer on screen (DB test only), the 21 skipped device checks and the live chat, production Storage and its schedule.
+- **v2.40:** `talk.qualified_reporter` is the one rule for whose report counts (posts had their own copy). A suspended resident can still send a report and reads "Report sent", but it neither counts nor reaches the operator. `talk_delete_comment` refuses a comment that reports have hidden; the author of the post cannot delete others' comments. `errorMessage` turns the browsers' "Failed to fetch" / "Load failed" into one sentence everywhere. The listing form asks since v2.41 (`DiscardConfirm` in `common`, shared with the write sheet).
+- **Tested for v2.40:** DB 1337 (new `talk_delete_comment.test.sql` 24); unit 508; 56 scripted scenarios of writing, photos, editing, deleting, reporting, the operator screen, comments and listings on the production build with 11 test accounts, on iPhone SE and iPad Mini (WebKit), Galaxy S9+ and desktop (Chromium). Midnight was simulated by moving rows back a day. `check:devices`: 33 passed, 21 skipped, 1 failed (the live chat, for its missing seed listing).
+- **Tested for v2.41:** unit 508, build; the new-listing sheet on iPhone SE and iPad Mini dark (WebKit), Galaxy S9+ and desktop (Chromium): empty closes at once, with a title ✕ and Escape ask, Keep writing keeps the title, Discard closes; the write sheet again. On iPhone SE and desktop only: a photo alone asks, a tap outside asks (phones; desktop has no backdrop), posting closes without asking (the server's reply was simulated). `check:devices` not run again.
+- **Not tested:** real phones (camera and HEIC photos), a slow connection, the 21 skipped device checks and the live chat, production Storage and its schedule.
 
 ### M15 — Launch Readiness 🟦
 **Goal:** open the finished v1.0 to the public.

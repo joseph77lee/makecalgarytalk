@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, PHOTOS_HIDDEN_SENT, ReportReasons, reportWarning, reveal, showToast, SkeletonLines, useServerTime } from '../common';
+import { BottomSheet, errorMessage, newActionId, PHOTOS_HIDDEN_SENT, ReportReasons, reportWarning, showToast, SkeletonLines, useServerTime } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { useBoards } from './boardStore';
 import { PostCard } from './PostCard';
 import { viewerBlockedText, type Viewer } from './viewer';
-import { addComment, COMMENT_MAX, dayLabel, earningHint, deletePost, fetchPost, postReportReasons, reportComment, reportPost, type Comment, type Post, type PostReportReason } from './talk';
+import { addComment, COMMENT_MAX, dayLabel, earningHint, deleteComment, deletePost, fetchPost, postReportReasons, reportComment, reportPost, type Comment, type Post, type PostReportReason } from './talk';
+import { CommentDelete } from './CommentDelete';
+import { DeleteConfirm } from './DeleteConfirm';
 import { ReportLink } from './ReportLink';
 import { WriteSheet } from './WriteSheet';
 
@@ -141,7 +143,7 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
         <textarea
           rows={1}
           className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border border-line bg-chip px-3 py-2 text-base text-ink placeholder:text-muted focus:outline-2 focus:outline-accent"
-          placeholder={viewer === 'ready' ? 'Add a comment…' : (viewerBlockedText(viewer) ?? '')}
+          placeholder={viewer === 'ready' || viewer === 'loading' ? 'Add a comment…' : (viewerBlockedText(viewer) ?? '')}
           aria-label="Comment"
           maxLength={COMMENT_MAX}
           value={text}
@@ -225,18 +227,9 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
             }
           />
           {deleting && shown.mine && (
-            <div ref={reveal} className="space-y-2 rounded-xl border border-line bg-chip p-3 text-[13px]" role="group" aria-label="Delete this post?">
-              <p className="font-semibold">Delete this post?</p>
-              <p>It goes away for everyone, with its comments{shown.photos.length > 0 && ' and photos'}. Materials it earned are taken back. This cannot be undone.</p>
-              <div className="flex flex-wrap justify-end gap-1.5">
-                <button type="button" disabled={deleting === 'busy'} onClick={() => setDeleting(null)} className="min-h-9 rounded-full bg-panel px-3 font-semibold">
-                  Keep it
-                </button>
-                <button type="button" disabled={deleting === 'busy'} onClick={() => void remove()} className="min-h-9 rounded-full bg-accent px-3 font-semibold text-on-accent disabled:opacity-60">
-                  {deleting === 'busy' ? 'Deleting…' : 'Yes, delete'}
-                </button>
-              </div>
-            </div>
+            <DeleteConfirm question="Delete this post?" busy={deleting === 'busy'} onKeep={() => setDeleting(null)} onDelete={() => void remove()}>
+              It goes away for everyone, with its comments{shown.photos.length > 0 && ' and photos'}. Materials it earned are taken back. This cannot be undone.
+            </DeleteConfirm>
           )}
           {reporting && !shown.mine && (
             <ReportReasons
@@ -257,6 +250,16 @@ export function PostSheet({ client, postId, viewer, onBack, onChanged, onClose }
                   <b className="text-ink">{c.mine ? 'You' : (c.authorName ?? 'A neighbour')}</b> · {dayLabel(c.day, c.daysAgo, today)}
                 </p>
                 <p className="whitespace-pre-wrap break-words">{c.body}</p>
+                {c.mine && (
+                  <CommentDelete
+                    onDelete={async () => {
+                      await deleteComment(client, c.id);
+                      void refreshMaterials(client);
+                      setComments((all) => all.filter((x) => x.id !== c.id));
+                      await reload().catch(() => {});
+                    }}
+                  />
+                )}
                 {!c.mine && viewerBlockedText(viewer) === null && (
                   <ReportLink
                     reported={c.iReported}

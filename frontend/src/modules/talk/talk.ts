@@ -299,6 +299,12 @@ export async function deletePost(client: SupabaseClient, postId: string): Promis
   if (error) throw new Error(error.message);
 }
 
+/** My own comment (requirement v2.40 §7.2). */
+export async function deleteComment(client: SupabaseClient, commentId: string): Promise<void> {
+  const { error } = await client.rpc('talk_delete_comment', { comment_id: commentId });
+  if (error) throw new Error(error.message);
+}
+
 /** The latest posts of some authors (public keys) — the favourite neighbours strip. */
 export async function fetchByAuthors(client: SupabaseClient, authorKeys: string[], pageSize = 3): Promise<Post[]> {
   if (authorKeys.length === 0) return [];

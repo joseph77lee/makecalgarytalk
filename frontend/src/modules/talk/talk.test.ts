@@ -104,6 +104,7 @@ describe('feed helpers', () => {
 
 describe('viewerBlockedText', () => {
   it.each([
+    ['loading', 'Still loading. Try again in a moment.'],
     ['signedOut', 'Sign in on Home to join in.'],
     ['needsSetup', 'Choose your name and community on Home first.'],
     ['ready', null],

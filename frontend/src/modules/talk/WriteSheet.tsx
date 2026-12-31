@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BottomSheet, errorMessage, newActionId, showToast } from '../common';
+import { BottomSheet, DiscardConfirm, errorMessage, newActionId, showToast } from '../common';
 import { rewardText, useMyMaterials } from '../materials';
 import { PhotoPicker, photoHint, usePhotoPicker } from '../photos';
 import { useBoards } from './boardStore';
@@ -51,6 +51,11 @@ export function WriteSheet({ client, hallName, edit, onPosted, onClose }: Props)
 
   const changed = !edit || body.trim() !== edit.body || category !== edit.category || photoIds.join() !== edit.photos.join();
 
+  // Closing by accident (a tap beside the sheet, Escape) must not lose what was written (requirement v2.40 §7.4).
+  const [leaving, setLeaving] = useState(false);
+  const unsaved = edit ? changed || picker.photos.some((p) => !p.id) : body.trim() !== '' || picker.photos.length > 0;
+  const close = () => (unsaved && !sending ? setLeaving(true) : onClose());
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!body.trim() || waiting || !changed) return;
@@ -77,7 +82,7 @@ export function WriteSheet({ client, hallName, edit, onPosted, onClose }: Props)
   };
 
   return (
-    <BottomSheet title={edit ? 'Edit post' : 'Write'} onClose={onClose}>
+    <BottomSheet title={edit ? 'Edit post' : 'Write'} onClose={close}>
       <form onSubmit={submit} className="space-y-3">
         {!edit && (
           <p className="rounded-xl bg-chip px-3 py-2 text-sm" data-testid="audience">
@@ -110,6 +115,14 @@ export function WriteSheet({ client, hallName, edit, onPosted, onClose }: Props)
             {edit ? (sending ? 'Saving…' : 'Save') : sending ? 'Posting…' : 'Post'}
           </button>
         </div>
+        {leaving && unsaved && (
+          <DiscardConfirm
+            question={edit ? 'Discard your changes?' : 'Discard this post?'}
+            text={edit ? 'Your post stays as it was.' : 'What you wrote is not saved.'}
+            onKeep={() => setLeaving(false)}
+            onDiscard={onClose}
+          />
+        )}
       </form>
     </BottomSheet>
   );
