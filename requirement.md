@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.41 |
+| Document version | v2.42 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -562,6 +562,8 @@ City boundary, community boundaries and map base are per-city data. A new city =
 ## 20. Operations [v1.0]
 
 ### 20.1 Admin screen
+- **A page of its own (v2.42):** Home → Operator tools → **Open dashboard** opens it in a new browser tab; it is laid out for a computer first and also works on a phone. Each menu has its own address. The 3D map does not load there. Signed out it shows the sign-in form; residents who are not operators see that the page is for operators only (the server refuses them in any case).
+- Changing the menu keeps what is being written, and closing the tab with something unsaved asks first. Removing, warning, suspending, banning and changing the marketplace switch ask first.
 - Reports queue: review hidden posts, restore/remove, warn, suspend, ban.
 - Marketplace switch (on/off, with the automatic 50-resident default).
 - Daily question scheduling (bulk import of AI-drafted questions after review).

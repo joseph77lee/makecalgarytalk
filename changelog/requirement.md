@@ -11,6 +11,15 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.42
+**Changed:** §20.1: the admin screen is a full page in its own browser tab, laid out for a computer first; what each menu keeps, and which actions ask first.
+
+**Why:** Operator decision (2026-12-31): the narrow sheet over the map was too small for careful work. While reviewing it: closing the sheet or changing its menu lost what was being written, and one tap banned a resident or removed a post.
+
+**Previous (verbatim):** nothing about the screen's form.
+- Header: `| Document version | v2.41 |`
+- §20.1: `### 20.1 Admin screen` followed directly by `- Reports queue: review hidden posts, restore/remove, warn, suspend, ban.`
+
 ### 2026-12-31 — v2.41
 **Changed:** §13.3: closing the new-listing sheet with something unsaved asks first, as when writing a post.
 

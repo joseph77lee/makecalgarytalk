@@ -124,7 +124,7 @@ contact **hello@makecalgarytalk.com**; own analytics in Supabase + Cloudflare We
   each pack; resend one event from the Stripe dashboard and check nothing is recorded twice:
   `select product_key, amount_cents, status from payments.purchases order by created_at desc;`
   Refund a pack in the dashboard: its roof colours disappear.
-- Set the monthly server cost for the "covered" bar: Home → Operator tools → Market → Server costs bar.
+- Set the monthly server cost for the "covered" bar: Home → Operator tools → Open dashboard → Market → Server costs bar.
 
 ## 3. Auth settings (operator, Supabase dashboard → Authentication)
 - **Sign In / Providers**: Anonymous sign-ins **off** (v2 needs an account for a house; visitors read
@@ -203,7 +203,8 @@ run in the SQL editor:
 insert into ops.operators (user_id) values ('<your-user-id>');
 ```
 Then Home shows **Operator tools** (reports, Calgary Today, notices, questions, market switch,
-buildings, metrics). Every operator action is written to `ops.log`.
+buildings, metrics); **Open dashboard** opens them in a new tab (`/?operator=reports`, can be
+bookmarked). Every operator action is written to `ops.log`.
 
 ## 9. Account deletion
 Residents delete their own account: Home → Account → Delete my account (requirement §18). Try it end to

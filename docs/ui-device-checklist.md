@@ -46,6 +46,9 @@ phone page and Ann in a desktop page, both chats open; it fails unless each side
 reservation and her sent address (Ben's "🏠 See address" button) appear live. Re-run the market seed before
 it (it moves "Kids hockey skates" forward).
 
+`frontend/device-checks/operator.spec.ts` opens every menu of the operator dashboard (`/?operator=…`) as Ann, a
+resident and a visitor. The report queue and the actions on it are answered by the test, so nothing is removed or banned.
+
 ### Device matrix
 
 | Project | Engine | Viewport (CSS px) | Why |

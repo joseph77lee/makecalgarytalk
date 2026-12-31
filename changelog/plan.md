@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.54
+**Changed:** M12 reopened for the operator dashboard as a page of its own (requirement v2.42), now 🟨; its handoff describes the page.
+
+**Why:** The operator needs a full screen for careful work, before opening (M15).
+
+**Previous (verbatim):**
+- `| Plan version | v3.53 |`, `| Based on | `requirement.md` v2.41 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`) |`
+- `| 4 | M12 | Operations | BE + FE | M11 | ✅ |`, `### M12 — Operations ✅`
+
 ### 2026-12-31 — v3.53
 **Changed:** M14G ✅ again, with the question before closing the new-listing sheet; M15 is the current module.
 
