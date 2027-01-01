@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.62 |
+| Plan version | v3.63 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.47 |
-| Current module | M14H Hidden Places (🟨 Ready for playtest). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
+| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -75,8 +75,8 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14E | House Market Section | BE + FE | M14D | ✅ |
 | 4 | M14F | Listing Photos | BE + FE | M14E | ✅ |
 | 4 | M14G | Post Photos | BE + FE | M14F | ✅ |
-| 4 | M14H | Hidden Places | BE + FE | M14G | 🟨 |
-| 4 | M15 | Launch Readiness | all | M10–M14H | ⬜ |
+| 4 | M14H | Hidden Places | BE + FE | M14G | ✅ |
+| 4 | M15 | Launch Readiness | all | M10–M14H | 🟦 |
 | — | | **Stage 4 playtest → public opening** | | | |
 
 Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M14E → M14F → M14G → M14H → M15 → (playtest, opening).
@@ -830,7 +830,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - **Tested for v2.41:** unit 508, build; the new-listing sheet on iPhone SE and iPad Mini dark (WebKit), Galaxy S9+ and desktop (Chromium): empty closes at once, with a title ✕ and Escape ask, Keep writing keeps the title, Discard closes; the write sheet again. On iPhone SE and desktop only: a photo alone asks, a tap outside asks (phones; desktop has no backdrop), posting closes without asking (the server's reply was simulated). `check:devices` not run again.
 - **Not tested:** real phones (camera and HEIC photos), a slow connection, the 21 skipped device checks and the live chat, production Storage and its schedule.
 
-### M14H — Hidden Places 🟨
+### M14H — Hidden Places ✅
 **Goal:** residents come upon six fun places while exploring the city map (requirement v2.47 §16).
 
 **Scope**
@@ -848,7 +848,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - [x] Map stays within its triangle budget; the places animate only at alley zoom
 
 **Done when:** the operator has found all six places on a phone, seen the count and the badge on Home, and confirmed it.
-- [ ] operator has checked it and confirmed
+- [x] operator has checked it and confirmed (2026-12-31)
 
 **Out of scope:** places that show only at some times (ghost wagon light at night, a snowman in sunglasses on chinook days, an ice-fishing hut on a winter lake); more than six places.
 
@@ -864,7 +864,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - Dev only: `window.__map.getState().flyTo(x, z, distance)` moves the camera for screen checks.
 - Not tested: a real phone, real-phone speed.
 
-### M15 — Launch Readiness ⬜
+### M15 — Launch Readiness 🟦
 **Goal:** open the finished v1.0 to the public.
 
 **Scope**
