@@ -11,6 +11,17 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.71
+**Changed:** M14I goes to 🟨 and is merged to `main`; M15 is the current module again. Still open in M14I: speed on a real phone, and the operator's confirmation that it is done.
+
+**Why:** Operator decision (2026-12-31): merge to `main` once CI passes.
+
+**Previous (verbatim):**
+- `| Plan version | v3.70 |`
+- `| Current module | M14I Living Village (🟦 In progress, stages A to E built, stage F checked except for speed on a real phone; waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |`
+- `| 4 | M14I | Living Village | FE (R3F) | M14H | 🟦 |`
+- `### M14I — Living Village 🟦`
+
 ### 2026-12-31 — v3.70
 **Changed:** M14I: one item added to stage E and built: people in the canoes and on the raft, who answer a tap; boats keep apart and are off the river in the evening, at night, in a storm and on ice (the log drive too on ice).
 
