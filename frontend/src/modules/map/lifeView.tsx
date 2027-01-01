@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Job } from '../discovery';
+import type { HiddenPlace, Job } from '../discovery';
 import { separate, type Body } from './obstacles';
 import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
@@ -68,6 +68,8 @@ export interface LifeProps {
   jobs: readonly Job[];
   onMeet: (job: Job) => void;
   onFindCat: () => void;
+  /** Hidden places not found yet: people hint at these. */
+  rumours: readonly HiddenPlace[];
   /** The speech bubble is drawn by the map's label layer (HTML over the canvas): this shows/hides it ... */
   onBubble: (bubble: LifeBubble | null) => void;
   /** ... and the life layer moves its anchor with the speaker every frame. */
@@ -129,7 +131,7 @@ function Part({ geometry, count, material, refSet, onClick }: { geometry: THREE.
 }
 
 export function Life(props: LifeProps) {
-  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, season, weather, festival, jobs, onMeet, onFindCat, onBubble, bubbleAtRef, logDrive = false, era = 'fort' } = props;
+  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, season, weather, festival, jobs, onMeet, onFindCat, rumours, onBubble, bubbleAtRef, logDrive = false, era = 'fort' } = props;
   const cap = animatedCap(isPhone());
   const specs = useMemo(() => population(npcWorld, jobs), [npcWorld, jobs]);
   const states = useMemo(() => specs.map(initialState), [specs]);
@@ -403,7 +405,7 @@ export function Life(props: LifeProps) {
     taps.current.set(id, n + 1);
     const face = Math.atan2(e.camera.position.x - s.x, e.camera.position.z - s.z);
     react(s, REACTIONS[(id + n) % REACTIONS.length], face);
-    say(npcLine(spec.job, n, { season: ctx.current.season, weather: ctx.current.weather }), EMOTES[(id + n) % EMOTES.length], () => V.set(s.x, terrainHeight(s.x, s.z) + 0.95 * spec.scale, s.z).clone(), REACT_SECONDS + 1);
+    say(npcLine(spec.job, n, { season: ctx.current.season, weather: ctx.current.weather, rumours }), EMOTES[(id + n) % EMOTES.length], () => V.set(s.x, terrainHeight(s.x, s.z) + 0.95 * spec.scale, s.z).clone(), REACT_SECONDS + 1);
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator && /Android/i.test(navigator.userAgent)) navigator.vibrate?.(12);
     callbacks.current.onMeet(spec.job);
   };
@@ -426,12 +428,20 @@ export function Life(props: LifeProps) {
     const n = taps.current.get(1000 + r.id) ?? 0;
     taps.current.set(1000 + r.id, n + 1);
     r.rest = Math.max(r.rest, 2.5);
-    say(npcLine(r.job, n, { season: ctx.current.season, weather: ctx.current.weather }), '!', () => {
+    say(npcLine(r.job, n, { season: ctx.current.season, weather: ctx.current.weather, rumours }), '!', () => {
       const p = travellerAt(r);
       return V.set(p.x, terrainHeight(p.x, p.z) + 1.5, p.z).clone();
     });
     callbacks.current.onMeet(r.job);
   };
+
+  // Hidden places speak through the same bubble (hiddenPlacesView.tsx).
+  useEffect(() => {
+    lifeLink.say = (text, emote, x, y, z, seconds) => say(text, emote, () => new THREE.Vector3(x, y, z), seconds);
+    return () => {
+      lifeLink.say = () => {};
+    };
+  });
 
   // Effects from other parts of the map (house, water, tree taps).
   const puffs = useRef<Effect[]>([]);

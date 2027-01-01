@@ -5,7 +5,7 @@
  * "Calgary", Alberta Online Encyclopedia trail articles); see docs/npc-lines.md for the sources and
  * the respectful-depiction review. Lines rotate so repeated taps stay fun.
  */
-import type { Job } from '../discovery';
+import type { HiddenPlace, Job } from '../discovery';
 import type { MapSeason } from './scene';
 import type { MapWeatherState } from './weatherLook';
 
@@ -59,18 +59,36 @@ export const TALK_HINTS = [
   'Have you written on the board yet? Your neighbours would like to hear from you.',
 ];
 
+/** Rumours about the hidden places (§16): which way to go, never exactly where. */
+export const RUMOURS: Record<HiddenPlace, string> = {
+  boulder: 'A bison keeps visiting one big boulder, up on the hill far to the northwest.',
+  painter: 'A painter works on the hill just south of here. Says it’s a picture of tomorrow.',
+  treehouse: 'Someone built a cabin up a tree, way out in the western woods.',
+  beaver_dam: 'The beavers are busy again, on the creek far to the south.',
+  squirrel_town: 'They say there’s a whole town out on the eastern prairie. A very small one.',
+  outhouse: 'There’s an outhouse in a lonely field up north. I wouldn’t knock.',
+};
+
 export interface LineContext {
   season: MapSeason;
   weather: MapWeatherState;
+  /** Hidden places this resident has not found yet: only these are hinted at. */
+  rumours?: readonly HiddenPlace[];
 }
 
 /**
  * The n-th line an NPC of `job` says (n counts that NPC's taps): its own lines and the fort's trivia
- * in turn, a weather/season line every third tap and a Talk hint every fourth.
+ * in turn, a weather/season line every third tap, a Talk hint every fourth and, on the second tap and
+ * now and then after it, a rumour about a hidden place (another one from people of another job).
  */
 export function npcLine(job: Job, n: number, ctx: LineContext): string {
   if (n % 4 === 3) return TALK_HINTS[Math.floor(n / 4) % TALK_HINTS.length];
   if (n % 3 === 2) return seasonLine(ctx.season, ctx.weather);
+  const rumours = ctx.rumours ?? [];
+  if (n % 6 === 1 && rumours.length > 0) {
+    const who = [...job].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    return RUMOURS[rumours[(who + Math.floor(n / 6)) % rumours.length]];
+  }
   const own = JOB_LINES[job];
   const pool = [...own, ...FORT_TRIVIA];
   return pool[(n + own.length * Math.floor(n / pool.length)) % pool.length];

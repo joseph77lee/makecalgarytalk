@@ -14,6 +14,8 @@ import { FortModelV2 } from './upgradedLandmarks';
 import { Trees } from './trees';
 import { crownRadius } from './treePick';
 import { GroundDressing } from './groundDressing';
+import { HIDDEN_REACH, PAINTER_FOOTPRINT, PLACE_SPOTS, treehouseWoods } from './hiddenPlaces';
+import { HiddenPlaces } from './hiddenPlacesView';
 import { houseDressing, treeDressing } from './dressing';
 import {
   CommunityFlag,
@@ -47,7 +49,7 @@ import type { MapStall } from './marketLayout';
 import { railwayFootprints, railwaySpots } from './railwayLine';
 import { boatStarts, buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
 import { bankDistance } from './scene';
-import { jobsOfEra, type Job } from '../discovery';
+import { jobsOfEra, type HiddenPlace, type Job } from '../discovery';
 import { PLAZA } from './cityData';
 import { addWaterWaves, ICE, OVERCAST, riverFrozen, WATER_UNIFORMS, WEATHER_LOOK, type MapWeather } from './weatherLook';
 import {
@@ -60,7 +62,6 @@ import {
   NOTICE_BOARD,
   SETTLEMENT_LOTS,
   onRailwayLot,
-  PAN_LIMIT,
   RIVERS,
   terrainHeight,
   treeSpots,
@@ -89,6 +90,9 @@ export interface MapViewProps {
   /** A resident tapped an NPC of this job (the journal records it). */
   onMeetNpc: (job: Job) => void;
   onFindCat: () => void;
+  /** A hidden place was tapped (§16), and the ones this resident has not found yet (people hint at them). */
+  onFindPlace: (place: HiddenPlace) => void;
+  rumours: readonly HiddenPlace[];
   /** A sheet or dialog covers the map: stop drawing frames (saves the phone's battery) until it closes. */
   paused?: boolean;
   /** The city's era (houses, roads, crossings and the railway follow it). */
@@ -101,7 +105,7 @@ export interface MapViewProps {
 }
 
 /** The part of drei's MapControls this file uses. */
-type MapControlsImpl = { target: THREE.Vector3 };
+type MapControlsImpl = { target: THREE.Vector3; enabled: boolean };
 
 const NO_MARKET: { open: boolean; stalls: MapStall[] } = { open: false, stalls: [] };
 
@@ -451,8 +455,8 @@ interface Extent {
 }
 function extentFor(villages: Village[]): Extent {
   const far = villages.reduce((m, v) => Math.max(m, Math.abs(v.x), Math.abs(v.z)), 0);
-  // Always allow zooming out to the full Calgary terrain & river valleys even before villages become independent.
-  const pan = Math.min(CITY_HALF - 30, Math.max(PAN_LIMIT, far > 0 ? far + 40 : Math.round(CITY_HALF * 0.55)));
+  // Always reach the full Calgary terrain and the hidden places (§16), even before villages become independent.
+  const pan = Math.min(CITY_HALF - 30, Math.max(HIDDEN_REACH, far > 0 ? far + 40 : 0));
   const maxDistance = Math.min(900, Math.max(720, far * 1.3));
   return { pan, maxDistance };
 }
@@ -538,6 +542,13 @@ function Lights({ phase, sunFactor }: { phase: DayPhase; sunFactor: number }) {
 }
 
 /** Keeps the camera inside the map and flies to a requested spot (Map places, Home). */
+/** The ground's height averaged round a point, so the view does not bob over river banks. */
+function groundAround(x: number, z: number): number {
+  let sum = terrainHeight(x, z);
+  for (const [dx, dz] of [[9, 0], [-9, 0], [0, 9], [0, -9]]) sum += terrainHeight(x + dx, z + dz);
+  return Math.max(0, sum / 5);
+}
+
 function CameraRig({ pan }: { pan: number }) {
   const focus = useMapData((s) => s.focus);
   const goal = useRef<{ at: THREE.Vector3; distance?: number } | null>(null);
@@ -551,7 +562,7 @@ function CameraRig({ pan }: { pan: number }) {
     const t = controls.target;
     if (goal.current) {
       const k = Math.min(1, dt * 4);
-      const step = new THREE.Vector3().subVectors(goal.current.at, t).multiplyScalar(k);
+      const step = new THREE.Vector3().subVectors(goal.current.at, t).setY(0).multiplyScalar(k);
       t.add(step);
       camera.position.add(step);
       let settled = step.lengthSq() < 0.0004;
@@ -565,6 +576,13 @@ function CameraRig({ pan }: { pan: number }) {
         if (Math.abs(next - Math.min(d, want)) > 0.5) settled = false;
       }
       if (settled) goal.current = null;
+    }
+    // The view centre rides on the ground: up on the hills (Nose Hill is 14 units high) a centre at the
+    // fort's height would be underground, and so would the camera when zoomed in. Off in the cutscene.
+    if (controls.enabled) {
+      const rise = (groundAround(t.x, t.z) - t.y) * Math.min(1, dt * 5);
+      t.y += rise;
+      camera.position.y += rise;
     }
     const cx = Math.max(-pan, Math.min(pan, t.x)) - t.x;
     const cz = Math.max(-pan, Math.min(pan, t.z)) - t.z;
@@ -583,7 +601,7 @@ function CameraRig({ pan }: { pan: number }) {
 const RAIL_CLEAR = new SegmentIndex(6, 4);
 for (const l of LINES) if (l.kind === 'rail') RAIL_CLEAR.add(l.points, CORRIDOR_HALF.rail);
 
-export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false, cutscene = null, onCutsceneEnd, market = NO_MARKET, onOpenMarket }: MapViewProps) {
+export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onFindPlace, rumours, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false, cutscene = null, onCutsceneEnd, market = NO_MARKET, onOpenMarket }: MapViewProps) {
   const railway = era !== 'fort';
   // The cutscene's clock, shared by the director and the railway (null when not playing).
   const sceneRef = useMemo<SceneRef>(() => ({ current: null }), []);
@@ -630,7 +648,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
     const clear = new SegmentIndex(6, 4);
     for (const r of layout.roads) clear.add(r.points, r.width / 2);
     const lots = [...SETTLEMENT_LOTS, ...layout.villages.flatMap((v) => villageLots(v))];
-    return [...treeSpots(), ...cityTreeSpots()].filter((t) => {
+    return [...treeSpots(), ...cityTreeSpots(), ...treehouseWoods()].filter((t) => {
       const crown = crownRadius(t);
       // Room for the house itself, its yard and the crown, so no tree hides the house beside it.
       const fromHouse = 3.2 + crown;
@@ -639,6 +657,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         clear.clearance(t.x, t.z) > (t.conifer ? crown : 0.5) &&
         !placed.some((p) => Math.abs(p.x - t.x) < fromHouse && Math.abs(p.z - t.z) < fromHouse) &&
         !layout.villages.some((v) => Math.hypot(v.x - t.x, v.z - t.z) < VILLAGE_SQUARE + 3) &&
+        !Object.values(PLACE_SPOTS).some((p) => Math.hypot(p.x - t.x, p.z - t.z) < p.room + crown) &&
         !lots.some(([x, z]) => Math.abs(x - t.x) < LOT_HALF + crown && Math.abs(z - t.z) < LOT_HALF + crown) &&
         // The railway cleared its line and its lots.
         !(railway && (RAIL_CLEAR.clearance(t.x, t.z) < Math.max(1.4, crown) || onRailwayLot(t.x, t.z, Math.max(1.5, crown))))
@@ -672,7 +691,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         villages: layout.villages,
         trees,
         signposts: spots.map((s) => [s.x, s.z] as [number, number]),
-        extra: railway ? railwayFootprints() : [],
+        extra: [...(railway ? railwayFootprints() : []), PAINTER_FOOTPRINT],
       }),
     [lifeHouses, bSpots, layout, trees, spots, railway],
   );
@@ -886,11 +905,13 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
           jobs={eraJobs}
           onMeet={onMeetNpc}
           onFindCat={onFindCat}
+          rumours={rumours}
           onBubble={setLifeBubble}
           bubbleAtRef={bubbleAt}
           logDrive={railway}
           era={railway ? 'railway' : 'fort'}
         />
+        <HiddenPlaces season={season} snow={snow} glow={l.glow} frozen={frozen} onFind={onFindPlace} />
         <group onClick={tapOnly(onOpenFort)}>
           {/* The fort (showcase tab 2), built from y = 0: raised to the fort ground (the old model was built on it). */}
           <group position={[0, FORT_GROUND, 0]}>

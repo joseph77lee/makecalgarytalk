@@ -115,6 +115,9 @@ const spoon = (): THREE.BufferGeometry =>
   join([colour(new THREE.CylinderGeometry(0.01, 0.01, 0.55, 4).translate(0, -0.2, 0), '#8a6a44'), colour(new THREE.SphereGeometry(0.04, 6, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(0, -0.47, 0), '#8a6a44')]);
 const crate = (): THREE.BufferGeometry => join([colour(new THREE.BoxGeometry(0.34, 0.24, 0.26), '#8a6a3a'), colour(new THREE.BoxGeometry(0.36, 0.03, 0.28).translate(0, 0.12, 0), '#6a4a2a')]);
 
+const brush = (): THREE.BufferGeometry =>
+  join([colour(new THREE.CylinderGeometry(0.007, 0.007, 0.26, 5).translate(0, 0.07, 0), '#a9793f'), colour(new THREE.CylinderGeometry(0.011, 0.009, 0.03, 6).translate(0, 0.21, 0), '#c9ccd0'), colour(new THREE.ConeGeometry(0.012, 0.05, 6).translate(0, 0.25, 0), '#2f6fb0')]);
+
 const once = <T,>(f: () => Promise<T>) => {
   let p: Promise<T> | null = null;
   return () => (p ??= f());
@@ -127,6 +130,8 @@ const HELD: Record<string, HeldSpec> = {
   rod: { load: once(async () => fishingRod()), hold: 'tool', hand: 'RightHand' },
   broom: { load: once(async () => broom()), hold: 'tool', hand: 'RightHand' },
   spoon: { load: once(async () => spoon()), hold: 'hang', hand: 'RightHand' },
+  // The painter of the hidden places (hiddenPlacesView.tsx).
+  brush: { load: once(async () => brush()), hold: 'tool', hand: 'RightHand' },
   bucket: { load: once(async () => { const g = await loadProp('prop.bucket', 0.24); return g && gripAt(g, 'top'); }), hold: 'hang', hand: 'LeftHand' },
   book: { load: once(async () => { const g = await loadProp('prop.book', 0.17); return g && gripAt(g, 'middle'); }), hold: 'chest', hand: 'LeftHand' },
   crate: { load: once(async () => crate()), hold: 'both', hand: 'RightHand' },

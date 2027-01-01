@@ -36,6 +36,18 @@ shopkeeper). Only the first is a historical claim (checked 2026-12-28, M15).
 | Fresh goods come in by train now. | Everyday flavour |
 | Flour, nails and calico, all in stock. | Everyday flavour |
 
+### Hidden places (M14H)
+
+Rumours (`RUMOURS`) and the lines at the places are playful, not historical claims. They only point
+the way. What they rest on:
+
+| Place | Fact used | Source |
+|---|---|---|
+| Nose Hill boulder | Glaciers left big boulders on Nose Hill; ours is an unnamed one | Nose Hill Communities Association (nhca.ca, ?p=11547); Wikipedia, "Nose Hill Park". No City page found, and the real stone's meaning to Indigenous peoples was not confirmed, so it is not named or shown as that stone |
+| Scotsman's Hill painter | The hill is a viewpoint over today's downtown | mycalgary.com (?p=66786) |
+| Fish Creek beaver dam | Beavers build dams there and slap their tails | Alberta Parks, Fish Creek "Beaver management"; Friends of Fish Creek, "Beavers" |
+| Ground squirrel town | Richardson's ground squirrels live on the prairie here; they hibernate, so in winter only one sleepy one gets up | City of Calgary, wildlife "Animals" |
+
 ## Respectful depiction (§4a)
 
 - People of every background and skin tone live at the fort; skin and hair are chosen at random,

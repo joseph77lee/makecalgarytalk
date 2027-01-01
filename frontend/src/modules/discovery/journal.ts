@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { HiddenPlace } from './places';
 
 export interface Journal {
   jobs: string[];
@@ -7,11 +8,13 @@ export interface Journal {
   /** Met every Railway Era job (only listed in `jobs` once that era is reached). */
   metAllRailway: boolean;
   foundCat: boolean;
-  /** Set by meet/findCat when that call earned the badge. */
+  /** Hidden places found (places.ts keys), in the order they were found. */
+  places: string[];
+  /** Set by meet/findCat/findPlace when that call earned the badge. */
   newBadge?: boolean;
 }
 
-/** Parses discovery_journal / discovery_meet / discovery_find_cat. */
+/** Parses discovery_journal / discovery_meet / discovery_find_cat / discovery_find_place. */
 export function parseJournal(raw: unknown): Journal {
   const o = (raw ?? {}) as Record<string, unknown>;
   const strings = (v: unknown, what: string): string[] => {
@@ -24,6 +27,8 @@ export function parseJournal(raw: unknown): Journal {
     metAll: o.met_all === true,
     metAllRailway: o.met_all_railway === true,
     foundCat: o.found_cat === true,
+    // Missing from a server without the hidden places yet: none found.
+    places: strings(o.places ?? [], 'places'),
     ...(typeof o.new_badge === 'boolean' ? { newBadge: o.new_badge } : {}),
   };
 }
@@ -42,6 +47,12 @@ export async function meetJob(client: SupabaseClient, job: string): Promise<Jour
 
 export async function findCat(client: SupabaseClient): Promise<Journal> {
   const { data, error } = await client.rpc('discovery_find_cat');
+  if (error) throw new Error(error.message);
+  return parseJournal(data);
+}
+
+export async function findPlace(client: SupabaseClient, place: HiddenPlace): Promise<Journal> {
+  const { data, error } = await client.rpc('discovery_find_place', { place });
   if (error) throw new Error(error.message);
   return parseJournal(data);
 }

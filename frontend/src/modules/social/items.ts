@@ -11,5 +11,6 @@ export const ITEM_NAME: Record<string, string> = {
   cat_bowl: 'Cat’s bowl',
   fort_plaque: 'Fort Era plaque',
   luggage_cart: 'Luggage cart',
+  spyglass: 'Spyglass',
 };
 export const itemName = (key: string) => ITEM_NAME[key] ?? key.replace(/_/g, ' ');
