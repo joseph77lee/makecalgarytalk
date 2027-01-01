@@ -11,6 +11,19 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.72
+**Changed:** M14I Living Village is ✅. Speed on a real phone was not measured; it is checked with M15's "Phone performance check".
+
+**Why:** Operator decision (2026-12-31): complete it if CI on `main` has no errors.
+
+**Previous (verbatim):**
+- `| Plan version | v3.71 |`
+- `M14I Living Village stays 🟨: merged, speed on a real phone is still to check and the operator has not confirmed it as done.`
+- `| 4 | M14I | Living Village | FE (R3F) | M14H | 🟨 |`
+- `### M14I — Living Village 🟨`
+- `  - [ ] Speed on a real phone`
+- `**Handoff (in progress)**` (of M14I)
+
 ### 2026-12-31 — v3.71
 **Changed:** M14I goes to 🟨 and is merged to `main`; M15 is the current module again. Still open in M14I: speed on a real phone, and the operator's confirmation that it is done.
 

@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.71 |
+| Plan version | v3.72 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.48 |
-| Current module | M15 Launch Readiness (the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M14I Living Village stays 🟨: merged, speed on a real phone is still to check and the operator has not confirmed it as done. M12 stays 🟨: merged, the operator tests the unsubscribe email later |
+| Current module | M15 Launch Readiness (the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -76,7 +76,7 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14F | Listing Photos | BE + FE | M14E | ✅ |
 | 4 | M14G | Post Photos | BE + FE | M14F | ✅ |
 | 4 | M14H | Hidden Places | BE + FE | M14G | ✅ |
-| 4 | M14I | Living Village | FE (R3F) | M14H | 🟨 |
+| 4 | M14I | Living Village | FE (R3F) | M14H | ✅ |
 | 4 | M15 | Launch Readiness | all | M10–M14I | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
@@ -865,7 +865,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - Dev only: `window.__map.getState().flyTo(x, z, distance)` moves the camera for screen checks.
 - Not tested: a real phone, real-phone speed.
 
-### M14I — Living Village 🟨
+### M14I — Living Village ✅
 **Goal:** the fort's NPCs look like a society that really lives there, and their life changes with the era (requirement v2.48 §4a).
 
 **Principles:** households; work that connects; time together; traces of work; life changes with the era.
@@ -899,13 +899,13 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
   - [x] People in the canoes and on the raft (`map/boatCrew.ts`); no boats in the dark, in a storm or on ice
 - **F. Whole check**
   - [x] Every time of day × era × season on screen, and rain, snow, chinook and storm; devices in `docs/ui-device-checklist.md`; animated caps (about 30 phone, 60 desktop) kept
-  - [ ] Speed on a real phone
+  - [ ] Speed on a real phone: not measured; goes with M15's phone performance check
 
 **Done when:** the operator has watched the settlement in the morning, the afternoon and the evening in both eras on a phone, tapped people at work and at rest, and confirmed it.
 
 **Out of scope:** storing NPC life on the server, talking with residents, AI-written lines, Materials, life tables for eras 3+.
 
-**Handoff (in progress)**
+**Handoff**
 - **Where things are:** who lives where and does what `npcLife.ts` (one table per era; a new era adds a table), walking and reactions `npcSim.ts`, carrying and traces `npcWork.ts`, scenes `npcScenes.ts`, answers `npcAnswers.ts`, animals `lifeSim.ts`, places `npcPlaces.ts`, drawing `lifeView.tsx`. Anything solid that is placed on the map also goes into `buildObstacles` (`lifeWorld.ts`).
 - **To look at it:** `?clock=18:30` (slider and Play), `&era=fort|railway`, `&season=…`, `&weather=clear|rain|snow|storm|chinook` (development only).
 - **Whole check (2026-12-31):** 64 pictures on the desktop (8 times × 2 eras × 4 seasons), 56 at phone size (WebKit and Chromium, summer and winter), weather at both sizes. Nobody inside a building or a thing. Found and fixed: a child in the cook's fire, a hat flying off someone without one, two bison lying in each other, several deer on one spot, people at work on the same spot. At most 19 people were out at once (5 residents).
