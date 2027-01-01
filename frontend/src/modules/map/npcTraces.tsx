@@ -12,7 +12,7 @@ import type { LifeEra } from './npcLife';
 import { CABIN_HALF, CABINS, CART_TURN, COMMON_PLACES } from './npcPlaces';
 import type { NpcSpec, NpcState, NpcWorld } from './npcSim';
 import { STOCK_KEYS, STOCK_MAX, type Settlement, type StockKey } from './npcWork';
-import { PERSON_SCALE, waterCart } from './personProps';
+import { chessBoard, PERSON_SCALE, waterCart } from './personProps';
 import { terrainHeight, type Vec2 } from './scene';
 
 const LOG = new THREE.CylinderGeometry(0.085, 0.09, 1.05, 7).rotateX(Math.PI / 2);
@@ -101,6 +101,8 @@ export function NpcTraces({ world, specs, states, era, settlement }: { world: Np
   });
   const cartGeo = useMemo(() => waterCart(), []);
   useEffect(() => () => cartGeo.dispose(), [cartGeo]);
+  const board = useMemo(() => chessBoard(), []);
+  useEffect(() => () => board.dispose(), [board]);
   const [barrel, setBarrel] = useState<THREE.BufferGeometry | null>(null);
   useEffect(() => {
     let alive = true;
@@ -128,6 +130,12 @@ export function NpcTraces({ world, specs, states, era, settlement }: { world: Np
       <group position={ground(COMMON_PLACES.trough)}>
         <mesh material={WOOD} position={[0, 0.17, 0]} castShadow receiveShadow><boxGeometry args={[1.5, 0.3, 0.45]} /></mesh>
         <mesh material={WATER} position={[0, 0.322, 0]}><boxGeometry args={[1.38, 0.012, 0.33]} /></mesh>
+      </group>
+      {/* The chess board on a stump, a stool on either side. */}
+      <group position={ground(COMMON_PLACES.chess)}>
+        <mesh material={WOOD} position={[0, 0.17, 0]} castShadow receiveShadow><cylinderGeometry args={[0.2, 0.23, 0.34, 9]} /></mesh>
+        <mesh geometry={board} material={PAINTED} position={[0, 0.35, 0]} castShadow />
+        {[-0.62, 0.62].map((x) => <mesh key={x} material={WOOD} position={[x, 0.09, 0]} castShadow receiveShadow><cylinderGeometry args={[0.17, 0.19, 0.18, 8]} /></mesh>)}
       </group>
       <group position={ground(tub)}>
         <mesh material={WOOD} position={[0, 0.16, 0]} castShadow><cylinderGeometry args={[0.3, 0.25, 0.32, 10]} /></mesh>

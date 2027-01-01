@@ -105,6 +105,8 @@ export function buildObstacles(things: MapThings): Obstacles {
   // What they work at: the woodpile, the table and the horses' trough.
   const [wood, table, trough] = [COMMON_PLACES.woodpile, COMMON_PLACES.table, COMMON_PLACES.trough];
   fixed.push({ x: wood[0], z: wood[1], hx: 0.5, hz: 0.5, rotation: 0 }, { x: table[0], z: table[1], hx: 0.9, hz: 0.3, rotation: 0 }, { x: trough[0], z: trough[1], hx: 0.75, hz: 0.22, rotation: 0 });
+  const [cx, cz] = COMMON_PLACES.chess;
+  fixed.push({ x: cx, z: cz, hx: 0.2, hz: 0.2, rotation: 0 });
   for (const f of [...fixed, ...(things.extra ?? [])]) o.addFootprint(f);
   for (const t of things.trees) o.addDisc({ x: t.x, z: t.z, r: 0.22 * t.scale }, 0.15);
   for (const [x, z] of things.signposts) o.addDisc({ x, z, r: 0.12 }, 0.1);

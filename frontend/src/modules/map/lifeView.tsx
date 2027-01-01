@@ -16,9 +16,11 @@ import { lifeLink } from './lifeLink';
 import type { LifeEra, Work } from './npcLife';
 import { LifeActors, type Modelled } from './lifeActors';
 import { groundSpeed, hasWinterLook, loadLifeModel, makeActor, WAGON_HITCH, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
-import { bendPose, chatPose, eatPose, handPose, idlePose, loadPose, nodPose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
+import { bendPose, chatPose, eatPose, greetPose, handPose, idlePose, loadPose, nodPose, reactionPose, REST, scenePose, seated, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
 import { dropProps, hideProps, LOAD_PROPS, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
-import { EMOTES, npcLine } from './npcLines';
+import { answer, doingOf, newTaps, type Taps } from './npcAnswers';
+import { npcLine } from './npcLines';
+import { newStagehand, sceneOf, SCENE_KINDS, stepScenes, type SceneKind } from './npcScenes';
 import { NpcTraces } from './npcTraces';
 import { BEND, GIVE, newSettlement, stepHands, type Settlement } from './npcWork';
 import {
@@ -27,10 +29,10 @@ import {
   JOB_LOOK,
   population,
   react,
-  REACT_SECONDS,
-  REACTIONS,
   settle,
   stepNpc,
+  PLAY_RADIUS,
+  PLAY_RUN,
   stepPlay,
   usesUmbrella,
   type NpcContext,
@@ -146,6 +148,9 @@ export function Life(props: LifeProps) {
   const pick = useRef(0);
   /** What the day's work has left: woodpile, buckets, washing... (npcWork.ts). */
   const settlement = useRef<Settlement | null>(null);
+  /** The small scenes between people (npcScenes.ts), and who is chatting with whom just now. */
+  const stage = useRef(newStagehand());
+  const chatting = useRef(new Map<number, number>());
   useEffect(() => {
     // The people change when the map's houses arrive: settle the new ones and choose again.
     settled.current = false;
@@ -182,10 +187,13 @@ export function Life(props: LifeProps) {
 
   /** Which NPC each person instance shows this second (nearest to the view centre, within the cap). */
   const shown = useRef<number[]>([]);
-  const taps = useRef(new Map<number, number>());
+  const taps = useRef(new Map<number, Taps>());
+  const riderTaps = useRef(new Map<number, number>());
   const bubbleKey = useRef(0);
   /** The bubble shown now: whom it follows and how long it stays. */
-  const bubble = useRef<{ at: () => THREE.Vector3 | null; left: number } | null>(null);
+  const bubble = useRef<{ at: () => THREE.Vector3 | null; left: number; overheard: boolean } | null>(null);
+  /** The camera, for what is well inside the picture (clear of its edges and the cards at the top). */
+  const eye = useRef<THREE.Camera | null>(null);
   const visible = useRef(false);
   const group = useRef<THREE.Group>(null);
   const rnd = useMemo(() => seeded(3), []);
@@ -236,10 +244,31 @@ export function Life(props: LifeProps) {
     };
   }, [specs, era]);
 
+  // --- speech bubbles ------------------------------------------------------------------------------
+  const say = (text: string, emote: string, at: () => THREE.Vector3 | null, seconds = 3.2, overheard = false) => {
+    bubbleKey.current += 1;
+    bubble.current = { at, left: seconds, overheard };
+    const p = at();
+    if (p) bubbleAtRef.current.splice(0, 3, p.x, p.y, p.z);
+    callbacks.current.onBubble({ key: bubbleKey.current, text, emote });
+  };
+  /** Just above someone's head, wherever they go. */
+  const over = (id: number) => () => V.set(states[id].x, terrainHeight(states[id].x, states[id].z) + (isSeated(states[id]) ? 0.8 : 0.95) * specs[id].scale, states[id].z).clone();
+  /** What people in a scene say to each other: only well inside the picture, and never over an answer to a tap. */
+  const overhear = (id: number, text: string) => {
+    if (bubble.current && !bubble.current.overheard) return;
+    if (!shown.current.includes(id) || !eye.current) return;
+    const p = over(id)().project(eye.current);
+    const phone = isPhone();
+    if (Math.abs(p.x) > (phone ? 0.45 : 0.75) || p.y < -0.7 || p.y > (phone ? 0 : 0.6)) return;
+    say(text, '♪', over(id), 3.4, true);
+  };
+
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const t = (state.controls as unknown as Controls)?.target;
     if (!t || !group.current) return;
+    eye.current = state.camera;
     const b = bubble.current;
     if (b) {
       b.left -= dt;
@@ -257,6 +286,8 @@ export function Life(props: LifeProps) {
     const c = ctx.current;
     if (!settled.current) {
       settled.current = true;
+      stage.current = newStagehand();
+      taps.current.clear();
       settlement.current = newSettlement({ part: c.part, weather: c.weather, era });
       for (let i = 0; i < specs.length; i++) settle(specs[i], states[i], c, npcWorld);
     }
@@ -276,6 +307,7 @@ export function Life(props: LifeProps) {
     npcWorld.routeBudget?.refill();
     for (let i = 0; i < specs.length; i++) stepNpc(specs[i], states[i], c, npcWorld, dt);
     stepHands(specs, states, settlement.current!, { part: c.part, weather: c.weather, era }, dt);
+    stepScenes(stage.current, { specs, states, world: npcWorld, ctx: c }, [t.x, t.z], dt, overhear);
     // Children at the same play spot play tag together.
     const groups = new Map<string, { spec: NpcSpec; s: NpcState }[]>();
     for (let i = 0; i < specs.length; i++) {
@@ -290,8 +322,9 @@ export function Life(props: LifeProps) {
     const p = parts.current;
     const time = state.clock.elapsedTime;
     // Social idles (§4a): two people standing near each other turn to each other and chat.
-    const talkTo = new Map<number, number>();
-    const idle = shown.current.filter((id) => states[id].mode === 'idle' && !states[id].goal?.face && states[id].goal?.act !== 'sit' && !states[id].load && !states[id].hand);
+    const talkTo = chatting.current;
+    talkTo.clear();
+    const idle = shown.current.filter((id) => states[id].mode === 'idle' && !states[id].scene && !states[id].goal?.face && states[id].goal?.act !== 'sit' && !states[id].load && !states[id].hand);
     for (const a of idle) {
       if (talkTo.has(a)) continue;
       let best = -1;
@@ -370,14 +403,19 @@ export function Life(props: LifeProps) {
   const three = useThree();
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    const w = window as unknown as { __lifePeople?: () => { job: string; mode: string; x: number; y: number; at: Vec2; load: string | null; hand: string | null }[] };
+    const w = window as unknown as { __lifePeople?: () => { job: string; mode: string; x: number; y: number; at: Vec2; load: string | null; hand: string | null; scene: string | null; act: string | null }[]; __lifeScene?: (kind?: SceneKind | null) => { running: string[]; kinds: string[] } };
+    // Asks for one kind of scene next (null: back to the day's own order), and says what is going on.
+    w.__lifeScene = (kind) => {
+      if (kind !== undefined) Object.assign(stage.current, { ask: kind, wait: 0, far: 0 });
+      return { running: stage.current.scenes.map((x) => `${x.kind}:${x.stage}:${x.near ? 'near' : 'far'}`), kinds: SCENE_KINDS };
+    };
     w.__lifePeople = () =>
       shown.current.flatMap((id) => {
         const s = states[id];
         if (!s || s.mode === 'indoors') return [];
         const v = new THREE.Vector3(s.x, terrainHeight(s.x, s.z) + 0.45, s.z).project(three.camera);
         const r = three.gl.domElement.getBoundingClientRect();
-        return [{ job: specs[id].job, mode: s.mode, at: [s.x, s.z] as Vec2, load: s.load, hand: s.hand?.role ?? null, x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }];
+        return [{ job: specs[id].job, mode: s.mode, at: [s.x, s.z] as Vec2, load: s.load, hand: s.hand?.role ?? null, scene: sceneOf(stage.current, id), act: s.cue?.act ?? null, x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }];
       });
     // How many people and animals stand inside a footprint, and how many pairs overlap (screen checks).
     const o = window as unknown as { __lifeOverlap?: () => { inside: string[]; pairs: number; people: number; animals: number } };
@@ -392,18 +430,12 @@ export function Life(props: LifeProps) {
     };
     return () => {
       delete w.__lifePeople;
+      delete w.__lifeScene;
       delete o.__lifeOverlap;
     };
   }, [three, specs, states, herd, animalWorld]);
 
   // --- taps --------------------------------------------------------------------------------------
-  const say = (text: string, emote: string, at: () => THREE.Vector3 | null, seconds = 3.2) => {
-    bubbleKey.current += 1;
-    bubble.current = { at, left: seconds };
-    const p = at();
-    if (p) bubbleAtRef.current.splice(0, 3, p.x, p.y, p.z);
-    callbacks.current.onBubble({ key: bubbleKey.current, text, emote });
-  };
   const tapPerson = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6 || e.instanceId === undefined) return;
     e.stopPropagation();
@@ -411,11 +443,20 @@ export function Life(props: LifeProps) {
     const spec = specs[id];
     const s = states[id];
     if (!spec || !s || s.mode === 'indoors') return;
-    const n = taps.current.get(id) ?? 0;
-    taps.current.set(id, n + 1);
-    const face = Math.atan2(e.camera.position.x - s.x, e.camera.position.z - s.z);
-    react(s, REACTIONS[(id + n) % REACTIONS.length], face);
-    say(npcLine(spec.job, n, { season: ctx.current.season, weather: ctx.current.weather, rumours }), EMOTES[(id + n) % EMOTES.length], () => V.set(s.x, terrainHeight(s.x, s.z) + 0.95 * spec.scale, s.z).clone(), REACT_SECONDS + 1);
+    let mine = taps.current.get(id);
+    if (!mine) taps.current.set(id, (mine = newTaps(id)));
+    const other = chatting.current.get(id);
+    const { part: partNow, phase: light, season: inSeason, weather: sky } = ctx.current;
+    const doing = doingOf(spec, s, { night: light === 'night', scene: sceneOf(stage.current, id), chatting: other !== undefined, pupils: specs.some((p, i) => p.job === 'kids' && states[i].mode === 'idle' && Math.hypot(states[i].x - s.x, states[i].z - s.z) < 2) });
+    const a = answer(spec, doing, mine, nowSeconds(), { part: partNow, season: inSeason, weather: sky, rumours });
+    const toCamera = (p: NpcState) => Math.atan2(e.camera.position.x - p.x, e.camera.position.z - p.z);
+    // A child running home or racing waves without stopping; whoever sits stays seated, facing as they were.
+    if (s.mode === 'walk' && (doing === 'home' || doing === 'race' || doing === 'log')) waveOnTheWay(s, a.secs);
+    else react(s, a.move, isSeated(s) ? null : toCamera(s), a.secs);
+    if (s.mode === 'react' && doing === 'play') runOff(s, toCamera(s));
+    // Two who talk both turn round.
+    if (other !== undefined && !states[other].reaction) react(states[other], 'look', toCamera(states[other]), a.secs);
+    say(a.text, a.emote, over(id), 3.6);
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator && /Android/i.test(navigator.userAgent)) navigator.vibrate?.(12);
     callbacks.current.onMeet(spec.job);
   };
@@ -435,8 +476,8 @@ export function Life(props: LifeProps) {
     e.stopPropagation();
     const r = riders.filter((x) => x.kind === 'rider')[e.instanceId];
     if (!r?.job) return;
-    const n = taps.current.get(1000 + r.id) ?? 0;
-    taps.current.set(1000 + r.id, n + 1);
+    const n = riderTaps.current.get(r.id) ?? 0;
+    riderTaps.current.set(r.id, n + 1);
     r.rest = Math.max(r.rest, 2.5);
     say(npcLine(r.job, n, { season: ctx.current.season, weather: ctx.current.weather, rumours }), '!', () => {
       const p = travellerAt(r);
@@ -514,6 +555,21 @@ export function Life(props: LifeProps) {
 
 // --- drawing people ---------------------------------------------------------------------------------
 
+/** On a seat: by the fire, on the bench, at the chess board. */
+const isSeated = (s: NpcState) => (s.cue ? s.cue.seated && !s.path.length : s.path.length === 0 && (s.goal?.seated === true || s.goal?.act === 'sit') && s.mode !== 'walk');
+/** Answers without stopping (hands full: only the line). */
+function waveOnTheWay(s: NpcState, secs: number): void {
+  if (!s.load && s.cue?.act !== 'shoulder') s.greet = secs;
+}
+/** A tapped child at play darts off, away from whoever tapped. */
+function runOff(s: NpcState, face: number): void {
+  const spot = s.goal?.at;
+  if (!spot) return;
+  const to: Vec2 = [s.x - Math.sin(face) * 3, s.z - Math.cos(face) * 3];
+  const d = Math.hypot(to[0] - spot[0], to[1] - spot[1]);
+  const k = Math.min(1, (PLAY_RADIUS * 0.9) / Math.max(0.01, d));
+  Object.assign(s.play, { to: [spot[0] + (to[0] - spot[0]) * k, spot[1] + (to[1] - spot[1]) * k], speed: PLAY_RUN, wait: 0 });
+}
 const PERSON_PARTS = ['leg', 'arm', 'torso', 'head', 'hair', 'hatTop', 'hatBrim', 'umbrella', 'stick', 'tool', 'lantern', 'hit'];
 function hidePerson(p: Record<string, THREE.InstancedMesh | null>, i: number, k: string) {
   if (k === 'leg' || k === 'arm') {
@@ -559,7 +615,18 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   const load = s.load;
   // The mail bag hangs at the hip: the hands are free.
   const full = load !== null && load !== 'mailbag';
-  if (s.mode === 'react' && s.reaction) body = full ? nodPose(load, t) : reactionPose(s.reaction, t);
+  if (s.mode === 'react' && s.reaction) {
+    body = full && !s.down ? nodPose(load, t) : reactionPose(s.reaction, t);
+    if (isSeated(s)) body = seated(body);
+  } else if (s.greet > 0 && moving) body = full ? { ...loadPose(load), nod: 0.25 * Math.min(1, s.greet * 4) } : greetPose(s.greet);
+  else if (s.cue) {
+    const { act } = s.cue;
+    if (act === 'shoulder') body = loadPose('log');
+    else if (moving) body = load ? loadPose(load) : REST;
+    else if (full && !s.down && act !== 'bend') body = { ...loadPose(load), nod: 0.1 + 0.1 * Math.sin(t * 2) };
+    else body = scenePose(act, t, spec.seed);
+    if (s.cue.seated && !moving) body = seated(body);
+  }
   else if (s.bend > 0) body = bendPose(Math.sin((Math.min(s.bend, BEND) / BEND) * Math.PI));
   else if (s.hand) body = handBody(s);
   else if (moving) body = load ? loadPose(load) : REST;
@@ -692,10 +759,12 @@ function dressModel(actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState
   const beanie = dress.hat === 'toque' && !wintered;
   const gust = s.hatOff !== null && person.hasHat;
   actor.dress(cold && !wintered ? dress.top : null, gust || (beanie && person.hasHat), 0);
-  const busy = s.mode === 'work' || (s.mode === 'idle' && s.goal?.act === 'eat');
-  const tool = busy && !s.load && !s.hand && s.bend <= 0 ? workTool(s.goal?.act as Work) : null;
+  // Tools stay in hand while they look up at a tap.
+  const mode = s.mode === 'react' && !s.path.length ? s.goal?.mode : s.mode;
+  const busy = !s.scene && (mode === 'work' || (mode === 'idle' && s.goal?.act === 'eat'));
+  const tool = s.cue?.act === 'eat' && s.mode === 'scene' ? 'bowl' : busy && !s.load && !s.hand && s.bend <= 0 ? workTool(s.goal?.act as Work) : null;
   const load = s.load ? (s.hand?.role === 'give' && s.hand.item === 'letter' ? BAG_AND_LETTER : LOAD_PROPS[s.load]) : undefined;
-  placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, load, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie, cap: UNIFORM_CAP.has(spec.job) && !person.hasHat && !beanie }, props, world);
+  placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, load, down: s.down, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie, cap: UNIFORM_CAP.has(spec.job) && !person.hasHat && !beanie }, props, world);
 }
 
 const C = new THREE.Color();
@@ -1263,7 +1332,7 @@ function keepApart(specs: NpcSpec[], states: NpcState[], herd: Animal[], riders:
   }
   states.forEach((s, i) => {
     if (s.mode === 'indoors') return;
-    bodies.push({ x: s.x, z: s.z, r: specs[i].age === 'kid' ? 0.16 : 0.2, fixed: s.mode === 'work' });
+    bodies.push({ x: s.x, z: s.z, r: specs[i].age === 'kid' ? 0.16 : 0.2, fixed: s.mode === 'work' || s.scene === 'on' });
     owners.push(s);
   });
   for (const a of herd) {

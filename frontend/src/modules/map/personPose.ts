@@ -9,6 +9,7 @@
  * lean bends the upper body forward, a negative leg angle lifts the thigh forward.
  */
 import type { Load } from './npcLife';
+import type { SceneAct } from './npcScenes';
 import type { Reaction, Work } from './npcSim';
 
 export interface BodyPose {
@@ -113,6 +114,7 @@ export function loadPose(load: Load): BodyPose {
       return pose({ steady: true, armSideL: 0.24, armSideR: -0.24, lean: 0.04 });
     case 'wood':
     case 'boards':
+    case 'log':
     case 'sack':
       // On the right shoulder, the hand up to steady it.
       return pose({ steady: true, armR: -1.15, foreR: -1.75, armSideR: -0.15, lean: 0.08 });
@@ -156,6 +158,95 @@ export function reactionPose(r: Reaction, t: number): BodyPose {
       return pose({ hatLift: 0.12 * arc, armR: -2.0 * arc, foreR: -1.9 * arc, armSideR: -0.08 + 0.25 * arc, nod: 0.35 * arc });
     case 'laugh':
       return pose({ lean: -0.15 + Math.sin(t * 18) * 0.06, armL: -0.4, armR: -0.4, foreL: -0.8, foreR: -0.8 });
+    case 'look':
+      // Looks up from the work, a small lift of the hand.
+      return pose({ armR: -0.5 * k, foreR: -1.1 * k, armSideR: -0.25 * k, nod: -0.12 * k });
+    case 'shush':
+      // A finger to the lips (the left hand: some models have a stick or a basket in the right).
+      return pose({ armL: -1.0 * k, foreL: -2.05 * k, armSideL: -0.22 * k, lean: 0.1 * k, nod: 0.08 * k });
+    case 'beckon':
+      return beckonPose(t);
+    case 'waveoff':
+      // Shoos with a flat hand, already turning back.
+      return pose({ armR: -1.15 * k, foreR: (-0.35 + Math.sin(t * 9) * 0.35) * k, armSideR: -0.3 * k, twist: -0.25 * k });
+    case 'pat':
+      // Pats the seat beside them.
+      return pose({ armR: -0.15, armSideR: -0.55 * k, foreR: -0.25 - Math.max(0, Math.sin(t * 9)) * 0.45, armL: -0.35, foreL: -0.5 });
+    case 'wipe':
+      // Dries the hands on the apron.
+      return pose({ armL: -0.45, armR: -0.45, foreL: -0.95 + Math.sin(t * 11) * 0.18, foreR: -0.95 - Math.sin(t * 11) * 0.18, armSideL: -0.12, armSideR: 0.12 });
+    case 'lift':
+      // Holds the lantern up to see who it is.
+      return pose({ armR: -1.75 * k, foreR: -0.5 * k, armSideR: -0.25 });
+    case 'glance':
+      // At a watch in the hand.
+      return pose({ armL: -0.5 * k, foreL: -1.5 * k, armSideL: -0.15 * k, nod: 0.3 * k });
+  }
+}
+
+/** Waving someone over with the whole arm. */
+function beckonPose(t: number): BodyPose {
+  return pose({ armR: -1.5, foreR: -0.7 - Math.sin(t * 6) * 0.6, armSideR: -0.15, lean: 0.05 });
+}
+
+/** A seated person's hands and head do `p`; the rest stays on the seat. */
+export const seated = (p: BodyPose): BodyPose => ({ ...p, sit: true, lift: 0, legL: -1.45, legR: -1.45, knee: 1.45 });
+
+/** A greeting in passing: a hand up, without stopping (`left` seconds of it to go). */
+export function greetPose(left: number): BodyPose {
+  const k = Math.min(1, left / 0.25);
+  return pose({ steady: true, armR: -2.3 * k, foreR: -0.45 * k, armSideR: -0.25 + Math.sin(left * 12) * 0.25 * k, nod: 0.12 * k });
+}
+
+/** What the actors of a small scene do (npcScenes.ts). */
+export function scenePose(act: SceneAct, t: number, seed: number): BodyPose {
+  switch (act) {
+    case 'call':
+      // A hand beside the mouth, leaning into it.
+      return pose({ armL: -1.15, foreL: -1.8, armSideL: -0.06, armSideR: -0.3, foreR: -0.3, lean: 0.06 + Math.max(0, Math.sin(t * 3.2)) * 0.12, nod: -0.15 });
+    case 'wave':
+      return reactionPose('wave', t);
+    case 'beckon':
+      return beckonPose(t);
+    case 'chat':
+      return chatPose(t, seed);
+    case 'listen':
+      return pose({ lean: 0.24 + Math.sin(t * 0.7 + seed * 6) * 0.05, armL: -0.55, armR: -0.55, foreL: -0.75, foreR: -0.75, nod: -0.1 });
+    case 'laugh':
+      return reactionPose('laugh', t + seed);
+    case 'jump':
+      return pose({ lift: Math.max(0, Math.sin(t * 7.5)) * 0.16, armL: -2.7, armR: -2.7, armSideL: 0.3, armSideR: -0.3 });
+    case 'ready':
+      // Crouched at the line.
+      return pose({ lean: 0.55, legL: -0.7, legR: 0.25, knee: 0.5, armL: -0.9, armR: 0.5, foreL: -0.7, foreR: -0.9, nod: -0.35, lift: -0.05 });
+    case 'pant':
+      // Hands on the knees, catching breath.
+      return pose({ lean: 0.6 + Math.sin(t * 6 + seed * 5) * 0.05, armL: -0.95, armR: -0.95, foreL: -0.2, foreR: -0.2, legL: -0.25, legR: -0.25, knee: 0.3, nod: -0.25 });
+    case 'bend':
+      return bendPose(Math.sin(Math.min(1, t / 0.9) * Math.PI));
+    case 'tell': {
+      // Arms wide, then close: it was this big.
+      const w = Math.sin(t * 1.3);
+      return pose({ armR: -0.7 - w * 0.2, armL: -1.0 - Math.sin(t * 1.3 + 0.5) * 0.35, armSideR: -0.45 - w * 0.35, armSideL: 0.45 + w * 0.35, foreR: -0.6, foreL: -0.6, lean: 0.08 + Math.sin(t * 0.9) * 0.1, twist: Math.sin(t * 0.6) * 0.3 });
+    }
+    case 'ponder':
+      // Scratches the head, bent over the board.
+      return pose({ armL: -2.05, foreL: -2.0 - Math.sin(t * 8) * 0.12, armSideL: 0.2, armR: -0.4, foreR: -0.5, lean: 0.18, nod: 0.25 });
+    case 'move': {
+      // Reaches over and sets a piece.
+      const k = Math.sin(Math.min(1, t / 1.6) * Math.PI);
+      return pose({ armR: -0.35 - 0.8 * k, foreR: -0.5 + 0.2 * k, lean: 0.3 * k, armL: -0.35, foreL: -0.5, nod: 0.2 });
+    }
+    case 'shoulder':
+      return loadPose('log');
+    case 'offer':
+      return handPose(Math.min(1, t / 0.5));
+    case 'eat':
+      return eatPose(t, seed, false);
+    case 'tip':
+      return reactionPose('tip', t);
+    case 'stand':
+      return idlePose(t, seed);
   }
 }
 

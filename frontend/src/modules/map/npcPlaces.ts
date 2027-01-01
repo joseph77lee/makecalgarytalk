@@ -37,6 +37,8 @@ export const COMMON_PLACES = {
   woodpile: [-8.6, 9] as Vec2,
   table: [-7.4, 4.9] as Vec2,
   trough: [-11.3, 0.5] as Vec2,
+  /** The chess board, between the fire and the fort's gate. */
+  chess: [-1.9, 8] as Vec2,
   /** Where the water cart stands when nobody pulls it. */
   cart: [4.2, -12.6] as Vec2,
 };

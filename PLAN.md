@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.66 |
+| Plan version | v3.67 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.48 |
-| Current module | M14I Living Village (🟦 In progress, stages B and C built, waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
+| Current module | M14I Living Village (🟦 In progress, stages B, C and D built, waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -887,11 +887,12 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
   - [x] Wood, water, food and mail are carried and handed over; traces grow during the day (`map/npcWork.ts`)
   - [x] New poses and held things for carrying, handing over, filling, washing, stacking and eating, checked on the bench (calling, storytelling, chess and two people on one log come with the scenes in D; the saddled horse at the smithy with the animals in E)
 - **D. Scenes and people's reactions**
-  - [ ] Parents call children home, races and tag, shared meals, the evening fire, greetings on the way
-  - [ ] Reactions by activity, character and number of taps; first reaction always friendly
-  - [ ] Different from day to day; a small scene within a minute or two
+  - [x] Parents call children home, races and tag, shared meals, the evening fire, greetings on the way (`map/npcScenes.ts`)
+  - [x] Reactions by activity, character and number of taps; first reaction always friendly (`map/npcAnswers.ts`)
+  - [x] Different from day to day; a small scene within a minute or two (not at night or in a storm)
 - **E. Animals, weather and the Railway Era**
   - [ ] Animals' day and reactions
+  - [ ] The scenes with animals, the flag and the train (hen on the loose, the smith's horse, the flag comes down, the whistle, a telegraph message)
   - [ ] Routines in rain, snow, chinook and storm
   - [ ] Railway Era life table in use: the day follows the train; the change shows right after the transition
   - [ ] Retired jobs can still be met, journal and badges kept

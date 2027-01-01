@@ -181,7 +181,21 @@ platform is not mobbed every two minutes.
 
 ## 7. Small scenes
 
-Each has a start, a middle and an end, and uses two or more people.
+Each has a start, a middle and an end, and uses two or more people. Built in stage D
+(`map/npcScenes.ts`): 1, 2, 4, 5, 9, 10 and a log carried by two for 6, plus two more: a neighbour
+drops by, and the elder calls the children to the bench. 3, 7, 8, 11 and 12 come with the animals and
+the railway in stage E. What differs from the list:
+
+- **1:** the parent comes to the corner of the fort and calls from there, because the cabins are behind
+  the fort and the call would not be seen. Children stay out at dusk until they are called; each home's
+  are called in turn. Nobody calls the newcomers' children: they go in by themselves.
+- **2:** across the green and back to the start; there is no single big tree to run to.
+- **5:** at noon the cook calls the officer still at the gate; the others are already eating.
+- **6:** the carpenter and an officer take one log from the woodlot to the woodpile (Fort Era).
+- **Scenes speak:** one or two short lines show as a speech bubble when they are well inside the
+  picture. An answer to a tap always comes first.
+- **How often:** 18 to 50 seconds after the last one near the view; others go on out of view. None at
+  night or in a storm; in rain only the call home and a word between two people.
 
 1. Parent calls from the door; children stop, run home, one turns to wave.
 2. Foot race: line up, run to the big tree and back, winner jumps.
@@ -196,7 +210,16 @@ Each has a start, a middle and an end, and uses two or more people.
 11. *Railway:* whistle; children run, the porter pulls up his cart.
 12. *Railway:* a message arrives; the operator runs to find its owner.
 
-## 8. Reactions and lines (draft)
+## 8. Reactions and lines
+
+Built in stage D (`map/npcAnswers.ts`), with more lines for what the table below leaves out (sweeping,
+eating, guard duty, the scenes). Two changes from the draft:
+
+- From the third tap on, playful answers take turns with trivia, weather, rumours and Talk hints.
+  Playful ones alone would have pushed the hints out. A hint is still every fourth of those lines, but
+  the first and the playful answers come on top, so a visitor meets hints less often than before.
+- The teacher's Railway line names no roof or bell: we have no source for the bell.
+
 
 Choice: what they are doing → character → how many taps in the last 30 s.
 **The first answer is always friendly.** Work is interrupted for about a second. Each tap past the

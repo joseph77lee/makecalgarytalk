@@ -8,6 +8,7 @@ import type { DayPart } from '../common';
 import type { Job } from '../discovery';
 import { firstStep, NEWCOMERS, PEOPLE, planFor, SEATS, type Act, type HomeKey, type LifeEra, type Load, type PlaceKey, type RoutineKey, type Step, type Work } from './npcLife';
 import { CABIN_HALF, CABINS, CART_TURN, COMMON_PLACES, type Cabin } from './npcPlaces';
+import type { SceneAct } from './npcScenes';
 import { BEND, type Hand } from './npcWork';
 import { seeded, type MapSeason, type Vec2 } from './scene';
 import type { MapWeatherState } from './weatherLook';
@@ -15,7 +16,7 @@ import type { MapWeatherState } from './weatherLook';
 export type DayPhaseName = 'day' | 'sunset' | 'night';
 export type Age = 'kid' | 'adult' | 'elder';
 export type Hat = 'none' | 'campaign' | 'brim' | 'bonnet' | 'toque' | 'cap';
-export type Mode = 'walk' | 'work' | 'idle' | 'chat' | 'indoors' | 'react' | 'play';
+export type Mode = 'walk' | 'work' | 'idle' | 'chat' | 'indoors' | 'react' | 'play' | 'scene';
 export type { Work } from './npcLife';
 
 export interface JobLook {
@@ -85,6 +86,8 @@ export interface NpcSpec {
   square?: Vec2;
   routine?: RoutineKey;
   retired?: boolean;
+  /** Whose home they live in (npcLife.ts households). */
+  house?: HomeKey;
   /** The character model and whether it is a woman (the fort's own people; others draw it from the seed). */
   look?: string;
 }
@@ -233,10 +236,10 @@ export function population(world: NpcWorld, era: LifeEra): NpcSpec[] {
     if (home === 'station') return nearestWalkable(world, world.railway?.platform ?? world.plaza);
     return nearestWalkable(world, cabinDoor(CABINS[home], k));
   };
-  for (const m of PEOPLE[era]) add(m.job, homeAt(m.home), workSpot(world, m.job, counts.get(m.job) ?? 0), null, { routine: m.routine, retired: m.retired, look: m.look });
+  for (const m of PEOPLE[era]) add(m.job, homeAt(m.home), workSpot(world, m.job, counts.get(m.job) ?? 0), null, { routine: m.routine, retired: m.retired, look: m.look, house: m.home });
   for (let i = 0; i < settlementExtra(world.settlementActive); i++) {
     const m = NEWCOMERS[i % NEWCOMERS.length];
-    add(m.job, homeAt(m.home), workSpot(world, m.job, counts.get(m.job) ?? 0), null);
+    add(m.job, homeAt(m.home), workSpot(world, m.job, counts.get(m.job) ?? 0), null, { house: m.home });
   }
   const villageJobs: Job[] = ['farmer', 'kids', 'elder', 'carpenter', 'laundress', 'trader'];
   for (const v of world.villages) {
@@ -405,18 +408,28 @@ export interface NpcState {
   stride: number;
   /** A tapped NPC reacts (wave, jump, bow, tip hat, laugh) for a moment. */
   reaction: Reaction | null;
+  /** How long this reaction lasts, and which way they looked before it. */
+  reactFor: number;
+  back: number;
+  /** Seconds left of a greeting given in passing (they keep walking). */
+  greet: number;
+  /** In a small scene (npcScenes.ts): `on` it moves them, `hold` they carry on but do not go off. */
+  scene: 'on' | 'hold' | null;
+  cue: { act: SceneAct; seated: boolean } | null;
+  /** What they carry stands on the ground beside them. */
+  down: boolean;
   /** Chinook: a hat blown off (seconds since; null = on the head). */
   hatOff: number | null;
   /** Children at play (stepPlay): where they are heading, how fast, how long they wait, who is "it". */
   play: { to: [number, number] | null; speed: number; wait: number; it: boolean; moving: boolean };
 }
 
-export type Reaction = 'wave' | 'jump' | 'bow' | 'tip' | 'laugh';
-export const REACTIONS: Reaction[] = ['wave', 'jump', 'bow', 'tip', 'laugh'];
+export type Reaction = 'wave' | 'jump' | 'bow' | 'tip' | 'laugh' | 'look' | 'shush' | 'beckon' | 'waveoff' | 'pat' | 'wipe' | 'lift' | 'glance';
+export const REACTIONS: Reaction[] = ['wave', 'jump', 'bow', 'tip', 'laugh', 'look', 'shush', 'beckon', 'waveoff', 'pat', 'wipe', 'lift', 'glance'];
 export const REACT_SECONDS = 2.6;
 
 export function initialState(spec: NpcSpec): NpcState {
-  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, plan: [], planKey: null, step: 0, want: null, dwell: 0, lag: null, load: null, bend: 0, hand: null, gave: false, awaited: false, t: 0, stride: spec.seed * 10, reaction: null, hatOff: null, play: { to: null, speed: 0, wait: spec.seed * 2, it: false, moving: false } };
+  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, plan: [], planKey: null, step: 0, want: null, dwell: 0, lag: null, load: null, bend: 0, hand: null, gave: false, awaited: false, t: 0, stride: spec.seed * 10, reaction: null, reactFor: REACT_SECONDS, back: 0, greet: 0, scene: null, cue: null, down: false, hatOff: null, play: { to: null, speed: 0, wait: spec.seed * 2, it: false, moving: false } };
 }
 
 const planKey = (ctx: NpcContext) => `${ctx.day}|${ctx.part}|${ctx.festival}|${ctx.weather === 'storm' || ctx.weather === 'rain' || ctx.weather === 'snow' ? ctx.weather : ''}`;
@@ -463,11 +476,14 @@ const needsLoad = (x: Step) => !!(x.give || x.letter || x.pour);
 export function settle(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcWorld): void {
   s.load = null;
   s.hand = null;
+  s.scene = null;
+  s.cue = null;
+  s.down = false;
   s.bend = 0;
   adopt(spec, s, ctx, world);
   const goal = s.want!;
   // Part of the way through their step, so they do not all move on together.
-  s.dwell = spec.seed * s.plan[s.step].secs;
+  s.dwell = s.plan[s.step].once ? 0 : spec.seed * s.plan[s.step].secs;
   s.x = goal.at[0];
   s.z = goal.at[1];
   s.goal = goal;
@@ -514,12 +530,15 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
     s.hatOff = 0;
   }
   if (s.reaction) {
-    if (s.t >= REACT_SECONDS) {
+    if (s.t >= s.reactFor) {
       // Back to what they were doing.
       s.reaction = null;
       s.t = 0;
       s.mode = s.path.length ? 'walk' : (s.goal?.mode ?? 'idle');
-      if (!s.path.length) faceGoal(s);
+      if (!s.path.length) {
+        s.heading = s.back;
+        faceGoal(s);
+      }
     }
     return;
   }
@@ -527,14 +546,15 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
     s.bend -= dt;
     return;
   }
-  // Handing something over (npcWork.ts stepHands ends it).
-  if (s.hand) return;
+  // Handing something over (npcWork.ts stepHands ends it), or in a scene that moves them (npcScenes.ts).
+  if (s.hand || s.scene === 'on') return;
+  const held = s.scene === 'hold';
   if (s.planKey === null) adopt(spec, s, ctx, world);
-  else if (s.planKey !== planKey(ctx) && !(delivering(s) && ctx.weather !== 'storm')) {
+  else if (!held && s.planKey !== planKey(ctx) && !(delivering(s) && ctx.weather !== 'storm')) {
     // People do not all drop their work at the same moment (but a storm hurries them).
     s.lag = (s.lag ?? spec.seed * (ctx.weather === 'storm' ? 2 : 10)) - dt;
     if (s.lag <= 0) adopt(spec, s, ctx, world);
-  } else if (s.plan.length > 1 && s.mode !== 'walk' && s.goal !== null && same(s.goal, s.want!)) {
+  } else if (!held && s.plan.length > 1 && s.mode !== 'walk' && s.goal !== null && same(s.goal, s.want!)) {
     s.dwell += dt;
     if (s.dwell > s.plan[s.step].secs && !s.awaited) {
       s.dwell = 0;
@@ -588,12 +608,23 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
 /** People with their hands full walk a little slower. */
 const LOADED = 0.85;
 
-/** Starts a tap reaction (turns toward the camera's heading `face`). */
-export function react(s: NpcState, reaction: Reaction, face: number): void {
+/** Sends someone home for the rest of this part of the day (children who were called in). */
+export function sendHome(spec: NpcSpec, s: NpcState, world: NpcWorld): void {
+  s.plan = [{ at: 'home', act: 'indoors', secs: 60 }];
+  s.step = 0;
+  s.dwell = 0;
+  s.want = goalFor(spec, s.plan[0], world, spec.seed);
+}
+
+/** Starts a tap reaction (turns toward the camera's heading `face`; null: stays as they sit). */
+export function react(s: NpcState, reaction: Reaction, face: number | null, secs = REACT_SECONDS): void {
+  // Tapped again before it was over: they still go back to where they first looked.
+  if (!s.reaction) s.back = s.heading;
   s.reaction = reaction;
+  s.reactFor = secs;
   s.t = 0;
   s.mode = 'react';
-  s.heading = face;
+  if (face !== null) s.heading = face;
 }
 
 // --- children at play: tag ---------------------------------------------------------------------------
@@ -602,7 +633,7 @@ export function react(s: NpcState, reaction: Reaction, face: number): void {
 export const PLAY_RADIUS = 4.5;
 const PLAY_WALK = 0.6;
 const PLAY_JOG = 1.3;
-const PLAY_RUN = 2.3;
+export const PLAY_RUN = 2.3;
 /** Caught within this distance; chased children notice "it" within FLEE. */
 const TAG = 0.45;
 const FLEE = 2.6;

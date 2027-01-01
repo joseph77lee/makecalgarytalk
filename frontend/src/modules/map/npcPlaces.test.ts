@@ -59,7 +59,7 @@ describe('where the NPCs live and work', () => {
     expect(at(COMMON_PLACES.water)).toBeLessThan(2);
     expect(at(COMMON_PLACES.fire)).toBeGreaterThan(3);
     expect(at(COMMON_PLACES.woodlot)).toBeGreaterThan(3);
-    for (const k of ['woodpile', 'table', 'trough', 'cart'] as const) expect(at(COMMON_PLACES[k]), k).toBeGreaterThan(0.6);
+    for (const k of ['woodpile', 'table', 'trough', 'cart', 'chess'] as const) expect(at(COMMON_PLACES[k]), k).toBeGreaterThan(0.6);
   });
   it('can be walked to: from every door to the plaza, the fire, the water and the woodlot', () => {
     const o = buildObstacles({ houses: cabins.map((c) => ({ id: c.k, x: c.x, z: c.z, rotation: c.rotation, communityCode: '', dormant: false, top: 2, half: CABIN_HALF })), buildings: SETTLEMENT_LOTS.map(([x, z]) => ({ x, z, rotation: 0 })), halls: [], villages: [], trees: [], signposts: [] });

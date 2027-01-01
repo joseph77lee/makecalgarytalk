@@ -161,6 +161,18 @@ export const waterCart = (): THREE.BufferGeometry =>
     colour(new THREE.BoxGeometry(0.6, 0.04, 0.04).translate(0, 0.27, -0.95), '#4a3422'),
   ]);
 
+/** A chess board with a game under way, lying at y = 0. */
+export const chessBoard = (): THREE.BufferGeometry =>
+  join([
+    colour(new THREE.BoxGeometry(0.42, 0.03, 0.42), '#5a3f28'),
+    ...Array.from({ length: 36 }, (_, i) => colour(new THREE.BoxGeometry(0.062, 0.006, 0.062).translate(((i % 6) - 2.5) * 0.062, 0.017, (Math.floor(i / 6) - 2.5) * 0.062), (i + Math.floor(i / 6)) % 2 ? '#6b4a2b' : '#e6d6b4')),
+    ...[[0, 0, 1], [0, 2, 1], [0, 5, 2], [1, 1, 1], [1, 4, 1], [2, 3, 1], [5, 0, 1], [5, 2, 2], [5, 4, 1], [4, 1, 1], [4, 3, 1], [3, 5, 1]].map(([x, z, h]) =>
+      colour(new THREE.CylinderGeometry(0.01, 0.022, 0.045 * h, 6).translate((x - 2.5) * 0.062, 0.02 + 0.0225 * h, (z - 2.5) * 0.062), x < 3 ? '#f3ead3' : '#2f2622'),
+    ),
+  ]);
+/** One long log for two: from the front one's shoulder back to the other's. */
+const longLog = (): THREE.BufferGeometry => join([colour(new THREE.CylinderGeometry(0.085, 0.1, 2.3, 8).rotateX(Math.PI / 2).translate(0, 0, -0.72), '#7f5a3a'), ...[0.432, -1.872].map((z) => colour(new THREE.CylinderGeometry(0.075, 0.075, 0.012, 8).rotateX(Math.PI / 2).translate(0, 0, z), '#c9a06a'))]);
+
 const brush = (): THREE.BufferGeometry =>
   join([colour(new THREE.CylinderGeometry(0.007, 0.007, 0.26, 5).translate(0, 0.07, 0), '#a9793f'), colour(new THREE.CylinderGeometry(0.011, 0.009, 0.03, 6).translate(0, 0.21, 0), '#c9ccd0'), colour(new THREE.ConeGeometry(0.012, 0.05, 6).translate(0, 0.25, 0), '#2f6fb0')]);
 
@@ -183,6 +195,7 @@ const HELD: Record<string, HeldSpec> = {
   bucketR: { load: once(async () => { const g = await loadProp('prop.bucket', 0.24); return g && gripAt(g.clone(), 'top'); }), hold: 'hang', hand: 'RightHand' },
   wood: { load: once(async () => firewood()), hold: 'shoulder', hand: 'RightHand' },
   boards: { load: once(async () => boards()), hold: 'shoulder', hand: 'RightHand' },
+  log: { load: once(async () => longLog()), hold: 'shoulder', hand: 'RightHand' },
   sack: { load: once(async () => sack()), hold: 'shoulder', hand: 'RightHand' },
   basket: { load: once(async () => basketOf('#c9743a', 5)), hold: 'both', hand: 'RightHand' },
   washing: { load: once(async () => basketOf('#efe9dc', 6)), hold: 'both', hand: 'RightHand' },
@@ -238,6 +251,7 @@ export const LOAD_PROPS: Record<Load, string[]> = {
   mailbag: ['mailbag'],
   letter: ['letter'],
   cart: ['cart'],
+  log: ['log'],
 };
 
 export interface PropLook {
@@ -248,6 +262,8 @@ export interface PropLook {
   tool: string | null;
   /** What they carry (LOAD_PROPS). */
   load?: readonly string[];
+  /** The buckets stand on the ground beside them. */
+  down?: boolean;
   umbrella: boolean;
   lantern: boolean;
   /** Winter beanie on (the model's own hat is hidden). */
@@ -359,6 +375,12 @@ export function placeProps(actor: Actor, look: PropLook, props: PersonProps, wor
     } else if (spec.hold === 'both') {
       boneAt(actor, 'LeftHand', _other);
       _hand.add(_other).multiplyScalar(0.5);
+      _q.setFromAxisAngle(UP, look.heading);
+    } else if (look.down && name.startsWith('bucket')) {
+      // Set down at their side: the handle is at the top, a bucket's height above the ground.
+      const side = spec.hand === 'RightHand' ? -0.3 : 0.3;
+      _hand.setFromMatrixPosition(actor.root.matrixWorld).addScaledVector(_right, side * size);
+      _hand.y += 0.24 * size;
       _q.setFromAxisAngle(UP, look.heading);
     } else {
       // Hanging straight down, or standing straight up out of the fist.

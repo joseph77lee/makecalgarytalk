@@ -48,7 +48,7 @@ export function stockRange(k: StockKey, c: StockContext): Range {
 export const openingStocks = (c: StockContext): Stocks => Object.fromEntries(STOCK_KEYS.map((k) => { const [lo, hi] = stockRange(k, c); return [k, Math.floor((lo + hi) / 2)]; })) as Stocks;
 
 /** Where a load goes when it is put down. */
-const STOCK_OF: Partial<Record<Load, StockKey>> = { wood: 'wood', water: 'water', basket: 'food', fish: 'food', crate: 'goods', boards: 'boards' };
+const STOCK_OF: Partial<Record<Load, StockKey>> = { wood: 'wood', log: 'wood', water: 'water', basket: 'food', fish: 'food', crate: 'goods', boards: 'boards' };
 /** Seconds between one piece and the next when the amount has to come back into the day's range. */
 const DRIFT = 9;
 /** Seconds to hang one sheet. */
@@ -87,7 +87,7 @@ export interface Hand {
   item: Load;
 }
 
-const free = (s: NpcState) => s.load === null && s.hand === null && s.bend <= 0 && (s.mode === 'work' || s.mode === 'idle');
+const free = (s: NpcState) => s.scene === null && s.load === null && s.hand === null && s.bend <= 0 && (s.mode === 'work' || s.mode === 'idle');
 const turnTo = (a: NpcState, b: NpcState) => {
   a.heading = Math.atan2(b.x - a.x, b.z - a.z);
 };
@@ -120,7 +120,7 @@ export function stepHands(people: readonly NpcSpec[], states: readonly NpcState[
   });
   for (let i = 0; i < states.length; i++) {
     const s = states[i];
-    if (people[i].community !== null || s.mode === 'react') continue;
+    if (people[i].community !== null || s.mode === 'react' || s.scene === 'on') continue;
     if (s.mode === 'work' && s.goal?.act === 'hang') hanging++;
     const h = s.hand;
     if (h?.role === 'get') {

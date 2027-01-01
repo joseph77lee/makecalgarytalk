@@ -12,7 +12,7 @@ export type LifeEra = 'fort' | 'railway';
 /** Work animations (§4a): what the arms and body do at a spot. */
 export type Work = 'hammer' | 'chop' | 'sweep' | 'carry' | 'fish' | 'feed' | 'hang' | 'stand' | 'sit' | 'teach' | 'stir' | 'run' | 'tap' | 'fill' | 'wash' | 'stack' | 'eat';
 /** What people carry from place to place (npcWork.ts). The mail bag and the water cart stay with them; the rest is handed over or put down. */
-export type Load = 'water' | 'wood' | 'basket' | 'fish' | 'washing' | 'crate' | 'boards' | 'sack' | 'mailbag' | 'letter' | 'cart';
+export type Load = 'water' | 'wood' | 'basket' | 'fish' | 'washing' | 'crate' | 'boards' | 'sack' | 'mailbag' | 'letter' | 'cart' | 'log';
 /** What someone does at a place: work, or idle about, sit down, play tag, be indoors or away. */
 export type Act = Exclude<Work, 'run'> | 'idle' | 'play' | 'indoors';
 export type PlaceKey =
@@ -149,7 +149,8 @@ const FORT: Partial<Record<RoutineKey, Routine>> = {
     morning: [s('lessons', 'idle', 90), s('woodpile', 'stack', 30), s('green', 'play', 60)],
     midday: DINNER,
     afternoon: [s('green', 'play', 120)],
-    dusk: HOME,
+    // Out until somebody calls them in (npcScenes.ts `call`); in by themselves if nobody does.
+    dusk: [s('green', 'play', 170, { once: true }), s('home', 'indoors')],
     evening: HOME,
     night: HOME,
   },
@@ -398,4 +399,4 @@ export function planFor(who: Liver, ctx: LifeContext): Step[] {
 }
 
 /** Which step of the plan the day starts with (another one from day to day). */
-export const firstStep = (who: Liver, ctx: LifeContext, count: number): number => Math.floor(roll(`${ctx.day}|${who.id}|${ctx.part}|first`) * count) % count;
+export const firstStep = (who: Liver, ctx: LifeContext, count: number): number => who.job === 'kids' && ctx.part === 'dusk' ? 0 : Math.floor(roll(`${ctx.day}|${who.id}|${ctx.part}|first`) * count) % count;

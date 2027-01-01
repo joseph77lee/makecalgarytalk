@@ -11,6 +11,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.67
+**Changed:** M14I: stage D (scenes and people's reactions) is built and its items are ticked. The scenes that need animals, the flag or the train are now an item of stage E.
+
+**Why:** Operator decision (2026-12-31): start stage D. Those scenes need the animals and the train life that stage E brings.
+
+**Previous (verbatim):**
+- `| Plan version | v3.66 |`
+- `stages B and C built, waiting for the operator's look`
+- `- [ ] Parents call children home, races and tag, shared meals, the evening fire, greetings on the way`
+- `- [ ] Reactions by activity, character and number of taps; first reaction always friendly`
+- `- [ ] Different from day to day; a small scene within a minute or two`
+
 ### 2026-12-31 — v3.66
 **Changed:** M14I: stage C (work that connects) is built and its items are ticked. The poses that belong to scenes moved to stage D, the saddled horse at the smithy to stage E. The stage A item on spots now leaves only the school, stable and hen coop.
 
