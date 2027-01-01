@@ -7,6 +7,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { insideX } from './labelPlace';
 
 export interface MapLabel {
   id: string;
@@ -17,6 +18,8 @@ export interface MapLabel {
   interactive?: boolean;
   /** Hidden when the camera is farther than this from its target (settlement details at city zoom). */
   maxDistance?: number;
+  /** Slides sideways to stay whole on the screen while its anchor is in view or just past the side (speech bubbles). */
+  keepInside?: boolean;
 }
 
 /** Shared between the DOM layer and the projector inside the canvas. */
@@ -45,6 +48,8 @@ export function LabelLayer({ labels, refs }: { labels: MapLabel[]; refs: React.R
 /** Inside the canvas: projects each label anchor to the screen every frame. */
 export function LabelProjector({ labels, refs }: { labels: MapLabel[]; refs: React.RefObject<LabelRefs> }) {
   const v = useRef(new THREE.Vector3());
+  /** Each kept-inside label's width, measured once (a new bubble is a new element). */
+  const widths = useRef(new WeakMap<HTMLDivElement, number>());
   useFrame(({ camera, size, controls }) => {
     const target = (controls as unknown as { target?: THREE.Vector3 } | null)?.target;
     const distance = target ? camera.position.distanceTo(target) : 0;
@@ -56,7 +61,12 @@ export function LabelProjector({ labels, refs }: { labels: MapLabel[]; refs: Rea
       const on = near && v.current.z < 1 && Math.abs(v.current.x) < 1.15 && Math.abs(v.current.y) < 1.15;
       el.style.display = on ? '' : 'none';
       if (on) {
-        const x = (v.current.x * 0.5 + 0.5) * size.width;
+        let x = (v.current.x * 0.5 + 0.5) * size.width;
+        if (l.keepInside) {
+          const width = widths.current.get(el) ?? el.offsetWidth;
+          if (width > 0) widths.current.set(el, width);
+          x = insideX(x, width, size.width);
+        }
         const y = (-v.current.y * 0.5 + 0.5) * size.height;
         el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
       }

@@ -834,6 +834,7 @@ export function MapView({ season, phase, part, weather, calgaryDay, festival, on
       out.push({
         id: `life-bubble-${lifeBubble.key}`,
         at: bubbleAt.current,
+        keepInside: true,
         content: (
           <div className="mb-1 w-max max-w-[230px] rounded-2xl border border-line bg-panel px-2.5 py-1.5 text-[12.5px] leading-snug text-ink shadow-md">
             <span className="mr-1 font-bold text-accent">{lifeBubble.emote}</span>
