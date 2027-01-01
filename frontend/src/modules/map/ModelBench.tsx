@@ -11,9 +11,11 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { MapControls } from '@react-three/drei';
 import { addReins, contactPoint, footContacts, hasWinterLook, loadLifeModel, WAGON_HITCH, makeActor, posePerson, seatAt, sitDrop, type Actor, type LifeModel } from './lifeModels';
-import { chatPose, drivePose, idlePose, reactionPose, REST, ridePose, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
-import { newPersonProps, PERSON_SCALE, placeProps, workTool } from './personProps';
-import type { Reaction, Work } from './npcSim';
+import { chatPose, drivePose, idlePose, loadPose, reactionPose, REST, ridePose, scenePose, seated, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
+import type { Load } from './npcLife';
+import { LOAD_PROPS, newPersonProps, PERSON_SCALE, placeProps, workTool } from './personProps';
+import type { SceneAct } from './npcScenes';
+import { REACTIONS, type Reaction, type Work } from './npcSim';
 
 interface Lane {
   key: string;
@@ -57,11 +59,16 @@ const HALF = 6;
 
 type Mode = 'walk' | 'run' | 'idle';
 
-const WORKS: Work[] = ['hammer', 'chop', 'stir', 'carry', 'fish', 'feed', 'hang', 'teach'];
-const REACTIONS: Reaction[] = ['wave', 'jump', 'bow', 'tip', 'laugh'];
-type PoseName = 'none' | 'stand' | Work | Reaction | 'sit' | 'chat' | 'umbrella' | 'lantern';
+const WORKS: Work[] = ['hammer', 'chop', 'stir', 'carry', 'fish', 'feed', 'hang', 'teach', 'fill', 'wash', 'stack', 'eat', 'shovel', 'splash'];
+/** What people carry (npcWork.ts), held as on the map. */
+const LOADS = Object.keys(LOAD_PROPS) as Load[];
+const loadOf = (p: PoseName): Load | null => (p.startsWith('load:') ? (p.slice(5) as Load) : null);
+/** What the actors of a small scene do (npcScenes.ts). */
+const ACTS: SceneAct[] = ['call', 'listen', 'ready', 'pant', 'tell', 'ponder', 'move', 'offer', 'salute', 'hoof', 'nail', 'watch', 'signal', 'read', 'scoop', 'throw', 'grab'];
+const SITTING = new Set<SceneAct>(['tell', 'ponder', 'move']);
+type PoseName = 'none' | 'stand' | Work | Reaction | 'sit' | 'chat' | 'umbrella' | 'lantern' | `load:${Load}` | `scene:${SceneAct}`;
 /** `stand`: everyone in one row, standing and facing the camera (the line-up). */
-const POSES: PoseName[] = ['stand', 'none', ...WORKS, 'sit', 'chat', ...REACTIONS, 'umbrella', 'lantern'];
+const POSES: PoseName[] = ['stand', 'none', ...WORKS, 'sit', 'chat', ...REACTIONS, 'umbrella', 'lantern', ...LOADS.map((l): PoseName => `load:${l}`), ...ACTS.map((x): PoseName => `scene:${x}`)];
 
 function bodyFor(pose: PoseName, t: number): BodyPose {
   if (pose === 'none' || pose === 'stand') return idlePose(t, 0);
@@ -69,6 +76,13 @@ function bodyFor(pose: PoseName, t: number): BodyPose {
   if (pose === 'chat') return chatPose(t, 0.3);
   if (pose === 'umbrella') return withUmbrella(REST);
   if (pose === 'lantern') return REST;
+  if (pose.startsWith('scene:')) {
+    const act = pose.slice(6) as SceneAct;
+    const body = scenePose(act, t % 4, 0.3);
+    return SITTING.has(act) ? seated(body) : body;
+  }
+  const load = loadOf(pose);
+  if (load) return loadPose(load);
   if ((REACTIONS as string[]).includes(pose)) return reactionPose(pose as Reaction, t % 2.6);
   return workPose(pose as Work, t);
 }
@@ -135,7 +149,7 @@ function Walker({ lane, model, z, mode, match, dress, world, rider, wagon }: { l
       if (world.current)
         placeProps(
           actor,
-          { heading: 0, scale: lane.key.startsWith('person.child') ? 0.7 : 1, tool: (WORKS as string[]).includes(dress.pose) ? workTool(dress.pose as Work) : null, umbrella: dress.pose === 'umbrella', lantern: dress.pose === 'lantern', beanie: toque, hair: dress.chinook && !toque && person.hasHat, cap: lane.key === 'person.railway.official' && !toque && !(dress.winter && !wintered) },
+          { heading: 0, scale: lane.key.startsWith('person.child') ? 0.7 : 1, tool: (WORKS as string[]).includes(dress.pose) ? workTool(dress.pose as Work) : null, load: LOAD_PROPS[loadOf(dress.pose)!], umbrella: dress.pose === 'umbrella', lantern: dress.pose === 'lantern', beanie: toque, hair: dress.chinook && !toque && person.hasHat, cap: lane.key === 'person.railway.official' && !toque && !(dress.winter && !wintered) },
           props,
           world.current,
         );

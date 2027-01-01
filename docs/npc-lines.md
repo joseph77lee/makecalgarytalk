@@ -36,6 +36,38 @@ shopkeeper). Only the first is a historical claim (checked 2026-12-28, M15).
 | Fresh goods come in by train now. | Everyday flavour |
 | Flour, nails and calico, all in stock. | Everyday flavour |
 
+### Answers and scenes (M14I stage D)
+
+`frontend/src/modules/map/npcAnswers.ts` (answers to a tap, lines about each other) and `npcScenes.ts`
+(what people say in the small scenes) are everyday flavour: family, work, food, weather, jokes. They
+give no dates, numbers or names. Checked one by one:
+
+| Line | Status |
+|---|---|
+| In my day it all came up the trail by cart. | Before the railway, the store's goods came up the trail from Fort Benton (source of the I.G. Baker line above), and the mail the same way by bullock team (British North America Philatelic Society, Calgary covers, bnaps.org) |
+| The mail comes by train now. I take it the rest of the way. | Everyday flavour; it follows from the railway's arrival in 1883 |
+| Sawn boards, straight off the train. No more felling. | Everyday flavour: it describes the map's own carpenter |
+| Lessons are outdoors while the weather is kind. | Replaces "Lessons start when the bell rings.": the first school opened in 1884 (calgaryheritage.org), so no Fort Era line may mention a school or a bell (a test checks this) |
+| Best stew west of Winnipeg. | A joke, not a claim |
+| The ferry, the moose and the canoe in the elder's stories | Tall tales, told as such |
+
+### Animals, weather and the railway's day (M14I stage E)
+
+Also everyday flavour, in the same two files. Checked one by one:
+
+| Line | Status |
+|---|---|
+| Come along, lessons are starting. / You’re a little tall for the front row. | Railway Era only: the first school opened on 6 February 1884 (calgaryheritage.org). The map's log school is our own drawing, not that building |
+| Hush a moment, the flag’s coming down. / Flag’s coming down! | Everyday flavour (a fort's evening routine; no claim about time or ceremony) |
+| Stand back, please. Here she comes! / All clear. Away she goes! | Everyday flavour |
+| A message, for me! All that way down a wire. | Everyday flavour (the CPR telegraph followed the line) |
+| They’ve found my hat. In Regina! | A joke; Regina was on the same line |
+| Here! It nearly got to the river! | Everyday flavour |
+| The canoe and raft people's nine lines (`BOAT_LINES` in `npcLines.ts`) | Everyday flavour and jokes about their own boat; no date, name or figure. Added 2026-12-31, for the operator to read |
+| There. Good for another hundred miles. | A way of speaking, not a figure |
+
+Nobody is mocked: playful answers tease the one who taps about tapping, never about who they are.
+
 ### Hidden places (M14H)
 
 Rumours (`RUMOURS`) and the lines at the places are playful, not historical claims. They only point

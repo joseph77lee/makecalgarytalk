@@ -1,10 +1,12 @@
 /**
  * The places the map's life uses (requirement.md v2.5 §4a), built once from the layout: where people
- * live and may walk, the river bank by the fort, woods for deer, far prairie for bison, where boats
+ * may walk, the river bank by the fort, woods for deer, far prairie for bison, where boats
  * start, chimneys for smoke and where the cat hides today. Pure.
  */
+import { PLAZA } from './cityData';
 import type { AnimalWorld } from './lifeSim';
-import { nearestWalkable, type NpcWorld } from './npcSim';
+import { CABIN_HALF, CABINS, COMMON_PLACES, COOP, doorway, footprintOf, snowDaySnowman, STABLE } from './npcPlaces';
+import { cabinDoor, HEN_YARD, nearestWalkable, route, type NpcWorld } from './npcSim';
 import { Obstacles, type Footprint } from './obstacles';
 import { bankDistance, FORT_HALF, MARKET_HALF, MARKET_LOT, NOTICE_BOARD, waterLevel, type Vec2 } from './scene';
 
@@ -99,6 +101,18 @@ export function buildObstacles(things: MapThings): Obstacles {
     { x: -FORT_HALF, z: -FORT_HALF, hx: 1, hz: 1, rotation: 0 },
     { x: FORT_HALF, z: FORT_HALF, hx: 1, hz: 1, rotation: 0 },
   ];
+  // The NPCs' own cabins.
+  for (const c of Object.values(CABINS)) fixed.push({ x: c.at[0], z: c.at[1], hx: CABIN_HALF, hz: CABIN_HALF, rotation: c.rotation });
+  // What they work at: the woodpile, the table and the horses' trough.
+  const [wood, table, trough] = [COMMON_PLACES.woodpile, COMMON_PLACES.table, COMMON_PLACES.trough];
+  fixed.push({ x: wood[0], z: wood[1], hx: 0.5, hz: 0.5, rotation: 0 }, { x: table[0], z: table[1], hx: 0.9, hz: 0.3, rotation: 0 }, { x: trough[0], z: trough[1], hx: 0.75, hz: 0.22, rotation: 0 });
+  const [cx, cz] = COMMON_PLACES.chess;
+  fixed.push({ x: cx, z: cz, hx: 0.2, hz: 0.2, rotation: 0 });
+  fixed.push(footprintOf(STABLE), footprintOf(COOP));
+  const [sx, sz] = snowDaySnowman(PLAZA);
+  o.addDisc({ x: sx, z: sz, r: 0.22 }, 0.1);
+  // Nobody steps into the cook's fire (the cook stands 0.75 from it, the seats are farther out).
+  o.addDisc({ x: COMMON_PLACES.fire[0], z: COMMON_PLACES.fire[1], r: 0.42 }, 0.1);
   for (const f of [...fixed, ...(things.extra ?? [])]) o.addFootprint(f);
   for (const t of things.trees) o.addDisc({ x: t.x, z: t.z, r: 0.22 * t.scale }, 0.15);
   for (const [x, z] of things.signposts) o.addDisc({ x, z, r: 0.12 }, 0.1);
@@ -109,7 +123,6 @@ export function buildNpcWorld(houses: LifeHouse[], villages: { codes: string[]; 
   const villageCodes = new Set(villages.flatMap((v) => v.codes));
   const settlement = houses.filter((h) => !villageCodes.has(h.communityCode));
   const open = obstacles ? (x: number, z: number) => obstacles.open(x, z) : walkable;
-  const homes = settlement.map(doorOf).map((p) => nearestWalkable({ walkable: open } as NpcWorld, p, 4));
   const bank = pick([0, 0], 8, 45, (x, z) => {
     const d = bankDistance(x, z);
     return d > 0.7 && d < 1.5 && walkable(x, z);
@@ -126,7 +139,6 @@ export function buildNpcWorld(houses: LifeHouse[], villages: { codes: string[]; 
           },
         }
       : undefined,
-    homes,
     villages: villages.map((v) => ({ code: v.codes[0], x: v.x, z: v.z, active: houses.filter((h) => v.codes.includes(h.communityCode) && !h.dormant).length })),
     settlementActive: settlement.filter((h) => !h.dormant).length,
     plaza,
@@ -142,9 +154,16 @@ export function buildAnimalWorld(plaza: Vec2, obstacles?: Obstacles): AnimalWorl
   const w = { walkable: open } as NpcWorld;
   return {
     walkable: open,
+    path: (a, b) => route({ walkable: open, crossesWater, plaza, path: obstacles ? (p, q) => obstacles.path(p, q) : undefined } as NpcWorld, a, b),
+    stable: { door: nearestWalkable(w, doorway(STABLE, 1)), inside: STABLE.at },
+    coop: { door: nearestWalkable(w, doorway(COOP)), inside: COOP.at },
+    kennel: { door: nearestWalkable(w, cabinDoor(CABINS.farmer, 3)), inside: CABINS.farmer.at },
+    trough: COMMON_PLACES.trough,
+    fire: COMMON_PLACES.fire,
+    near: pick([0, 0], 24, 40, (x, z) => bankDistance(x, z) > 2 && open(x, z), 3, 16),
     clear: obstacles ? (a, b) => obstacles.clear(a, b) : undefined,
     paddock: nearestWalkable(w, [-14, -2]),
-    yard: nearestWalkable(w, [9, -8]),
+    yard: nearestWalkable(w, HEN_YARD),
     woods: pick([0, 0], 45, 120, (x, z) => {
       const d = bankDistance(x, z);
       return d > 3 && d < 8 && walkable(x, z);

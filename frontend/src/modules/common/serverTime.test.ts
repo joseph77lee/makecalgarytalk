@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockOffset, dayPhase, GOLDEN_AFTER_MS, GOLDEN_BEFORE_MS, parseServerTime } from './serverTime';
+import { clockOffset, dayPart, dayPhase, GOLDEN_AFTER_MS, GOLDEN_BEFORE_MS, parseServerTime } from './serverTime';
 
 const raw = {
   now: '2026-12-09T21:07:19.883838+00:00',
@@ -62,4 +62,38 @@ describe('dayPhase', () => {
   ])('%s → %s', (_, now, phase) => {
     expect(dayPhase(now, sunrise, sunset)).toBe(phase);
   });
+});
+
+describe('dayPart', () => {
+  // Calgary instants as the server sends them (UTC-6): 31 December and 21 June.
+  const winter = [new Date('2026-12-31T15:39:00Z'), new Date('2026-12-31T23:38:00Z'), new Date('2027-01-01T06:00:00Z')] as const;
+  const summer = [new Date('2026-06-21T11:21:00Z'), new Date('2026-06-22T03:54:00Z'), new Date('2026-06-22T06:00:00Z')] as const;
+  const at = (days: readonly [Date, Date, Date], clock: string) => {
+    const [h, m] = clock.split(':').map(Number);
+    return dayPart(new Date(days[2].getTime() - (24 * 60 - h * 60 - m) * 60_000), ...days);
+  };
+  it.each([
+    ['00:00', 'night'],
+    ['08:53', 'night'],
+    ['08:54', 'dawn'],
+    ['09:54', 'morning'],
+    ['11:29', 'morning'],
+    ['11:30', 'midday'],
+    ['13:00', 'afternoon'],
+    ['17:07', 'afternoon'],
+    ['17:08', 'dusk'],
+    ['18:08', 'evening'],
+    ['21:59', 'evening'],
+    ['22:00', 'night'],
+    ['23:59', 'night'],
+  ])('winter %s is %s', (clock, part) => expect(at(winter, clock)).toBe(part));
+  it.each([
+    ['05:29', 'night'],
+    ['05:30', 'dawn'],
+    ['06:30', 'morning'],
+    ['18:29', 'afternoon'],
+    ['18:30', 'dusk'],
+    ['19:30', 'evening'],
+    ['22:00', 'night'],
+  ])('summer %s is %s', (clock, part) => expect(at(summer, clock)).toBe(part));
 });

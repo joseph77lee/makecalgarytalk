@@ -11,6 +11,97 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.71
+**Changed:** M14I goes to 🟨 and is merged to `main`; M15 is the current module again. Still open in M14I: speed on a real phone, and the operator's confirmation that it is done.
+
+**Why:** Operator decision (2026-12-31): merge to `main` once CI passes.
+
+**Previous (verbatim):**
+- `| Plan version | v3.70 |`
+- `| Current module | M14I Living Village (🟦 In progress, stages A to E built, stage F checked except for speed on a real phone; waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |`
+- `| 4 | M14I | Living Village | FE (R3F) | M14H | 🟦 |`
+- `### M14I — Living Village 🟦`
+
+### 2026-12-31 — v3.70
+**Changed:** M14I: one item added to stage E and built: people in the canoes and on the raft, who answer a tap; boats keep apart and are off the river in the evening, at night, in a storm and on ice (the log drive too on ice).
+
+**Why:** Operator feedback while playing (2026-12-31): the canoes moved about with nobody in them.
+
+**Previous (verbatim):**
+- `| Plan version | v3.69 |`
+- The item did not exist.
+
+### 2026-12-31 — v3.69
+**Changed:** M14I: the whole check of stage F is done and ticked, except speed on a real phone. A handoff note was added. The words "and triangle budget" left that item: the budget in the tests covers the ground mesh, not the whole picture, so the measured numbers are in the handoff instead.
+
+**Why:** Operator decision (2026-12-31): start stage F.
+
+**Previous (verbatim):**
+- `| Plan version | v3.68 |`
+- `stages B, C, D and E built, waiting for the operator's look`
+- - [ ] Every time of day × era × season on screen; devices in `docs/ui-device-checklist.md`; animated caps (about 30 phone, 60 desktop) and triangle budget kept
+
+### 2026-12-31 — v3.68
+**Changed:** M14I: stage E (animals, weather and the Railway Era) is built and its items are ticked, with the last item of stage A (spots for the school, stable and hen coop). Two scenes that were not planned were added: a hat blown off in a chinook and a snowball fight. The merged Railway Era station (M10) moved back from the rails and its platform is now on the plaza's side.
+
+**Why:** Operator decision (2026-12-31): start stage E. The station house overlapped the track, so the staff who now meet the trains would have stood inside the carriages.
+
+**Previous (verbatim):**
+- `| Plan version | v3.67 |`
+- `stages B, C and D built, waiting for the operator's look`
+- `- [ ] Spots for the school, stable and hen coop (the table, woodpile, trough and water cart are placed and tested)`
+- `- [ ] Animals' day and reactions`
+- `- [ ] The scenes with animals, the flag and the train (hen on the loose, the smith's horse, the flag comes down, the whistle, a telegraph message)`
+- `- [ ] Routines in rain, snow, chinook and storm`
+- `- [ ] Railway Era life table in use: the day follows the train; the change shows right after the transition`
+- `- [ ] Retired jobs can still be met, journal and badges kept`
+
+### 2026-12-31 — v3.67
+**Changed:** M14I: stage D (scenes and people's reactions) is built and its items are ticked. The scenes that need animals, the flag or the train are now an item of stage E.
+
+**Why:** Operator decision (2026-12-31): start stage D. Those scenes need the animals and the train life that stage E brings.
+
+**Previous (verbatim):**
+- `| Plan version | v3.66 |`
+- `stages B and C built, waiting for the operator's look`
+- `- [ ] Parents call children home, races and tag, shared meals, the evening fire, greetings on the way`
+- `- [ ] Reactions by activity, character and number of taps; first reaction always friendly`
+- `- [ ] Different from day to day; a small scene within a minute or two`
+
+### 2026-12-31 — v3.66
+**Changed:** M14I: stage C (work that connects) is built and its items are ticked. The poses that belong to scenes moved to stage D, the saddled horse at the smithy to stage E. The stage A item on spots now leaves only the school, stable and hen coop.
+
+**Why:** Operator decision (2026-12-31): start stage C. Those poses are only seen in the scenes that use them.
+
+**Previous (verbatim):**
+- `| Plan version | v3.65 |`
+- `stage B built, waiting for the operator's look`
+- `- [ ] Spots for the school, stable, hen coop and table`
+- `- [ ] Wood, water, food and mail are carried and handed over; traces grow during the day`
+- `- [ ] New poses and held things, checked on the bench`
+
+### 2026-12-31 — v3.65
+**Changed:** M14I: the operator reviewed the stage A drafts; stage B (the day and the homes) is built and its items are ticked. Stages C–F are unchanged.
+
+**Why:** Operator decision (2026-12-31): start stage B with the drafts as they stand.
+
+**Previous (verbatim):**
+- `| Plan version | v3.64 |`
+- `M14I Living Village (🟦 In progress, stage A).`
+- The stage A item "Operator has reviewed the drafts" and the four stage B items were `- [ ]`; "Dev control to run a day quickly" had no note on `?clock`
+
+### 2026-12-31 — v3.64
+**Changed:** New module M14I Living Village (requirement v2.48), 🟦 and current; M15 waits for it (⬜).
+
+**Why:** Operator decision (2026-12-31): the NPCs should look like a society that lives there and changes with the eras, before the public opening.
+
+**Previous (verbatim):**
+- `| Plan version | v3.63 |`, `| Based on | `requirement.md` v2.47 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |`
+- `| 4 | M15 | Launch Readiness | all | M10–M14H | 🟦 |`
+- Build order: `→ M14H → M15 →`
+- `### M15 — Launch Readiness 🟦`
+
 ### 2026-12-31 — v3.63
 **Changed:** M14H Hidden Places ✅; M15 is the current module again (🟦).
 

@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Document version | v2.47 |
+| Document version | v2.48 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Status | v2 redesign baseline; launch version v1.0 in development |
@@ -94,24 +94,44 @@ NPCs make the map feel alive and give people something to watch and play with. T
 **Variety** [v1.0 for the Fort and Railway eras; later eras' jobs Update]
 - All ages and genders: children, teens, adults, elders; varied body proportions, skin tones, hair, hats.
 - Clothing follows **era** and **season** (winter coats and toques, summer shirts, rain umbrellas).
-- Every NPC has a **job** with a work spot and a work animation. Fort Era jobs (all in v1.0): NWMP officer (red serge), blacksmith, carpenter, trader/storekeeper, cook, laundress, farmer, schoolteacher, doctor, mail rider, fisher, kids playing, elder on a bench; plus dogs and horses. Railway Era adds station master, porter, telegraph operator, shopkeeper. Later eras swap in era jobs [Update].
+- Every NPC has a **job** with a work spot and a work animation. Fort Era jobs (all in v1.0): NWMP officer (red serge), blacksmith, carpenter, trader/storekeeper, cook, laundress, farmer, schoolteacher, doctor, mail rider, fisher, kids playing, elder on a bench; plus dogs and horses. Railway Era adds station master, porter, telegraph operator, shopkeeper. Later eras bring their own jobs [Update]; what happens to the older ones is in "Life changes with the era" below.
 - Depict people respectfully, no stereotypes or costume clichés. Indigenous people, if shown, appear as everyday community members, never as props or enemies.
 - **Density follows activity:** the number of NPCs near a community's area scales with its active residents.
 
 **Movement and behaviour** (simple state machine per NPC) [v1.0]
 - Walk along roads and paths with a proper walk cycle: leg and arm swing, slight head bob and body sway; kids run, elders walk slowly (some with a cane), dogs trot and follow owners.
-- Daily schedule by Calgary time of day (from the server): morning to work, midday work and errands, evening home, night mostly indoors (a few lantern carriers).
+- Daily schedule by Calgary time of day (from the server): see "A living society" below.
 - Work animations at job spots: hammering at the anvil, chopping wood, sweeping, carrying sacks, fishing, feeding horses, hanging laundry.
 - Social idles: two NPCs stop and chat with small emote bubbles; sit on benches; kids chase each other.
 - Weather reactions: rain → umbrellas and hurrying; snow → kids build snowmen and throw snowballs; chinook → hats blow off, coats come off; storm → everyone heads indoors.
 - Festival behaviour (December festival in v1.0): lights, carolling group, snowman building. Parades and fireworks [Update].
-- Animals: horses graze and swish tails, chickens peck, dogs wag tails; deer, horses and bison (at the edges of the map), dogs and birds wander and sometimes run across open land.
+- Animals: horses graze and swish tails, chickens peck, dogs wag tails; deer, horses and bison (at the edges of the map), dogs and birds wander and sometimes run across open land. They have a day of their own too: out in the morning, into the stable and the coop at dusk.
 - Travellers: riders on horseback (NWMP officers, the mail rider) and carts — Red River carts, freight wagons — move along the trails (§4.5).
 - River traffic by era: a ferry, canoes and rafts on the Bow and Elbow in the Fort Era; log drives arrive with the Railway Era.
 - All animals, travellers and boats count toward the animated caps (§4.4).
 
+**A living society** [v1.0]
+
+The aim is a place where people really seem to live together, not a loop of separate animations.
+- **Households:** NPCs belong to families and shared homes in **their own cabins**, never in a resident's house, so they are not taken for a resident's family. The cabins are marked as the fort's own and take no lot a resident or a building can get.
+- **Work that connects:** one person's work is another's supply (wood → carpenter → firewood → the evening fire; water → cook and laundress; field and river → cook → supper). Things are seen being carried and handed over.
+- **Time together:** meals, the evening fire, talk on the way to work, parents calling their children home.
+- **Traces:** work leaves something to see during the day (the woodpile grows, washing hangs out, chimneys smoke).
+- **The day:** dawn, morning, midday, afternoon, dusk, evening and night, from the server's instants. Evening life goes on after sunset until about 10 p.m. Calgary time, so a visitor on a winter evening still meets people. At night only the lantern carriers are out.
+- **Not the same every day:** the order of work, meetings and small events (a runaway hen, a cart coming in) change with the Calgary day. Within a minute or two of watching the settlement, at least one small scene should be seen.
+- Map trees are never felled: wood comes from a fixed cutting place.
+- Independent villages have a simpler day.
+
+**Life changes with the era** [v1.0 for the Fort and Railway eras; later eras Update]
+- When the city enters a new era, the NPCs' jobs, daily routine, the way work connects, meeting places, children's play, lines and reactions change with it. The Fort Era's day follows the sun, the river and the fire; the Railway Era's day follows the train.
+- **Every job is decided at each era:** it stays, changes or retires. Old jobs do not pile up.
+- **Families carry on:** children grow up and take over or find the new era's work, so the city's years can be seen.
+- **The journal keeps everything:** a retired job stays recorded with its badge, and can still be met now and then (as an elder who used to do it), so nobody is shut out of completing an era.
+- **A new era is finished only with its NPC life table:** jobs, households, routines, work connections, meeting places, play, lines and reactions.
+
 **Tap actions** [v1.0]
-- **Tap an NPC:** it stops, turns toward the camera, reacts (wave, jump, bow, tip hat, laugh) with an emote bubble (!, ♥, ♪), then says one short line: local trivia ("The fort was built here in 1875"), a seasonal line, or a gentle hint toward Talk ("The crier has a new question today"). Lines rotate so repeat taps stay fun. Lines come from a reviewed list; historical lines are checked against official sources.
+- **Tap an NPC:** it turns toward the camera, reacts with an emote bubble (!, ♥, ♪) and says one short line. What it does and says fits **what it is doing now, its character and how often it was tapped**: someone at work looks up and carries on, a child runs off laughing, a person resting stays seated. The first reaction is always friendly; playful "let me work" reactions come only after repeated taps, and never insult. Lines about family and work show who belongs with whom. Local trivia ("The fort was built here in 1875"), seasonal lines, rumours and gentle hints toward Talk ("The crier has a new question today") still come in between. Lines come from a reviewed list; historical lines are checked against official sources.
+- **Tap an animal:** each kind reacts in its own way (a hen flaps off, a deer bolts, a dog wags and follows for a moment).
 - **NPC journal:** each job met is recorded; meeting every job of an era gives a cosmetic badge ("Met everyone in the fort"). No Materials. The same journal counts the hidden places found (§16).
 - **Tap other things:** house → door opens and chimney puffs; tree → leaves shake (snow falls off in winter); horse → head toss; dog → wag and bark bubble; flag → stronger wave; water → ripple; notice board → opens that board's posts.
 - Optional short vibration on Android (`navigator.vibrate`); sound off by default.
@@ -151,6 +171,7 @@ In v1.0, eras 3+ exist only as the next-era silhouette and progress bar ("Sandst
 - Transition event: countdown on the Fort Calgary board and the map's top card, a cutscene built from the low-poly scene (camera move, construction, the first train arriving), a shareable Reel-friendly clip, fireworks. [v1.0 for Fort → Railway]
 - **Original resident badge** ("Original resident of the Fort Era") for everyone who joined during that era. [v1.0]
 - **Era Museum:** a snapshot of the whole city saved at each transition, viewable later. [v1.0]
+- The NPCs' life changes with the era (§4a "Life changes with the era"). [v1.0 for Fort → Railway]
 - Era slider on the map; new-resident personal journey (tent fast-forwards through eras in onboarding). [Update]
 
 ## 6. Accounts and user journey
@@ -626,7 +647,7 @@ If first-Talk conversion or 7-day return is low, fix the daily question and the 
 | 1 | Posts with categories, the Fort Calgary board (category and scope chips, Popular), notice board, places list, write sheet, Helpful, comments, reports; houses Lv1–8 with era styles; daily question with Resident picks, signposts and lanterns; fort map (Prologue + Fort Era) as the first screen with board badges, server time/season |
 | 2 | Guestbook, footprints, housewarming, decoration gifts, neighbour favourites, return summary card, dormant vines, earned decorations; community stages, settlement areas, independence move, persona building vote, construction progress, weekly building vote with live tally, one-line polls |
 | 3 | ECCC weather sync, seasons/weather/time on the map with GPU effects, Hold the Wall; NPCs (walk cycle, all Fort Era jobs, schedules, weather reactions, tap reactions and lines, NPC journal); December festival; hidden cat; zoom levels |
-| 4 | Railway Era models and the 50-resident cutscene, original-resident badges, Era Museum snapshots; location verification and the safe marketplace with the operator switch; admin screen; email notifications; invite links, era share card, OG previews, PWA; Stripe (support + supporter packs, Stripe Tax); Terms, Privacy Policy, account deletion, 18+ checks; Sentry, metrics, phone performance check, credits page; hidden places across the city map |
+| 4 | Railway Era models and the 50-resident cutscene, original-resident badges, Era Museum snapshots; location verification and the safe marketplace with the operator switch; admin screen; email notifications; invite links, era share card, OG previews, PWA; Stripe (support + supporter packs, Stripe Tax); Terms, Privacy Policy, account deletion, 18+ checks; Sentry, metrics, phone performance check, credits page; hidden places across the city map; the NPCs' living society in the Fort and Railway eras |
 
 ### 21.3 After launch (updates)
 Era 3+ models and features (role elections, events calendar, league, help board), group buildings (§7.5), local business buildings, sponsors, market boost, custom houses, era-limited and festival skins, paid gifts, photoreal cinematic layer, web push, weekly digest email, AI moderation, weekday fixed content, era slider and onboarding journey, private messages.
@@ -685,7 +706,8 @@ Era 3+ models and features (role elections, events calendar, league, help board)
 | Era | A city stage (Prologue … Future City) unlocked by total registered residents |
 | Era Museum | Saved snapshots of the whole city at each era transition |
 | Original resident | Badge for everyone who joined during an era |
-| NPC | A non-controllable map character with a job and schedule; never represents a real resident |
+| NPC | A non-controllable map character with a job, a household and a daily routine; never represents a real resident |
+| NPC life table | An era's NPC jobs, households, routines, work connections, meeting places, play, lines and reactions |
 | NPC journal | Record of NPC jobs met and hidden places found; completing an era's jobs or all the places gives a badge |
 | Hidden place | One of six unmarked spots on the city map that react when tapped (§16) |
 | Marketplace switch | Operator switch that opens the marketplace and verification (default: at 50 total residents) |

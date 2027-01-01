@@ -1,23 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { FORT_JOB_KEYS } from '../discovery';
-import { dressFor, goalFor, initialState, PLAY_RADIUS, population, react, REACT_SECONDS, route, settle, settlementExtra, stepNpc, stepPlay, villagePeople, walkFactor, type NpcContext } from './npcSim';
+import { dressFor, goalFor, holdsSpot, initialState, PLAY_RADIUS, population, react, REACT_SECONDS, roomOf, route, settle, settlementExtra, stepNpc, stepPlay, villagePeople, walkFactor, type NpcContext } from './npcSim';
+import { planFor } from './npcLife';
 import { npcLine, seasonLine, TALK_HINTS } from './npcLines';
-import { animatedCap, animals, boats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers } from './lifeSim';
+import { animatedCap, animals, BOAT_GAP, boats, boatsAshore, nearest, stepAnimal, stepBoat, stepTraveller, takeOff, travellerAt, travellers } from './lifeSim';
 import { buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot, crossesWater, doorOf, nearbyTrails, walkable, type LifeHouse } from './lifeWorld';
+import { separate } from './obstacles';
 import { isFestival } from './festival';
 import { PLAZA } from './cityData';
 import { bankDistance, seeded } from './scene';
 
 const house = (i: number, code = 'XXX', dormant = false): LifeHouse => ({ id: `h${i}`, x: -20 + (i % 6) * 6, z: 25 + Math.floor(i / 6) * 6, rotation: 0, communityCode: code, dormant, top: 1.2, half: 1.2 });
 const world = (n = 12, villages: { codes: string[]; x: number; z: number }[] = []) => buildNpcWorld(Array.from({ length: n }, (_, i) => house(i)), villages, PLAZA);
-const day: NpcContext = { phase: 'day', weather: 'clear', season: 'summer', festival: false };
+const day: NpcContext = { phase: 'day', weather: 'clear', season: 'summer', festival: false, part: 'morning', day: '2026-07-01' };
 
 describe('NPC population (requirement v2.5 §4a)', () => {
   it('has every Fort Era job at least once, always the same', () => {
     const w = world();
-    const a = population(w, FORT_JOB_KEYS);
+    const a = population(w, 'fort');
     expect(new Set(a.map((s) => s.job))).toEqual(new Set(FORT_JOB_KEYS));
-    expect(population(w, FORT_JOB_KEYS)).toEqual(a);
+    expect(population(w, 'fort')).toEqual(a);
     expect(a.filter((s) => s.job === 'nwmp').length).toBeGreaterThanOrEqual(2);
     expect(a.filter((s) => s.job === 'kids').every((s) => s.age === 'kid' && s.scale < 0.75)).toBe(true);
   });
@@ -29,24 +31,24 @@ describe('NPC population (requirement v2.5 §4a)', () => {
     expect(villagePeople(0)).toBe(0);
     expect(villagePeople(1)).toBe(1);
     expect(villagePeople(100)).toBe(6);
-    const few = population(world(4), FORT_JOB_KEYS).length;
-    const many = population(world(40), FORT_JOB_KEYS).length;
+    const few = population(world(4), 'fort').length;
+    const many = population(world(40), 'fort').length;
     expect(many).toBeGreaterThan(few);
     const sleepy = buildNpcWorld(Array.from({ length: 40 }, (_, i) => house(i, 'XXX', true)), [], PLAZA);
-    expect(population(sleepy, FORT_JOB_KEYS).length).toBe(few - settlementExtra(4) + settlementExtra(0));
+    expect(population(sleepy, 'fort').length).toBe(few - settlementExtra(4) + settlementExtra(0));
   });
   it('puts a village’s people around its hall, by its own active residents', () => {
     const w = buildNpcWorld([...Array.from({ length: 6 }, (_, i) => house(i, 'MAH'))], [{ codes: ['MAH'], x: 238, z: 470 }], PLAZA);
-    const people = population(w, FORT_JOB_KEYS).filter((s) => s.community === 'MAH');
+    const people = population(w, 'fort').filter((s) => s.community === 'MAH');
     expect(people.length).toBe(villagePeople(6));
     for (const p of people) expect(Math.hypot(p.home[0] - 238, p.home[1] - 470)).toBeLessThan(20);
   });
   it('gives people of every skin tone, and never picks skin by job', () => {
-    const a = population(world(40), FORT_JOB_KEYS);
+    const a = population(world(40), 'fort');
     expect(new Set(a.map((s) => s.skin)).size).toBeGreaterThanOrEqual(4);
   });
   it('keeps homes and work spots on dry land outside the fort', () => {
-    for (const s of population(world(), FORT_JOB_KEYS)) {
+    for (const s of population(world(), 'fort')) {
       expect(walkable(...s.work), `${s.job} work`).toBe(true);
       expect(walkable(...s.home), `${s.job} home`).toBe(true);
     }
@@ -55,25 +57,25 @@ describe('NPC population (requirement v2.5 §4a)', () => {
 
 describe('the daily schedule and weather', () => {
   const w = world();
-  const people = population(w, FORT_JOB_KEYS);
+  const people = population(w, 'fort');
   const cook = people.find((s) => s.job === 'cook')!;
   const nwmp = people.find((s) => s.job === 'nwmp')!;
   const kid = people.find((s) => s.job === 'kids')!;
-  it('works by day, goes home at sunset or strolls the plaza, sleeps at night', () => {
-    expect(goalFor(cook, day, w)).toEqual({ at: cook.work, mode: 'work' });
-    expect(goalFor(cook, { ...day, phase: 'night' }, w)).toEqual({ at: cook.home, mode: 'indoors' });
-    const sunset = people.map((s) => goalFor(s, { ...day, phase: 'sunset' }, w));
-    expect(sunset.some((g) => g.mode === 'idle')).toBe(true);
+  it('works by day, is home in bed at night', () => {
+    const smith = people.find((s) => s.job === 'blacksmith')!;
+    expect(goalFor(smith, planFor(smith, day)[0], w)).toMatchObject({ at: smith.work, mode: 'work', act: 'hammer' });
+    expect(goalFor(cook, planFor(cook, { ...day, part: 'night' })[0], w)).toMatchObject({ at: cook.home, mode: 'indoors' });
   });
-  it('keeps a few lantern carriers out at night', () => {
-    const out = people.filter((s) => goalFor(s, { ...day, phase: 'night' }, w).mode !== 'indoors');
-    expect(out.length).toBeGreaterThanOrEqual(2);
+  it('keeps a lantern carrier out at night', () => {
+    const out = people.filter((s) => planFor(s, { ...day, part: 'night' }).some((x) => x.act !== 'indoors'));
+    expect(out.length).toBeGreaterThanOrEqual(1);
     expect(out.every((s) => s.lantern)).toBe(true);
-    expect(goalFor(nwmp, { ...day, phase: 'night' }, w).mode).toBe('idle');
+    expect(planFor(nwmp, { ...day, part: 'night' }).length).toBeGreaterThan(1);
   });
   it('sends everyone indoors in a storm, children out to play in the snow, hurries people in the rain', () => {
-    expect(people.every((s) => goalFor(s, { ...day, weather: 'storm' }, w).mode === 'indoors')).toBe(true);
-    expect(goalFor(kid, { ...day, phase: 'sunset', weather: 'snow' }, w).mode).toBe('play');
+    for (const part of ['dawn', 'morning', 'midday', 'afternoon', 'dusk', 'evening', 'night'] as const)
+      expect(people.every((s) => planFor(s, { ...day, part, weather: 'storm' }).every((x) => x.act === 'indoors')), part).toBe(true);
+    expect(planFor(kid, { ...day, part: 'dusk', weather: 'snow' })[0].act).toBe('play');
     expect(walkFactor('rain')).toBeGreaterThan(1);
     expect(walkFactor('clear')).toBe(1);
   });
@@ -85,7 +87,7 @@ describe('the daily schedule and weather', () => {
   });
   it('gathers carollers at the plaza on festival evenings', () => {
     const carollers = people.filter((s) => {
-      const g = goalFor(s, { ...day, phase: 'sunset', festival: true }, w);
+      const g = goalFor(s, planFor(s, { ...day, part: 'evening', festival: true })[0], w);
       return Math.hypot(g.at[0] - PLAZA[0], g.at[1] - PLAZA[1]) < 4;
     });
     expect(carollers.length).toBeGreaterThanOrEqual(3);
@@ -94,7 +96,7 @@ describe('the daily schedule and weather', () => {
 
 describe('the NPC state machine', () => {
   const w = world();
-  const people = population(w, FORT_JOB_KEYS);
+  const people = population(w, 'fort');
   const blacksmith = people.find((s) => s.job === 'blacksmith')!;
   it('walks home to work and then works', () => {
     const s = initialState(blacksmith);
@@ -118,6 +120,41 @@ describe('the NPC state machine', () => {
     expect(s.mode).toBe('react');
     stepNpc(blacksmith, s, day, w, 0.5);
     expect(s.reaction).toBeNull();
+    // Back to work (people used to stand idle after a tap).
+    expect(s.mode).toBe('work');
+  });
+  it('walks on to where it was going after a tap on the way', () => {
+    const s = initialState(blacksmith);
+    for (let i = 0; i < 20; i++) stepNpc(blacksmith, s, day, w, 0.1);
+    expect(s.mode).toBe('walk');
+    react(s, 'wave', 0);
+    for (let i = 0; i < 2000 && s.mode !== 'work'; i++) stepNpc(blacksmith, s, day, w, 0.1);
+    expect(s.mode).toBe('work');
+    expect(Math.hypot(s.x - blacksmith.work[0], s.z - blacksmith.work[1])).toBeLessThan(0.1);
+  });
+  it('goes through the steps of its day one after another', () => {
+    const cook = people.find((p) => p.job === 'cook')!;
+    const s = initialState(cook);
+    settle(cook, s, day, w);
+    const seen = new Set<string>();
+    for (let i = 0; i < 6000; i++) {
+      stepNpc(cook, s, day, w, 0.1);
+      if (s.mode !== 'walk') seen.add(`${s.goal!.at}`);
+    }
+    expect(seen.size).toBe(planFor(cook, day).length);
+  });
+  it('does not change plans all at once when the part of the day turns', () => {
+    const states = people.map((p) => {
+      const s = initialState(p);
+      settle(p, s, day, w);
+      return s;
+    });
+    const noon = { ...day, part: 'midday' as const };
+    people.forEach((p, i) => stepNpc(p, states[i], noon, w, 0.1));
+    const first = states.filter((s) => s.planKey!.includes('midday')).length;
+    expect(first).toBeLessThan(people.length / 2);
+    for (let k = 0; k < 110; k++) people.forEach((p, i) => stepNpc(p, states[i], noon, w, 0.1));
+    expect(states.every((s) => s.planKey!.includes('midday'))).toBe(true);
   });
   it('routes around water by way of the plaza', () => {
     let wet: [number, number] | null = null;
@@ -183,6 +220,47 @@ describe('animals, travellers and boats', () => {
     for (let i = 0; i < 2000; i++) stepBoat(b, 0.5, { flow, bank }, 150);
     expect(Math.max(Math.abs(b.x), Math.abs(b.z))).toBeLessThanOrEqual(151);
   });
+  it('keeps boats apart, the faster one behind the slower', () => {
+    const fleet = boats([[0, 0], [60, 0], [5, 0]]);
+    const world = { flow: (): [number, number, number] => [1, 0, 1], bank: () => -5 };
+    let least = Infinity;
+    for (let i = 0; i < 600; i++) {
+      for (const b of fleet) stepBoat(b, 0.1, world, 150, false, fleet);
+      least = Math.min(least, Math.hypot(fleet[0].x - fleet[2].x, fleet[0].z - fleet[2].z));
+    }
+    expect(fleet[0].x).toBeGreaterThan(20);
+    expect(least).toBeGreaterThan(BOAT_GAP * 0.9);
+  });
+  it('is off the river in the dark and in a storm, and on it otherwise', () => {
+    for (const part of ['evening', 'night'] as const) expect(boatsAshore(part, 'clear')).toBe(true);
+    for (const part of ['dawn', 'morning', 'dusk'] as const) expect(boatsAshore(part, 'rain')).toBe(false);
+    expect(boatsAshore('morning', 'storm')).toBe(true);
+  });
+  it('pulls boats up at the bank for a storm and sets out again after it', () => {
+    const b = boats([[0, 0], [90, 0]])[0];
+    const world = { flow: (): [number, number, number] => [1, 0, 0.5], bank: (_: number, z: number) => Math.abs(z) - 4 };
+    b.z = 0.5;
+    stepBoat(b, 0.1, world, 150, true);
+    expect(b.away).toBe(false);
+    for (let i = 0; i < 100 && !b.away; i++) stepBoat(b, 0.1, world, 150, true);
+    expect(b.away).toBe(true);
+    expect(world.bank(b.x, b.z)).toBeLessThan(0.1);
+    stepBoat(b, 0.1, world, 150, true);
+    expect(b.away).toBe(true);
+    stepBoat(b, 0.1, world, 150, false);
+    expect(b.away).toBe(false);
+    expect(Math.hypot(b.x, b.z)).toBeLessThan(1);
+  });
+  it('waits to set out while another boat is at the start', () => {
+    const [a, , c] = boats([[0, 0], [90, 0], [1, 0]]);
+    const world = { flow: (): [number, number, number] => [0, 0, 0.5], bank: () => -5 };
+    takeOff(a);
+    stepBoat(a, 0.1, world, 150, false, [a, c]);
+    expect(a.away).toBe(true);
+    c.x = 20;
+    stepBoat(a, 0.1, world, 150, false, [a, c]);
+    expect(a.away).toBe(false);
+  });
   it('caps animated things: about 30 on a phone, 60 on a desktop, nearest first', () => {
     expect(animatedCap(true)).toBe(30);
     expect(animatedCap(false)).toBe(60);
@@ -242,11 +320,11 @@ describe('walking around things (no overlaps)', () => {
       const d = doorOf(h);
       expect(obstacles.covered(d[0], d[1])).toBe(false);
     }
-    for (const p of w.homes) expect(w.walkable(p[0], p[1])).toBe(true);
+    for (const s of population(w, 'fort')) expect(obstacles.covered(...s.home), s.job).toBe(false);
   });
 
   it('works routes out a few per frame (no stall at sunset), and still serves everyone', () => {
-    const specs = population(w, FORT_JOB_KEYS);
+    const specs = population(w, 'fort');
     const states = specs.map(initialState);
     w.routeBudget?.refill();
     specs.forEach((s, i) => stepNpc(s, states[i], day, w, 0.1));
@@ -268,13 +346,13 @@ describe('walking around things (no overlaps)', () => {
   });
 
   it('a walking NPC never steps inside a house on its way to work', () => {
-    const specs = population(w, FORT_JOB_KEYS);
+    const specs = population(w, 'fort');
     const states = specs.map(initialState);
     const inside: string[] = [];
     // Through the day and into the evening (everyone walks home).
     const arrived = new Set<number>();
     for (let t = 0; t < 1600; t++) {
-      const ctx: NpcContext = t < 800 ? day : { ...day, phase: 'sunset' };
+      const ctx: NpcContext = t < 800 ? day : { ...day, phase: 'sunset', part: 'dusk' };
       w.routeBudget?.refill();
       specs.forEach((s, i) => {
         stepNpc(s, states[i], ctx, w, 0.1);
@@ -288,7 +366,7 @@ describe('walking around things (no overlaps)', () => {
   });
 
   it('keeps work spots and animal targets out of footprints', () => {
-    for (const s of population(w, FORT_JOB_KEYS)) expect(obstacles.covered(s.work[0], s.work[1])).toBe(false);
+    for (const s of population(w, 'fort')) expect(obstacles.covered(s.work[0], s.work[1])).toBe(false);
     const aw = buildAnimalWorld(PLAZA, obstacles);
     const herd = animals(aw, []);
     const rnd = seeded(5);
@@ -300,12 +378,31 @@ describe('walking around things (no overlaps)', () => {
   });
 });
 
+describe('people sharing a place of work', () => {
+  it('makes room for both, and lets nobody else push a worker away', () => {
+    const specs = population(world(), 'fort').filter((s) => s.age !== 'kid').slice(0, 4);
+    const states = specs.map(initialState);
+    // Three at work on one spot, one walking past.
+    states.forEach((s, i) => Object.assign(s, { x: 0.05 * i, z: 0.02 * i * i, mode: i < 3 ? 'work' : 'walk' }));
+    expect(states.map((_, i) => holdsSpot(specs, states, i))).toEqual([true, false, false, false]);
+    for (let n = 0; n < 300; n++) {
+      const bodies = states.map((s, i) => ({ x: s.x, z: s.z, r: roomOf(specs[i]), fixed: holdsSpot(specs, states, i) }));
+      separate(bodies, () => true);
+      bodies.forEach((b, i) => Object.assign(states[i], { x: b.x, z: b.z }));
+    }
+    const workers = states.slice(0, 3);
+    workers.forEach((a, i) => workers.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.36)));
+    expect([states[0].x, states[0].z]).toEqual([0, 0]);
+    expect(Math.hypot(states[2].x, states[2].z)).toBeLessThan(1);
+  });
+});
+
 describe('character models for people', async () => {
   const { personKey, PERSON_KEYS } = await import('./lifeModels');
   const manifest = (await import('./polyforkModels.json')).default as { models: Record<string, unknown> };
 
   it('gives every person a model that exists, always the same one', () => {
-    const specs = population(world(), FORT_JOB_KEYS);
+    const specs = population(world(), 'fort');
     for (const s of specs) {
       const k = personKey(s);
       expect(PERSON_KEYS).toContain(k);
@@ -317,7 +414,7 @@ describe('character models for people', async () => {
 
   it('dresses the Railway Era: uniforms for the railway, 1880s dress for the town, the rest unchanged', async () => {
     const { RAILWAY_PERSON_KEYS } = await import('./lifeModels');
-    const specs = population(world(), [...FORT_JOB_KEYS, 'station_master', 'porter', 'telegraph_operator', 'shopkeeper']);
+    const specs = population(world(40), 'railway');
     const all = [...PERSON_KEYS, ...RAILWAY_PERSON_KEYS];
     for (const s of specs) {
       const k = personKey(s, 'railway');
@@ -334,8 +431,30 @@ describe('character models for people', async () => {
     expect(specs.some((s) => personKey(s) !== personKey(s, 'railway') && !['station_master', 'porter', 'telegraph_operator', 'shopkeeper'].includes(s.job))).toBe(true);
   });
 
+  it('lets the wind take only hats that are really worn', async () => {
+    const { wearsHat } = await import('./lifeModels');
+    const fort = population(world(), 'fort');
+    const of = (job: string) => wearsHat(fort.find((s) => s.job === job && s.community === null)!);
+    expect(['nwmp', 'trader', 'fisher', 'mail_rider'].map(of)).toEqual([true, true, true, true]);
+    // A headscarf, a cap and bare heads.
+    expect(['cook', 'elder', 'farmer', 'carpenter', 'kids'].map(of)).toEqual([false, false, false, false, false]);
+    const gusty: NpcContext = { ...day, weather: 'chinook' };
+    for (const hatted of [true, false]) {
+      const w = world();
+      const sp = { ...fort.find((s) => s.job === 'farmer')!, hatted };
+      const s = initialState(sp);
+      let lost = false;
+      for (let i = 0; i < 6000; i++) {
+        w.routeBudget?.refill();
+        stepNpc(sp, s, gusty, w, 0.05);
+        lost ||= s.hatOff !== null;
+      }
+      expect(lost).toBe(hatted);
+    }
+  });
+
   it('dresses the NWMP as officers and children as children', () => {
-    const specs = population(world(), FORT_JOB_KEYS);
+    const specs = population(world(), 'fort');
     for (const s of specs.filter((x) => x.job === 'nwmp')) expect(personKey(s)).toBe('person.officer');
     for (const s of specs.filter((x) => x.age === 'kid')) expect(['person.child', 'person.child.f']).toContain(personKey(s));
     // Women and men both appear (except where 1875 says otherwise: the Mounted Police are men).
@@ -348,8 +467,8 @@ describe('character models for people', async () => {
 
   it('dresses the town women in three looks, each in use', () => {
     // One trader with many seeds: the women among them share the three looks about evenly.
-    const trader = population(world(), FORT_JOB_KEYS).find((s) => s.job === 'trader')!;
-    const specs = Array.from({ length: 300 }, (_, i) => ({ ...trader, seed: (i + 0.5) / 300 }));
+    const trader = population(world(), 'fort').find((s) => s.job === 'trader')!;
+    const specs = Array.from({ length: 300 }, (_, i) => ({ ...trader, look: undefined, seed: (i + 0.5) / 300 }));
     const looks = ['person.settler.f', 'person.townwoman', 'person.youngwoman'];
     const keys = specs.map((s) => personKey(s)).filter((k) => k !== 'person.settler');
     expect(keys.length).toBeGreaterThan(100);
@@ -366,7 +485,7 @@ describe('character models for people', async () => {
 
 describe('children playing tag', () => {
   const w = world();
-  const kids = population(w, FORT_JOB_KEYS)
+  const kids = population(w, 'fort')
     .filter((sp) => sp.job === 'kids')
     .slice(0, 4);
   const spot: [number, number] = [w.plaza[0], w.plaza[1] + 6];

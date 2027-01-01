@@ -10,6 +10,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { lifeLink } from './lifeLink';
 import { PALETTE, prismGeometry } from './modelKit';
 import { WavingFlag } from './models';
 
@@ -350,9 +351,32 @@ export function FortModelV2({ snow, glow }: { snow: number; glow: number }) {
         <sphereGeometry args={[0.1, 6, 6]} />
         <Mat color="#d9a548" roughness={0.45} />
       </mesh>
-      <group position={[0.6, 4.95, 1.35]}>
-        <WavingFlag w={1.55} h={0.88} colour={PALETTE.flag} castShadow />
-      </group>
+      <HoistedFlag />
+    </group>
+  );
+}
+
+/** Top of the pole, where the flag is taken off, and how fast it slides (the officers salute for 7 s). */
+const FLAG_TOP = 4.95;
+const FLAG_LOW = 1.1;
+const HOIST = (FLAG_TOP - FLAG_LOW) / 6;
+/** The fort's flag: up by day, slides down at dusk (lifeLink.flagUp) and is put away for the night. */
+function HoistedFlag() {
+  const ref = useRef<THREE.Group>(null);
+  const started = useRef(false);
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    const want = lifeLink.flagUp ? FLAG_TOP : FLAG_LOW;
+    if (!started.current) g.position.y = want;
+    started.current = true;
+    const step = Math.min(dt, 0.1) * HOIST;
+    g.position.y += Math.max(-step, Math.min(step, want - g.position.y));
+    g.visible = lifeLink.flagUp || g.position.y > FLAG_LOW + 0.01;
+  });
+  return (
+    <group ref={ref} position={[0.6, FLAG_TOP, 1.35]}>
+      <WavingFlag w={1.55} h={0.88} colour={PALETTE.flag} castShadow />
     </group>
   );
 }

@@ -647,7 +647,7 @@ export function groundSpeed(actor: Actor, x: number, z: number, dt: number): num
  * men, and the laundress and the cook are women here.
  */
 export function personKey(spec: NpcSpec, era = 'fort'): string {
-  const fort = fortKey(spec);
+  const fort = spec.look ?? fortKey(spec);
   if (era === 'fort') return fort;
   // Railway Era (1883–): the railway's people in uniform, the town in 1880s dress; the Mounted
   // Police, farmers, children and the elderly keep their look.
@@ -664,6 +664,9 @@ export function personKey(spec: NpcSpec, era = 'fort'): string {
   if (fort === 'person.settler.f') return 'person.railway.woman';
   return fort;
 }
+
+/** Does their model wear a hat with a brim (one the wind can take)? Caps, headscarves and bare heads do not count. */
+export const wearsHat = (spec: NpcSpec, era = 'fort'): boolean => !!MODELS[personKey(spec, era)]?.parts?.hat?.includes('garment-hat');
 
 function fortKey(spec: NpcSpec): string {
   // A second draw from the seed, so being a woman does not follow other seed-based choices.
@@ -772,12 +775,35 @@ function turn(actor: Actor, name: string, axis: THREE.Vector3, angle: number): v
   bone.updateMatrixWorld(true);
 }
 
+const ARM_BONES = ['RightArm', 'LeftArm', 'RightForeArm', 'LeftForeArm'];
+const armRest = new WeakMap<LifeModel, Map<string, THREE.Quaternion>>();
+/** Takes the arms out of the walk's swing: they hang as at the start of the Idle clip (hands full). */
+function steadyArms(actor: Actor): void {
+  let rest = armRest.get(actor.model);
+  if (!rest) {
+    rest = new Map();
+    const idle = actor.model.clips.find((c) => c.name === 'Idle');
+    for (const name of ARM_BONES) {
+      const track = idle?.tracks.find((t) => t.name === `${name}.quaternion`);
+      if (track) rest.set(name, new THREE.Quaternion().fromArray(track.values as unknown as number[]));
+    }
+    armRest.set(actor.model, rest);
+  }
+  for (const [name, q] of rest) {
+    const bone = actor.bones.get(name);
+    if (!bone) continue;
+    if (!actor.posed.some((p) => p.bone === bone)) actor.posed.push({ bone, was: bone.quaternion.clone() });
+    bone.quaternion.copy(q);
+  }
+}
+
 /**
  * Lays a body pose (personPose.ts) over the clip just played: call after `actor.update(dt)`, every
  * frame (a frame without it leaves the clip's own pose, since `update` undoes the last one).
  * Angles are relative to the clip's pose; the arms' rest is the clip's own hang.
  */
 export function posePerson(actor: Actor, p: BodyPose): void {
+  if (p.steady) steadyArms(actor);
   actor.root.updateMatrixWorld(true);
   actor.root.getWorldQuaternion(_rootQ);
   turn(actor, 'Spine', AXIS_X, p.lean);
@@ -804,6 +830,73 @@ export const sitDrop = (body: PersonBody): number => Math.max(0, body.hips - 0.2
 export function boneAt(actor: Actor, name: string, out: THREE.Vector3): THREE.Vector3 | null {
   const bone = actor.bones.get(name);
   return bone ? bone.getWorldPosition(out) : null;
+}
+
+const _shoulder = new THREE.Vector3();
+const _elbow = new THREE.Vector3();
+const _fist = new THREE.Vector3();
+const _to = new THREE.Vector3();
+const _bend = new THREE.Vector3();
+const _ankle = new THREE.Vector3();
+const _swing = new THREE.Quaternion();
+
+/** Turns a bone by a rotation given in world space. */
+function swing(actor: Actor, bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3): void {
+  if (!actor.posed.some((p) => p.bone === bone)) actor.posed.push({ bone, was: bone.quaternion.clone() });
+  _swing.setFromUnitVectors(from.normalize(), to.normalize());
+  bone.parent!.getWorldQuaternion(_parentQ);
+  // world turn W on a bone with parent P: local' = P⁻¹ W P local
+  bone.quaternion.premultiply(_parentQ).premultiply(_swing).premultiply(_parentQ.invert());
+  bone.updateMatrixWorld(true);
+}
+
+/** The middle of a closed fist: a little past the wrist, along the forearm. */
+function fistAt(hand: THREE.Object3D, elbow: THREE.Vector3, palm: number, out: THREE.Vector3): THREE.Vector3 {
+  hand.getWorldPosition(out);
+  return out.addScaledVector(_bend.subVectors(out, elbow).normalize(), palm);
+}
+
+/**
+ * Bends an arm so its fist is at a point in the world (call after `posePerson`), the elbow hanging
+ * down and outward; a point out of reach is reached toward. `got` gets where the fist really is.
+ */
+export function reachHand(actor: Actor, side: 'Left' | 'Right', target: THREE.Vector3, got: THREE.Vector3): void {
+  reach(actor, [`${side}Arm`, `${side}ForeArm`, `${side}Hand`], (actor.model.person?.scale ?? 0.6) * 0.07, [side === 'Left' ? 0.5 : -0.5, -1, -0.2], target, got);
+}
+
+/** Bends a leg so its ankle is at a point in the world, the knee up (sitting low, as in a canoe). */
+export function reachFoot(actor: Actor, side: 'Left' | 'Right', target: THREE.Vector3): void {
+  reach(actor, [`${side}UpLeg`, `${side}Leg`, `${side}Foot`], 0, [0, 1, 0.1], target, _ankle);
+}
+
+/** Two bones and their tip toward a target; `bendTo` is where the joint between them points (the character's own axes). */
+function reach(actor: Actor, bones: [string, string, string], palm: number, bendTo: [number, number, number], target: THREE.Vector3, got: THREE.Vector3): void {
+  const upper = actor.bones.get(bones[0]);
+  const fore = actor.bones.get(bones[1]);
+  const hand = actor.bones.get(bones[2]);
+  if (!upper || !fore || !hand) return;
+  const goal = target.clone();
+  upper.getWorldPosition(_shoulder);
+  fore.getWorldPosition(_elbow);
+  fistAt(hand, _elbow, palm, _fist);
+  const a = _shoulder.distanceTo(_elbow);
+  const b = _elbow.distanceTo(_fist);
+  _to.subVectors(goal, _shoulder);
+  const d = Math.min(Math.max(_to.length(), Math.abs(a - b) * 1.05 + 1e-3), (a + b) * 0.995);
+  _to.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d);
+  const away = Math.sqrt(Math.max(0, a * a - along * along));
+  actor.root.getWorldQuaternion(_rootQ);
+  const hint = new THREE.Vector3(...bendTo).applyQuaternion(_rootQ);
+  hint.addScaledVector(_to, -hint.dot(_to)).normalize();
+  const bent = _shoulder.clone().addScaledVector(_to, along).addScaledVector(hint, away);
+  const end = _shoulder.clone().addScaledVector(_to, d);
+  swing(actor, upper, _elbow.clone().sub(_shoulder), bent.sub(_shoulder));
+  fore.getWorldPosition(_elbow);
+  fistAt(hand, _elbow, palm, _fist);
+  swing(actor, fore, _fist.clone().sub(_elbow), end.sub(_elbow));
+  fore.getWorldPosition(_elbow);
+  fistAt(hand, _elbow, palm, got);
 }
 
 /** The top middle of a saddle (part `attach-saddle-mesh`), in the Spine bone's own space; null if no saddle. */

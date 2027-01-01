@@ -29,7 +29,7 @@ export const JOB_LINES: Record<Job, string[]> = {
   cook: ['Bannock’s nearly ready.', 'Stew for the whole fort tonight.'],
   laundress: ['The Bow is cold, but the wind dries everything fast.', 'Washing day again!'],
   farmer: ['The soil here is good, if the frost holds off.', 'The oats are coming along.'],
-  teacher: ['Lessons start when the bell rings.', 'More families every year means more pupils.'],
+  teacher: ['Lessons are outdoors while the weather is kind.', 'More families every year means more pupils.'],
   doctor: ['Keep warm and drink plenty of water.', 'My bag goes everywhere with me.'],
   mail_rider: ['Letters come up the trail from Fort Macleod.', 'Mail goes out at first light.'],
   fisher: ['The trout are biting in the Bow today.', 'The Elbow runs clear after the spring melt.'],
@@ -69,6 +69,12 @@ export const RUMOURS: Record<HiddenPlace, string> = {
   outhouse: 'There’s an outhouse in a lonely field up north. I wouldn’t knock.',
 };
 
+/** What the people on the water call back when their boat is tapped. */
+export const BOAT_LINES: Record<'canoe' | 'raft', readonly string[]> = {
+  canoe: ['Ahoy there! Mind the splash.', 'We take turns steering. He thinks.', 'Dry feet so far today.', 'The river does half the work.', 'No, there’s no room for one more.'],
+  raft: ['Slow? It’s called enjoying the view.', 'She floats. That’s all I ask of her.', 'No oars, no hurry.', 'Logs, rope and a good deal of hope.'],
+};
+
 export interface LineContext {
   season: MapSeason;
   weather: MapWeatherState;
@@ -93,6 +99,3 @@ export function npcLine(job: Job, n: number, ctx: LineContext): string {
   const pool = [...own, ...FORT_TRIVIA];
   return pool[(n + own.length * Math.floor(n / pool.length)) % pool.length];
 }
-
-/** The emote bubble shown with a reaction. */
-export const EMOTES = ['!', '♥', '♪'] as const;

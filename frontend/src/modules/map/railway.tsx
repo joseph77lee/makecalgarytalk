@@ -15,7 +15,7 @@ import { HouseInstances, type HouseInstance } from './houseInstances';
 
 /** The station in its group's space. */
 const STATION_ITEM: HouseInstance[] = [{ id: 'station', key: 'landmark.station', x: 0, y: 0, z: 0, rotation: 0, colour: null }];
-import { sampleTrack, stationSpot, trackAt, trainFront, type TrackPoint } from './railwayLine';
+import { PLATFORM_OFF, sampleTrack, STATION_OFF, stationSpot, trackAt, trainFront, type TrackPoint } from './railwayLine';
 import { cutsceneAt } from './cutscene';
 import { groundHeight, RAILWAY_LOTS, bankDistance, type Vec2 } from './scene';
 import type { DrawnRoad } from './layout';
@@ -368,6 +368,29 @@ function Rising({ sceneRef, part, children }: { sceneRef?: SceneRef; part: 'stat
   return <group ref={ref}>{children}</group>;
 }
 
+/** The platform: low planks along the plaza's side of the rails, lying on the ground. */
+function Platform({ station, snow }: { station: { x: number; z: number; rotation: number }; snow: number }) {
+  const n = 11;
+  const w = 8.2 / n;
+  const colour = useMemo(() => new THREE.Color('#9a7852').lerp(new THREE.Color('#eef3f7'), snow * 0.45).getStyle(), [snow]);
+  const out = STATION_OFF + PLATFORM_OFF;
+  return (
+    <group>
+      {Array.from({ length: n }, (_, i) => {
+        const k = (i - (n - 1) / 2) * w;
+        const x = station.x + Math.sin(station.rotation) * out + Math.cos(station.rotation) * k;
+        const z = station.z + Math.cos(station.rotation) * out - Math.sin(station.rotation) * k;
+        return (
+          <mesh key={i} position={[x, groundHeight(x, z) + 0.01, z]} rotation={[0, station.rotation, 0]} receiveShadow>
+            <boxGeometry args={[w - 0.03, 0.06, 0.84]} />
+            <meshStandardMaterial color={colour} flatShading roughness={0.95} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
 export function Railway({ arrived, teaser, snow, glow, sceneRef }: { arrived: boolean; teaser: boolean; snow: number; glow: number; sceneRef?: SceneRef }) {
   const track = useMemo(() => sampleTrack(), []);
   const station = useMemo(() => stationSpot(track), [track]);
@@ -376,6 +399,7 @@ export function Railway({ arrived, teaser, snow, glow, sceneRef }: { arrived: bo
   return (
     <group>
       {arrived ? <Track track={track} snow={snow} sceneRef={sceneRef} stationS={station.s} /> : <Stakes track={track} />}
+      {arrived && <Platform station={station} snow={snow} />}
       <group position={[station.x, groundHeight(station.x, station.z) - 0.02, station.z]} rotation={[0, station.rotation, 0]}>
         <Rising sceneRef={sceneRef} part="station">
           {/* The station (Polyfork country station, showcase tab 2); before the railway comes, the old one as a ghost. */}

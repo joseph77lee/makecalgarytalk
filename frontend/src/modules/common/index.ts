@@ -4,9 +4,11 @@ export { formatCountdown, msUntil } from './time';
 export { useNow } from './useNow';
 export {
   clockOffset,
+  dayPart,
   dayPhase,
   fetchServerTime,
   parseServerTime,
+  type DayPart,
   type DayPhase,
   type Season,
   type ServerTime,

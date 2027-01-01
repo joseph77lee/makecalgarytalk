@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
 import { MapControls, useProgress } from '@react-three/drei';
 import * as THREE from 'three';
-import { MapLoadingOverlay, mapLoadStage, type DayPhase } from '../common';
+import { MapLoadingOverlay, mapLoadStage, type DayPart, type DayPhase } from '../common';
 import { BuildingModel, ScaffoldModel } from './buildings';
 import { Compass, CompassRig } from './compass';
 import { LabelLayer, LabelProjector, type LabelRefs, type MapLabel } from './labels';
@@ -47,9 +47,12 @@ import { CutsceneDirector } from './cutsceneView';
 import { MarketPlace } from './marketPlace';
 import type { MapStall } from './marketLayout';
 import { railwayFootprints, railwaySpots } from './railwayLine';
+import { NpcHomes } from './npcHomes';
+import { fireLit } from './npcLife';
+import { CABIN_HALF, CABIN_TOP, CABINS, COMMON_PLACES, COOP, SCHOOL, snowmen, STABLE } from './npcPlaces';
 import { boatStarts, buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
 import { bankDistance } from './scene';
-import { jobsOfEra, type HiddenPlace, type Job } from '../discovery';
+import type { HiddenPlace, Job } from '../discovery';
 import { PLAZA } from './cityData';
 import { addWaterWaves, ICE, OVERCAST, riverFrozen, WATER_UNIFORMS, WEATHER_LOOK, type MapWeather } from './weatherLook';
 import {
@@ -73,6 +76,8 @@ import {
 export interface MapViewProps {
   season: MapSeason;
   phase: DayPhase;
+  /** The part of the NPCs' day (dawn to night); `phase` is only the light. */
+  part: DayPart;
   onOpenFort: () => void;
   onOpenNotices: () => void;
   /** The marketplace (requirement §13): open or not, and the stalls of the busiest traders. */
@@ -601,7 +606,7 @@ function CameraRig({ pan }: { pan: number }) {
 const RAIL_CLEAR = new SegmentIndex(6, 4);
 for (const l of LINES) if (l.kind === 'rail') RAIL_CLEAR.add(l.points, CORRIDOR_HALF.rail);
 
-export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNpc, onFindCat, onFindPlace, rumours, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false, cutscene = null, onCutsceneEnd, market = NO_MARKET, onOpenMarket }: MapViewProps) {
+export function MapView({ season, phase, part, weather, calgaryDay, festival, onMeetNpc, onFindCat, onFindPlace, rumours, onOpenFort, onOpenNotices, onOpenHouse, onOpenHall, paused = false, era = 'fort', eraTeaser = false, cutscene = null, onCutsceneEnd, market = NO_MARKET, onOpenMarket }: MapViewProps) {
   const railway = era !== 'fort';
   // The cutscene's clock, shared by the director and the railway (null when not playing).
   const sceneRef = useMemo<SceneRef>(() => ({ current: null }), []);
@@ -647,6 +652,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
   const trees = useMemo(() => {
     const clear = new SegmentIndex(6, 4);
     for (const r of layout.roads) clear.add(r.points, r.width / 2);
+    const homes = [...Object.values(CABINS).map((c) => ({ at: c.at, room: CABIN_HALF + 0.4 })), ...[STABLE, COOP, ...(railway ? [SCHOOL] : [])].map((b) => ({ at: b.at, room: Math.max(b.hx, b.hz) + 0.4 }))];
     const lots = [...SETTLEMENT_LOTS, ...layout.villages.flatMap((v) => villageLots(v))];
     return [...treeSpots(), ...cityTreeSpots(), ...treehouseWoods()].filter((t) => {
       const crown = crownRadius(t);
@@ -658,6 +664,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         !placed.some((p) => Math.abs(p.x - t.x) < fromHouse && Math.abs(p.z - t.z) < fromHouse) &&
         !layout.villages.some((v) => Math.hypot(v.x - t.x, v.z - t.z) < VILLAGE_SQUARE + 3) &&
         !Object.values(PLACE_SPOTS).some((p) => Math.hypot(p.x - t.x, p.z - t.z) < p.room + crown) &&
+        !homes.some((h) => Math.hypot(h.at[0] - t.x, h.at[1] - t.z) < h.room + crown) &&
         !lots.some(([x, z]) => Math.abs(x - t.x) < LOT_HALF + crown && Math.abs(z - t.z) < LOT_HALF + crown) &&
         // The railway cleared its line and its lots.
         !(railway && (RAIL_CLEAR.clearance(t.x, t.z) < Math.max(1.4, crown) || onRailwayLot(t.x, t.z, Math.max(1.5, crown))))
@@ -691,17 +698,25 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
         villages: layout.villages,
         trees,
         signposts: spots.map((s) => [s.x, s.z] as [number, number]),
-        extra: [...(railway ? railwayFootprints() : []), PAINTER_FOOTPRINT],
+        extra: [...(railway ? railwayFootprints() : []), PAINTER_FOOTPRINT, ...(festival ? snowmen(PLAZA).map(([x, z]) => ({ x, z, hx: 0.22, hz: 0.22, rotation: 0 })) : [])],
       }),
-    [lifeHouses, bSpots, layout, trees, spots, railway],
+    [lifeHouses, bSpots, layout, trees, spots, railway, festival],
   );
   const npcWorld = useMemo(() => buildNpcWorld(lifeHouses, layout.villages, PLAZA, obstacles, railway ? railwaySpots() : undefined), [lifeHouses, layout.villages, obstacles, railway]);
-  // The jobs of the city's era (the Railway Era keeps the fort's people and adds its own).
-  const eraJobs = useMemo(() => jobsOfEra(railway ? 'railway' : 'fort'), [railway]);
   const animalWorld = useMemo(() => buildAnimalWorld(PLAZA, obstacles), [obstacles]);
   const trails = useMemo(() => nearbyTrails(layout.roads), [layout.roads]);
   const starts = useMemo(() => boatStarts(), []);
-  const chimneys = useMemo(() => lifeHouses.filter((h) => !h.dormant), [lifeHouses]);
+  const fire = fireLit(part, weather.state);
+  const asleep = part === 'night';
+  // Smoke: residents' houses, the NPCs' cabins while they are up, and the cook's fire while it burns.
+  const chimneys = useMemo(
+    () => [
+      ...lifeHouses.filter((h) => !h.dormant),
+      ...(asleep ? [] : Object.entries(CABINS).map(([k, c]) => ({ id: `npc-${k}`, x: c.at[0], z: c.at[1], top: CABIN_TOP }))),
+      ...(fire ? [{ id: 'npc-fire', x: COMMON_PLACES.fire[0], z: COMMON_PLACES.fire[1], top: 0.75 }] : []),
+    ],
+    [lifeHouses, asleep, fire],
+  );
   const villageSet = useMemo(() => new Set(layout.villages.flatMap((v) => v.codes)), [layout.villages]);
   const catAt = useMemo(() => (calgaryDay ? catSpotFor(calgaryDay, lifeHouses.filter((h) => !villageSet.has(h.communityCode))) : null), [calgaryDay, lifeHouses, villageSet]);
   const setSpots = useMapData((s) => s.setSpots);
@@ -819,6 +834,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
       out.push({
         id: `life-bubble-${lifeBubble.key}`,
         at: bubbleAt.current,
+        keepInside: true,
         content: (
           <div className="mb-1 w-max max-w-[230px] rounded-2xl border border-line bg-panel px-2.5 py-1.5 text-[12.5px] leading-snug text-ink shadow-md">
             <span className="mr-1 font-bold text-accent">{lifeBubble.emote}</span>
@@ -899,10 +915,12 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
           chimneys={chimneys}
           catSpot={catAt}
           phase={phase}
+          part={part}
+          day={calgaryDay ?? ''}
           season={season}
           weather={weather.state}
+          frozen={frozen}
           festival={festival}
-          jobs={eraJobs}
           onMeet={onMeetNpc}
           onFindCat={onFindCat}
           rumours={rumours}
@@ -911,6 +929,7 @@ export function MapView({ season, phase, weather, calgaryDay, festival, onMeetNp
           logDrive={railway}
           era={railway ? 'railway' : 'fort'}
         />
+        <NpcHomes era={railway ? 'railway' : 'fort'} glow={l.glow} snow={snow} part={part} weather={weather.state} />
         <HiddenPlaces season={season} snow={snow} glow={l.glow} frozen={frozen} onFind={onFindPlace} />
         <group onClick={tapOnly(onOpenFort)}>
           {/* The fort (showcase tab 2), built from y = 0: raised to the fort ground (the old model was built on it). */}
