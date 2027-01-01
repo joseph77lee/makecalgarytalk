@@ -5,6 +5,7 @@
 import type { DayPart } from '../common';
 import type { Job } from '../discovery';
 import { seeded, type Vec2 } from './scene';
+import type { MapWeatherState } from './weatherLook';
 
 // --- animals --------------------------------------------------------------------------------------
 
@@ -479,7 +480,12 @@ export interface Boat {
   heading: number;
   /** Where it starts again once it has drifted away. */
   start: Vec2;
+  /** Phase of the stroke. */
   paddle: number;
+  /** Off the river: pulled up for the night or out of a storm, or the river is frozen. */
+  away: boolean;
+  /** Seconds left of a wave after a tap. */
+  wave: number;
 }
 
 export interface RiverWorld {
@@ -491,31 +497,72 @@ export interface RiverWorld {
 
 /** Canoes and a raft on the rivers near the fort (Fort Era; log drives come with the Railway Era). */
 export function boats(starts: Vec2[]): Boat[] {
-  return starts.map((p, i) => ({ id: i, kind: i === starts.length - 1 ? 'raft' : 'canoe', x: p[0], z: p[1], heading: 0, start: p, paddle: i }));
+  return starts.map((p, i) => ({ id: i, kind: i === starts.length - 1 ? 'raft' : 'canoe', x: p[0], z: p[1], heading: 0, start: p, paddle: i, away: false, wave: 0 }));
 }
 
-/** One step (mutates): drift with the current, paddle a little, keep off the banks; start over when far downstream. */
-export function stepBoat(b: Boat, dt: number, world: RiverWorld, limit: number): void {
+/** Boats stay this far apart (scene units, middle to middle). */
+export const BOAT_GAP = 3.2;
+
+/** When nobody is out on the water: a storm, or the dark. */
+export const boatsAshore = (part: DayPart, weather: MapWeatherState): boolean => weather === 'storm' || part === 'evening' || part === 'night';
+
+/** Off the river at once: the map opens after dark, or the river is ice. */
+export function takeOff(b: Boat): void {
+  b.away = true;
+}
+/** A tapped boat: whoever sits in the bow waves. */
+export function hail(b: Boat): void {
+  b.wave = 2.5;
+}
+
+/**
+ * One step (mutates): drift with the current, paddle a little, keep off the banks and the other boats;
+ * start over when far downstream. `ashore`: head for the nearest bank and pull up there (`away`) until
+ * it is over, then set out again from the start.
+ */
+export function stepBoat(b: Boat, dt: number, world: RiverWorld, limit: number, ashore = false, others: readonly Boat[] = []): void {
+  b.wave = Math.max(0, b.wave - dt);
+  const clear = (x: number, z: number) => others.every((o) => o === b || o.away || Math.hypot(o.x - x, o.z - z) >= BOAT_GAP);
+  if (b.away) {
+    if (ashore || !clear(b.start[0], b.start[1])) return;
+    b.away = false;
+    b.x = b.start[0];
+    b.z = b.start[1];
+  }
   const [fx, fz, fs] = world.flow(b.x, b.z);
   const speed = (b.kind === 'raft' ? 0.6 : 1.1) * (0.4 + fs);
   let vx = fx * speed;
   let vz = fz * speed;
-  // Steer back toward the middle of the river when near a bank.
+  // Steer back toward the middle of the river when near a bank, or to the bank when going ashore.
   const d = world.bank(b.x, b.z);
-  if (d > -1.2) {
+  if (d > -1.2 || ashore) {
     const gx = world.bank(b.x + 0.5, b.z) - world.bank(b.x - 0.5, b.z);
     const gz = world.bank(b.x, b.z + 0.5) - world.bank(b.x, b.z - 0.5);
     const g = Math.hypot(gx, gz) || 1;
-    vx -= (gx / g) * 0.8;
-    vz -= (gz / g) * 0.8;
+    const k = ashore ? 1.1 : -0.8;
+    vx += (gx / g) * k;
+    vz += (gz / g) * k;
+  }
+  if (vx || vz) b.heading = Math.atan2(vx, vz);
+  for (const o of others) {
+    const dx = b.x - o.x;
+    const dz = b.z - o.z;
+    const gap = Math.hypot(dx, dz) || 0.01;
+    if (o === b || o.away || gap > BOAT_GAP + 1) continue;
+    const push = (BOAT_GAP + 1 - gap) * 1.2;
+    vx += (dx / gap) * push;
+    vz += (dz / gap) * push;
   }
   b.x += vx * dt;
   b.z += vz * dt;
-  if (vx || vz) b.heading = Math.atan2(vx, vz);
-  b.paddle += dt * (b.kind === 'canoe' ? 3 : 0);
-  if (Math.max(Math.abs(b.x), Math.abs(b.z)) > limit || world.bank(b.x, b.z) > 0.5 || fs === 0) {
+  b.paddle += dt * (b.kind === 'canoe' ? 2.6 : 1.2);
+  const bank = world.bank(b.x, b.z);
+  if (ashore) {
+    b.away = bank > -0.6 || fs === 0;
+  } else if (Math.max(Math.abs(b.x), Math.abs(b.z)) > limit || bank > 0.5 || fs === 0) {
     b.x = b.start[0];
     b.z = b.start[1];
+    b.away = !clear(b.x, b.z);
   }
 }
 

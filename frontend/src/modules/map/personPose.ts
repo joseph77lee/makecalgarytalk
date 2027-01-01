@@ -315,6 +315,14 @@ export function ridePose(t: number, seed: number): BodyPose {
   return pose({ sit: true, legL: -0.55, legR: -0.55, knee: 0.7, legSpread: 0.42, armL: -0.3, armR: -0.3, foreL: -1.0, foreR: -1.0, armSideL: -0.05, armSideR: 0.05, lean: 0.06 + Math.sin(t * 1.3 + seed) * 0.02 });
 }
 
+/** In a canoe (legs out along the hull) or standing on a raft; the hands are led by the shaft (boatCrew.ts). */
+export function boatPose(kind: 'canoe' | 'raft', a: number, side: 1 | -1): BodyPose {
+  const reach = Math.cos(a);
+  return kind === 'canoe'
+    ? pose({ sit: true, steady: true, legL: -2, legR: -2, knee: 1.05, legSpread: 0.04, lean: 0.14 + reach * 0.1, twist: -side * reach * 0.16 })
+    : pose({ steady: true, legL: -0.12, legR: 0.08, knee: 0.08, legSpread: 0.1, lean: 0.1 + reach * 0.08, twist: side * 0.15 });
+}
+
 /** On a wagon seat, reins in both hands. */
 export function drivePose(t: number, seed: number): BodyPose {
   return pose({ sit: true, legL: -1.45, legR: -1.45, knee: 1.35, legSpread: 0.12, armL: -0.7, armR: -0.7, foreL: -0.7, foreR: -0.7, lean: 0.12 + Math.sin(t * 0.9 + seed) * 0.02 });

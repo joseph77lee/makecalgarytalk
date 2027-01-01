@@ -918,6 +918,7 @@ export function MapView({ season, phase, part, weather, calgaryDay, festival, on
           day={calgaryDay ?? ''}
           season={season}
           weather={weather.state}
+          frozen={frozen}
           festival={festival}
           onMeet={onMeetNpc}
           onFindCat={onFindCat}

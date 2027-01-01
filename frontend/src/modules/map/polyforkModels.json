@@ -95,7 +95,7 @@
     },
     "boat.canoe": {
       "polyfork": "wooden-canoe-1d00c5",
-      "width": 1.5
+      "width": 2.2
     },
     "person.farmer": {
       "polyfork": "farm-worker-with-spade-base",

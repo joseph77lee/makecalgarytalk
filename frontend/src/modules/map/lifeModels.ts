@@ -832,6 +832,73 @@ export function boneAt(actor: Actor, name: string, out: THREE.Vector3): THREE.Ve
   return bone ? bone.getWorldPosition(out) : null;
 }
 
+const _shoulder = new THREE.Vector3();
+const _elbow = new THREE.Vector3();
+const _fist = new THREE.Vector3();
+const _to = new THREE.Vector3();
+const _bend = new THREE.Vector3();
+const _ankle = new THREE.Vector3();
+const _swing = new THREE.Quaternion();
+
+/** Turns a bone by a rotation given in world space. */
+function swing(actor: Actor, bone: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3): void {
+  if (!actor.posed.some((p) => p.bone === bone)) actor.posed.push({ bone, was: bone.quaternion.clone() });
+  _swing.setFromUnitVectors(from.normalize(), to.normalize());
+  bone.parent!.getWorldQuaternion(_parentQ);
+  // world turn W on a bone with parent P: local' = P⁻¹ W P local
+  bone.quaternion.premultiply(_parentQ).premultiply(_swing).premultiply(_parentQ.invert());
+  bone.updateMatrixWorld(true);
+}
+
+/** The middle of a closed fist: a little past the wrist, along the forearm. */
+function fistAt(hand: THREE.Object3D, elbow: THREE.Vector3, palm: number, out: THREE.Vector3): THREE.Vector3 {
+  hand.getWorldPosition(out);
+  return out.addScaledVector(_bend.subVectors(out, elbow).normalize(), palm);
+}
+
+/**
+ * Bends an arm so its fist is at a point in the world (call after `posePerson`), the elbow hanging
+ * down and outward; a point out of reach is reached toward. `got` gets where the fist really is.
+ */
+export function reachHand(actor: Actor, side: 'Left' | 'Right', target: THREE.Vector3, got: THREE.Vector3): void {
+  reach(actor, [`${side}Arm`, `${side}ForeArm`, `${side}Hand`], (actor.model.person?.scale ?? 0.6) * 0.07, [side === 'Left' ? 0.5 : -0.5, -1, -0.2], target, got);
+}
+
+/** Bends a leg so its ankle is at a point in the world, the knee up (sitting low, as in a canoe). */
+export function reachFoot(actor: Actor, side: 'Left' | 'Right', target: THREE.Vector3): void {
+  reach(actor, [`${side}UpLeg`, `${side}Leg`, `${side}Foot`], 0, [0, 1, 0.1], target, _ankle);
+}
+
+/** Two bones and their tip toward a target; `bendTo` is where the joint between them points (the character's own axes). */
+function reach(actor: Actor, bones: [string, string, string], palm: number, bendTo: [number, number, number], target: THREE.Vector3, got: THREE.Vector3): void {
+  const upper = actor.bones.get(bones[0]);
+  const fore = actor.bones.get(bones[1]);
+  const hand = actor.bones.get(bones[2]);
+  if (!upper || !fore || !hand) return;
+  const goal = target.clone();
+  upper.getWorldPosition(_shoulder);
+  fore.getWorldPosition(_elbow);
+  fistAt(hand, _elbow, palm, _fist);
+  const a = _shoulder.distanceTo(_elbow);
+  const b = _elbow.distanceTo(_fist);
+  _to.subVectors(goal, _shoulder);
+  const d = Math.min(Math.max(_to.length(), Math.abs(a - b) * 1.05 + 1e-3), (a + b) * 0.995);
+  _to.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d);
+  const away = Math.sqrt(Math.max(0, a * a - along * along));
+  actor.root.getWorldQuaternion(_rootQ);
+  const hint = new THREE.Vector3(...bendTo).applyQuaternion(_rootQ);
+  hint.addScaledVector(_to, -hint.dot(_to)).normalize();
+  const bent = _shoulder.clone().addScaledVector(_to, along).addScaledVector(hint, away);
+  const end = _shoulder.clone().addScaledVector(_to, d);
+  swing(actor, upper, _elbow.clone().sub(_shoulder), bent.sub(_shoulder));
+  fore.getWorldPosition(_elbow);
+  fistAt(hand, _elbow, palm, _fist);
+  swing(actor, fore, _fist.clone().sub(_elbow), end.sub(_elbow));
+  fore.getWorldPosition(_elbow);
+  fistAt(hand, _elbow, palm, got);
+}
+
 /** The top middle of a saddle (part `attach-saddle-mesh`), in the Spine bone's own space; null if no saddle. */
 function saddleSeat(scene: THREE.Object3D, inner: THREE.Object3D): LifeModel['seat'] {
   const saddle = inner.getObjectByName('attach-saddle-mesh');

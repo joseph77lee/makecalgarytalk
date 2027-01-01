@@ -11,6 +11,15 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.70
+**Changed:** M14I: one item added to stage E and built: people in the canoes and on the raft, who answer a tap; boats keep apart and are off the river in the evening, at night, in a storm and on ice (the log drive too on ice).
+
+**Why:** Operator feedback while playing (2026-12-31): the canoes moved about with nobody in them.
+
+**Previous (verbatim):**
+- `| Plan version | v3.69 |`
+- The item did not exist.
+
 ### 2026-12-31 — v3.69
 **Changed:** M14I: the whole check of stage F is done and ticked, except speed on a real phone. A handoff note was added. The words "and triangle budget" left that item: the budget in the tests covers the ground mesh, not the whole picture, so the measured numbers are in the handoff instead.
 

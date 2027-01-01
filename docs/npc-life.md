@@ -184,6 +184,8 @@ Built in stage E (`map/lifeSim.ts`, `map/npcLife.ts`). What differs from the tab
 - **Horses** walk to the stable and back by themselves, one after the other; nobody leads them.
 - **At night and in a storm** the birds are gone and the bison lie down. In a storm the horses, hens and
   dogs are under a roof and the deer stay close to the woods.
+- **Canoes and the raft** have people in them (two paddle a canoe, one poles the raft); they call back when
+  tapped. They are off the river in the evening and at night, in a storm and while it is frozen.
 - **Porter** carries one trunk at a time to the store; there is no baggage cart.
 - **Trains** are met from morning until evening. At night they pass without a crowd.
 - **School:** in the Railway Era the lessons are inside the log school, so the outdoor board is gone.

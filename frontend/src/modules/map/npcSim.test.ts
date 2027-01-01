@@ -3,7 +3,7 @@ import { FORT_JOB_KEYS } from '../discovery';
 import { dressFor, goalFor, holdsSpot, initialState, PLAY_RADIUS, population, react, REACT_SECONDS, roomOf, route, settle, settlementExtra, stepNpc, stepPlay, villagePeople, walkFactor, type NpcContext } from './npcSim';
 import { planFor } from './npcLife';
 import { npcLine, seasonLine, TALK_HINTS } from './npcLines';
-import { animatedCap, animals, boats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers } from './lifeSim';
+import { animatedCap, animals, BOAT_GAP, boats, boatsAshore, nearest, stepAnimal, stepBoat, stepTraveller, takeOff, travellerAt, travellers } from './lifeSim';
 import { buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot, crossesWater, doorOf, nearbyTrails, walkable, type LifeHouse } from './lifeWorld';
 import { separate } from './obstacles';
 import { isFestival } from './festival';
@@ -219,6 +219,47 @@ describe('animals, travellers and boats', () => {
     expect(b.x).toBeGreaterThan(start[0]);
     for (let i = 0; i < 2000; i++) stepBoat(b, 0.5, { flow, bank }, 150);
     expect(Math.max(Math.abs(b.x), Math.abs(b.z))).toBeLessThanOrEqual(151);
+  });
+  it('keeps boats apart, the faster one behind the slower', () => {
+    const fleet = boats([[0, 0], [60, 0], [5, 0]]);
+    const world = { flow: (): [number, number, number] => [1, 0, 1], bank: () => -5 };
+    let least = Infinity;
+    for (let i = 0; i < 600; i++) {
+      for (const b of fleet) stepBoat(b, 0.1, world, 150, false, fleet);
+      least = Math.min(least, Math.hypot(fleet[0].x - fleet[2].x, fleet[0].z - fleet[2].z));
+    }
+    expect(fleet[0].x).toBeGreaterThan(20);
+    expect(least).toBeGreaterThan(BOAT_GAP * 0.9);
+  });
+  it('is off the river in the dark and in a storm, and on it otherwise', () => {
+    for (const part of ['evening', 'night'] as const) expect(boatsAshore(part, 'clear')).toBe(true);
+    for (const part of ['dawn', 'morning', 'dusk'] as const) expect(boatsAshore(part, 'rain')).toBe(false);
+    expect(boatsAshore('morning', 'storm')).toBe(true);
+  });
+  it('pulls boats up at the bank for a storm and sets out again after it', () => {
+    const b = boats([[0, 0], [90, 0]])[0];
+    const world = { flow: (): [number, number, number] => [1, 0, 0.5], bank: (_: number, z: number) => Math.abs(z) - 4 };
+    b.z = 0.5;
+    stepBoat(b, 0.1, world, 150, true);
+    expect(b.away).toBe(false);
+    for (let i = 0; i < 100 && !b.away; i++) stepBoat(b, 0.1, world, 150, true);
+    expect(b.away).toBe(true);
+    expect(world.bank(b.x, b.z)).toBeLessThan(0.1);
+    stepBoat(b, 0.1, world, 150, true);
+    expect(b.away).toBe(true);
+    stepBoat(b, 0.1, world, 150, false);
+    expect(b.away).toBe(false);
+    expect(Math.hypot(b.x, b.z)).toBeLessThan(1);
+  });
+  it('waits to set out while another boat is at the start', () => {
+    const [a, , c] = boats([[0, 0], [90, 0], [1, 0]]);
+    const world = { flow: (): [number, number, number] => [0, 0, 0.5], bank: () => -5 };
+    takeOff(a);
+    stepBoat(a, 0.1, world, 150, false, [a, c]);
+    expect(a.away).toBe(true);
+    c.x = 20;
+    stepBoat(a, 0.1, world, 150, false, [a, c]);
+    expect(a.away).toBe(false);
   });
   it('caps animated things: about 30 on a phone, 60 on a desktop, nearest first', () => {
     expect(animatedCap(true)).toBe(30);

@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.69 |
+| Plan version | v3.70 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.48 |
@@ -896,6 +896,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
   - [x] Routines in rain, snow, chinook and storm
   - [x] Railway Era life table in use: the day follows the train; the change shows right after the transition
   - [x] Retired jobs can still be met, journal and badges kept
+  - [x] People in the canoes and on the raft (`map/boatCrew.ts`); no boats in the dark, in a storm or on ice
 - **F. Whole check**
   - [x] Every time of day × era × season on screen, and rain, snow, chinook and storm; devices in `docs/ui-device-checklist.md`; animated caps (about 30 phone, 60 desktop) kept
   - [ ] Speed on a real phone

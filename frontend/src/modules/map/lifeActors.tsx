@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { Animal, AnimalKind, Boat, Traveller } from './lifeSim';
 import { animalPose, animalsShown, travellerAt } from './lifeSim';
 import { addReins, groundSpeed, loadLifeModel, makeActor, seatAt, WAGON_HITCH, type Actor, type LifeModel } from './lifeModels';
+import { CREW_KEYS, makeRaft, makeShaft, placeCrew } from './boatCrew';
 import { drivePose, ridePose } from './personPose';
 import { terrainHeight, waterLevel, type Vec2 } from './scene';
 import { ALLEY_DISTANCE } from './zoom';
@@ -29,6 +30,9 @@ const KEYS = [...Object.values(KIND_KEY), 'animal.ridinghorse', 'animal.drafthor
 /** Who rides or drives: the Mounted Police officer, the mail rider, a freighter on the wagon seat. */
 const riderKey = (r: Traveller) => (r.kind === 'cart' ? 'person.man' : r.job === 'nwmp' ? 'person.officer' : 'person.settler');
 
+/** Boats farther than this from the view's centre are not drawn (scene units). */
+const BOAT_SIGHT = 80;
+
 /** Which things are drawn as models (the rest keep their code-built stand-ins). */
 export interface Modelled {
   kinds: Set<string>;
@@ -37,6 +41,8 @@ export interface Modelled {
   riderPeople: boolean;
   carts: boolean;
   canoes: boolean;
+  /** The boats' crews are character models. */
+  crews: boolean;
   cat: boolean;
 }
 
@@ -64,6 +70,9 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       teams: riders.map((r) => (r.kind === 'cart' ? make('animal.drafthorse') : null)),
       people: riders.map((r) => make(riderKey(r))),
       canoes: fleet.map((b) => (b.kind === 'canoe' ? make('boat.canoe') : null)),
+      rafts: fleet.map((b) => (b.kind === 'raft' ? makeRaft() : null)),
+      crews: fleet.map((b) => CREW_KEYS[b.kind].map(make)),
+      shafts: fleet.map((b) => CREW_KEYS[b.kind].map(() => makeShaft(b.kind))),
       cats: [catSpot ? make('animal.cat') : null],
     };
   }, [models, herd, riders, fleet, catSpot]);
@@ -75,6 +84,7 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       riderPeople: actors.riders.some(Boolean) && actors.people.some(Boolean),
       carts: actors.wagons.some(Boolean) && actors.teams.some(Boolean),
       canoes: actors.canoes.some(Boolean),
+      crews: actors.crews.length > 0 && actors.crews.flat().every(Boolean),
       cat: !!actors.cats[0],
     };
   }, [actors, herd, modelledRef]);
@@ -137,11 +147,21 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       }
     });
     fleet.forEach((b, i) => {
-      const c = actors.canoes[i];
-      if (!c) return;
-      c.root.visible = close;
-      c.root.position.set(b.x, Math.max(waterLevel(b.x, b.z), terrainHeight(b.x, b.z)) + 0.03 + Math.sin(state.clock.elapsedTime * 1.5 + i) * 0.02, b.z);
-      c.root.rotation.set(0, b.heading, 0);
+      const hull = actors.canoes[i]?.root ?? actors.rafts[i];
+      // Far boats are not drawn: each has people of its own to animate.
+      const shown = close && !b.away && Math.hypot(b.x - t.x, b.z - t.z) < BOAT_SIGHT;
+      if (hull) {
+        hull.visible = shown;
+        hull.position.set(b.x, Math.max(waterLevel(b.x, b.z), terrainHeight(b.x, b.z)) + (b.kind === 'canoe' ? -0.06 : 0.03) + Math.sin(state.clock.elapsedTime * 1.5 + i) * 0.02, b.z);
+        hull.rotation.set(0, b.heading, 0);
+      }
+      actors.crews[i].forEach((person, n) => {
+        const shaft = actors.shafts[i][n];
+        shaft.visible = false;
+        if (!person) return;
+        person.root.visible = false;
+        if (hull && shown) placeCrew(b, hull, n, person, shaft, dt);
+      });
     });
     actors.cats.forEach((cat) => {
       if (!cat || !catSpot) return;
@@ -152,12 +172,13 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
     });
   });
 
-  const all = [...actors.animals, ...actors.riders, ...actors.wagons, ...actors.teams, ...actors.people, ...actors.canoes, ...actors.cats].filter((a): a is Actor => !!a);
+  const all = [...actors.animals, ...actors.riders, ...actors.wagons, ...actors.teams, ...actors.people, ...actors.canoes, ...actors.crews.flat(), ...actors.cats].filter((a): a is Actor => !!a);
   return (
     <group>
       {all.map((a) => (
         <primitive key={a.root.uuid} object={a.root} />
       ))}
+      {[...actors.rafts, ...actors.shafts.flat()].map((m) => m && <primitive key={m.uuid} object={m} />)}
     </group>
   );
 }

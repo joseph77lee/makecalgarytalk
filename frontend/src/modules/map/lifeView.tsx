@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { DayPart } from '../common';
 import type { HiddenPlace, Job } from '../discovery';
 import { separate, type Body } from './obstacles';
-import { ANIMAL_SAYS, animalPose, animalsShown, animatedCap, animals as makeAnimals, boats as makeBoats, nearest, tapAnimal as startle, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
+import { ANIMAL_SAYS, animalPose, animalsShown, animatedCap, animals as makeAnimals, boats as makeBoats, boatsAshore, hail, nearest, tapAnimal as startle, stepAnimal, stepBoat, stepTraveller, takeOff, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
 import type { LifeEra, Work } from './npcLife';
 import { LifeActors, type Modelled } from './lifeActors';
@@ -20,7 +20,7 @@ import { bendPose, chatPose, eatPose, greetPose, handPose, idlePose, loadPose, n
 import { snowDaySnowman, snowmen } from './npcPlaces';
 import { dropProps, hideProps, LOAD_PROPS, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
 import { answer, doingOf, newTaps, type Taps } from './npcAnswers';
-import { npcLine } from './npcLines';
+import { BOAT_LINES, npcLine } from './npcLines';
 import { newStagehand, sceneOf, SCENE_KINDS, stepScenes, type SceneKind } from './npcScenes';
 import { NpcTraces } from './npcTraces';
 import { BEND, GIVE, newSettlement, stepHands, type Settlement } from './npcWork';
@@ -80,6 +80,8 @@ export interface LifeProps {
   day: string;
   season: MapSeason;
   weather: MapWeatherState;
+  /** The rivers are ice (weatherLook.ts riverFrozen): no boats. */
+  frozen: boolean;
   festival: boolean;
   onMeet: (job: Job) => void;
   onFindCat: () => void;
@@ -146,7 +148,7 @@ function Part({ geometry, count, material, refSet, onClick }: { geometry: THREE.
 }
 
 export function Life(props: LifeProps) {
-  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, part, day, season, weather, festival, onMeet, onFindCat, rumours, onBubble, bubbleAtRef, logDrive = false, era = 'fort' } = props;
+  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, part, day, season, weather, frozen, festival, onMeet, onFindCat, rumours, onBubble, bubbleAtRef, logDrive = false, era = 'fort' } = props;
   const cap = animatedCap(isPhone());
   const specs = useMemo(() => population(npcWorld, era).map((p) => ({ ...p, hatted: wearsHat(p, era) })), [npcWorld, era]);
   const states = useMemo(() => specs.map(initialState), [specs]);
@@ -197,6 +199,7 @@ export function Life(props: LifeProps) {
   const shown = useRef<number[]>([]);
   const taps = useRef(new Map<number, Taps>());
   const riderTaps = useRef(new Map<number, number>());
+  const boatTaps = useRef(new Map<number, number>());
   const bubbleKey = useRef(0);
   /** The bubble shown now: whom it follows and how long it stays. */
   const bubble = useRef<{ at: () => THREE.Vector3 | null; left: number; overheard: boolean } | null>(null);
@@ -212,7 +215,7 @@ export function Life(props: LifeProps) {
 
   // Animals, travellers and boats share the cap with people: a third of it at most.
   const otherCap = Math.max(8, Math.floor(cap / 2));
-  const modelled = useRef<Modelled>({ kinds: new Set(), riders: false, riderPeople: false, carts: false, canoes: false, cat: false });
+  const modelled = useRef<Modelled>({ kinds: new Set(), riders: false, riderPeople: false, carts: false, canoes: false, crews: false, cat: false });
 
   // People as Polyfork character models (lifeModels.ts); anyone whose model is missing keeps the code-built rig.
   const [personModels, setPersonModels] = useState<Record<string, LifeModel | null>>({});
@@ -300,6 +303,7 @@ export function Life(props: LifeProps) {
       taps.current.clear();
       settlement.current = newSettlement({ part: c.part, weather: c.weather, era });
       for (let i = 0; i < specs.length; i++) settle(specs[i], states[i], c, npcWorld);
+      if (boatsAshore(c.part, c.weather)) for (const b of fleet) takeOff(b);
     }
     // Choose who is shown (once a second): the people nearest the view centre.
     pick.current -= dt;
@@ -404,10 +408,13 @@ export function Life(props: LifeProps) {
     for (const a of herd) stepAnimal(a, dt, animalWorld, rnd, ownerAt, sky);
     keepApart(specs, states, herd, riders, animalWorld.walkable);
     for (const r of riders) stepTraveller(r, dt, c.weather === 'storm');
-    for (const b of fleet) stepBoat(b, dt, { flow: waterFlow, bank }, 150);
+    for (const b of fleet) {
+      if (frozen) takeOff(b);
+      stepBoat(b, dt, { flow: waterFlow, bank }, 150, frozen || boatsAshore(c.part, c.weather), fleet);
+    }
     drawAnimals(animalRefs.current, herd, t, otherCap, time, modelled.current.kinds);
     drawTravellers(travellerRefs.current, riders, time, modelled.current);
-    drawBoats(boatRefs.current, fleet, time, modelled.current.canoes);
+    drawBoats(boatRefs.current, fleet, time, modelled.current);
     if (snowballs.current) drawSnowballs(snowballs.current, shown.current.map((id) => ({ s: states[id], scale: specs[id].scale })));
   });
 
@@ -436,6 +443,8 @@ export function Life(props: LifeProps) {
         const r = three.gl.domElement.getBoundingClientRect();
         return [{ job: specs[id].job, mode: s.mode, at: [s.x, s.z] as Vec2, load: s.load, hand: s.hand?.role ?? null, scene: sceneOf(stage.current, id), act: s.cue?.act ?? null, x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }];
       });
+    const f = window as unknown as { __lifeFleet?: () => { kind: string; at: Vec2; heading: number; away: boolean }[] };
+    f.__lifeFleet = () => fleet.map((b) => ({ kind: b.kind, at: [b.x, b.z] as Vec2, heading: b.heading, away: b.away }));
     // How many people and animals stand inside a footprint, and how many pairs overlap (screen checks).
     const o = window as unknown as { __lifeOverlap?: () => { inside: string[]; pairs: number; people: number; animals: number } };
     o.__lifeOverlap = () => {
@@ -450,10 +459,11 @@ export function Life(props: LifeProps) {
     return () => {
       delete w.__lifePeople;
       delete w.__lifeHerd;
+      delete f.__lifeFleet;
       delete w.__lifeScene;
       delete o.__lifeOverlap;
     };
-  }, [three, specs, states, herd, animalWorld]);
+  }, [three, specs, states, herd, fleet, animalWorld]);
 
   // --- taps --------------------------------------------------------------------------------------
   const tapPerson = (e: ThreeEvent<MouseEvent>) => {
@@ -506,6 +516,18 @@ export function Life(props: LifeProps) {
       return V.set(p.x, terrainHeight(p.x, p.z) + 1.5, p.z).clone();
     });
     callbacks.current.onMeet(r.job);
+  };
+
+  const tapBoat = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 6 || e.instanceId === undefined) return;
+    const b = fleet[e.instanceId];
+    if (!b || b.away) return;
+    e.stopPropagation();
+    const n = boatTaps.current.get(b.id) ?? b.id;
+    boatTaps.current.set(b.id, n + 1);
+    hail(b);
+    const lines = BOAT_LINES[b.kind];
+    say(lines[n % lines.length], '', () => V.set(b.x, Math.max(waterLevel(b.x, b.z), terrainHeight(b.x, b.z)) + (b.kind === 'raft' ? 1.5 : 1.15), b.z).clone());
   };
 
   // Hidden places speak through the same bubble (hiddenPlacesView.tsx).
@@ -563,8 +585,8 @@ export function Life(props: LifeProps) {
         <AnimalMeshes key={k} kind={k} count={countOf(k)} meshesRef={animalRefs} onTap={tapAnimal(k)} />
       ))}
       <TravellerMeshes riders={riders.filter((r) => r.kind === 'rider').length} carts={riders.filter((r) => r.kind === 'cart').length} meshesRef={travellerRefs} onTap={tapRider} />
-      <BoatMeshes count={fleet.length} meshesRef={boatRefs} />
-      {logDrive && boatStarts.length > 0 && <LogDrive start={boatStarts[0]} bank={bank} />}
+      <BoatMeshes count={fleet.length} meshesRef={boatRefs} onTap={tapBoat} />
+      {logDrive && !frozen && boatStarts.length > 0 && <LogDrive start={boatStarts[0]} bank={bank} fleet={fleet} />}
       <LifeActors herd={herd} riders={riders} fleet={fleet} catSpot={catSpot} cap={otherCap} modelledRef={modelled} />
       <Smoke chimneys={chimneys} puffsRef={puffs} weather={weather} />
       <JobProps specs={specs} era={era} />
@@ -1062,7 +1084,9 @@ function drawTravellers(refs: Record<string, THREE.InstancedMesh | null>, list: 
   }
 }
 
-function BoatMeshes({ count, meshesRef }: { count: number; meshesRef: { current: Record<string, THREE.InstancedMesh | null> } }) {
+function BoatMeshes({ count, meshesRef, onTap }: { count: number; meshesRef: { current: Record<string, THREE.InstancedMesh | null> }; onTap: (e: ThreeEvent<MouseEvent>) => void }) {
+  const hit = useMemo(() => new THREE.MeshBasicMaterial({ visible: false }), []);
+  useEffect(() => () => hit.dispose(), [hit]);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#8a5a32', flatShading: true }), []);
   const people = useMemo(() => new THREE.MeshStandardMaterial({ color: '#4a5a6a', flatShading: true }), []);
   useEffect(() => () => {
@@ -1075,29 +1099,29 @@ function BoatMeshes({ count, meshesRef }: { count: number; meshesRef: { current:
       <instancedMesh ref={(m) => { meshesRef.current.hull = m; }} args={[BOX, mat, count]} castShadow frustumCulled={false} />
       <instancedMesh ref={(m) => { meshesRef.current.crew = m; }} args={[BOX, people, count * 2]} frustumCulled={false} />
       <instancedMesh ref={(m) => { meshesRef.current.paddle = m; }} args={[LEG, mat, count * 2]} frustumCulled={false} />
+      <instancedMesh ref={(m) => { meshesRef.current.hit = m; }} args={[BOX, hit, count]} frustumCulled={false} visible={false} onClick={onTap} />
     </group>
   );
 }
 
-function drawBoats(refs: Record<string, THREE.InstancedMesh | null>, fleet: Boat[], time: number, canoeModels: boolean) {
+function drawBoats(refs: Record<string, THREE.InstancedMesh | null>, fleet: Boat[], time: number, asModels: Modelled) {
   fleet.forEach((b, i) => {
+    for (const k of ['hull', 'hit']) hide(refs[k], i);
+    for (const k of ['crew', 'paddle']) for (const n of [0, 1]) hide(refs[k], i * 2 + n);
+    if (b.away) return;
     // Floating on the water surface, bobbing a little.
     const y = Math.max(waterLevel(b.x, b.z), terrainHeight(b.x, b.z)) + 0.05;
     BASE.compose(V.set(b.x, y + Math.sin(time * 1.5 + i) * 0.02, b.z), Q.setFromAxisAngle(UP, b.heading), S.setScalar(1));
+    setPart(refs.hit, i, BASE, 0, 0.5, 0, 0, 0, 0, 1.1, 1.2, 2.3);
+    // Stand-ins until the models are in (lifeActors.tsx, boatCrew.ts).
     if (b.kind === 'canoe') {
-      if (canoeModels) hide(refs.hull, i);
-      else setPart(refs.hull, i, BASE, 0, 0, 0, 0, 0, 0, 0.32, 0.12, 1.2);
-      setPart(refs.crew, i * 2, BASE, 0, 0.16, 0.3, 0, 0, 0, 0.14, 0.24, 0.12);
-      setPart(refs.crew, i * 2 + 1, BASE, 0, 0.16, -0.3, 0, 0, 0, 0.14, 0.24, 0.12);
-      setPart(refs.paddle, i * 2, BASE, 0.18, 0.3, 0.3, Math.sin(b.paddle) * 0.7, 0, 0.3, 0.025, 0.5, 0.025);
-      setPart(refs.paddle, i * 2 + 1, BASE, -0.18, 0.3, -0.3, Math.sin(b.paddle + Math.PI) * 0.7, 0, -0.3, 0.025, 0.5, 0.025);
-    } else {
-      setPart(refs.hull, i, BASE, 0, 0, 0, 0, 0, 0, 1.1, 0.14, 1.4);
-      setPart(refs.crew, i * 2, BASE, 0.2, 0.18, 0, 0, 0, 0, 0.16, 0.26, 0.14);
-      hide(refs.crew, i * 2 + 1);
-      setPart(refs.paddle, i * 2, BASE, 0.4, 0.4, 0, 0.4, 0, 0, 0.03, 0.9, 0.03);
-      hide(refs.paddle, i * 2 + 1);
-    }
+      if (!asModels.canoes) setPart(refs.hull, i, BASE, 0, 0, 0, 0, 0, 0, 0.45, 0.16, 2);
+      if (asModels.crews) return;
+      for (const [n, side] of [1, -1].entries()) {
+        setPart(refs.crew, i * 2 + n, BASE, 0, 0.35, side * 0.45, 0, 0, 0, 0.2, 0.5, 0.16);
+        setPart(refs.paddle, i * 2 + n, BASE, side * 0.28, 0.55, side * 0.45, Math.sin(b.paddle + n * Math.PI) * 0.5, 0, side * 0.3, 0.025, 0.6, 0.025);
+      }
+    } else if (!asModels.crews) setPart(refs.crew, i * 2, BASE, 0.34, 0.5, -0.35, 0, 0, 0, 0.22, 0.9, 0.16);
   });
   for (const key of Object.keys(refs)) if (refs[key]) refs[key]!.instanceMatrix.needsUpdate = true;
 }
@@ -1426,20 +1450,22 @@ function keepApart(specs: NpcSpec[], states: NpcState[], herd: Animal[], riders:
 
 /**
  * The Railway Era's log drive: logs floating down the Bow in a loose raft, turning with the current
- * (stepBoat, the same water flow as the canoes); each starts again upstream once it drifts away.
+ * (stepBoat, the same water flow as the canoes); each starts again upstream once it drifts away,
+ * and they slide round the boats.
  */
-function LogDrive({ start, bank }: { start: Vec2; bank: (x: number, z: number) => number }) {
+function LogDrive({ start, bank, fleet }: { start: Vec2; bank: (x: number, z: number) => number; fleet: readonly Boat[] }) {
+  const world = useMemo(() => ({ flow: waterFlow, bank }), [bank]);
   const logs = useMemo(() => {
     const rnd = seeded(41);
     return Array.from({ length: 16 }, (_, i) => {
       const at: Vec2 = [start[0] + (rnd() - 0.5) * 6, start[1] + (rnd() - 0.5) * 6];
-      const b = makeBoats([at])[0];
+      const b = { ...makeBoats([at])[0], id: i };
       // Spread them out along the river: each begins a little way into its drift.
-      return { b: { ...b, id: i, kind: 'raft' as const }, spin: rnd() * 6.28, delay: i * 2.5 };
+      for (let n = 0; n < i * 10; n++) stepBoat(b, 0.25, world, 150);
+      return { b, spin: rnd() * 6.28 };
     });
-  }, [start]);
+  }, [start, world]);
   const ref = useRef<THREE.InstancedMesh>(null);
-  const world = useMemo(() => ({ flow: waterFlow, bank }), [bank]);
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const mesh = ref.current;
@@ -1448,11 +1474,11 @@ function LogDrive({ start, bank }: { start: Vec2; bank: (x: number, z: number) =
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
     logs.forEach((l, i) => {
-      if (state.clock.elapsedTime > l.delay) stepBoat(l.b, dt, world, 150);
+      stepBoat(l.b, dt, world, 150, false, fleet);
       const y = waterLevel(l.b.x, l.b.z) + 0.04 + Math.sin(state.clock.elapsedTime * 1.3 + i) * 0.02;
       // Lying across the current, turning slowly.
       e.set(0, l.b.heading + Math.PI / 2 + Math.sin(state.clock.elapsedTime * 0.2 + l.spin) * 0.5, Math.PI / 2);
-      m.compose(new THREE.Vector3(l.b.x, y, l.b.z), q.setFromEuler(e), new THREE.Vector3(1, 1, 1));
+      m.compose(new THREE.Vector3(l.b.x, y, l.b.z), q.setFromEuler(e), new THREE.Vector3().setScalar(l.b.away ? 0 : 1));
       mesh.setMatrixAt(i, m);
     });
     mesh.instanceMatrix.needsUpdate = true;

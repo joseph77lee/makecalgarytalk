@@ -63,6 +63,7 @@ Also everyday flavour, in the same two files. Checked one by one:
 | A message, for me! All that way down a wire. | Everyday flavour (the CPR telegraph followed the line) |
 | They’ve found my hat. In Regina! | A joke; Regina was on the same line |
 | Here! It nearly got to the river! | Everyday flavour |
+| The canoe and raft people's nine lines (`BOAT_LINES` in `npcLines.ts`) | Everyday flavour and jokes about their own boat; no date, name or figure. Added 2026-12-31, for the operator to read |
 | There. Good for another hundred miles. | A way of speaking, not a figure |
 
 Nobody is mocked: playful answers tease the one who taps about tapping, never about who they are.
