@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.64 |
+| Plan version | v3.65 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.48 |
-| Current module | M14I Living Village (🟦 In progress, stage A). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
+| Current module | M14I Living Village (🟦 In progress, stage B built, waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -877,12 +877,12 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
   - [x] Draft lines and reactions
   - [x] Spots for the five NPC cabins, the evening fire, the water place and the woodlot, tested against every lot, lane, road and corridor (`map/npcPlaces.ts`)
   - [ ] Spots for the school, stable, hen coop and table
-  - [ ] Operator has reviewed the drafts
+  - [x] Operator has reviewed the drafts
 - **B. The day and the homes**
-  - [ ] Dawn to night from the server's instants; evening life until about 10 p.m.
-  - [ ] Routines as one table per era; a new era adds a table
-  - [ ] Households and their cabins; nobody lives in a resident's house
-  - [ ] Dev control to run a day quickly
+  - [x] Dawn to night from the server's instants; evening life until about 10 p.m.
+  - [x] Routines as one table per era; a new era adds a table
+  - [x] Households and their cabins; nobody lives in a resident's house
+  - [x] Dev control to run a day quickly (`?clock` or `?clock=18:30`: slider and Play, a day in about four minutes)
 - **C. Work that connects**
   - [ ] Wood, water, food and mail are carried and handed over; traces grow during the day
   - [ ] New poses and held things, checked on the bench

@@ -8,10 +8,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { DayPart } from '../common';
 import type { HiddenPlace, Job } from '../discovery';
 import { separate, type Body } from './obstacles';
 import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
+import type { LifeEra, Work } from './npcLife';
 import { LifeActors, type Modelled } from './lifeActors';
 import { groundSpeed, hasWinterLook, loadLifeModel, makeActor, WAGON_HITCH, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
 import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
@@ -62,10 +64,12 @@ export interface LifeProps {
   /** Where the cat hides today (behind a house). */
   catSpot: Vec2 | null;
   phase: 'day' | 'sunset' | 'night';
+  /** The part of the NPCs' day and the Calgary date (npcLife.ts). */
+  part: DayPart;
+  day: string;
   season: MapSeason;
   weather: MapWeatherState;
   festival: boolean;
-  jobs: readonly Job[];
   onMeet: (job: Job) => void;
   onFindCat: () => void;
   /** Hidden places not found yet: people hint at these. */
@@ -77,7 +81,7 @@ export interface LifeProps {
   /** Railway Era: logs drift down the Bow to the sawmills (requirement §4a river traffic). */
   logDrive?: boolean;
   /** The city's era: people dress for it (lifeModels personKey). */
-  era?: string;
+  era?: LifeEra;
 }
 
 export interface LifeBubble {
@@ -131,9 +135,9 @@ function Part({ geometry, count, material, refSet, onClick }: { geometry: THREE.
 }
 
 export function Life(props: LifeProps) {
-  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, season, weather, festival, jobs, onMeet, onFindCat, rumours, onBubble, bubbleAtRef, logDrive = false, era = 'fort' } = props;
+  const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, part, day, season, weather, festival, onMeet, onFindCat, rumours, onBubble, bubbleAtRef, logDrive = false, era = 'fort' } = props;
   const cap = animatedCap(isPhone());
-  const specs = useMemo(() => population(npcWorld, jobs), [npcWorld, jobs]);
+  const specs = useMemo(() => population(npcWorld, era), [npcWorld, era]);
   const states = useMemo(() => specs.map(initialState), [specs]);
   // When the map opens everyone is already where the time of day and the weather put them.
   const settled = useRef(false);
@@ -147,10 +151,10 @@ export function Life(props: LifeProps) {
   const herd = useMemo(() => makeAnimals(animalWorld, dogOwners), [animalWorld, dogOwners]);
   const riders = useMemo(() => makeTravellers(trails), [trails]);
   const fleet = useMemo(() => makeBoats(boatStarts), [boatStarts]);
-  const ctx = useRef<NpcContext>({ phase, weather, season, festival });
+  const ctx = useRef<NpcContext>({ phase, part, day, weather, season, festival });
   useEffect(() => {
-    ctx.current = { phase, weather, season, festival };
-  }, [phase, weather, season, festival]);
+    ctx.current = { phase, part, day, weather, season, festival };
+  }, [phase, part, day, weather, season, festival]);
   const callbacks = useRef({ onMeet, onFindCat, onBubble });
   useEffect(() => {
     callbacks.current = { onMeet, onFindCat, onBubble };
@@ -281,7 +285,7 @@ export function Life(props: LifeProps) {
     const time = state.clock.elapsedTime;
     // Social idles (§4a): two people standing near each other turn to each other and chat.
     const talkTo = new Map<number, number>();
-    const idle = shown.current.filter((id) => states[id].mode === 'idle' && JOB_LOOK[specs[id].job].work !== 'sit');
+    const idle = shown.current.filter((id) => states[id].mode === 'idle' && !states[id].goal?.face && states[id].goal?.act !== 'sit');
     for (const a of idle) {
       if (talkTo.has(a)) continue;
       let best = -1;
@@ -547,11 +551,13 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   let body: BodyPose;
   if (moving) body = REST;
   else if (s.mode === 'react' && s.reaction) body = reactionPose(s.reaction, t);
-  else if (s.mode === 'work') body = workPose(look.work, t);
+  else if (s.mode === 'work') body = workPose(s.goal?.act as Work, t);
   else if (chatFace !== null) {
     heading = chatFace;
     body = chatPose(t, spec.seed);
-  } else if ((s.mode === 'idle' || s.mode === 'chat') && look.work === 'sit' && !ctx.festival) body = sitPose(t, spec.seed);
+  } else if (s.mode === 'idle' && s.goal?.act === 'sit') body = sitPose(t, spec.seed);
+  // Round the fire people talk now and then, each in their turn.
+  else if (s.goal?.face && Math.sin(t * 0.35 + spec.seed * 40) > 0.55) body = chatPose(t, spec.seed);
   else body = idlePose(t, spec.seed);
   const umbrella = usesUmbrella(spec, ctx.weather) && s.mode !== 'react';
   if (umbrella) body = withUmbrella(body);
@@ -661,7 +667,7 @@ function dressModel(actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState
   const beanie = dress.hat === 'toque' && !wintered;
   const gust = s.hatOff !== null && person.hasHat;
   actor.dress(cold && !wintered ? dress.top : null, gust || (beanie && person.hasHat), 0);
-  const tool = s.mode === 'work' ? workTool(JOB_LOOK[spec.job].work) : null;
+  const tool = s.mode === 'work' ? workTool(s.goal?.act as Work) : null;
   placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie, cap: UNIFORM_CAP.has(spec.job) && !person.hasHat && !beanie }, props, world);
 }
 
@@ -1041,8 +1047,6 @@ function JobProps({ specs }: { specs: NpcSpec[] }) {
             return at([x + 0.35, z + 0.3], <><mesh position={[0, 0.1, 0]} castShadow><cylinderGeometry args={[0.16, 0.18, 0.2, 7]} /><meshStandardMaterial color="#8a6a44" /></mesh><mesh position={[0.5, 0.08, 0]} rotation={[0, 0.4, Math.PI / 2]} castShadow><cylinderGeometry args={[0.08, 0.08, 0.9, 6]} /><meshStandardMaterial color="#7f5a3a" /></mesh></>, s.job);
           case 'laundress':
             return at([x + 0.2, z + 0.2], <><mesh position={[-0.6, 0.35, 0]}><cylinderGeometry args={[0.02, 0.02, 0.7, 4]} /><meshStandardMaterial color="#3b2c20" /></mesh><mesh position={[0.6, 0.35, 0]}><cylinderGeometry args={[0.02, 0.02, 0.7, 4]} /><meshStandardMaterial color="#3b2c20" /></mesh>{[-0.35, 0, 0.35].map((dx, k) => <mesh key={dx} position={[dx, 0.56, 0]}><boxGeometry args={[0.22, 0.2, 0.01]} /><meshStandardMaterial color={['#efe6d3', '#c9d8e8', '#e8d0c0'][k]} /></mesh>)}</>, s.job);
-          case 'cook':
-            return at([x + 0.4, z], <><mesh position={[0, 0.05, 0]}><cylinderGeometry args={[0.2, 0.22, 0.1, 7]} /><meshStandardMaterial color="#86827b" /></mesh><mesh position={[0, 0.2, 0]}><cylinderGeometry args={[0.12, 0.1, 0.16, 8]} /><meshStandardMaterial color="#2f2f33" /></mesh></>, s.job);
           case 'elder':
             return at([x, z], <><mesh position={[0, 0.16, 0]} castShadow><boxGeometry args={[0.7, 0.05, 0.22]} /><meshStandardMaterial color="#7f5a3a" /></mesh>{[-0.3, 0.3].map((dx) => <mesh key={dx} position={[dx, 0.07, 0]}><boxGeometry args={[0.05, 0.14, 0.2]} /><meshStandardMaterial color="#3b2c20" /></mesh>)}</>, s.job);
           case 'teacher':

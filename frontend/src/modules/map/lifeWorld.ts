@@ -1,10 +1,11 @@
 /**
  * The places the map's life uses (requirement.md v2.5 §4a), built once from the layout: where people
- * live and may walk, the river bank by the fort, woods for deer, far prairie for bison, where boats
+ * may walk, the river bank by the fort, woods for deer, far prairie for bison, where boats
  * start, chimneys for smoke and where the cat hides today. Pure.
  */
 import type { AnimalWorld } from './lifeSim';
-import { nearestWalkable, type NpcWorld } from './npcSim';
+import { CABIN_HALF, CABINS } from './npcPlaces';
+import { HEN_YARD, nearestWalkable, type NpcWorld } from './npcSim';
 import { Obstacles, type Footprint } from './obstacles';
 import { bankDistance, FORT_HALF, MARKET_HALF, MARKET_LOT, NOTICE_BOARD, waterLevel, type Vec2 } from './scene';
 
@@ -99,6 +100,8 @@ export function buildObstacles(things: MapThings): Obstacles {
     { x: -FORT_HALF, z: -FORT_HALF, hx: 1, hz: 1, rotation: 0 },
     { x: FORT_HALF, z: FORT_HALF, hx: 1, hz: 1, rotation: 0 },
   ];
+  // The NPCs' own cabins.
+  for (const c of Object.values(CABINS)) fixed.push({ x: c.at[0], z: c.at[1], hx: CABIN_HALF * 0.85, hz: CABIN_HALF * 0.85, rotation: c.rotation });
   for (const f of [...fixed, ...(things.extra ?? [])]) o.addFootprint(f);
   for (const t of things.trees) o.addDisc({ x: t.x, z: t.z, r: 0.22 * t.scale }, 0.15);
   for (const [x, z] of things.signposts) o.addDisc({ x, z, r: 0.12 }, 0.1);
@@ -109,7 +112,6 @@ export function buildNpcWorld(houses: LifeHouse[], villages: { codes: string[]; 
   const villageCodes = new Set(villages.flatMap((v) => v.codes));
   const settlement = houses.filter((h) => !villageCodes.has(h.communityCode));
   const open = obstacles ? (x: number, z: number) => obstacles.open(x, z) : walkable;
-  const homes = settlement.map(doorOf).map((p) => nearestWalkable({ walkable: open } as NpcWorld, p, 4));
   const bank = pick([0, 0], 8, 45, (x, z) => {
     const d = bankDistance(x, z);
     return d > 0.7 && d < 1.5 && walkable(x, z);
@@ -126,7 +128,6 @@ export function buildNpcWorld(houses: LifeHouse[], villages: { codes: string[]; 
           },
         }
       : undefined,
-    homes,
     villages: villages.map((v) => ({ code: v.codes[0], x: v.x, z: v.z, active: houses.filter((h) => v.codes.includes(h.communityCode) && !h.dormant).length })),
     settlementActive: settlement.filter((h) => !h.dormant).length,
     plaza,
@@ -144,7 +145,7 @@ export function buildAnimalWorld(plaza: Vec2, obstacles?: Obstacles): AnimalWorl
     walkable: open,
     clear: obstacles ? (a, b) => obstacles.clear(a, b) : undefined,
     paddock: nearestWalkable(w, [-14, -2]),
-    yard: nearestWalkable(w, [9, -8]),
+    yard: nearestWalkable(w, HEN_YARD),
     woods: pick([0, 0], 45, 120, (x, z) => {
       const d = bankDistance(x, z);
       return d > 3 && d < 8 && walkable(x, z);

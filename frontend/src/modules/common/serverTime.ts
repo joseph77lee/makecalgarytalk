@@ -76,3 +76,25 @@ export function dayPhase(now: Date, sunrise: Date, sunset: Date): DayPhase {
   if (t < rise - GOLDEN_AFTER_MS || t >= set + GOLDEN_AFTER_MS) return 'night';
   return 'day';
 }
+
+/** The parts of the NPCs' day (requirement.md v2.48 §4a, docs/npc-life.md §2). */
+export type DayPart = 'dawn' | 'morning' | 'midday' | 'afternoon' | 'dusk' | 'evening' | 'night';
+
+/**
+ * The part of the day at `now`. Clock hours are counted back from the server's next Calgary midnight
+ * (no time zone here): dawn and dusk follow the sun within limits, so children are not out until ten
+ * on a June night and a December evening still has people about.
+ */
+export function dayPart(now: Date, sunrise: Date, sunset: Date, nextDayStart: Date): DayPart {
+  const t = now.getTime();
+  const clock = (hour: number) => nextDayStart.getTime() - (24 - hour) * 60 * MIN;
+  const dawn = Math.max(sunrise.getTime() - 45 * MIN, clock(5.5));
+  const morning = Math.max(sunrise.getTime() + 15 * MIN, clock(6.5));
+  const dusk = Math.min(sunset.getTime() - 30 * MIN, clock(18.5));
+  if (t < dawn || t >= clock(22)) return 'night';
+  if (t < morning) return 'dawn';
+  if (t < clock(11.5)) return 'morning';
+  if (t < clock(13)) return 'midday';
+  if (t < dusk) return 'afternoon';
+  return t < dusk + 60 * MIN ? 'dusk' : 'evening';
+}

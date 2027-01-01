@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.65
+**Changed:** M14I: the operator reviewed the stage A drafts; stage B (the day and the homes) is built and its items are ticked. Stages C–F are unchanged.
+
+**Why:** Operator decision (2026-12-31): start stage B with the drafts as they stand.
+
+**Previous (verbatim):**
+- `| Plan version | v3.64 |`
+- `M14I Living Village (🟦 In progress, stage A).`
+- The stage A item "Operator has reviewed the drafts" and the four stage B items were `- [ ]`; "Dev control to run a day quickly" had no note on `?clock`
+
 ### 2026-12-31 — v3.64
 **Changed:** New module M14I Living Village (requirement v2.48), 🟦 and current; M15 waits for it (⬜).
 

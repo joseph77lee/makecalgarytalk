@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AccountPanel, CommunityLine, SessionEnded, StandingNotice, useAccount, useAccountSession, useDevUser } from '../modules/accounts';
-import { BottomSheet, dayPhase, ErrorBoundary, getSupabaseClient, MapBroken, MapLoadingOverlay, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
+import { BottomSheet, dayPart, dayPhase, ErrorBoundary, getSupabaseClient, MapBroken, MapLoadingOverlay, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh, type DayPart } from '../modules/common';
+import { DevClockPanel } from './DevClock';
+import { useDevClock } from './useDevClock';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
 import { foundLine, HIDDEN_PLACES, JournalCard, jobTitle, useDiscovery, type HiddenPlace, type Job } from '../modules/discovery';
@@ -107,13 +109,14 @@ type OpenPlace =
  * Development only: `?phase=day|sunset|night` and `?season=…` override the server values to check
  * the map's looks (requirement.md v2.1 §19.7: the test controls are dev-only).
  */
-function devMapOverride<P extends string, S extends string>(phase: P, season: S): { phase: P; season: S } {
-  if (!import.meta.env.DEV) return { phase, season };
+function devMapOverride<P extends string, S extends string>(phase: P, season: S, part: DayPart): { phase: P; season: S; part: DayPart } {
+  if (!import.meta.env.DEV) return { phase, season, part };
   const q = new URLSearchParams(window.location.search);
   const p = q.get('phase');
   const ss = q.get('season');
   return {
     phase: (p === 'day' || p === 'sunset' || p === 'night' ? p : phase) as P,
+    part: p === 'day' ? 'afternoon' : p === 'sunset' ? 'dusk' : p === 'night' ? 'night' : part,
     season: (ss === 'spring' || ss === 'summer' || ss === 'autumn' || ss === 'winter' ? ss : season) as S,
   };
 }
@@ -647,8 +650,11 @@ function Shell({ client }: { client: SupabaseClient }) {
   const sun = useServerTime((s) => s.value);
   const offsetMs = useServerTime((s) => s.offsetMs);
   const now = useNow(60_000);
-  const livePhase = sun ? dayPhase(new Date(now.getTime() + offsetMs), sun.sunrise, sun.sunset) : 'day';
-  const { phase, season: shownSeason } = devMapOverride(livePhase, season);
+  const devClock = useDevClock();
+  const mapNow = sun && devClock.minutes !== null ? new Date(sun.nextDayStart.getTime() - (1440 - devClock.minutes) * 60_000) : new Date(now.getTime() + offsetMs);
+  const livePhase = sun ? dayPhase(mapNow, sun.sunrise, sun.sunset) : 'day';
+  const livePart = sun ? dayPart(mapNow, sun.sunrise, sun.sunset, sun.nextDayStart) : 'afternoon';
+  const { phase, season: shownSeason, part } = devMapOverride(livePhase, season, livePart);
   // Real Calgary weather (requirement.md v2.3 §15.2), refreshed every 10 minutes.
   const loadWeather = useWeather((s) => s.load);
   useEffect(() => {
@@ -807,6 +813,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         <MapView
         season={shownSeason}
         phase={phase}
+        part={part}
         weather={mapWeather}
         onOpenFort={() => openPlace({ place: 'fort' })}
         onOpenNotices={() => openPlace({ place: 'notices' })}
@@ -828,6 +835,7 @@ function Shell({ client }: { client: SupabaseClient }) {
         />
       </Suspense>
       </ErrorBoundary>
+      {import.meta.env.DEV && <DevClockPanel clock={devClock} part={part} />}
       <div className="tilt-top" aria-hidden="true" />
       <div className="tilt-bottom" aria-hidden="true" />
       {/* Top stack, left on wide screens like the prototype; the empty space lets taps reach the map. */}

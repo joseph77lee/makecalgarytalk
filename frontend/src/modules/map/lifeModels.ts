@@ -647,7 +647,7 @@ export function groundSpeed(actor: Actor, x: number, z: number, dt: number): num
  * men, and the laundress and the cook are women here.
  */
 export function personKey(spec: NpcSpec, era = 'fort'): string {
-  const fort = fortKey(spec);
+  const fort = spec.look ?? fortKey(spec);
   if (era === 'fort') return fort;
   // Railway Era (1883–): the railway's people in uniform, the town in 1880s dress; the Mounted
   // Police, farmers, children and the elderly keep their look.

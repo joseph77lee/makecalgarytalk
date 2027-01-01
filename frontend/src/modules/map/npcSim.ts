@@ -1,10 +1,13 @@
 /**
- * NPCs of the map (requirement.md v2.5 §4a): who lives at the fort, where each job works, the daily
- * schedule by the server's time of day, weather reactions, and a small state machine per NPC.
- * Pure (no three.js, no React): the map renders the states in npcView.tsx. Client only — nothing
+ * NPCs of the map (requirement.md v2.48 §4a): the people of the city's era and where each works, and a
+ * small state machine per NPC that walks them through their day (npcLife.ts says what they do when).
+ * Pure (no three.js, no React): the map renders the states in lifeView.tsx. Client only — nothing
  * here is ever sent to the server, and no NPC represents a real resident.
  */
+import type { DayPart } from '../common';
 import type { Job } from '../discovery';
+import { firstStep, NEWCOMERS, PEOPLE, planFor, SEATS, type Act, type HomeKey, type LifeEra, type PlaceKey, type RoutineKey, type Step, type Work } from './npcLife';
+import { CABIN_HALF, CABINS, COMMON_PLACES, type Cabin } from './npcPlaces';
 import { seeded, type MapSeason, type Vec2 } from './scene';
 import type { MapWeatherState } from './weatherLook';
 
@@ -12,8 +15,7 @@ export type DayPhaseName = 'day' | 'sunset' | 'night';
 export type Age = 'kid' | 'adult' | 'elder';
 export type Hat = 'none' | 'campaign' | 'brim' | 'bonnet' | 'toque' | 'cap';
 export type Mode = 'walk' | 'work' | 'idle' | 'chat' | 'indoors' | 'react' | 'play';
-/** Work animations (§4a): what the arms and body do at the work spot. */
-export type Work = 'hammer' | 'chop' | 'sweep' | 'carry' | 'fish' | 'feed' | 'hang' | 'stand' | 'sit' | 'teach' | 'stir' | 'run' | 'tap';
+export type { Work } from './npcLife';
 
 export interface JobLook {
   /** Coat/shirt colour, trousers or skirt colour (summer). */
@@ -77,6 +79,13 @@ export interface NpcSpec {
   cane: boolean;
   /** Which community's area the NPC belongs to (null = the fort settlement). */
   community: string | null;
+  era: LifeEra;
+  /** A village's own square (its people gather there, not at the fort). */
+  square?: Vec2;
+  routine?: RoutineKey;
+  retired?: boolean;
+  /** The character model and whether it is a woman (the fort's own people; others draw it from the seed). */
+  look?: string;
 }
 
 /** Everything the NPCs need to know about the map (built once from the layout). */
@@ -92,8 +101,6 @@ export interface NpcWorld {
    * sunset the routes are worked out over a few frames instead of all in one.
    */
   routeBudget?: { left: number; refill: () => void };
-  /** Houses of the settlement (people live there). */
-  homes: Vec2[];
   /** Independent villages with their active residents. */
   villages: { code: string; x: number; z: number; active: number }[];
   /** Active residents of the fort settlement. */
@@ -134,7 +141,8 @@ function workSpot(world: NpcWorld, job: Job, k: number): Vec2 {
     case 'trader':
       return near(world.market[0] - 2, world.market[1] + 1);
     case 'cook':
-      return near(7, -6);
+      // The cook's fire is where everyone eats and sits in the evening.
+      return near(COMMON_PLACES.fire[0], COMMON_PLACES.fire[1] - 0.75);
     case 'laundress':
       return world.bank[(k * 3 + 1) % Math.max(1, world.bank.length)] ?? near(-6, -8);
     case 'farmer':
@@ -171,17 +179,27 @@ export function villagePeople(active: number): number {
   return Math.min(6, Math.ceil(active / 3));
 }
 
+/** In front of a cabin's door; those who live together stand side by side. */
+export function cabinDoor(c: Cabin, k = 0): Vec2 {
+  const out = CABIN_HALF + 0.35 + 0.35 * (k % 2);
+  const side = ((k % 4) - 1.5) * 0.5;
+  return [c.at[0] + Math.sin(c.rotation) * out + Math.cos(c.rotation) * side, c.at[1] + Math.cos(c.rotation) * out - Math.sin(c.rotation) * side];
+}
+
 /**
- * The fort's people: every Fort Era job at least once (two NWMP officers, three children), more
- * people as the settlement grows, and a few around each village. Always the same for the same map.
+ * The people of an era (npcLife.ts PEOPLE) in their own cabins, more as the settlement grows, and a
+ * few around each village. Always the same for the same map.
  */
-export function population(world: NpcWorld, jobs: readonly Job[]): NpcSpec[] {
+export function population(world: NpcWorld, era: LifeEra): NpcSpec[] {
   const rnd = seeded(1875);
   const out: NpcSpec[] = [];
   const counts = new Map<Job, number>();
-  const add = (job: Job, home: Vec2, work: Vec2, community: string | null) => {
+  const living = new Map<HomeKey, number>();
+  const add = (job: Job, home: Vec2, work: Vec2, community: string | null, more: Partial<NpcSpec> = {}) => {
     const look = JOB_LOOK[job];
-    const age = job === 'kids' ? 'kid' : job === 'elder' || (job === 'doctor' && rnd() < 0.5) ? 'elder' : rnd() < 0.12 ? 'elder' : look.age;
+    const old = rnd();
+    // The fort's own people have a set age; newcomers and villagers may be elderly.
+    const age: Age = job === 'kids' ? 'kid' : more.retired ? 'elder' : more.look ? (job === 'doctor' ? 'adult' : look.age) : old < 0.12 ? 'elder' : look.age;
     const scale = age === 'kid' ? 0.62 + rnd() * 0.08 : 0.92 + rnd() * 0.16;
     out.push({
       id: out.length,
@@ -202,25 +220,32 @@ export function population(world: NpcWorld, jobs: readonly Job[]): NpcSpec[] {
       lantern: !!look.lantern,
       cane: age === 'elder' && rnd() < 0.6,
       community,
+      era,
+      ...more,
     });
     counts.set(job, (counts.get(job) ?? 0) + 1);
   };
-  const homeFor = (i: number): Vec2 => (world.homes.length ? world.homes[(i * 7) % world.homes.length] : nearestWalkable(world, [world.plaza[0] + 8 * Math.cos(i), world.plaza[1] + 8 * Math.sin(i)]));
-  const base: Job[] = [...jobs, 'nwmp', 'kids', 'kids'];
-  base.forEach((job, i) => add(job, homeFor(i), workSpot(world, job, counts.get(job) ?? 0), null));
-  const extraJobs: Job[] = ['farmer', 'kids', 'carpenter', 'laundress', 'trader', 'elder', 'kids', 'cook'];
+  const homeAt = (home: HomeKey): Vec2 => {
+    const k = living.get(home) ?? 0;
+    living.set(home, k + 1);
+    if (home === 'fort') return nearestWalkable(world, [world.gate[0] + (k % 2 ? 0.5 : -0.5), world.gate[1]]);
+    if (home === 'station') return nearestWalkable(world, world.railway?.platform ?? world.plaza);
+    return nearestWalkable(world, cabinDoor(CABINS[home], k));
+  };
+  for (const m of PEOPLE[era]) add(m.job, homeAt(m.home), workSpot(world, m.job, counts.get(m.job) ?? 0), null, { routine: m.routine, retired: m.retired, look: m.look });
   for (let i = 0; i < settlementExtra(world.settlementActive); i++) {
-    const job = extraJobs[i % extraJobs.length];
-    add(job, homeFor(base.length + i), workSpot(world, job, counts.get(job) ?? 0), null);
+    const m = NEWCOMERS[i % NEWCOMERS.length];
+    add(m.job, homeAt(m.home), workSpot(world, m.job, counts.get(m.job) ?? 0), null);
   }
   const villageJobs: Job[] = ['farmer', 'kids', 'elder', 'carpenter', 'laundress', 'trader'];
   for (const v of world.villages) {
+    const square = nearestWalkable(world, [v.x + Math.cos(1.45) * 3.5, v.z + Math.sin(1.45) * 3.5]);
     for (let i = 0; i < villagePeople(v.active); i++) {
       const job = villageJobs[i % villageJobs.length];
       const a = (i / 6) * Math.PI * 2 + 0.4;
       const home = nearestWalkable(world, [v.x + Math.cos(a) * 9, v.z + Math.sin(a) * 9]);
       const work = job === 'farmer' ? nearestWalkable(world, [v.x + Math.cos(a) * 16, v.z + Math.sin(a) * 16]) : nearestWalkable(world, [v.x + Math.cos(a) * 3.5, v.z + Math.sin(a) * 3.5]);
-      add(job, home, work, v.code);
+      add(job, home, work, v.code, { square });
     }
   }
   return out;
@@ -233,30 +258,92 @@ export interface NpcContext {
   weather: MapWeatherState;
   season: MapSeason;
   festival: boolean;
+  /** The part of the day and the Calgary date (npcLife.ts); `phase` is only the light. */
+  part: DayPart;
+  day: string;
 }
 
 export interface Goal {
   at: Vec2;
   /** What the NPC does once there. */
   mode: Mode;
+  act: Act;
+  /** Where they look while there (the fire, the teacher). */
+  face?: Vec2;
 }
 
-/**
- * Where an NPC wants to be (§4a): day → at work (kids play at the plaza); sunset → home, a few at the
- * plaza; night → indoors except the lantern carriers on their rounds; storm → everyone indoors;
- * snow → children play at the plaza (snowmen and snowballs); festival evenings → carollers at the plaza.
- */
-export function goalFor(spec: NpcSpec, ctx: NpcContext, world: NpcWorld): Goal {
-  const plazaSpot = (r: number): Vec2 => nearestWalkable(world, [world.plaza[0] + Math.cos(spec.seed * 6.28) * r, world.plaza[1] + Math.sin(spec.seed * 6.28) * r]);
-  if (ctx.weather === 'storm') return { at: spec.home, mode: 'indoors' };
-  if (ctx.festival && ctx.phase !== 'day' && spec.community === null && (spec.id % 4 === 1 || spec.job === 'kids')) return { at: plazaSpot(2.6), mode: 'idle' };
-  if (ctx.phase === 'night') {
-    if (spec.lantern && spec.community === null) return { at: spec.id % 2 ? world.gate : plazaSpot(3.5), mode: 'idle' };
-    return { at: spec.home, mode: 'indoors' };
+/** The seats round the fire (drawn in npcHomes.tsx), and room behind them for everyone else. */
+export const SEAT_RADIUS = 1.35;
+const spread = (centre: Vec2, n: number, of: number, r: number, turn = 0): Vec2 => {
+  const a = (n / of) * Math.PI * 2 + turn;
+  return [centre[0] + Math.cos(a) * r, centre[1] + Math.sin(a) * r];
+};
+export const fireSeat = (i: number): Vec2 => spread(COMMON_PLACES.fire, i, SEATS, SEAT_RADIUS);
+function firePlace(id: number): Vec2 {
+  if (id < SEATS) return fireSeat(id);
+  const k = id - SEATS;
+  return k < 10 ? spread(COMMON_PLACES.fire, k, 10, 2.1, 0.3) : spread(COMMON_PLACES.fire, k - 10, 14, 2.8, 0.1);
+}
+
+/** Where a place is for this person (people sharing a place stand a little apart). */
+export function placeAt(world: NpcWorld, spec: NpcSpec, key: PlaceKey, pick = 0): Vec2 {
+  const near = (p: Vec2) => nearestWalkable(world, p);
+  const apart = (p: Vec2, r: number) => near(spread(p, (spec.id * 0.382) % 1, 1, r));
+  const plaza = spec.square ?? world.plaza;
+  switch (key) {
+    case 'home':
+      return spec.home;
+    case 'work':
+      return spec.work;
+    case 'hearth':
+      return near(firePlace(spec.id));
+    case 'plaza':
+      return apart(plaza, spec.square ? 1.6 : 2.6);
+    case 'green':
+      // One spot for all the children, so they play together.
+      return near(plaza);
+    case 'market':
+      return apart(world.market, 0.9);
+    case 'water':
+      return apart(COMMON_PLACES.water, 0.7);
+    case 'woodlot':
+      return apart(COMMON_PLACES.woodlot, 1);
+    case 'gate':
+      return apart(world.gate, 1);
+    case 'paddock':
+      return apart([-13, -1], 1.2);
+    case 'hens':
+      return apart(HEN_YARD, 0.9);
+    case 'bench':
+      return near(spec.job === 'elder' ? spec.work : [world.plaza[0] - 3.8, world.plaza[1] - 0.2]);
+    case 'lessons':
+      return near(spread(lessonSpot(world), spec.id % 5, 5, 1.1, 0.6));
+    case 'smithy':
+      return apart(workSpot(world, 'blacksmith', 0), 1.1);
+    case 'visit': {
+      const doors = Object.values(CABINS);
+      return near(cabinDoor(doors[(spec.id + Math.floor(pick * 97)) % doors.length], spec.id));
+    }
+    case 'platform':
+      return world.railway ? apart(world.railway.platformB, 0.9) : spec.work;
+    case 'store':
+      return world.railway ? apart(world.railway.store, 1) : apart(world.market, 0.9);
+    case 'office':
+      return world.railway ? apart(world.railway.office, 0.7) : spec.work;
   }
-  if (spec.job === 'kids') return { at: ctx.weather === 'snow' || ctx.phase === 'day' ? spec.work : spec.home, mode: ctx.phase === 'day' || ctx.weather === 'snow' ? 'play' : 'idle' };
-  if (ctx.phase === 'sunset') return spec.id % 3 === 0 ? { at: plazaSpot(3.2), mode: 'idle' } : { at: spec.home, mode: 'idle' };
-  return { at: spec.work, mode: JOB_LOOK[spec.job].work === 'sit' ? 'idle' : 'work' };
+}
+/** The hens' yard, beside the cabins. */
+export const HEN_YARD: Vec2 = [10.4, -8];
+const lessonSpot = (world: NpcWorld): Vec2 => workSpot(world, 'teacher', 0);
+
+const modeOf = (act: Act): Mode => (act === 'indoors' || act === 'play' ? act : act === 'idle' || act === 'sit' ? 'idle' : 'work');
+
+/** Where a step of the day takes someone, and what they do there. */
+export function goalFor(spec: NpcSpec, step: Step, world: NpcWorld, pick = 0): Goal {
+  const face = step.at === 'hearth' || (step.at === 'work' && spec.job === 'cook') ? COMMON_PLACES.fire : step.at === 'lessons' ? lessonSpot(world) : undefined;
+  // Only those with a seat by the fire sit down there.
+  const act: Act = step.act === 'sit' && step.at === 'hearth' && spec.id >= SEATS ? 'idle' : step.act;
+  return { at: placeAt(world, spec, step.at, pick), mode: modeOf(act), act, face };
 }
 
 /** How weather changes walking (§4a): rain → hurrying under umbrellas. */
@@ -280,12 +367,18 @@ export interface NpcState {
   /** Waypoints still to walk (the last one is the goal). */
   path: Vec2[];
   goal: Goal | null;
+  /** The plan of this part of the day (npcLife.ts), the step they are on and where it takes them. */
+  plan: Step[];
+  planKey: string | null;
+  step: number;
+  want: Goal | null;
+  /** Seconds spent on this step, and seconds until a change of plan is acted on (not all at once). */
+  dwell: number;
+  lag: number | null;
   /** Seconds in the current mode (work cycles, reactions). */
   t: number;
   /** Walk-cycle phase (radians). */
   stride: number;
-  /** Seconds until the next errand or change of work spot. */
-  next: number;
   /** A tapped NPC reacts (wave, jump, bow, tip hat, laugh) for a moment. */
   reaction: Reaction | null;
   /** Chinook: a hat blown off (seconds since; null = on the head). */
@@ -299,18 +392,40 @@ export const REACTIONS: Reaction[] = ['wave', 'jump', 'bow', 'tip', 'laugh'];
 export const REACT_SECONDS = 2.6;
 
 export function initialState(spec: NpcSpec): NpcState {
-  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, t: 0, stride: spec.seed * 10, next: 2 + spec.seed * 8, reaction: null, hatOff: null, play: { to: null, speed: 0, wait: spec.seed * 2, it: false, moving: false } };
+  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, plan: [], planKey: null, step: 0, want: null, dwell: 0, lag: null, t: 0, stride: spec.seed * 10, reaction: null, hatOff: null, play: { to: null, speed: 0, wait: spec.seed * 2, it: false, moving: false } };
+}
+
+const planKey = (ctx: NpcContext) => `${ctx.day}|${ctx.part}|${ctx.festival}|${ctx.weather === 'storm' || ctx.weather === 'rain' || ctx.weather === 'snow' ? ctx.weather : ''}`;
+
+/** Takes up the plan for this part of the day. */
+function adopt(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcWorld): void {
+  s.planKey = planKey(ctx);
+  s.lag = null;
+  s.plan = planFor(spec, ctx);
+  s.step = firstStep(spec, ctx, s.plan.length);
+  s.dwell = 0;
+  s.want = goalFor(spec, s.plan[s.step], world, spec.seed);
 }
 
 /** Puts an NPC straight at its current goal (when the map opens, so people are already about). */
 export function settle(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcWorld): void {
-  const goal = goalFor(spec, ctx, world);
+  adopt(spec, s, ctx, world);
+  const goal = s.want!;
+  // Part of the way through their step, so they do not all move on together.
+  s.dwell = spec.seed * s.plan[s.step].secs;
   s.x = goal.at[0];
   s.z = goal.at[1];
   s.goal = goal;
   s.path = [];
   s.mode = goal.mode;
   s.t = spec.seed * 5;
+  faceGoal(s);
+}
+
+/** Turns someone who has arrived toward what they came for (the fire, the teacher). */
+function faceGoal(s: NpcState): void {
+  const f = s.goal?.face;
+  if (f) s.heading = Math.atan2(f[0] - s.x, f[1] - s.z);
 }
 
 /**
@@ -327,11 +442,12 @@ export function route(world: NpcWorld, a: Vec2, b: Vec2): Vec2[] {
   return [...toPlaza, ...onward];
 }
 
-const same = (a: Goal | null, b: Goal) => !!a && a.mode === b.mode && a.at[0] === b.at[0] && a.at[1] === b.at[1];
+const same = (a: Goal | null, b: Goal) => !!a && a.act === b.act && a.at[0] === b.at[0] && a.at[1] === b.at[1];
 
 /**
- * One step of an NPC (mutates `s`): picks its goal from the schedule, walks there along its route,
- * then works, plays, idles or goes indoors; a reaction interrupts everything for REACT_SECONDS.
+ * One step of an NPC (mutates `s`): takes up the plan of this part of the day, walks to each step's
+ * place along its route and works, plays, idles or goes indoors there, then goes on to the next step;
+ * a reaction interrupts everything for REACT_SECONDS.
  */
 export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcWorld, dt: number): void {
   s.t += dt;
@@ -344,19 +460,28 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
   }
   if (s.reaction) {
     if (s.t >= REACT_SECONDS) {
+      // Back to what they were doing.
       s.reaction = null;
       s.t = 0;
-      s.mode = 'idle';
+      s.mode = s.path.length ? 'walk' : (s.goal?.mode ?? 'idle');
+      if (!s.path.length) faceGoal(s);
     }
     return;
   }
-  s.next -= dt;
-  let goal = goalFor(spec, ctx, world);
-  // Errands: during the day adults now and then walk to the plaza or the market and back.
-  if (ctx.phase === 'day' && goal.mode === 'work' && s.next < 0 && spec.community === null) {
-    if (s.next < -14) s.next = 25 + spec.seed * 30;
-    else goal = { at: spec.id % 2 ? world.market : world.plaza, mode: 'idle' };
+  if (s.planKey === null) adopt(spec, s, ctx, world);
+  else if (s.planKey !== planKey(ctx)) {
+    // People do not all drop their work at the same moment (but a storm hurries them).
+    s.lag = (s.lag ?? spec.seed * (ctx.weather === 'storm' ? 2 : 10)) - dt;
+    if (s.lag <= 0) adopt(spec, s, ctx, world);
+  } else if (s.plan.length > 1 && s.mode !== 'walk' && s.goal !== null && same(s.goal, s.want!)) {
+    s.dwell += dt;
+    if (s.dwell > s.plan[s.step].secs) {
+      s.dwell = 0;
+      s.step = (s.step + 1) % s.plan.length;
+      s.want = goalFor(spec, s.plan[s.step], world, (spec.seed * 7 + s.step * 0.37) % 1);
+    }
   }
+  const goal = s.want!;
   if (!same(s.goal, goal)) {
     // Out of routes this frame: keep doing what it was doing and try again next frame.
     if (world.routeBudget) {
@@ -373,6 +498,7 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
     if (!target) {
       s.mode = goal.mode;
       s.t = 0;
+      faceGoal(s);
       return;
     }
     const dx = target[0] - s.x;
@@ -384,6 +510,7 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
       if (!s.path.length) {
         s.mode = goal.mode;
         s.t = 0;
+        faceGoal(s);
       }
       return;
     }

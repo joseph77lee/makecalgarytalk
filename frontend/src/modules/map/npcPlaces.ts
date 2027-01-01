@@ -16,6 +16,8 @@ export interface Cabin {
 
 /** Half of a cabin's footprint. */
 export const CABIN_HALF = 1.3;
+/** Top of a cabin's chimney above the ground. */
+export const CABIN_TOP = 1.75;
 
 /** Three cabins between the fort and the Bow, doors toward the fort; two east of the fort, by the smithy. */
 export const CABINS: Record<HouseholdKey, Cabin> = {

@@ -50,7 +50,8 @@ Times come from the server's instants (sunrise, sunset, next midnight); the clie
 | Evening | after dusk | |
 | Night | 22:00 until dawn | Last Post |
 
-Calgary winter example: sunset about 16:35 → dusk 16:05, evening 17:05–22:00.
+Calgary example for 31 December (UTC-6 all year): sunrise about 9:39, sunset about 17:38 → dawn 8:54,
+morning 9:54, dusk 17:08, evening 18:08–22:00.
 
 - **Seeded by the Calgary day:** order of tasks, who meets whom, the evening's storyteller, one or two
   small events. Same broad day for every visitor; exact positions differ.
