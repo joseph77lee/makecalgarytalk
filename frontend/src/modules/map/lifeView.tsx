@@ -11,12 +11,13 @@ import * as THREE from 'three';
 import type { DayPart } from '../common';
 import type { HiddenPlace, Job } from '../discovery';
 import { separate, type Body } from './obstacles';
-import { animatedCap, animals as makeAnimals, boats as makeBoats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
+import { ANIMAL_SAYS, animalPose, animalsShown, animatedCap, animals as makeAnimals, boats as makeBoats, nearest, tapAnimal as startle, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers as makeTravellers, type Animal, type AnimalWorld, type Boat, type Traveller } from './lifeSim';
 import { lifeLink } from './lifeLink';
 import type { LifeEra, Work } from './npcLife';
 import { LifeActors, type Modelled } from './lifeActors';
-import { groundSpeed, hasWinterLook, loadLifeModel, makeActor, WAGON_HITCH, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
+import { groundSpeed, hasWinterLook, loadLifeModel, makeActor, WAGON_HITCH, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, wearsHat, type Actor, type LifeModel, type PersonBody } from './lifeModels';
 import { bendPose, chatPose, eatPose, greetPose, handPose, idlePose, loadPose, nodPose, reactionPose, REST, scenePose, seated, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
+import { snowmen } from './npcPlaces';
 import { dropProps, hideProps, LOAD_PROPS, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
 import { answer, doingOf, newTaps, type Taps } from './npcAnswers';
 import { npcLine } from './npcLines';
@@ -33,6 +34,9 @@ import {
   stepNpc,
   PLAY_RADIUS,
   PLAY_RUN,
+  HAT_DRIFT,
+  HAT_FLIGHT,
+  PUDDLE,
   stepPlay,
   usesUmbrella,
   type NpcContext,
@@ -41,6 +45,7 @@ import {
   type NpcWorld,
 } from './npcSim';
 import { seeded, terrainHeight, waterLevel, type MapSeason, type Vec2 } from './scene';
+import { trainTimes } from './railwayLine';
 import { waterFlow } from './terrainMesh';
 import type { MapWeatherState } from './weatherLook';
 import { ALLEY_DISTANCE } from './zoom';
@@ -141,7 +146,7 @@ function Part({ geometry, count, material, refSet, onClick }: { geometry: THREE.
 export function Life(props: LifeProps) {
   const { npcWorld, animalWorld, trails, boatStarts, bank, chimneys, catSpot, phase, part, day, season, weather, festival, onMeet, onFindCat, rumours, onBubble, bubbleAtRef, logDrive = false, era = 'fort' } = props;
   const cap = animatedCap(isPhone());
-  const specs = useMemo(() => population(npcWorld, era), [npcWorld, era]);
+  const specs = useMemo(() => population(npcWorld, era).map((p) => ({ ...p, hatted: wearsHat(p, era) })), [npcWorld, era]);
   const states = useMemo(() => specs.map(initialState), [specs]);
   // When the map opens everyone is already where the time of day and the weather put them.
   const settled = useRef(false);
@@ -151,6 +156,7 @@ export function Life(props: LifeProps) {
   /** The small scenes between people (npcScenes.ts), and who is chatting with whom just now. */
   const stage = useRef(newStagehand());
   const chatting = useRef(new Map<number, number>());
+  const snowballs = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
     // The people change when the map's houses arrive: settle the new ones and choose again.
     settled.current = false;
@@ -280,6 +286,8 @@ export function Life(props: LifeProps) {
       }
     }
     const close = state.camera.position.distanceTo(t) < ALLEY_DISTANCE;
+    const now = ctx.current;
+    raiseFlag(now.weather !== 'storm' && now.part !== 'evening' && now.part !== 'night' && !(now.part === 'dusk' && stage.current.lowered));
     group.current.visible = close;
     visible.current = close;
     if (!close) return;
@@ -307,7 +315,7 @@ export function Life(props: LifeProps) {
     npcWorld.routeBudget?.refill();
     for (let i = 0; i < specs.length; i++) stepNpc(specs[i], states[i], c, npcWorld, dt);
     stepHands(specs, states, settlement.current!, { part: c.part, weather: c.weather, era }, dt);
-    stepScenes(stage.current, { specs, states, world: npcWorld, ctx: c }, [t.x, t.z], dt, overhear);
+    stepScenes(stage.current, { specs, states, world: npcWorld, ctx: c, herd, train: era === 'railway' ? trainTimes(state.clock.elapsedTime) : undefined }, [t.x, t.z], dt, overhear);
     // Children at the same play spot play tag together.
     const groups = new Map<string, { spec: NpcSpec; s: NpcState }[]>();
     for (let i = 0; i < specs.length; i++) {
@@ -350,7 +358,7 @@ export function Life(props: LifeProps) {
       const cold = c.season === 'winter' && c.weather !== 'chinook';
       const winterModel = cold ? winterModels[key] : undefined;
       const model = winterModel ?? personModels[key];
-      const pose = drawPerson(p, i, specs[id], states[id], c, face, !!model);
+      const pose = drawPerson(p, i, specs[id], states[id], c, face, !!model, hatHolder(specs, states, states[id].hatWith));
       if (!model?.person || !pose || !modelGroup.current) return;
       let actor = personActors.current.get(id);
       if (actor && actor.model !== model) {
@@ -389,26 +397,35 @@ export function Life(props: LifeProps) {
       for (const k of Object.keys(p)) if (p[k]?.instanceColor) p[k]!.instanceColor!.needsUpdate = true;
     }
     // Animals, travellers, boats.
-    const ownerAt = (i: number): Vec2 | null => (states[i] && states[i].mode === 'walk' ? [states[i].x, states[i].z] : null);
-    for (const a of herd) stepAnimal(a, dt, animalWorld, rnd, ownerAt);
+    const ownerAt = (i: number): Vec2 | null => (states[i] && (states[i].mode === 'walk' || (states[i].mode === 'play' && states[i].play.moving)) ? [states[i].x, states[i].z] : null);
+    const sky = { part: c.part, weather: c.weather };
+    for (const a of herd) stepAnimal(a, dt, animalWorld, rnd, ownerAt, sky);
     keepApart(specs, states, herd, riders, animalWorld.walkable);
-    for (const r of riders) stepTraveller(r, dt);
+    for (const r of riders) stepTraveller(r, dt, c.weather === 'storm');
     for (const b of fleet) stepBoat(b, dt, { flow: waterFlow, bank }, 150);
     drawAnimals(animalRefs.current, herd, t, otherCap, time, modelled.current.kinds);
     drawTravellers(travellerRefs.current, riders, time, modelled.current);
     drawBoats(boatRefs.current, fleet, time, modelled.current.canoes);
+    if (snowballs.current) drawSnowballs(snowballs.current, shown.current.map((id) => ({ s: states[id], scale: specs[id].scale })));
   });
 
   // Development only: where the shown people are on screen (screen checks tap them precisely).
   const three = useThree();
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    const w = window as unknown as { __lifePeople?: () => { job: string; mode: string; x: number; y: number; at: Vec2; load: string | null; hand: string | null; scene: string | null; act: string | null }[]; __lifeScene?: (kind?: SceneKind | null) => { running: string[]; kinds: string[] } };
+    const w = window as unknown as { __lifePeople?: () => { job: string; mode: string; x: number; y: number; at: Vec2; load: string | null; hand: string | null; scene: string | null; act: string | null }[]; __lifeHerd?: () => { kind: string; at: Vec2; inside: boolean; lying: number; scene: boolean; act: string | null; x: number; y: number }[]; __lifeScene?: (kind?: SceneKind | null) => { running: string[]; kinds: string[]; snowballs: number } };
     // Asks for one kind of scene next (null: back to the day's own order), and says what is going on.
     w.__lifeScene = (kind) => {
       if (kind !== undefined) Object.assign(stage.current, { ask: kind, wait: 0, far: 0 });
-      return { running: stage.current.scenes.map((x) => `${x.kind}:${x.stage}:${x.near ? 'near' : 'far'}`), kinds: SCENE_KINDS };
+      return { running: stage.current.scenes.map((x) => `${x.kind}:${x.stage}:${x.near ? 'near' : 'far'}`), kinds: SCENE_KINDS, snowballs: snowballs.current?.count ?? 0 };
     };
+    w.__lifeHerd = () =>
+      herd.map((a) => {
+        const p = animalPose(a);
+        const v = new THREE.Vector3(p.x, a.kind === 'bird' ? a.y : terrainHeight(a.x, a.z) + p.up + 0.3, p.z).project(three.camera);
+        const r = three.gl.domElement.getBoundingClientRect();
+        return { kind: a.kind, at: [a.x, a.z] as Vec2, inside: a.inside, lying: a.lying, scene: a.scene, act: a.plan?.act ?? null, x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+      });
     w.__lifePeople = () =>
       shown.current.flatMap((id) => {
         const s = states[id];
@@ -423,13 +440,14 @@ export function Life(props: LifeProps) {
       const open = animalWorld.walkable;
       const out: { x: number; z: number; r: number; what: string }[] = [];
       states.forEach((st, i) => st.mode !== 'indoors' && out.push({ x: st.x, z: st.z, r: specs[i].age === 'kid' ? 0.16 : 0.2, what: `${specs[i].job}:${st.mode}` }));
-      herd.forEach((a) => a.kind !== 'bird' && out.push({ x: a.x, z: a.z, r: ANIMAL_ROOM[a.kind], what: a.kind }));
+      herd.forEach((a) => a.kind !== 'bird' && !a.inside && a.held === null && out.push({ x: a.x, z: a.z, r: ANIMAL_ROOM[a.kind], what: a.kind }));
       let pairs = 0;
       for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) if (Math.hypot(out[i].x - out[j].x, out[i].z - out[j].z) < (out[i].r + out[j].r) * 0.9) pairs++;
       return { inside: out.filter((b) => !open(b.x, b.z)).map((b) => `${b.what}@${b.x.toFixed(1)},${b.z.toFixed(1)}`), pairs, people: states.filter((st) => st.mode !== 'indoors').length, animals: herd.length };
     };
     return () => {
       delete w.__lifePeople;
+      delete w.__lifeHerd;
       delete w.__lifeScene;
       delete o.__lifeOverlap;
     };
@@ -460,16 +478,18 @@ export function Life(props: LifeProps) {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator && /Android/i.test(navigator.userAgent)) navigator.vibrate?.(12);
     callbacks.current.onMeet(spec.job);
   };
-  const tapAnimal = (kind: string) => (e: ThreeEvent<MouseEvent>) => {
+  const tapAnimal = (kind: Animal['kind']) => (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6 || e.instanceId === undefined) return;
     e.stopPropagation();
     const list = herd.filter((a) => a.kind === kind);
     const a = list[e.instanceId];
     if (!a) return;
-    a.tapped = 1.4;
-    a.wait = Math.max(a.wait, 1.4);
-    if (kind === 'dog') say('Woof!', '♥', () => V.set(a.x, terrainHeight(a.x, a.z) + 0.6, a.z).clone(), 1.8);
-    if (kind === 'horse') say('Neigh!', '!', () => V.set(a.x, terrainHeight(a.x, a.z) + 1.1, a.z).clone(), 1.8);
+    startle(a, Math.atan2(e.camera.position.x - a.x, e.camera.position.z - a.z), animalWorld);
+    const { text, emote } = ANIMAL_SAYS[kind];
+    say(text, emote, () => {
+      const p = animalPose(a);
+      return V.set(p.x, kind === 'bird' ? a.y + 0.3 : terrainHeight(a.x, a.z) + p.up + BUBBLE_ABOVE[kind], p.z).clone();
+    }, 1.8);
   };
   const tapRider = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6 || e.instanceId === undefined) return;
@@ -516,6 +536,7 @@ export function Life(props: LifeProps) {
   const animalRefs = useRef<Record<string, THREE.InstancedMesh | null>>({});
   const travellerRefs = useRef<Record<string, THREE.InstancedMesh | null>>({});
   const boatRefs = useRef<Record<string, THREE.InstancedMesh | null>>({});
+  const puddle = useMemo(() => PUDDLE(npcWorld), [npcWorld]);
   const kinds = ['dog', 'horse', 'deer', 'bison', 'chicken', 'bird'] as const;
   const countOf = (k: string) => herd.filter((a) => a.kind === k).length;
 
@@ -537,18 +558,25 @@ export function Life(props: LifeProps) {
       <Part geometry={PARTS.hit} count={N} material={materials.hit} refSet={set('hit')} onClick={tapPerson} />
       {/* Animals */}
       {kinds.map((k) => (
-        <AnimalMeshes key={k} kind={k} count={countOf(k)} meshesRef={animalRefs} onTap={k === 'dog' || k === 'horse' ? tapAnimal(k) : undefined} />
+        <AnimalMeshes key={k} kind={k} count={countOf(k)} meshesRef={animalRefs} onTap={tapAnimal(k)} />
       ))}
       <TravellerMeshes riders={riders.filter((r) => r.kind === 'rider').length} carts={riders.filter((r) => r.kind === 'cart').length} meshesRef={travellerRefs} onTap={tapRider} />
       <BoatMeshes count={fleet.length} meshesRef={boatRefs} />
       {logDrive && boatStarts.length > 0 && <LogDrive start={boatStarts[0]} bank={bank} />}
       <LifeActors herd={herd} riders={riders} fleet={fleet} catSpot={catSpot} cap={otherCap} modelledRef={modelled} />
       <Smoke chimneys={chimneys} puffsRef={puffs} weather={weather} />
-      <JobProps specs={specs} />
+      <JobProps specs={specs} era={era} />
       <NpcTraces world={npcWorld} specs={specs} states={states} era={era} settlement={settlement} />
       {catSpot && <Cat at={catSpot} modelledRef={modelled} onTap={() => { say('Mrrp!', '♥', () => V.set(catSpot[0], terrainHeight(catSpot[0], catSpot[1]) + 0.5, catSpot[1]).clone(), 2); callbacks.current.onFindCat(); }} />}
       {festival && <Festival plaza={npcWorld.plaza} />}
-      {weather === 'snow' && <SnowPlay plaza={npcWorld.plaza} />}
+      {weather === 'snow' && <Snowman at={[npcWorld.plaza[0] + 1.2, npcWorld.plaza[1] - 2.6]} />}
+      {season === 'winter' && (
+        <instancedMesh ref={snowballs} args={[undefined, undefined, SNOWBALLS]} frustumCulled={false}>
+          <icosahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial color="#ffffff" />
+        </instancedMesh>
+      )}
+      {(weather === 'rain' || weather === 'storm') && <Puddle at={puddle} />}
     </group>
   );
 }
@@ -569,6 +597,17 @@ function runOff(s: NpcState, face: number): void {
   const d = Math.hypot(to[0] - spot[0], to[1] - spot[1]);
   const k = Math.min(1, (PLAY_RADIUS * 0.9) / Math.max(0.01, d));
   Object.assign(s.play, { to: [spot[0] + (to[0] - spot[0]) * k, spot[1] + (to[1] - spot[1]) * k], speed: PLAY_RUN, wait: 0 });
+}
+/** Raises or lowers the fort's flag (upgradedLandmarks.tsx slides it). */
+const raiseFlag = (up: boolean) => {
+  lifeLink.flagUp = up;
+};
+/** Where the hand is of whoever has picked up a blown-off hat. */
+function hatHolder(specs: NpcSpec[], states: NpcState[], id: number | null): [number, number, number] | null {
+  if (id === null) return null;
+  const s = states[id];
+  const size = specs[id].scale * PERSON_SCALE;
+  return [s.x + Math.sin(s.heading) * 0.3 * size, terrainHeight(s.x, s.z) + 0.42 * size, s.z + Math.cos(s.heading) * 0.3 * size];
 }
 const PERSON_PARTS = ['leg', 'arm', 'torso', 'head', 'hair', 'hatTop', 'hatBrim', 'umbrella', 'stick', 'tool', 'lantern', 'hit'];
 function hidePerson(p: Record<string, THREE.InstancedMesh | null>, i: number, k: string) {
@@ -596,7 +635,7 @@ export interface Pose {
  * hat blown off by a chinook; the caller poses the model (posePerson) and places its props
  * (personProps) from the returned pose. Both use the same body numbers (personPose.ts).
  */
-function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, spec: NpcSpec, s: NpcState, ctx: NpcContext, chatFace: number | null, modelled = false): Pose | null {
+function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, spec: NpcSpec, s: NpcState, ctx: NpcContext, chatFace: number | null, modelled = false, hatAt: [number, number, number] | null = null): Pose | null {
   if (s.mode === 'indoors') {
     for (const k of PERSON_PARTS) hidePerson(p, i, k);
     return null;
@@ -623,7 +662,8 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
     const { act } = s.cue;
     if (act === 'shoulder') body = loadPose('log');
     else if (moving) body = load ? loadPose(load) : REST;
-    else if (full && !s.down && act !== 'bend') body = { ...loadPose(load), nod: 0.1 + 0.1 * Math.sin(t * 2) };
+    // A letter is held out or read; anything larger fills both arms.
+    else if (full && load !== 'letter' && !s.down && act !== 'bend') body = { ...loadPose(load), nod: 0.1 + 0.1 * Math.sin(t * 2) };
     else body = scenePose(act, t, spec.seed);
     if (s.cue.seated && !moving) body = seated(body);
   }
@@ -646,7 +686,7 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   if (modelled) {
     BASE.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, heading), S.setScalar(sc * PERSON_SCALE));
     for (const k of MODEL_HIDES) hidePerson(p, i, k);
-    if (s.hatOff !== null && dress.hat !== 'none') flyingHat(p, i, s.hatOff);
+    if (s.hatOff !== null && dress.hat !== 'none') flyingHat(p, i, s, sc * PERSON_SCALE, hatAt);
     setPart(p.hit, i, BASE, 0, 0, 0, 0, 0, 0);
     return { x, y, z, heading, body, moving, umbrella };
   }
@@ -680,7 +720,7 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   if (dress.hat === 'none') {
     hide(p.hatTop, i);
     hide(p.hatBrim, i);
-  } else if (s.hatOff !== null) flyingHat(p, i, s.hatOff);
+  } else if (s.hatOff !== null) flyingHat(p, i, s, sc * PERSON_SCALE, hatAt);
   else {
     const tall = dress.hat === 'toque' ? 1.6 : dress.hat === 'campaign' ? 1.3 : dress.hat === 'bonnet' ? 1.1 : dress.hat === 'cap' ? 0.6 : 1;
     setPart(p.hatTop, i, torsoBase, 0, 0.39 + hatLift, 0, 0, 0, 0, 1, tall, 1);
@@ -720,12 +760,44 @@ function handBody(s: NpcState): BodyPose {
   return s.load ? loadPose(s.load) : handPose(0.8);
 }
 
-/** A hat blown off by a chinook gust (`k` seconds ago): it tumbles away east and drops. */
-function flyingHat(p: Record<string, THREE.InstancedMesh | null>, i: number, k: number) {
-  const hx = k * 1.6;
-  const hy = 0.42 + Math.sin(Math.min(k, 2.5) * 1.2) * 0.8 - Math.max(0, k - 2.5) * 0.25;
-  setPart(p.hatTop, i, BASE, hx, Math.max(0.02, hy), k * 0.4, k * 4, 0, k * 3);
-  setPart(p.hatBrim, i, BASE, hx, Math.max(0.02, hy), k * 0.4, k * 4, 0, k * 3);
+const HAT = new THREE.Matrix4();
+/** A hat blown off by a chinook gust: it tumbles away from where it was lost, comes down and lies there, or is in the hand of whoever picked it up. */
+function flyingHat(p: Record<string, THREE.InstancedMesh | null>, i: number, s: NpcState, size: number, held: [number, number, number] | null) {
+  const [fx, fz, turn] = s.hatFrom;
+  let spin = 0;
+  if (held) HAT.compose(V.set(...held), Q.identity(), S.setScalar(size));
+  else {
+    const k = Math.min(s.hatOff ?? 0, HAT_FLIGHT);
+    const [lx, lz] = [HAT_DRIFT[0] * k * size, HAT_DRIFT[1] * k * size];
+    const x = fx + lx * Math.cos(turn) + lz * Math.sin(turn);
+    const z = fz - lx * Math.sin(turn) + lz * Math.cos(turn);
+    const up = Math.max(0.02, 0.42 + Math.sin(Math.min(k, 2.5) * 1.2) * 0.8 - Math.max(0, k - 2.5) * 0.28);
+    // Turning over ever slower until it lies flat.
+    spin = (1 - k / HAT_FLIGHT) * Math.PI * 4;
+    HAT.compose(V.set(x, terrainHeight(x, z) + up * size, z), Q.setFromAxisAngle(UP, turn), S.setScalar(size));
+  }
+  setPart(p.hatTop, i, HAT, 0, 0, 0, spin, 0, spin * 0.75);
+  setPart(p.hatBrim, i, HAT, 0, 0, 0, spin, 0, spin * 0.75);
+}
+
+const SNOWBALLS = 8;
+/** A thrown snowball leaves the hand this long into the throw (personPose.ts `throw`) and flies this long. */
+const LEAVES = 0.35;
+const FLIES = 0.55;
+function drawSnowballs(mesh: THREE.InstancedMesh, people: { s: NpcState; scale: number }[]) {
+  let n = 0;
+  for (const { s, scale } of people) {
+    const aim = s.cue?.act === 'throw' ? s.cue.aim : undefined;
+    const k = (s.t - LEAVES) / FLIES;
+    if (!aim || s.path.length || k < 0 || k > 1 || n >= SNOWBALLS) continue;
+    const size = scale * PERSON_SCALE;
+    const x = s.x + (aim[0] - s.x) * k;
+    const z = s.z + (aim[1] - s.z) * k;
+    M.compose(V.set(x, terrainHeight(x, z) + (0.55 - 0.2 * k) * size + Math.sin(k * Math.PI) * 0.35, z), Q.identity(), S.setScalar(0.07));
+    mesh.setMatrixAt(n++, M);
+  }
+  mesh.count = n;
+  mesh.instanceMatrix.needsUpdate = true;
 }
 
 /** Code-built parts the character model replaces (its props are placed from its bones instead). */
@@ -762,7 +834,7 @@ function dressModel(actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState
   // Tools stay in hand while they look up at a tap.
   const mode = s.mode === 'react' && !s.path.length ? s.goal?.mode : s.mode;
   const busy = !s.scene && (mode === 'work' || (mode === 'idle' && s.goal?.act === 'eat'));
-  const tool = s.cue?.act === 'eat' && s.mode === 'scene' ? 'bowl' : busy && !s.load && !s.hand && s.bend <= 0 ? workTool(s.goal?.act as Work) : null;
+  const tool = s.cue?.act === 'eat' && s.mode === 'scene' ? 'bowl' : s.cue?.act === 'nail' && !s.path.length ? 'hammer' : busy && !s.load && !s.hand && s.bend <= 0 ? workTool(s.goal?.act as Work) : null;
   const load = s.load ? (s.hand?.role === 'give' && s.hand.item === 'letter' ? BAG_AND_LETTER : LOAD_PROPS[s.load]) : undefined;
   placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, load, down: s.down, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie, cap: UNIFORM_CAP.has(spec.job) && !person.hasHat && !beanie }, props, world);
 }
@@ -795,6 +867,8 @@ const ANIMAL_LOOK: Record<string, { body: [number, number, number]; colour: stri
   chicken: { body: [0.1, 0.1, 0.13], colour: '#e9e2d0', legH: 0.06, head: 0.045, neck: 0.08 },
   bird: { body: [0.06, 0.04, 0.12], colour: '#4a4a52', legH: 0, head: 0.03, neck: 0.04 },
 };
+/** A bubble this far above the ground the animal stands on. */
+const BUBBLE_ABOVE: Record<Animal['kind'], number> = { dog: 0.6, horse: 1.1, deer: 1.1, bison: 1.3, chicken: 0.45, bird: 0.3 };
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const LEG = new THREE.BoxGeometry(1, 1, 1).translate(0, -0.5, 0);
 const WING = new THREE.BoxGeometry(1, 0.1, 1).translate(0.5, 0, 0);
@@ -824,9 +898,10 @@ function AnimalMeshes({ kind, count, meshesRef, onTap }: { kind: string; count: 
 function drawAnimals(refs: Record<string, THREE.InstancedMesh | null>, herd: Animal[], t: THREE.Vector3, cap: number, time: number, asModels: Set<string>) {
   const idx: Record<string, number> = {};
   // Only the nearest `cap` animals move and show; the rest are hidden.
-  const keep = new Set(nearest(herd.map((a) => [a.x, a.z] as Vec2), t.x, t.z, cap));
+  const keep = animalsShown(herd, t.x, t.z, cap);
   for (const a of herd) {
     const look = ANIMAL_LOOK[a.kind];
+    const at = animalPose(a);
     const i = (idx[a.kind] = (idx[a.kind] ?? -1) + 1);
     const k = (part: string) => refs[`${a.kind}.${part}`];
     // Drawn as a Polyfork model (lifeActors.tsx): only the tap box stays here.
@@ -839,14 +914,14 @@ function drawAnimals(refs: Record<string, THREE.InstancedMesh | null>, herd: Ani
       hide(k('wing'), i * 2 + 1);
       if (model && keep.has(a.id)) {
         const look2 = ANIMAL_LOOK[a.kind];
-        BASE.compose(V.set(a.x, a.kind === 'bird' ? a.y : terrainHeight(a.x, a.z), a.z), Q.setFromAxisAngle(UP, a.heading), S.setScalar(ANIMAL_SCALE));
+        BASE.compose(V.set(at.x, a.kind === 'bird' ? a.y : terrainHeight(a.x, a.z) + Math.max(0, at.up), at.z), Q.setFromAxisAngle(UP, a.heading), S.setScalar(ANIMAL_SCALE));
         setPart(k('hit'), i, BASE, 0, look2.legH + look2.body[1] / 2, 0, 0, 0, 0, Math.max(0.6, look2.body[0] * 2), Math.max(0.6, look2.body[1] * 2), Math.max(0.8, look2.body[2] * 1.4));
       }
       continue;
     }
-    const ground = a.kind === 'bird' ? a.y : terrainHeight(a.x, a.z);
+    const ground = a.kind === 'bird' ? a.y : terrainHeight(a.x, a.z) + at.up;
     const [bw, bh, bl] = look.body;
-    BASE.compose(V.set(a.x, ground, a.z), Q.setFromAxisAngle(UP, a.heading), S.setScalar(a.kind === 'bird' ? 0.45 : ANIMAL_SCALE));
+    BASE.compose(V.set(at.x, ground, at.z), Q.setFromAxisAngle(UP, a.heading), S.setScalar(a.kind === 'bird' ? 0.45 : ANIMAL_SCALE));
     const L = look.legH;
     setPart(k('body'), i, BASE, 0, L + bh / 2, 0, 0, 0, 0, bw, bh, bl);
     // Grazing animals lower the head now and then; a tapped horse tosses it.
@@ -860,7 +935,7 @@ function drawAnimals(refs: Record<string, THREE.InstancedMesh | null>, herd: Ani
       setPart(k('wing'), i * 2, BASE, bw / 2, L + bh / 2, 0, 0, 0, flap, 0.22, 1, 0.1);
       setPart(k('wing'), i * 2 + 1, BASE, -bw / 2, L + bh / 2, 0, 0, Math.PI, flap, 0.22, 1, 0.1);
     } else {
-      const moving = a.wait <= 0;
+      const moving = a.wait <= 0 && a.held === null && a.lying < 0.1;
       const swing = moving ? Math.sin(a.stride) * (a.running ? 0.9 : 0.5) : 0;
       const lw = Math.max(0.03, bw * 0.22);
       [
@@ -927,6 +1002,14 @@ function drawTravellers(refs: Record<string, THREE.InstancedMesh | null>, list: 
     BASE.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, heading), S.setScalar(ANIMAL_SCALE));
     const moving = tr.rest <= 0;
     const swing = moving ? Math.sin(tr.stride * 2) * 0.6 : 0;
+    if (tr.away) {
+      // Waiting out the storm under a roof.
+      const [parts4, parts1, at] = tr.kind === 'rider' ? [['riderLegs'], ['riderHorse', 'riderBody', 'riderHit'], ri++] : [['oxLegs'], ['cart', 'ox'], ci++];
+      for (const k of parts1) hide(refs[k], at);
+      for (const k of parts4) for (let l = 0; l < 4; l++) hide(refs[k], at * 4 + l);
+      if (tr.kind === 'cart') for (let l = 0; l < 2; l++) hide(refs.wheel, at * 2 + l);
+      continue;
+    }
     if (tr.kind === 'rider' && asModels.riders) {
       // The horse is a model; the rider sits in its saddle (a character model when there is one).
       hide(refs.riderHorse, ri);
@@ -1117,7 +1200,7 @@ function Smoke({ chimneys, puffsRef, weather }: { chimneys: Chimney[]; puffsRef:
 
 // --- props at the work spots ---------------------------------------------------------------------------
 
-function JobProps({ specs }: { specs: NpcSpec[] }) {
+function JobProps({ specs, era }: { specs: NpcSpec[]; era: LifeEra }) {
   const spots = useMemo(() => {
     const seen = new Set<string>();
     return specs.filter((s) => {
@@ -1146,7 +1229,8 @@ function JobProps({ specs }: { specs: NpcSpec[] }) {
           case 'elder':
             return at([x, z], <><mesh position={[0, 0.16, 0]} castShadow><boxGeometry args={[0.7, 0.05, 0.22]} /><meshStandardMaterial color="#7f5a3a" /></mesh>{[-0.3, 0.3].map((dx) => <mesh key={dx} position={[dx, 0.07, 0]}><boxGeometry args={[0.05, 0.14, 0.2]} /><meshStandardMaterial color="#3b2c20" /></mesh>)}</>, s.job);
           case 'teacher':
-            return at([x, z - 0.5], <><mesh position={[0, 0.55, 0]} rotation={[-0.15, 0, 0]}><boxGeometry args={[0.6, 0.4, 0.04]} /><meshStandardMaterial color="#2f3a33" /></mesh>{[-0.26, 0.26].map((dx) => <mesh key={dx} position={[dx, 0.3, -0.04]} rotation={[-0.15, 0, 0]}><boxGeometry args={[0.04, 0.62, 0.04]} /><meshStandardMaterial color="#7f5a3a" /></mesh>)}</>, s.job);
+            // Lessons moved into the log school.
+            return era === 'railway' ? null : at([x, z - 0.5], <><mesh position={[0, 0.55, 0]} rotation={[-0.15, 0, 0]}><boxGeometry args={[0.6, 0.4, 0.04]} /><meshStandardMaterial color="#2f3a33" /></mesh>{[-0.26, 0.26].map((dx) => <mesh key={dx} position={[dx, 0.3, -0.04]} rotation={[-0.15, 0, 0]}><boxGeometry args={[0.04, 0.62, 0.04]} /><meshStandardMaterial color="#7f5a3a" /></mesh>)}</>, s.job);
           case 'farmer':
             return at([x, z], <>{[-0.6, -0.2, 0.2, 0.6].map((dz) => <mesh key={dz} position={[0, 0.02, dz]} receiveShadow><boxGeometry args={[2.2, 0.04, 0.18]} /><meshStandardMaterial color="#6b5a3a" /></mesh>)}</>, s.job);
           default:
@@ -1243,16 +1327,12 @@ function Festival({ plaza }: { plaza: Vec2 }) {
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }, [spots]);
-  const snowmen: Vec2[] = [
-    [plaza[0] + 3.2, plaza[1] + 2.4],
-    [plaza[0] - 3.4, plaza[1] + 2.0],
-  ];
   return (
     <group>
       <instancedMesh ref={lights} args={[undefined, mat, spots.length]} frustumCulled={false}>
         <icosahedronGeometry args={[1, 0]} />
       </instancedMesh>
-      {snowmen.map((p) => (
+      {snowmen(plaza).map((p) => (
         <Snowman key={`${p[0]}`} at={p} />
       ))}
     </group>
@@ -1279,34 +1359,26 @@ function Snowman({ at }: { at: Vec2 }) {
   );
 }
 
-/** Snow days: a snowman goes up at the plaza and snowballs fly between the children. */
-function SnowPlay({ plaza }: { plaza: Vec2 }) {
-  const balls = useRef<THREE.InstancedMesh>(null);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff' }), []);
-  useEffect(() => () => mat.dispose(), [mat]);
-  useFrame((state) => {
-    const m = balls.current;
-    if (!m) return;
-    const time = state.clock.elapsedTime;
-    for (let i = 0; i < 4; i++) {
-      const k = (time * 0.6 + i * 0.25) % 1;
-      const a = i * 1.6;
-      const from: Vec2 = [plaza[0] + Math.cos(a) * 2, plaza[1] + Math.sin(a) * 2];
-      const to: Vec2 = [plaza[0] + Math.cos(a + 2.4) * 2, plaza[1] + Math.sin(a + 2.4) * 2];
-      const x = from[0] + (to[0] - from[0]) * k;
-      const z = from[1] + (to[1] - from[1]) * k;
-      M.compose(V.set(x, terrainHeight(x, z) + 0.35 + Math.sin(k * Math.PI) * 0.7, z), Q.identity(), S.setScalar(0.05));
-      m.setMatrixAt(i, M);
+/** A puddle on the green while it rains, lying on the ground (children splash in it). */
+function Puddle({ at }: { at: Vec2 }) {
+  const y = terrainHeight(at[0], at[1]);
+  const geometry = useMemo(() => {
+    const g = new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const [x, z] = [p.getX(i), p.getZ(i)];
+      // An uneven edge, wider than deep.
+      const k = 0.85 + Math.sin(Math.atan2(z, x) * 3 + 1) * 0.13;
+      p.setXYZ(i, x * k * 0.95, terrainHeight(at[0] + x * k * 0.95, at[1] + z * k * 0.7) - y + 0.03, z * k * 0.7);
     }
-    m.instanceMatrix.needsUpdate = true;
-  });
+    g.computeVertexNormals();
+    return g;
+  }, [at, y]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <group>
-      <Snowman at={[plaza[0] + 1.2, plaza[1] - 2.6]} />
-      <instancedMesh ref={balls} args={[undefined, mat, 4]} frustumCulled={false}>
-        <icosahedronGeometry args={[1, 0]} />
-      </instancedMesh>
-    </group>
+    <mesh geometry={geometry} position={[at[0], y, at[1]]} receiveShadow renderOrder={2}>
+      <meshStandardMaterial color="#6f8fa3" roughness={0.15} metalness={0.2} transparent opacity={0.85} polygonOffset polygonOffsetFactor={-8} polygonOffsetUnits={-16} />
+    </mesh>
   );
 }
 
@@ -1322,6 +1394,7 @@ function keepApart(specs: NpcSpec[], states: NpcState[], herd: Animal[], riders:
   const owners: (NpcState | Animal | null)[] = [];
   // Riders and carts keep to their trail: people and animals step out of their way.
   for (const r of riders) {
+    if (r.away) continue;
     const p = travellerAt(r);
     bodies.push({ x: p.x, z: p.z, r: r.kind === 'cart' ? 0.75 : 0.5, fixed: true });
     owners.push(null);
@@ -1336,8 +1409,8 @@ function keepApart(specs: NpcSpec[], states: NpcState[], herd: Animal[], riders:
     owners.push(s);
   });
   for (const a of herd) {
-    if (a.kind === 'bird') continue;
-    bodies.push({ x: a.x, z: a.z, r: ANIMAL_ROOM[a.kind] });
+    if (a.kind === 'bird' || a.inside || a.held !== null) continue;
+    bodies.push({ x: a.x, z: a.z, r: ANIMAL_ROOM[a.kind], fixed: a.scene || a.lying > 0.5 });
     owners.push(a);
   }
   separate(bodies, open);

@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.67 |
+| Plan version | v3.68 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.48 |
-| Current module | M14I Living Village (🟦 In progress, stages B, C and D built, waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
+| Current module | M14I Living Village (🟦 In progress, stages B, C, D and E built, waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -876,7 +876,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
   - [x] Life tables for **both** eras side by side: jobs (stay / change / retire), households, routines, work connections, meeting places, play (`docs/npc-life.md`)
   - [x] Draft lines and reactions
   - [x] Spots for the five NPC cabins, the evening fire, the water place and the woodlot, tested against every lot, lane, road and corridor (`map/npcPlaces.ts`)
-  - [ ] Spots for the school, stable and hen coop (the table, woodpile, trough and water cart are placed and tested)
+  - [x] Spots for the school, stable and hen coop (the table, woodpile, trough and water cart too), all tested
   - [x] Operator has reviewed the drafts
 - **B. The day and the homes**
   - [x] Dawn to night from the server's instants; evening life until about 10 p.m.
@@ -891,11 +891,11 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
   - [x] Reactions by activity, character and number of taps; first reaction always friendly (`map/npcAnswers.ts`)
   - [x] Different from day to day; a small scene within a minute or two (not at night or in a storm)
 - **E. Animals, weather and the Railway Era**
-  - [ ] Animals' day and reactions
-  - [ ] The scenes with animals, the flag and the train (hen on the loose, the smith's horse, the flag comes down, the whistle, a telegraph message)
-  - [ ] Routines in rain, snow, chinook and storm
-  - [ ] Railway Era life table in use: the day follows the train; the change shows right after the transition
-  - [ ] Retired jobs can still be met, journal and badges kept
+  - [x] Animals' day and reactions (`map/lifeSim.ts`)
+  - [x] The scenes with animals, the flag and the train (hen on the loose, the smith's horse, the flag comes down, the whistle, a telegraph message), and two with the weather (a blown-off hat, snowballs)
+  - [x] Routines in rain, snow, chinook and storm
+  - [x] Railway Era life table in use: the day follows the train; the change shows right after the transition
+  - [x] Retired jobs can still be met, journal and badges kept
 - **F. Whole check**
   - [ ] Every time of day × era × season on screen; devices in `docs/ui-device-checklist.md`; animated caps (about 30 phone, 60 desktop) and triangle budget kept
   - [ ] Speed on a real phone

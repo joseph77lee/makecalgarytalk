@@ -11,6 +11,7 @@ import { houseKey } from './houseAssets';
 import { HouseInstances } from './houseInstances';
 import { lifeLink } from './lifeLink';
 import { fireLit, SEATS } from './npcLife';
+import { NpcBuildings } from './npcBuildings';
 import { CABIN_HALF, CABIN_TOP, CABINS, COMMON_PLACES, type HouseholdKey } from './npcPlaces';
 import { fireSeat } from './npcSim';
 import { groundHeight, terrainHeight } from './scene';
@@ -50,7 +51,8 @@ export function NpcHomes({ era, glow, snow, part, weather }: { era: 'fort' | 'ra
           <boxGeometry args={[CABIN_HALF * 2, 1.9, CABIN_HALF * 2]} />
         </mesh>
       ))}
-      <Hearth lit={fireLit(part, weather)} bright={glow} big={part === 'dusk' || part === 'evening'} />
+      <NpcBuildings era={era} snow={snow} part={part} />
+      <Hearth lit={fireLit(part, weather)} bright={glow} open={part === 'dusk' || part === 'evening'} small={era === 'railway'} />
       <Woodlot />
     </group>
   );
@@ -66,7 +68,7 @@ const ROCK = new THREE.MeshStandardMaterial({ color: '#86827b', flatShading: tru
 const IRON = new THREE.MeshStandardMaterial({ color: '#2f2f33', flatShading: true, roughness: 0.7, metalness: 0.3 });
 
 /** The cook's fire: a ring of stones, a pot on a tripod by day, log seats round it and a warm pool of light at night. */
-function Hearth({ lit, bright, big }: { lit: boolean; bright: number; big: boolean }) {
+function Hearth({ lit, bright, open, small }: { lit: boolean; bright: number; open: boolean; small: boolean }) {
   const [x, z] = COMMON_PLACES.fire;
   const y = groundHeight(x, z);
   const flames = useRef<THREE.Group>(null);
@@ -105,7 +107,8 @@ function Hearth({ lit, bright, big }: { lit: boolean; bright: number; big: boole
     const f = flames.current;
     if (f) {
       f.visible = lit;
-      const size = big ? 1.45 : 0.8;
+      // With the trains in, more people spend the evening at the station: a smaller fire.
+      const size = open ? (small ? 1.05 : 1.45) : 0.8;
       f.scale.set(size, size * flicker, size);
       f.rotation.y = t * 0.6;
     }
@@ -129,7 +132,7 @@ function Hearth({ lit, bright, big }: { lit: boolean; bright: number; big: boole
         <mesh geometry={FLAME} material={mats.core} position={[0, 0, 0.03]} scale={[0.5, 0.6, 0.5]} />
       </group>
       {/* The pot hangs over the fire by day; in the evening people sit round the open flames. */}
-      <group visible={!big}>
+      <group visible={!open}>
         {[0, 1, 2].map((i) => {
           const a = (i / 3) * Math.PI * 2 + 0.5;
           return (

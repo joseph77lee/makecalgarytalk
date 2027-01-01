@@ -59,12 +59,12 @@ const HALF = 6;
 
 type Mode = 'walk' | 'run' | 'idle';
 
-const WORKS: Work[] = ['hammer', 'chop', 'stir', 'carry', 'fish', 'feed', 'hang', 'teach', 'fill', 'wash', 'stack', 'eat'];
+const WORKS: Work[] = ['hammer', 'chop', 'stir', 'carry', 'fish', 'feed', 'hang', 'teach', 'fill', 'wash', 'stack', 'eat', 'shovel', 'splash'];
 /** What people carry (npcWork.ts), held as on the map. */
 const LOADS = Object.keys(LOAD_PROPS) as Load[];
 const loadOf = (p: PoseName): Load | null => (p.startsWith('load:') ? (p.slice(5) as Load) : null);
 /** What the actors of a small scene do (npcScenes.ts). */
-const ACTS: SceneAct[] = ['call', 'listen', 'ready', 'pant', 'tell', 'ponder', 'move', 'offer'];
+const ACTS: SceneAct[] = ['call', 'listen', 'ready', 'pant', 'tell', 'ponder', 'move', 'offer', 'salute', 'hoof', 'nail', 'watch', 'signal', 'read', 'scoop', 'throw', 'grab'];
 const SITTING = new Set<SceneAct>(['tell', 'ponder', 'move']);
 type PoseName = 'none' | 'stand' | Work | Reaction | 'sit' | 'chat' | 'umbrella' | 'lantern' | `load:${Load}` | `scene:${SceneAct}`;
 /** `stand`: everyone in one row, standing and facing the camera (the line-up). */

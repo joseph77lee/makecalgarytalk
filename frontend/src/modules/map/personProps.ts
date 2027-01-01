@@ -112,6 +112,14 @@ const fishingRod = (): THREE.BufferGeometry =>
   join([colour(new THREE.CylinderGeometry(0.006, 0.014, 1.5, 4).translate(0, 0.65, 0), '#7a5a34'), colour(new THREE.CylinderGeometry(0.003, 0.003, 0.9, 3).rotateZ(0.9).translate(0.35, 1.1, 0), '#e8e2d0')]);
 const broom = (): THREE.BufferGeometry =>
   join([colour(new THREE.CylinderGeometry(0.012, 0.012, 0.95, 5).translate(0, 0.28, 0), '#7a5a34'), colour(new THREE.ConeGeometry(0.09, 0.26, 6).translate(0, 0.86, 0), '#c9a85a')]);
+const shovel = (): THREE.BufferGeometry =>
+  join([
+    colour(new THREE.CylinderGeometry(0.014, 0.014, 0.85, 5).translate(0, 0.25, 0), '#8a6a44'),
+    colour(new THREE.CylinderGeometry(0.012, 0.012, 0.13, 5).rotateZ(Math.PI / 2).translate(0, -0.18, 0), '#6b4a2b'),
+    colour(new THREE.BoxGeometry(0.24, 0.27, 0.02).translate(0, 0.79, 0), '#a98250'),
+    colour(new THREE.BoxGeometry(0.25, 0.035, 0.026).translate(0, 0.925, 0), '#55565c'),
+    ...[-0.12, 0.12].map((x) => colour(new THREE.BoxGeometry(0.018, 0.25, 0.05).translate(x, 0.78, 0.015), '#8f6c40')),
+  ]);
 const spoon = (): THREE.BufferGeometry =>
   join([colour(new THREE.CylinderGeometry(0.01, 0.01, 0.55, 4).translate(0, -0.2, 0), '#8a6a44'), colour(new THREE.SphereGeometry(0.04, 6, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(0, -0.47, 0), '#8a6a44')]);
 const crate = (): THREE.BufferGeometry => join([colour(new THREE.BoxGeometry(0.34, 0.24, 0.26), '#8a6a3a'), colour(new THREE.BoxGeometry(0.36, 0.03, 0.28).translate(0, 0.12, 0), '#6a4a2a')]);
@@ -187,6 +195,7 @@ const HELD: Record<string, HeldSpec> = {
   axe: { load: once(async () => { const g = await loadProp('prop.axe', 0.5); return g && gripAt(headUp(g), 'handle'); }), hold: 'tool', hand: 'RightHand' },
   rod: { load: once(async () => fishingRod()), hold: 'tool', hand: 'RightHand' },
   broom: { load: once(async () => broom()), hold: 'tool', hand: 'RightHand' },
+  shovel: { load: once(async () => shovel()), hold: 'tool', hand: 'RightHand' },
   spoon: { load: once(async () => spoon()), hold: 'hang', hand: 'RightHand' },
   // The painter of the hidden places (hiddenPlacesView.tsx).
   brush: { load: once(async () => brush()), hold: 'tool', hand: 'RightHand' },
@@ -221,6 +230,8 @@ export function workTool(work: Work): string | null {
       return 'rod';
     case 'sweep':
       return 'broom';
+    case 'shovel':
+      return 'shovel';
     case 'stir':
       return 'spoon';
     case 'feed':
@@ -252,6 +263,8 @@ export const LOAD_PROPS: Record<Load, string[]> = {
   letter: ['letter'],
   cart: ['cart'],
   log: ['log'],
+  // Drawn as the animal itself (lifeActors.tsx), in the arms.
+  hen: [],
 };
 
 export interface PropLook {
@@ -345,9 +358,9 @@ export function placeProps(actor: Actor, look: PropLook, props: PersonProps, wor
     mesh.visible = true;
     _right.set(1, 0, 0).applyAxisAngle(UP, look.heading);
     if (spec.hold === 'tool') {
-      // Along the forearm, then turned forward about the body's side axis: a handle in a fist.
+      // Along the forearm, then turned forward about the body's side axis: a handle in a fist (a shovel points on down to the snow).
       boneAt(actor, spec.hand === 'RightHand' ? 'RightForeArm' : 'LeftForeArm', _elbow);
-      _dir.subVectors(_hand, _elbow).normalize().applyAxisAngle(_right, name === 'rod' ? -1.15 : -1.45);
+      _dir.subVectors(_hand, _elbow).normalize().applyAxisAngle(_right, name === 'rod' ? -1.15 : name === 'shovel' ? -0.15 : -1.45);
       _q.setFromUnitVectors(UP, _dir);
     } else if (spec.hold === 'chest') {
       // A book held open against the chest, tilted up toward the reader.

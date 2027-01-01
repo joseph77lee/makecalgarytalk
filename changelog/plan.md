@@ -11,6 +11,21 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.68
+**Changed:** M14I: stage E (animals, weather and the Railway Era) is built and its items are ticked, with the last item of stage A (spots for the school, stable and hen coop). Two scenes that were not planned were added: a hat blown off in a chinook and a snowball fight. The merged Railway Era station (M10) moved back from the rails and its platform is now on the plaza's side.
+
+**Why:** Operator decision (2026-12-31): start stage E. The station house overlapped the track, so the staff who now meet the trains would have stood inside the carriages.
+
+**Previous (verbatim):**
+- `| Plan version | v3.67 |`
+- `stages B, C and D built, waiting for the operator's look`
+- `- [ ] Spots for the school, stable and hen coop (the table, woodpile, trough and water cart are placed and tested)`
+- `- [ ] Animals' day and reactions`
+- `- [ ] The scenes with animals, the flag and the train (hen on the loose, the smith's horse, the flag comes down, the whistle, a telegraph message)`
+- `- [ ] Routines in rain, snow, chinook and storm`
+- `- [ ] Railway Era life table in use: the day follows the train; the change shows right after the transition`
+- `- [ ] Retired jobs can still be met, journal and badges kept`
+
 ### 2026-12-31 — v3.67
 **Changed:** M14I: stage D (scenes and people's reactions) is built and its items are ticked. The scenes that need animals, the flag or the train are now an item of stage E.
 

@@ -7,7 +7,7 @@
 import type { DayPart } from '../common';
 import type { Job } from '../discovery';
 import { firstStep, NEWCOMERS, PEOPLE, planFor, SEATS, type Act, type HomeKey, type LifeEra, type Load, type PlaceKey, type RoutineKey, type Step, type Work } from './npcLife';
-import { CABIN_HALF, CABINS, CART_TURN, COMMON_PLACES, type Cabin } from './npcPlaces';
+import { CABIN_HALF, CABINS, CART_TURN, COMMON_PLACES, doorway, SCHOOL, type Cabin } from './npcPlaces';
 import type { SceneAct } from './npcScenes';
 import { BEND, type Hand } from './npcWork';
 import { seeded, type MapSeason, type Vec2 } from './scene';
@@ -70,6 +70,8 @@ export interface NpcSpec {
   bottom: string;
   winterTop: string;
   hat: Hat;
+  /** False: their character model wears no brimmed hat, so no gust can take one (lifeModels wearsHat). */
+  hatted?: boolean;
   /** Body scale (kids small, varied adults). */
   scale: number;
   /** Walking speed, units a second. */
@@ -115,7 +117,7 @@ export interface NpcWorld {
   /** Land right by the river near the fort (fisher, laundress). */
   bank: Vec2[];
   /** Railway Era work spots: the station platform (two places), the post office and general store doors. */
-  railway?: { platform: Vec2; platformB: Vec2; office: Vec2; store: Vec2 };
+  railway?: { platform: Vec2; platformB: Vec2; office: Vec2; store: Vec2; /** From the platform toward the rails (length 1). */ toTrack: Vec2 };
 }
 
 /** The nearest walkable point to `p` (spiral search), or p itself if none is near. */
@@ -348,8 +350,15 @@ export function placeAt(world: NpcWorld, spec: NpcSpec, key: PlaceKey, pick = 0)
       return world.railway ? apart(world.railway.store, 1) : apart(world.market, 0.9);
     case 'office':
       return world.railway ? apart(world.railway.office, 0.7) : spec.work;
+    case 'school':
+      // The teacher at the door, the children just before it.
+      return near(doorway(SCHOOL, spec.job === 'teacher' ? 0.45 : 0.8 + (spec.id % 3) * 0.3));
+    case 'puddle':
+      return apart(PUDDLE(world), 0.9);
   }
 }
+/** The puddle on the green (npcTraces.tsx draws it in the rain). */
+export const PUDDLE = (world: Pick<NpcWorld, 'plaza'>): Vec2 => [world.plaza[0] - 1.6, world.plaza[1] - 1.8];
 /** The hens' yard, beside the cabins. */
 export const HEN_YARD: Vec2 = [10.4, -8];
 const lessonSpot = (world: NpcWorld): Vec2 => workSpot(world, 'teacher', 0);
@@ -415,11 +424,14 @@ export interface NpcState {
   greet: number;
   /** In a small scene (npcScenes.ts): `on` it moves them, `hold` they carry on but do not go off. */
   scene: 'on' | 'hold' | null;
-  cue: { act: SceneAct; seated: boolean } | null;
+  cue: { act: SceneAct; seated: boolean; aim?: Vec2 } | null;
   /** What they carry stands on the ground beside them. */
   down: boolean;
-  /** Chinook: a hat blown off (seconds since; null = on the head). */
+  /** Chinook: a hat blown off (seconds since; null = on the head), and who has picked it up. */
   hatOff: number | null;
+  hatWith: number | null;
+  /** Where it was blown off: x, z and the way they faced. */
+  hatFrom: [number, number, number];
   /** Children at play (stepPlay): where they are heading, how fast, how long they wait, who is "it". */
   play: { to: [number, number] | null; speed: number; wait: number; it: boolean; moving: boolean };
 }
@@ -429,10 +441,10 @@ export const REACTIONS: Reaction[] = ['wave', 'jump', 'bow', 'tip', 'laugh', 'lo
 export const REACT_SECONDS = 2.6;
 
 export function initialState(spec: NpcSpec): NpcState {
-  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, plan: [], planKey: null, step: 0, want: null, dwell: 0, lag: null, load: null, bend: 0, hand: null, gave: false, awaited: false, t: 0, stride: spec.seed * 10, reaction: null, reactFor: REACT_SECONDS, back: 0, greet: 0, scene: null, cue: null, down: false, hatOff: null, play: { to: null, speed: 0, wait: spec.seed * 2, it: false, moving: false } };
+  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, plan: [], planKey: null, step: 0, want: null, dwell: 0, lag: null, load: null, bend: 0, hand: null, gave: false, awaited: false, t: 0, stride: spec.seed * 10, reaction: null, reactFor: REACT_SECONDS, back: 0, greet: 0, scene: null, cue: null, down: false, hatOff: null, hatWith: null, hatFrom: [0, 0, 0], play: { to: null, speed: 0, wait: spec.seed * 2, it: false, moving: false } };
 }
 
-const planKey = (ctx: NpcContext) => `${ctx.day}|${ctx.part}|${ctx.festival}|${ctx.weather === 'storm' || ctx.weather === 'rain' || ctx.weather === 'snow' ? ctx.weather : ''}`;
+const planKey = (ctx: NpcContext) => `${ctx.day}|${ctx.part}|${ctx.festival}|${ctx.weather === 'storm' || ctx.weather === 'rain' || ctx.weather === 'snow' || ctx.weather === 'chinook' ? ctx.weather : ''}`;
 
 /** Does this plan still use what someone carries (a bag of letters, the cart, something to deliver)? */
 const uses = (plan: Step[], load: Load) => plan.some((x) => x.give === load || (load === 'mailbag' && x.letter) || (load === 'cart' && x.pour));
@@ -524,10 +536,11 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
   s.t += dt;
   if (s.hatOff !== null) {
     s.hatOff += dt;
-    if (s.hatOff > 6) s.hatOff = null;
-  } else if (ctx.weather === 'chinook' && spec.hat !== 'none' && s.mode === 'walk' && ((spec.seed * 997 + s.t) % 23) < dt) {
+    // In a scene somebody is bringing it back.
+    if (s.hatOff > 6 && s.scene !== 'on') s.hatOff = null;
+  } else if (ctx.weather === 'chinook' && spec.hat !== 'none' && spec.hatted !== false && s.mode === 'walk' && ((spec.seed * 997 + s.t) % 23) < dt) {
     // A gust takes the hat now and then.
-    s.hatOff = 0;
+    loseHat(s);
   }
   if (s.reaction) {
     if (s.t >= s.reactFor) {
@@ -605,6 +618,20 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
   }
 }
 
+/** Seconds a hat is in the air, and how far it goes to their left and ahead (for a body of scale 1). */
+export const HAT_FLIGHT = 4.5;
+export const HAT_DRIFT: Vec2 = [1.1, 0.4];
+export function loseHat(s: NpcState): void {
+  s.hatOff = 0;
+  s.hatWith = null;
+  s.hatFrom = [s.x, s.z, s.heading];
+}
+/** Where a hat blown off here would come down (`size`: the drawn size of the body). */
+export function hatLands(s: Pick<NpcState, 'x' | 'z' | 'heading'>, size: number): Vec2 {
+  const [lx, lz] = [HAT_DRIFT[0] * HAT_FLIGHT * size, HAT_DRIFT[1] * HAT_FLIGHT * size];
+  return [s.x + lx * Math.cos(s.heading) + lz * Math.sin(s.heading), s.z - lx * Math.sin(s.heading) + lz * Math.cos(s.heading)];
+}
+
 /** People with their hands full walk a little slower. */
 const LOADED = 0.85;
 
@@ -614,6 +641,20 @@ export function sendHome(spec: NpcSpec, s: NpcState, world: NpcWorld): void {
   s.step = 0;
   s.dwell = 0;
   s.want = goalFor(spec, s.plan[0], world, spec.seed);
+}
+
+/** Goes on with what they hold: to the place it is for, or put down here. */
+export function deliver(spec: NpcSpec, s: NpcState, world: NpcWorld): void {
+  const k = s.plan.findIndex((x) => x.give === s.load);
+  if (k < 0) {
+    s.load = null;
+    s.bend = BEND;
+    return;
+  }
+  s.step = k;
+  s.gave = false;
+  s.dwell = 0;
+  s.want = goalFor(spec, s.plan[k], world, spec.seed);
 }
 
 /** Starts a tap reaction (turns toward the camera's heading `face`; null: stays as they sit). */

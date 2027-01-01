@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Animal, AnimalKind, Boat, Traveller } from './lifeSim';
-import { nearest, travellerAt } from './lifeSim';
+import { animalPose, animalsShown, travellerAt } from './lifeSim';
 import { addReins, groundSpeed, loadLifeModel, makeActor, seatAt, WAGON_HITCH, type Actor, type LifeModel } from './lifeModels';
 import { drivePose, ridePose } from './personPose';
 import { terrainHeight, waterLevel, type Vec2 } from './scene';
@@ -84,32 +84,34 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
     const t = (state.controls as unknown as Controls)?.target;
     if (!t) return;
     const close = state.camera.position.distanceTo(t) < ALLEY_DISTANCE;
-    const keep = new Set(nearest(herd.map((a) => [a.x, a.z] as Vec2), t.x, t.z, cap));
+    const keep = animalsShown(herd, t.x, t.z, cap);
     herd.forEach((a, i) => {
       const actor = actors.animals[i];
       if (!actor) return;
       const on = close && keep.has(a.id);
       actor.root.visible = on;
       if (!on) return;
-      const y = a.kind === 'bird' ? a.y : terrainHeight(a.x, a.z);
-      actor.root.position.set(a.x, y, a.z);
+      const p = animalPose(a);
+      actor.root.position.set(p.x, a.kind === 'bird' ? a.y : terrainHeight(a.x, a.z) + p.up, p.z);
       actor.root.rotation.set(a.tapped > 0 && a.kind === 'horse' ? -Math.sin(a.tapped * 9) * 0.12 : 0, a.heading, a.tapped > 0 && a.kind === 'dog' ? Math.sin(a.tapped * 30) * 0.08 : 0);
       if (a.kind === 'bird') {
         animate(actor, 'Fly', 1, dt);
         return;
       }
       const v = groundSpeed(actor, a.x, a.z, dt);
-      actor.move(v);
+      actor.move(a.held === null ? v : 0);
       actor.update(dt);
     });
     riders.forEach((r, i) => {
+      // Waiting out a storm under a roof.
+      const shown = close && !r.away;
       const p = travellerAt(r);
       const y = terrainHeight(p.x, p.z);
       const moving = r.rest <= 0;
       const horse = actors.riders[i] ?? actors.teams[i];
       if (horse) {
-        horse.root.visible = close;
-        if (close) {
+        horse.root.visible = shown;
+        if (shown) {
           // A cart's horse walks ahead of its wagon.
           const ahead = actors.teams[i] ? WAGON_HITCH : 0;
           const hx = p.x + Math.sin(p.heading) * ahead;
@@ -122,7 +124,7 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       }
       const wagon = actors.wagons[i];
       if (wagon) {
-        wagon.root.visible = close;
+        wagon.root.visible = shown;
         wagon.root.position.set(p.x, y, p.z);
         wagon.root.rotation.set(0, p.heading, 0);
       }
@@ -130,8 +132,8 @@ export function LifeActors({ herd, riders, fleet, catSpot, cap, modelledRef }: {
       const person = actors.people[i];
       const mount = r.kind === 'cart' ? wagon : actors.riders[i];
       if (person) {
-        person.root.visible = close && !!mount;
-        if (close && mount) seatAt(mount, person, r.kind === 'cart' ? drivePose(state.clock.elapsedTime, i) : ridePose(state.clock.elapsedTime, i), dt);
+        person.root.visible = shown && !!mount;
+        if (shown && mount) seatAt(mount, person, r.kind === 'cart' ? drivePose(state.clock.elapsedTime, i) : ridePose(state.clock.elapsedTime, i), dt);
       }
     });
     fleet.forEach((b, i) => {

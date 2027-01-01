@@ -179,6 +179,17 @@ platform is not mobbed every two minutes.
 | Chinook | Coats off, washing out again | Chase hats | Longer at the fire |
 | Storm | Everyone indoors, animals in | Called home at once | Lit windows only |
 
+Built in stage E (`map/lifeSim.ts`, `map/npcLife.ts`). What differs from the tables above:
+
+- **Horses** walk to the stable and back by themselves, one after the other; nobody leads them.
+- **At night and in a storm** the birds are gone and the bison lie down. In a storm the horses, hens and
+  dogs are under a roof and the deer stay close to the woods.
+- **Porter** carries one trunk at a time to the store; there is no baggage cart.
+- **Trains** are met from morning until evening. At night they pass without a crowd.
+- **School:** in the Railway Era the lessons are inside the log school, so the outdoor board is gone.
+- **Rain:** chopping, washing, cooking and teaching move indoors; the rest goes on under umbrellas. The
+  children go between the eaves and a puddle.
+
 ## 7. Small scenes
 
 Each has a start, a middle and an end, and uses two or more people. Built in stage D
@@ -196,6 +207,18 @@ the railway in stage E. What differs from the list:
   picture. An answer to a tap always comes first.
 - **How often:** 18 to 50 seconds after the last one near the view; others go on out of view. None at
   night or in a storm; in rain only the call home and a word between two people.
+
+Built in stage E: 3, 7, 8, 11 and 12, plus two with the weather: a hat blown off in a chinook that a
+child runs after (only people whose model wears a brimmed hat lose one), and a snowball fight.
+What differs from the list:
+
+- **3:** the farmer carries the hen home in both arms.
+- **7:** the smith looks at the shoe and hammers; the hoof itself is not lifted (the horse model has no
+  such pose).
+- **8:** once an evening; the flag slides down in about six seconds and is up again in the morning.
+- **11:** the staff stand on the platform with at most three others, a different few each time. The
+  platform is on the plaza's side of the rails; the station house moved back, off the track.
+- **In rain** the flag, the train and the telegraph message go on too.
 
 1. Parent calls from the door; children stop, run home, one turns to wave.
 2. Foot race: line up, run to the big tree and back, winner jumps.
@@ -265,7 +288,7 @@ source in `docs/npc-lines.md` before it ships.
 - Teacher: "A real roof at last. And a bell!" †
 - Child: "Did you hear the whistle? Come on!"
 
-**Animals:** hen flaps off, "Bawk!" · deer looks up, bolts · dog wags and follows for a few steps,
+**Animals** (built in stage E; the deer says "Snort!", the bison "Grunt."): hen flaps off, "Bawk!" · deer looks up, bolts · dog wags and follows for a few steps,
 "Woof!" · horse tosses its head, "Neigh!" · bison looks, unmoved, "…" · cat as now.
 
 ## 9. To build it
@@ -278,5 +301,5 @@ source in `docs/npc-lines.md` before it ships.
 - **New things:** woodpile (three sizes), trough, wash tub, table and benches, evening fire, hen coop,
   water cart, small log school. Code-built or from the free Polyfork plan; checked up close in the bench.
 - **Existing spots to move:** the cook's fire (7, −6) and the hen yard (9, −8) now fall among the cabins.
-- **Still to place:** the school, the stable, the coop and the table, tested like the cabins.
+- **Placed and tested like the cabins:** the school, the stable, the coop and the table.
 - **Windows light up** in the NPC cabins while someone is home in the evening.

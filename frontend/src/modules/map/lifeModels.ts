@@ -665,6 +665,9 @@ export function personKey(spec: NpcSpec, era = 'fort'): string {
   return fort;
 }
 
+/** Does their model wear a hat with a brim (one the wind can take)? Caps, headscarves and bare heads do not count. */
+export const wearsHat = (spec: NpcSpec, era = 'fort'): boolean => !!MODELS[personKey(spec, era)]?.parts?.hat?.includes('garment-hat');
+
 function fortKey(spec: NpcSpec): string {
   // A second draw from the seed, so being a woman does not follow other seed-based choices.
   const woman = (spec.seed * 7919) % 1 < 0.5;

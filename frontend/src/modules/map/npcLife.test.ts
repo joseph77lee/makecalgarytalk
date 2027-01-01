@@ -111,6 +111,42 @@ describe('life changes with the era', () => {
   });
 });
 
+describe('the weather changes what people do', () => {
+  const steps = (era: LifeEra, weather: string, parts: DayPart[] = PARTS) => {
+    const people = population(worldOf(era).world, era).filter((p) => p.community === null);
+    return people.flatMap((p) => DAYS.slice(0, 6).flatMap((day) => parts.flatMap((part) => planFor(p, { ...ctx, part, day, weather: weather as never }).map((s) => ({ job: p.job, part, ...s })))));
+  };
+  it.each(ERAS)('rain: nobody works wet wood, cooks, washes or sits outside; children splash (%s)', (era) => {
+    const rain = steps(era, 'rain');
+    for (const act of ['chop', 'wash', 'stir', 'teach', 'sit', 'play', 'eat']) expect(rain.filter((x) => x.act === act), act).toEqual([]);
+    expect(rain.some((x) => x.job === 'kids' && x.act === 'splash')).toBe(true);
+    // People are still about.
+    expect(new Set(rain.filter((x) => x.part === 'morning' && x.act !== 'indoors').map((x) => x.job)).size).toBeGreaterThan(5);
+    // The washing comes in.
+    expect(rain.some((x) => x.job === 'laundress' && x.take === 'washing')).toBe(true);
+  });
+  it('snow: shovels instead of brooms, and more people at the fire', () => {
+    const snow = steps('fort', 'snow');
+    expect(snow.some((x) => x.act === 'sweep')).toBe(false);
+    expect(new Set(snow.filter((x) => x.act === 'shovel').map((x) => x.job)).size).toBeGreaterThan(4);
+    const fire = (w: string) => steps('fort', w, ['evening']).filter((x) => x.at === 'hearth').length;
+    expect(fire('snow')).toBeGreaterThan(fire('clear'));
+    expect(fire('chinook')).toBeGreaterThan(fire('clear'));
+  });
+  it('storm: everyone stays in', () => {
+    expect(new Set(steps('railway', 'storm').map((x) => x.act))).toEqual(new Set(['indoors']));
+  });
+});
+
+describe('the school', () => {
+  it('has the lessons under its roof in the Railway Era only', () => {
+    const at = (era: LifeEra, job: string) => new Set(planFor(population(worldOf(era).world, era).find((p) => p.job === job)!, ctx).map((s) => s.at));
+    expect(at('railway', 'teacher')).toEqual(new Set(['school']));
+    expect(at('railway', 'kids')).toContain('school');
+    expect([...at('fort', 'teacher'), ...at('fort', 'kids')]).not.toContain('school');
+  });
+});
+
 describe('the fire', () => {
   it('burns from dawn to the end of the evening, not in rain or storm', () => {
     expect(PARTS.filter((p) => fireLit(p, 'clear'))).toEqual(PARTS.filter((p) => p !== 'night'));

@@ -370,6 +370,28 @@ describe('character models for people', async () => {
     expect(specs.some((s) => personKey(s) !== personKey(s, 'railway') && !['station_master', 'porter', 'telegraph_operator', 'shopkeeper'].includes(s.job))).toBe(true);
   });
 
+  it('lets the wind take only hats that are really worn', async () => {
+    const { wearsHat } = await import('./lifeModels');
+    const fort = population(world(), 'fort');
+    const of = (job: string) => wearsHat(fort.find((s) => s.job === job && s.community === null)!);
+    expect(['nwmp', 'trader', 'fisher', 'mail_rider'].map(of)).toEqual([true, true, true, true]);
+    // A headscarf, a cap and bare heads.
+    expect(['cook', 'elder', 'farmer', 'carpenter', 'kids'].map(of)).toEqual([false, false, false, false, false]);
+    const gusty: NpcContext = { ...day, weather: 'chinook' };
+    for (const hatted of [true, false]) {
+      const w = world();
+      const sp = { ...fort.find((s) => s.job === 'farmer')!, hatted };
+      const s = initialState(sp);
+      let lost = false;
+      for (let i = 0; i < 6000; i++) {
+        w.routeBudget?.refill();
+        stepNpc(sp, s, gusty, w, 0.05);
+        lost ||= s.hatOff !== null;
+      }
+      expect(lost).toBe(hatted);
+    }
+  });
+
   it('dresses the NWMP as officers and children as children', () => {
     const specs = population(world(), 'fort');
     for (const s of specs.filter((x) => x.job === 'nwmp')) expect(personKey(s)).toBe('person.officer');

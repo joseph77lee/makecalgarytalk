@@ -15,7 +15,8 @@ import type { NpcSpec, NpcState, Reaction } from './npcSim';
 export type Doing =
   | 'greet' | 'build' | 'chop' | 'water' | 'carry' | 'mail' | 'cart' | 'cook' | 'wash' | 'sweep' | 'feed' | 'teach' | 'pupils' | 'fish'
   | 'chat' | 'rest' | 'eat' | 'fire' | 'play' | 'race' | 'home' | 'calling' | 'lantern' | 'guard' | 'log' | 'story' | 'listen' | 'chess'
-  | 'station' | 'telegraph' | 'store' | 'goods';
+  | 'station' | 'telegraph' | 'store' | 'goods'
+  | 'shovel' | 'puddle' | 'hen' | 'shoe' | 'flag' | 'train' | 'news' | 'hat' | 'snowball' | 'school';
 
 interface Answers {
   /** How they answer first, and for how long their work stops. */
@@ -60,6 +61,16 @@ export const ANSWERS: Record<Doing, Answers> = {
   station: a('glance', 1.8, ['On time. Well, nearly.'], ['glance', 'I have a watch to look at, you know.'], ['laugh', 'No, you may not blow the whistle.']),
   telegraph: a('look', 1.3, ['News from down the line!'], ['shush', 'Dot, dash… now I’ve lost count.']),
   store: a('wave', 1.6, ['Come in, have a look round.', 'Fresh goods when the train’s been.'], ['laugh', 'Just looking, are you? Again?']),
+  shovel: a('look', 1.3, ['Nearly through to the gate. Nearly.'], ['waveoff', 'It fell faster than I can shovel!'], ['laugh', 'There’s another shovel, you know.']),
+  puddle: a('jump', 0.9, ['Splash! That was the deep one!'], ['laugh', 'You’re standing in the best bit!']),
+  hen: a('look', 1, ['Did you see where she went?'], ['laugh', 'She’s faster than she looks!']),
+  shoe: a('look', 1.2, ['Mind her back end, friend.'], ['look', 'She’s patient. I’m not.']),
+  flag: a('look', 1, ['Hush a moment, the flag’s coming down.'], ['look', 'In a moment, friend.']),
+  train: a('wave', 1.4, ['Here she comes! Stand back!'], ['laugh', 'I’m only here to look. Honest.']),
+  news: a('wave', 1.3, ['A message, for me! All that way down a wire.'], ['laugh', 'No, you can’t read it. Well, all right.']),
+  hat: a('look', 1, ['Did you see where that hat went?'], ['laugh', 'That wind has a whole shop of hats by now.']),
+  snowball: a('laugh', 1.1, ['Duck!', 'You’re on my side, all right?'], ['laugh', 'That one was meant for somebody else!']),
+  school: a('beckon', 1.5, ['Come along, lessons are starting.'], ['shush', 'You’re a little tall for the front row.']),
   goods: a('look', 1.3, ['That one’s heavier than it looks.'], ['waveoff', 'If you’re not lifting, you’re standing on it.']),
 };
 
@@ -124,6 +135,16 @@ export function doingOf(spec: NpcSpec, s: NpcState, now: { night: boolean; scene
       return s.cue?.act === 'tell' || s.cue?.act === 'beckon' ? 'story' : kid && s.mode === 'play' ? 'play' : 'listen';
     case 'talk':
       return 'chat';
+    case 'hen':
+    case 'flag':
+    case 'snowball':
+    case 'shoe':
+    case 'hat':
+      return now.scene;
+    case 'train':
+      return spec.job === 'station_master' ? 'station' : spec.job === 'porter' ? 'goods' : 'train';
+    case 'wire':
+      return spec.job === 'telegraph_operator' ? 'telegraph' : 'news';
     default:
   }
   if (s.load === 'water') return 'water';
@@ -154,6 +175,9 @@ export function doingOf(spec: NpcSpec, s: NpcState, now: { night: boolean; scene
     case 'nwmp':
       if (act === 'stand') return 'guard';
       break;
+    case 'teacher':
+      if (act === 'stand' && spec.era === 'railway') return 'school';
+      break;
     default:
   }
   switch (act) {
@@ -168,6 +192,10 @@ export function doingOf(spec: NpcSpec, s: NpcState, now: { night: boolean; scene
       return 'wash';
     case 'sweep':
       return 'sweep';
+    case 'shovel':
+      return 'shovel';
+    case 'splash':
+      return 'puddle';
     case 'feed':
       return 'feed';
     case 'fill':

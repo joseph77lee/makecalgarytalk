@@ -86,6 +86,14 @@ export function workPose(work: Work, t: number): BodyPose {
     case 'stack':
       // Bends for one, sets it on the pile, looks it over.
       return bendPose(Math.max(0, Math.sin(t * 1.5)));
+    case 'shovel': {
+      // Pushes the blade in low, then throws the snow to the side.
+      const k = Math.max(0, Math.sin(t * 2.2));
+      return pose({ armR: -0.75 - k * 0.45, armL: -0.95 - k * 0.35, foreR: -0.35, foreL: -0.5, lean: 0.42 - k * 0.22, twist: -k * 0.5, tool: true, nod: 0.1 });
+    }
+    case 'splash':
+      // Both feet into the puddle.
+      return pose({ lift: Math.max(0, Math.sin(t * 5.5)) * 0.15, armL: -0.9 - Math.max(0, Math.sin(t * 5.5)) * 0.9, armR: -0.9 - Math.max(0, Math.sin(t * 5.5)) * 0.9, armSideL: 0.5, armSideR: -0.5 });
     case 'eat':
       return eatPose(t, 0, false);
     case 'sit':
@@ -245,6 +253,36 @@ export function scenePose(act: SceneAct, t: number, seed: number): BodyPose {
       return eatPose(t, seed, false);
     case 'tip':
       return reactionPose('tip', t);
+    case 'salute': {
+      // The hand to the brim of the hat, held there.
+      const k = Math.min(1, t / 0.5);
+      return pose({ armR: -1.35 * k, foreR: -2.1 * k, armSideR: -0.5 * k, nod: -0.16 * k });
+    }
+    case 'hoof':
+      // Bent over, the hoof held up between the knees.
+      return pose({ lean: 0.85, nod: 0.1, legL: -0.5, legR: -0.5, knee: 0.6, lift: -0.04, armL: -0.95, armR: -0.95, foreL: -0.5, foreR: -0.5 });
+    case 'nail':
+      // The same, tapping the nails in.
+      return pose({ lean: 0.85, nod: 0.15, legL: -0.5, legR: -0.5, knee: 0.6, lift: -0.04, armL: -0.95, foreL: -0.5, armR: -0.9, foreR: -0.45 - Math.max(0, Math.sin(t * 9)) * 0.8, tool: true });
+    case 'watch':
+      // Up the line, at the watch, up the line.
+      return Math.sin(t * 0.9) > 0 ? reactionPose('glance', 0.6 + (t % 1)) : idlePose(t, seed);
+    case 'signal':
+      // One arm straight up, swung across: away you go.
+      return pose({ armR: -2.9, armSideR: -0.25 + Math.sin(t * 3.4) * 0.45, foreR: -0.05 });
+    case 'read':
+      return pose({ armR: -0.75, armL: -0.75, foreR: -1.05, foreL: -1.05, armSideR: 0.14, armSideL: -0.14, nod: 0.28 + Math.sin(t * 1.6) * 0.05, steady: true });
+    case 'scoop':
+      return bendPose(Math.sin(Math.min(1, t / 1) * Math.PI));
+    case 'throw': {
+      // Back over the shoulder, then forward; the ball leaves at 0.35 s (lifeView.tsx).
+      const k = Math.min(1, t / 0.28);
+      const f = Math.min(1, Math.max(0, (t - 0.28) / 0.18));
+      return pose({ armL: -2.5 * k + 1.5 * f, foreL: -1.3 * k + 1.1 * f, armR: -0.4, lean: -0.12 * k + 0.4 * f, twist: 0.35 * k - 0.6 * f });
+    }
+    case 'grab':
+      // A lunge with both hands.
+      return bendPose(Math.sin(Math.min(1, t / 0.8) * Math.PI) * 0.95);
     case 'stand':
       return idlePose(t, seed);
   }

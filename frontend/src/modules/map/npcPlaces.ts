@@ -42,5 +42,30 @@ export const COMMON_PLACES = {
   /** Where the water cart stands when nobody pulls it. */
   cart: [4.2, -12.6] as Vec2,
 };
+/** The settlement's other buildings: the horses' stable, the hens' coop and (Railway Era) the log school. */
+export interface Outbuilding {
+  at: Vec2;
+  /** Which way the door faces. */
+  rotation: number;
+  /** Half the width across the front, and half the depth. */
+  hx: number;
+  hz: number;
+  /** Top of the roof above the ground. */
+  top: number;
+}
+/** Northwest of the fort, its open front to the south, a short walk from the paddock. */
+export const STABLE: Outbuilding = { at: [-8.7, -6.3], rotation: 0, hx: 1.65, hz: 1.15, top: 2.1 };
+/** Beside the hens' yard. */
+export const COOP: Outbuilding = { at: [11.9, -8.9], rotation: -1.03, hx: 0.5, hz: 0.42, top: 0.95 };
+/** East of the stores, its door toward the plaza (the first school opened in 1884, docs/npc-lines.md). */
+export const SCHOOL: Outbuilding = { at: [13.3, 12.8], rotation: -Math.PI / 2, hx: 1.35, hz: 1.7, top: 2.3 };
+/** The December festival's snowmen by the plaza (drawn by lifeView.tsx; people walk round them). */
+export const snowmen = ([x, z]: Vec2): Vec2[] => [
+  [x + 3.2, z + 2.4],
+  [x - 3.4, z + 2],
+];
+/** In front of a building's door, `out` beyond the wall. */
+export const doorway = (b: Outbuilding, out = 0.6): Vec2 => [b.at[0] + Math.sin(b.rotation) * (b.hz + out), b.at[1] + Math.cos(b.rotation) * (b.hz + out)];
+export const footprintOf = (b: Outbuilding) => ({ x: b.at[0], z: b.at[1], hx: b.hx, hz: b.hz, rotation: b.rotation });
 /** Which way the parked cart's handles point. */
 export const CART_TURN = 0.7;

@@ -10,9 +10,9 @@ import type { HouseholdKey } from './npcPlaces';
 
 export type LifeEra = 'fort' | 'railway';
 /** Work animations (§4a): what the arms and body do at a spot. */
-export type Work = 'hammer' | 'chop' | 'sweep' | 'carry' | 'fish' | 'feed' | 'hang' | 'stand' | 'sit' | 'teach' | 'stir' | 'run' | 'tap' | 'fill' | 'wash' | 'stack' | 'eat';
+export type Work = 'hammer' | 'chop' | 'sweep' | 'carry' | 'fish' | 'feed' | 'hang' | 'stand' | 'sit' | 'teach' | 'stir' | 'run' | 'tap' | 'fill' | 'wash' | 'stack' | 'eat' | 'shovel' | 'splash';
 /** What people carry from place to place (npcWork.ts). The mail bag and the water cart stay with them; the rest is handed over or put down. */
-export type Load = 'water' | 'wood' | 'basket' | 'fish' | 'washing' | 'crate' | 'boards' | 'sack' | 'mailbag' | 'letter' | 'cart' | 'log';
+export type Load = 'water' | 'wood' | 'basket' | 'fish' | 'washing' | 'crate' | 'boards' | 'sack' | 'mailbag' | 'letter' | 'cart' | 'log' | 'hen';
 /** What someone does at a place: work, or idle about, sit down, play tag, be indoors or away. */
 export type Act = Exclude<Work, 'run'> | 'idle' | 'play' | 'indoors';
 export type PlaceKey =
@@ -43,7 +43,11 @@ export type PlaceKey =
   | 'visit'
   | 'platform'
   | 'store'
-  | 'office';
+  | 'office'
+  /** The log school's door (Railway Era). */
+  | 'school'
+  /** Where the rain collects on the green. */
+  | 'puddle';
 
 export interface Step {
   at: PlaceKey;
@@ -226,7 +230,9 @@ const RAILWAY: Partial<Record<RoutineKey, Routine>> = {
   cook: { ...FORT.cook!, morning: [s('store', 'idle', 20, { take: 'basket' }), s('work', 'stir', 90, { give: 'basket' }), s('hens', 'feed', 20)] },
   farmer: { ...FORT.farmer!, afternoon: [s('work', 'feed', 60, { take: 'sack' }), s('platform', 'stand', 15, { give: 'sack', to: 'porter' }), s('store', 'idle', 25)], evening: some(0.3, CHAT_AT_STORE) },
   laundress: { ...FORT.laundress!, evening: some(0.4, CHAT_AT_STORE) },
-  kids: { ...FORT.kids!, afternoon: [s('green', 'play', 90), s('platform', 'idle', 30)] },
+  // Lessons under a roof now, and after them the train (npcScenes.ts `train`).
+  teacher: { ...FORT.teacher!, morning: [s('school', 'stand', 25), s('school', 'indoors', 90)] },
+  kids: { ...FORT.kids!, morning: [s('school', 'indoors', 75), s('woodpile', 'stack', 30), s('green', 'play', 75)], afternoon: [s('green', 'play', 90), s('platform', 'idle', 30)] },
   mail_rider: {
     dawn: [s('paddock', 'feed', 60)],
     morning: [s('platform', 'idle', 30, { take: 'mailbag' }), s('office', 'stand', 20), s('store', 'idle', 12, { letter: true }), s('visit', 'stand', 15, { letter: true })],
@@ -390,12 +396,42 @@ export function planFor(who: Liver, ctx: LifeContext): Step[] {
   // Fresh snow: children stay out to play until it is dark.
   if (kid && ctx.weather === 'snow' && ctx.part === 'dusk') return [s('green', 'play', 120)];
   const plan = table[ctx.part];
-  const steps = Array.isArray(plan) ? plan : roll(`${ctx.day}|${who.id}|${ctx.part}`) < plan.chance ? plan.then : plan.else;
-  if (ctx.weather !== 'rain') return steps;
-  // Rain: nobody sits out, plays or eats in it; work goes on under umbrellas.
-  const dry = steps.filter((x) => x.act !== 'sit' && x.act !== 'play' && x.act !== 'hang' && x.act !== 'eat' && !(x.at === 'hearth' && x.act === 'idle'));
-  // What was left out cannot be brought along either (no washing off the line in the rain).
-  return dry.length ? dry.map((x, i) => (x.give && dry[(i + dry.length - 1) % dry.length].take !== x.give ? { ...x, give: undefined } : x)) : HOME;
+  // On snowy evenings and while a chinook blows more people come to the fire, and stay.
+  const chance = (c: number) => (evening && (ctx.weather === 'snow' || ctx.weather === 'chinook') ? c + 0.3 : c);
+  const steps = Array.isArray(plan) ? plan : roll(`${ctx.day}|${who.id}|${ctx.part}`) < chance(plan.chance) ? plan.then : plan.else;
+  if (ctx.weather === 'snow') return inSnow(who, steps, ctx.part);
+  // A warm wind: the washing goes out straight away.
+  if (ctx.weather === 'chinook' && who.job === 'laundress' && who.community === null && ctx.part === 'morning') return [s('work', 'hang', 60), ...steps];
+  return ctx.weather === 'rain' ? inRain(who, steps, ctx) : steps;
+}
+
+/** Work that moves under a roof when it rains. */
+const INDOORS_IN_RAIN = new Set<Act>(['chop', 'wash', 'stir', 'teach']);
+/** Rain: indoor jobs; nobody sits out, plays or eats in it; the rest goes on under umbrellas. */
+function inRain(who: Liver, steps: Step[], ctx: LifeContext): Step[] {
+  const light = ctx.part === 'morning' || ctx.part === 'afternoon';
+  // Under the eaves, then out into the puddles, and back.
+  if (who.job === 'kids' && light) return [s('home', 'idle', 35), s('puddle', 'splash', 25)];
+  // The washing comes in before anything else.
+  if (who.job === 'laundress' && who.community === null && ctx.part === 'afternoon') return [s('work', 'hang', 8, { take: 'washing', once: true }), s('home', 'idle', 30, { give: 'washing' }), s('home', 'sweep', 40)];
+  const dry: Step[] = [];
+  for (const x of steps) {
+    if (x.act === 'sit' || x.act === 'play' || x.act === 'hang' || x.act === 'eat' || (x.at === 'hearth' && x.act === 'idle')) continue;
+    if (!INDOORS_IN_RAIN.has(x.act)) dry.push(x);
+    else if (!dry.some((y) => y.act === 'indoors')) dry.push(s('home', 'indoors', x.secs));
+  }
+  // In the evening some watch the rain from the step.
+  if (!dry.length) return ctx.part === 'evening' && who.job !== 'kids' && roll(`${ctx.day}|${who.id}|porch`) < 0.5 ? PORCH : HOME;
+  // What was left out cannot be brought along either.
+  return dry.map((x, i) => (x.give && dry[(i + dry.length - 1) % dry.length].take !== x.give ? { ...x, give: undefined } : x));
+}
+/** Who clears the snow from their own door first. */
+const SHOVELLERS = new Set<Job>(['carpenter', 'farmer', 'trader', 'blacksmith', 'porter', 'shopkeeper']);
+/** Snow: shovels instead of brooms, and paths cleared before the day's work. */
+function inSnow(who: Liver, steps: Step[], part: DayPart): Step[] {
+  const swept = steps.map((x): Step => (x.act === 'sweep' ? { ...x, act: 'shovel' } : x));
+  const clears = (part === 'morning' || part === 'afternoon') && SHOVELLERS.has(who.job) && !who.retired && !swept.some((x) => x.act === 'shovel');
+  return clears ? [s('home', 'shovel', 45), ...swept] : swept;
 }
 
 /** Which step of the plan the day starts with (another one from day to day). */

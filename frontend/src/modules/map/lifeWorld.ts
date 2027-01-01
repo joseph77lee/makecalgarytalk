@@ -4,8 +4,8 @@
  * start, chimneys for smoke and where the cat hides today. Pure.
  */
 import type { AnimalWorld } from './lifeSim';
-import { CABIN_HALF, CABINS, COMMON_PLACES } from './npcPlaces';
-import { HEN_YARD, nearestWalkable, type NpcWorld } from './npcSim';
+import { CABIN_HALF, CABINS, COMMON_PLACES, COOP, doorway, footprintOf, STABLE } from './npcPlaces';
+import { cabinDoor, HEN_YARD, nearestWalkable, route, type NpcWorld } from './npcSim';
 import { Obstacles, type Footprint } from './obstacles';
 import { bankDistance, FORT_HALF, MARKET_HALF, MARKET_LOT, NOTICE_BOARD, waterLevel, type Vec2 } from './scene';
 
@@ -107,6 +107,9 @@ export function buildObstacles(things: MapThings): Obstacles {
   fixed.push({ x: wood[0], z: wood[1], hx: 0.5, hz: 0.5, rotation: 0 }, { x: table[0], z: table[1], hx: 0.9, hz: 0.3, rotation: 0 }, { x: trough[0], z: trough[1], hx: 0.75, hz: 0.22, rotation: 0 });
   const [cx, cz] = COMMON_PLACES.chess;
   fixed.push({ x: cx, z: cz, hx: 0.2, hz: 0.2, rotation: 0 });
+  fixed.push(footprintOf(STABLE), footprintOf(COOP));
+  // Nobody steps into the cook's fire (the cook stands 0.75 from it, the seats are farther out).
+  o.addDisc({ x: COMMON_PLACES.fire[0], z: COMMON_PLACES.fire[1], r: 0.42 }, 0.1);
   for (const f of [...fixed, ...(things.extra ?? [])]) o.addFootprint(f);
   for (const t of things.trees) o.addDisc({ x: t.x, z: t.z, r: 0.22 * t.scale }, 0.15);
   for (const [x, z] of things.signposts) o.addDisc({ x, z, r: 0.12 }, 0.1);
@@ -148,6 +151,13 @@ export function buildAnimalWorld(plaza: Vec2, obstacles?: Obstacles): AnimalWorl
   const w = { walkable: open } as NpcWorld;
   return {
     walkable: open,
+    path: (a, b) => route({ walkable: open, crossesWater, plaza, path: obstacles ? (p, q) => obstacles.path(p, q) : undefined } as NpcWorld, a, b),
+    stable: { door: nearestWalkable(w, doorway(STABLE, 1)), inside: STABLE.at },
+    coop: { door: nearestWalkable(w, doorway(COOP)), inside: COOP.at },
+    kennel: { door: nearestWalkable(w, cabinDoor(CABINS.farmer, 3)), inside: CABINS.farmer.at },
+    trough: COMMON_PLACES.trough,
+    fire: COMMON_PLACES.fire,
+    near: pick([0, 0], 24, 40, (x, z) => bankDistance(x, z) > 2 && open(x, z), 3, 16),
     clear: obstacles ? (a, b) => obstacles.clear(a, b) : undefined,
     paddock: nearestWalkable(w, [-14, -2]),
     yard: nearestWalkable(w, HEN_YARD),

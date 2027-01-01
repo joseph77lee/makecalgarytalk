@@ -49,7 +49,7 @@ import type { MapStall } from './marketLayout';
 import { railwayFootprints, railwaySpots } from './railwayLine';
 import { NpcHomes } from './npcHomes';
 import { fireLit } from './npcLife';
-import { CABIN_TOP, CABINS, COMMON_PLACES } from './npcPlaces';
+import { CABIN_HALF, CABIN_TOP, CABINS, COMMON_PLACES, COOP, SCHOOL, snowmen, STABLE } from './npcPlaces';
 import { boatStarts, buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot as catSpotFor, nearbyTrails, type LifeHouse } from './lifeWorld';
 import { bankDistance } from './scene';
 import type { HiddenPlace, Job } from '../discovery';
@@ -652,6 +652,7 @@ export function MapView({ season, phase, part, weather, calgaryDay, festival, on
   const trees = useMemo(() => {
     const clear = new SegmentIndex(6, 4);
     for (const r of layout.roads) clear.add(r.points, r.width / 2);
+    const homes = [...Object.values(CABINS).map((c) => ({ at: c.at, room: CABIN_HALF + 0.4 })), ...[STABLE, COOP, ...(railway ? [SCHOOL] : [])].map((b) => ({ at: b.at, room: Math.max(b.hx, b.hz) + 0.4 }))];
     const lots = [...SETTLEMENT_LOTS, ...layout.villages.flatMap((v) => villageLots(v))];
     return [...treeSpots(), ...cityTreeSpots(), ...treehouseWoods()].filter((t) => {
       const crown = crownRadius(t);
@@ -663,6 +664,7 @@ export function MapView({ season, phase, part, weather, calgaryDay, festival, on
         !placed.some((p) => Math.abs(p.x - t.x) < fromHouse && Math.abs(p.z - t.z) < fromHouse) &&
         !layout.villages.some((v) => Math.hypot(v.x - t.x, v.z - t.z) < VILLAGE_SQUARE + 3) &&
         !Object.values(PLACE_SPOTS).some((p) => Math.hypot(p.x - t.x, p.z - t.z) < p.room + crown) &&
+        !homes.some((h) => Math.hypot(h.at[0] - t.x, h.at[1] - t.z) < h.room + crown) &&
         !lots.some(([x, z]) => Math.abs(x - t.x) < LOT_HALF + crown && Math.abs(z - t.z) < LOT_HALF + crown) &&
         // The railway cleared its line and its lots.
         !(railway && (RAIL_CLEAR.clearance(t.x, t.z) < Math.max(1.4, crown) || onRailwayLot(t.x, t.z, Math.max(1.5, crown))))
@@ -696,9 +698,9 @@ export function MapView({ season, phase, part, weather, calgaryDay, festival, on
         villages: layout.villages,
         trees,
         signposts: spots.map((s) => [s.x, s.z] as [number, number]),
-        extra: [...(railway ? railwayFootprints() : []), PAINTER_FOOTPRINT],
+        extra: [...(railway ? railwayFootprints() : []), PAINTER_FOOTPRINT, ...(festival ? snowmen(PLAZA).map(([x, z]) => ({ x, z, hx: 0.22, hz: 0.22, rotation: 0 })) : [])],
       }),
-    [lifeHouses, bSpots, layout, trees, spots, railway],
+    [lifeHouses, bSpots, layout, trees, spots, railway, festival],
   );
   const npcWorld = useMemo(() => buildNpcWorld(lifeHouses, layout.villages, PLAZA, obstacles, railway ? railwaySpots() : undefined), [lifeHouses, layout.villages, obstacles, railway]);
   const animalWorld = useMemo(() => buildAnimalWorld(PLAZA, obstacles), [obstacles]);

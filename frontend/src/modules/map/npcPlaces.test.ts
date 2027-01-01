@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { corridorClearance, LINK_INDEX, PLAZA, segmentDistance } from './cityData';
 import { settlement, villagePlan } from './layout';
 import { buildObstacles } from './lifeWorld';
-import { CABIN_HALF, CABINS, COMMON_PLACES } from './npcPlaces';
+import { CABIN_HALF, CABINS, COMMON_PLACES, COOP, doorway, footprintOf, SCHOOL, STABLE } from './npcPlaces';
+import { SEATS } from './npcLife';
+import { fireSeat } from './npcSim';
+import { railwayFootprints, railwaySpots, sampleTrack, STATION_HALF, stationSpot } from './railwayLine';
 import { bankDistance, COMMUNITY_PLACES, FORT_HALF, MARKET_HALF, MARKET_LOT, NOTICE_BOARD, onRailwayLot, SETTLEMENT_LOTS, tooSteep, type Vec2 } from './scene';
 
 const cabins = Object.entries(CABINS).map(([k, c]) => ({ k, x: c.at[0], z: c.at[1], rotation: c.rotation }));
@@ -53,6 +56,46 @@ describe('where the NPCs live and work', () => {
       for (const o of cabins) if (o !== c) expect(Math.hypot(o.x - c.x, o.z - c.z), `${c.k}–${o.k}`).toBeGreaterThan(CABIN_HALF * 2 + 0.9);
     }
   });
+  it('stands the station clear of the carriages and of the houses behind it, the platform across the rails', () => {
+    const track = sampleTrack();
+    const st = stationSpot(track)!;
+    // Its front wall is clear of the carriages (0.4 wide either side of the track).
+    for (let k = -STATION_HALF[0]; k <= STATION_HALF[0]; k += 0.4) {
+      const x = st.x + Math.sin(st.rotation) * STATION_HALF[1] + Math.cos(st.rotation) * k;
+      const z = st.z + Math.cos(st.rotation) * STATION_HALF[1] - Math.sin(st.rotation) * k;
+      expect(Math.min(...track.map((p) => Math.hypot(p.x - x, p.z - z)))).toBeGreaterThan(0.55);
+    }
+    for (const [x, z] of SETTLEMENT_LOTS) expect(Math.max(Math.abs(x - st.x) - STATION_HALF[0], Math.abs(z - st.z) - STATION_HALF[1])).toBeGreaterThan(1.5);
+    for (const p of [railwaySpots()!.platform, railwaySpots()!.platformB]) {
+      expect(Math.min(...track.map((q) => Math.hypot(q.x - p[0], q.z - p[1])))).toBeGreaterThan(0.8);
+      expect(Math.hypot(p[0] - st.x, p[1] - st.z)).toBeGreaterThan(STATION_HALF[1] + 0.3);
+    }
+  }, 60_000);
+  it('stands the stable, the coop and the school on free, dry, level ground too, their doors open', () => {
+    const shelters = Object.entries({ STABLE, COOP, SCHOOL });
+    for (const [k, b] of shelters) {
+      const half = Math.hypot(b.hx, b.hz);
+      const [x, z] = b.at;
+      const { lot, road } = nearestPlanned(x, z);
+      expect(lot, `${k} lot`).toBeGreaterThan(half + 1.6);
+      expect(road, `${k} road`).toBeGreaterThan(half + 0.5);
+      expect(Math.min(corridorClearance(x, z), LINK_INDEX.clearance(x, z)), `${k} corridor`).toBeGreaterThan(half + 0.4);
+      expect(onRailwayLot(x, z, half * 0.7), k).toBe(false);
+      expect(bankDistance(x, z), k).toBeGreaterThan(half + 0.8);
+      expect(tooSteep(x, z), k).toBe(false);
+      expect(Math.max(Math.abs(x), Math.abs(z)) - FORT_HALF - half, `${k} fort`).toBeGreaterThan(0.9);
+      expect(Math.max(Math.abs(x - MARKET_LOT[0]), Math.abs(z - MARKET_LOT[1])) - MARKET_HALF - half, `${k} market`).toBeGreaterThan(0.9);
+      for (const c of cabins) expect(Math.hypot(c.x - x, c.z - z), `${k}–${c.k}`).toBeGreaterThan(CABIN_HALF + half);
+      for (const p of places) expect(Math.hypot(p.x - x, p.z - z), `${k}–${p.k}`).toBeGreaterThan(half + 1);
+    }
+    const o = buildObstacles({ houses: [], buildings: SETTLEMENT_LOTS.map(([x, z]) => ({ x, z, rotation: 0 })), halls: [], villages: [], trees: [], signposts: [], extra: railwayFootprints() });
+    for (const [k, b] of shelters) {
+      expect(o.covered(...b.at), k).toBe(true);
+      expect(o.open(...doorway(b, 0.8)), `${k} door`).toBe(true);
+      expect(o.path(doorway(b, 0.8), PLAZA), k).not.toBeNull();
+    }
+    expect(footprintOf(SCHOOL).hx).toBe(SCHOOL.hx);
+  }, 60_000);
   it('draws water at the river’s edge and keeps the fire and the woodlot dry', () => {
     const at = (p: Vec2) => bankDistance(p[0], p[1]);
     expect(at(COMMON_PLACES.water)).toBeGreaterThan(0.6);
@@ -60,6 +103,16 @@ describe('where the NPCs live and work', () => {
     expect(at(COMMON_PLACES.fire)).toBeGreaterThan(3);
     expect(at(COMMON_PLACES.woodlot)).toBeGreaterThan(3);
     for (const k of ['woodpile', 'table', 'trough', 'cart', 'chess'] as const) expect(at(COMMON_PLACES[k]), k).toBeGreaterThan(0.6);
+  });
+  it('keeps everyone out of the fire, and leaves the cook and the seats their places round it', () => {
+    const o = buildObstacles({ houses: [], buildings: [], halls: [], villages: [], trees: [], signposts: [] });
+    const [x, z] = COMMON_PLACES.fire;
+    for (const [dx, dz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) expect(o.open(x + dx, z + dz), `${dx},${dz}`).toBe(false);
+    expect(o.open(x, z - 0.75)).toBe(true);
+    for (let i = 0; i < SEATS; i++) expect(o.open(...fireSeat(i)), `seat ${i}`).toBe(true);
+    // The way across goes round it.
+    const way = o.path([x - 2, z], [x + 2, z]);
+    expect(way?.length).toBeGreaterThan(1);
   });
   it('can be walked to: from every door to the plaza, the fire, the water and the woodlot', () => {
     const o = buildObstacles({ houses: cabins.map((c) => ({ id: c.k, x: c.x, z: c.z, rotation: c.rotation, communityCode: '', dormant: false, top: 2, half: CABIN_HALF })), buildings: SETTLEMENT_LOTS.map(([x, z]) => ({ x, z, rotation: 0 })), halls: [], villages: [], trees: [], signposts: [] });

@@ -3,6 +3,7 @@
  * its real (compressed) route on the drawn ground, timber trestle bridges where it crosses water,
  * the station beside it south of the plaza, and positions along it for the train.
  */
+import { footprintOf, SCHOOL } from './npcPlaces';
 import { LINES } from './cityData';
 import { bankDistance, groundHeight, RAILWAY_LOTS, waterLevel, type Vec2 } from './scene';
 import type { Footprint } from './obstacles';
@@ -94,6 +95,11 @@ export function nearestOnTrack(track: TrackPoint[], x: number, z: number): Track
   return best;
 }
 
+/** Half the station's width along the track and half its depth (the model's own size), and how far its middle stands from the rails: its wall just clear of the carriages, its back clear of the house lots behind it. */
+export const STATION_HALF: Vec2 = [2.8, 1.48];
+export const STATION_OFF = 2.1;
+/** People wait on the plaza's side of the rails, this far from them. */
+export const PLATFORM_OFF = 1.2;
 /** Where the station stands: beside the track on its south side, just west of the plaza's meridian. */
 export function stationSpot(track: TrackPoint[]): { x: number; z: number; rotation: number; s: number } | null {
   const p = nearestOnTrack(track, -3.2, 19);
@@ -105,7 +111,7 @@ export function stationSpot(track: TrackPoint[]): { x: number; z: number; rotati
     nx = -nx;
     nz = -nz;
   }
-  const off = 1.05;
+  const off = STATION_OFF;
   // The front (its +z) faces the track.
   return { x: p.x + nx * off, z: p.z + nz * off, rotation: Math.atan2(-nx, -nz), s: p.s };
 }
@@ -132,7 +138,7 @@ export const TRAIN = { approach: 150, beyond: 150, speed: 4.2, stop: 12 };
 export function trainFront(stationS: number, t: number): { s: number; moving: boolean; speed: number } {
   const { approach, beyond, speed, stop } = TRAIN;
   // Easing distance either side of the station.
-  const ease = 14;
+  const ease = EASE;
   const cruiseIn = (approach - ease) / speed;
   const brake = (2 * ease) / speed;
   const cruiseOut = (beyond - ease) / speed;
@@ -157,16 +163,27 @@ export function trainFront(stationS: number, t: number): { s: number; moving: bo
   return { s: stationS + ease + v * speed, moving: true, speed };
 }
 
-/** What people walk around in the Railway Era: the station and the two stores. */
+/** Seconds from one train to the next, and from the start of the loop until it has stopped. */
+const EASE = 14;
+const ARRIVES = (TRAIN.approach - EASE) / TRAIN.speed + (2 * EASE) / TRAIN.speed;
+const PERIOD = ARRIVES + TRAIN.stop + (2 * EASE) / TRAIN.speed + (TRAIN.beyond - EASE) / TRAIN.speed + 8;
+/** The timetable people live by (the same clock as `trainFront`): which train this is, and the seconds until it stops (negative once it has). */
+export function trainTimes(t: number): { n: number; till: number } {
+  const n = Math.floor(t / PERIOD);
+  return { n, till: ARRIVES - (t - n * PERIOD) };
+}
+
+/** What people walk around in the Railway Era: the station, the two stores and the school. */
 export function railwayFootprints(): Footprint[] {
   const st = stationSpot(sampleTrack());
   const out: Footprint[] = RAILWAY_LOTS.map((l) => ({ x: l.at[0], z: l.at[1], hx: 1.5, hz: 1.5, rotation: Math.atan2(0 - l.at[0], 13.5 - l.at[1]) }));
-  if (st) out.push({ x: st.x - Math.sin(st.rotation) * 0.25, z: st.z - Math.cos(st.rotation) * 0.25, hx: 1.8, hz: 0.6, rotation: st.rotation });
+  out.push(footprintOf(SCHOOL));
+  if (st) out.push({ x: st.x, z: st.z, hx: STATION_HALF[0], hz: STATION_HALF[1], rotation: st.rotation });
   return out;
 }
 
-/** Railway Era work spots: on the platform in front of the station, and at the post office and store doors. */
-export function railwaySpots(): { platform: Vec2; platformB: Vec2; office: Vec2; store: Vec2 } | undefined {
+/** Railway Era work spots: on the platform across the rails from the station, and at the post office and store doors. */
+export function railwaySpots(): { platform: Vec2; platformB: Vec2; office: Vec2; store: Vec2; toTrack: Vec2 } | undefined {
   const st = stationSpot(sampleTrack());
   if (!st) return undefined;
   const fx = Math.sin(st.rotation);
@@ -174,6 +191,8 @@ export function railwaySpots(): { platform: Vec2; platformB: Vec2; office: Vec2;
   // Along the platform (the station's own x axis).
   const ax = Math.cos(st.rotation);
   const az = -Math.sin(st.rotation);
+  // Across the rails from the station, on the plaza's side.
+  const out = STATION_OFF + PLATFORM_OFF;
   const door = (at: Vec2): Vec2 => {
     const dx = 0 - at[0];
     const dz = 13.5 - at[1];
@@ -181,9 +200,10 @@ export function railwaySpots(): { platform: Vec2; platformB: Vec2; office: Vec2;
     return [at[0] + (dx / d) * 2.4, at[1] + (dz / d) * 2.4];
   };
   return {
-    platform: [st.x + fx * 0.55 - ax * 1.2, st.z + fz * 0.55 - az * 1.2],
-    platformB: [st.x + fx * 0.55 + ax * 1.6, st.z + fz * 0.55 + az * 1.6],
+    platform: [st.x + fx * out - ax * 1.2, st.z + fz * out - az * 1.2],
+    platformB: [st.x + fx * out + ax * 1.6, st.z + fz * out + az * 1.6],
     store: door(RAILWAY_LOTS[0].at),
     office: door(RAILWAY_LOTS[1].at),
+    toTrack: [-fx, -fz],
   };
 }

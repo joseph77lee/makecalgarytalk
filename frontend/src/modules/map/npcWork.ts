@@ -42,7 +42,12 @@ export interface StockContext {
 export function stockRange(k: StockKey, c: StockContext): Range {
   if (k === 'boards' && c.era === 'fort') return [0, 0];
   if (k === 'washing' && (c.weather === 'rain' || c.weather === 'storm' || c.weather === 'snow')) return [0, 0];
-  return DAY_STOCK[k][c.part];
+  const [lo, hi] = DAY_STOCK[k][c.part];
+  // Buckets put out in the rain fill by themselves; more wood for the cold; a chinook dries sheets in no time.
+  if (k === 'water' && c.weather === 'rain') return [Math.min(5, lo + 2), 5];
+  if (k === 'wood' && c.weather === 'snow') return [Math.min(hi, lo + 2), Math.min(12, hi + 2)];
+  if (k === 'washing' && c.weather === 'chinook' && (c.part === 'morning' || c.part === 'midday')) return [2, 5];
+  return [lo, hi];
 }
 /** What is already there when the map opens at this time of day. */
 export const openingStocks = (c: StockContext): Stocks => Object.fromEntries(STOCK_KEYS.map((k) => { const [lo, hi] = stockRange(k, c); return [k, Math.floor((lo + hi) / 2)]; })) as Stocks;

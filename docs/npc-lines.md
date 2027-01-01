@@ -51,6 +51,20 @@ give no dates, numbers or names. Checked one by one:
 | Best stew west of Winnipeg. | A joke, not a claim |
 | The ferry, the moose and the canoe in the elder's stories | Tall tales, told as such |
 
+### Animals, weather and the railway's day (M14I stage E)
+
+Also everyday flavour, in the same two files. Checked one by one:
+
+| Line | Status |
+|---|---|
+| Come along, lessons are starting. / You’re a little tall for the front row. | Railway Era only: the first school opened on 6 February 1884 (calgaryheritage.org). The map's log school is our own drawing, not that building |
+| Hush a moment, the flag’s coming down. / Flag’s coming down! | Everyday flavour (a fort's evening routine; no claim about time or ceremony) |
+| Stand back, please. Here she comes! / All clear. Away she goes! | Everyday flavour |
+| A message, for me! All that way down a wire. | Everyday flavour (the CPR telegraph followed the line) |
+| They’ve found my hat. In Regina! | A joke; Regina was on the same line |
+| Here! It nearly got to the river! | Everyday flavour |
+| There. Good for another hundred miles. | A way of speaking, not a figure |
+
 Nobody is mocked: playful answers tease the one who taps about tapping, never about who they are.
 
 ### Hidden places (M14H)
