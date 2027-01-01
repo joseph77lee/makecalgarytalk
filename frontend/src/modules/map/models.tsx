@@ -388,6 +388,34 @@ export function YardItemModel({ item, glow }: { item: string; glow: number }) {
           <Mat color="#c86a3a" />
         </mesh>
       );
+    case 'spyglass':
+      // Found every hidden place: a brass spyglass on a wooden tripod.
+      return (
+        <group>
+          {[0, 1, 2].map((i) => (
+            <group key={i} rotation={[0, (i * Math.PI * 2) / 3, 0]}>
+              <mesh position={[0, 0.28, 0.1]} rotation={[-0.34, 0, 0]} castShadow>
+                <cylinderGeometry args={[0.018, 0.018, 0.6, 5]} />
+                <Mat color={PALETTE.log} />
+              </mesh>
+            </group>
+          ))}
+          <group position={[0, 0.6, 0]} rotation={[1.25, 0, 0]}>
+            <mesh castShadow>
+              <cylinderGeometry args={[0.065, 0.05, 0.36, 10]} />
+              <Mat color="#c9a23f" />
+            </mesh>
+            <mesh position={[0, -0.26, 0]} castShadow>
+              <cylinderGeometry args={[0.042, 0.036, 0.2, 10]} />
+              <Mat color="#6a4a2a" />
+            </mesh>
+            <mesh position={[0, 0.185, 0]}>
+              <cylinderGeometry args={[0.055, 0.055, 0.012, 10]} />
+              <Mat color="#bfe0ee" />
+            </mesh>
+          </group>
+        </group>
+      );
     case 'fort_plaque':
       // Original resident of the Fort Era: a small stone with a brass plaque and a little flag.
       return (

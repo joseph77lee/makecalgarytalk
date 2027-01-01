@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { fetchJournal, findCat, meetJob, type Journal } from './journal';
+import { fetchJournal, findCat, findPlace, meetJob, type Journal } from './journal';
+import type { HiddenPlace } from './places';
 
 interface DiscoveryStore {
   journal: Journal | null;
@@ -8,6 +9,8 @@ interface DiscoveryStore {
   /** Records meeting a job (once per job: later taps only show the NPC's line). Returns the journal after it. */
   meet: (client: SupabaseClient, job: string) => Promise<Journal | null>;
   findCat: (client: SupabaseClient) => Promise<Journal | null>;
+  /** Records finding a hidden place (once per place: later taps only show what happens there). */
+  findPlace: (client: SupabaseClient, place: HiddenPlace) => Promise<Journal | null>;
 }
 
 const pending = new Set<string>();
@@ -42,6 +45,17 @@ export const useDiscovery = create<DiscoveryStore>((set, get) => ({
       return next;
     } finally {
       pending.delete('cat');
+    }
+  },
+  findPlace: async (client, place) => {
+    if (get().journal?.places.includes(place) || pending.has(place)) return null;
+    pending.add(place);
+    try {
+      const next = await findPlace(client, place);
+      set({ journal: next });
+      return next;
+    } finally {
+      pending.delete(place);
     }
   },
 }));

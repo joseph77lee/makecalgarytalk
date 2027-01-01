@@ -240,3 +240,6 @@ export const useMapData = create<MapState>((set, get) => ({
     set({ showLabels: next });
   },
 }));
+
+// Development only: the store the app really uses, so a screen check can move the camera (like __eras).
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __map?: typeof useMapData }).__map = useMapData;

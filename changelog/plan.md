@@ -11,6 +11,30 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.63
+**Changed:** M14H Hidden Places ✅; M15 is the current module again (🟦).
+
+**Why:** The operator checked the hidden places and asked for the merge.
+
+**Previous (verbatim):**
+- `| Plan version | v3.62 |`
+- `| Current module | M14H Hidden Places (🟨 Ready for playtest). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |`
+- `| 4 | M14H | Hidden Places | BE + FE | M14G | 🟨 |`, `| 4 | M15 | Launch Readiness | all | M10–M14H | ⬜ |`
+- `### M14H — Hidden Places 🟨`, `### M15 — Launch Readiness ⬜`
+- `- [ ] operator has checked it and confirmed`
+
+### 2026-12-31 — v3.62
+**Changed:** M14H Hidden Places is built (🟨 Ready for playtest) and is the current module; M15 waits for it (⬜). M14H checklist ticked and Handoff written.
+
+**Why:** The operator asked to start M14H now, before going on with M15.
+
+**Previous (verbatim):**
+- `| Plan version | v3.61 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M14H Hidden Places (⬜) is built before the opening. M12 stays 🟨: merged, the operator tests the unsubscribe email later |`
+- `| 4 | M14H | Hidden Places | BE + FE | M14G | ⬜ |`, `| 4 | M15 | Launch Readiness | all | M10–M14H | 🟦 |`
+- `### M14H — Hidden Places ⬜`, `### M15 — Launch Readiness 🟦`
+- `- [ ] Facts about the real places (Nose Hill, Scotsman's Hill, Fish Creek) checked against official sources`
+
 ### 2026-12-31 — v3.61
 **Changed:** New module M14H Hidden Places (requirement v2.47), ⬜, built before the public opening; M15 depends on it.
 

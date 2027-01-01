@@ -4,7 +4,7 @@ import { AccountPanel, CommunityLine, SessionEnded, StandingNotice, useAccount, 
 import { BottomSheet, dayPhase, ErrorBoundary, getSupabaseClient, MapBroken, MapLoadingOverlay, readSupabaseConfig, showToast, Toaster, useNow, useServerTime, useServerTimeRefresh } from '../modules/common';
 import { HouseSheet, MyHouseCard } from '../modules/houses';
 import { isFestival, loadLookbook, loadMapView, loadVisualShowcase, useMapData, type MapWeather } from '../modules/map';
-import { JournalCard, jobTitle, useDiscovery, type Job } from '../modules/discovery';
+import { foundLine, HIDDEN_PLACES, JournalCard, jobTitle, useDiscovery, type HiddenPlace, type Job } from '../modules/discovery';
 import { declareAdult, HouseMarketSection, MarketScreen, MyMarketCard, subscribeTradeLive, TrustedTraderBadge, useHouseMarketShown, useMarket } from '../modules/market';
 import { SupportCard, usePayments } from '../modules/payments';
 import { NotifySettings, UnsubscribePage, unsubscribeLink } from '../modules/notify';
@@ -781,6 +781,18 @@ function Shell({ client }: { client: SupabaseClient }) {
     },
     [client, meet, userId],
   );
+  const placeFound = useDiscovery((s) => s.findPlace);
+  const foundPlaces = useDiscovery((s) => s.journal?.places);
+  const rumours = useMemo(() => HIDDEN_PLACES.map((p) => p.key).filter((k) => !foundPlaces?.includes(k)), [foundPlaces]);
+  const findPlace = useCallback(
+    (place: HiddenPlace) => {
+      if (!userId) return;
+      placeFound(client, place)
+        .then((j) => j && showToast(foundLine(place, j.places.length, j.newBadge === true)))
+        .catch(() => {});
+    },
+    [client, placeFound, userId],
+  );
   const findCat = useCallback(() => {
     if (!userId) return;
     catFound(client)
@@ -804,6 +816,8 @@ function Shell({ client }: { client: SupabaseClient }) {
         festival={festival}
         onMeetNpc={meetNpc}
         onFindCat={findCat}
+        onFindPlace={findPlace}
+        rumours={rumours}
         paused={!isDesktop && (activeTab !== 'map' || open !== null || writing || aboutOpen || prologueOpen) && cutscenePlaying === null}
         era={shownEra}
         eraTeaser={eraTeaser}
