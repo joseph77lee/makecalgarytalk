@@ -11,6 +11,22 @@ History of every change to [`requirement.md`](../requirement.md) (moved out of �
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v2.48
+**Changed:** §4a: NPCs live as a society (households in their own cabins, work that connects, time together, traces, a fuller day with evening life, a different day each day); their life changes with the era; tap reactions fit what the NPC is doing; animals have a day and reactions. §5.3, §21.2 and the glossary follow.
+
+**Why:** Operator decision (2026-12-31): the map should look like people really live there instead of a repeating loop, and the way they live must change as the city moves through its eras. Before the public opening.
+
+**Previous (verbatim):**
+- Header: `| Document version | v2.47 |`
+- §4a Variety: "Railway Era adds station master, porter, telegraph operator, shopkeeper. Later eras swap in era jobs [Update]."
+- §4a Movement: "- Daily schedule by Calgary time of day (from the server): morning to work, midday work and errands, evening home, night mostly indoors (a few lantern carriers)."
+- §4a Movement: "- Animals: horses graze and swish tails, chickens peck, dogs wag tails; deer, horses and bison (at the edges of the map), dogs and birds wander and sometimes run across open land." (kept; one sentence added)
+- §4a Tap actions: "- **Tap an NPC:** it stops, turns toward the camera, reacts (wave, jump, bow, tip hat, laugh) with an emote bubble (!, ♥, ♪), then says one short line: local trivia ("The fort was built here in 1875"), a seasonal line, or a gentle hint toward Talk ("The crier has a new question today"). Lines rotate so repeat taps stay fun. Lines come from a reviewed list; historical lines are checked against official sources."
+- §4a: no "A living society", "Life changes with the era" or "Tap an animal" (new)
+- §5.3: no item on NPC life (new)
+- §21.2, stage 4: `credits page; hidden places across the city map |`
+- Glossary: `| NPC | A non-controllable map character with a job and schedule; never represents a real resident |`; no "NPC life table"
+
 ### 2026-12-31 — v2.47
 **Changed:** §16: six hidden places across the city map (Nose Hill, Scotsman's Hill, the western woods, Fish Creek, the eastern prairie, a lonely field), with their rules; §4a, §11 (no Materials), §21.2, §22 and the glossary follow.
 

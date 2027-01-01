@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.63 |
+| Plan version | v3.64 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
-| Based on | `requirement.md` v2.47 |
-| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
+| Based on | `requirement.md` v2.48 |
+| Current module | M14I Living Village (🟦 In progress, stage A). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -76,10 +76,11 @@ The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`]
 | 4 | M14F | Listing Photos | BE + FE | M14E | ✅ |
 | 4 | M14G | Post Photos | BE + FE | M14F | ✅ |
 | 4 | M14H | Hidden Places | BE + FE | M14G | ✅ |
-| 4 | M15 | Launch Readiness | all | M10–M14H | 🟦 |
+| 4 | M14I | Living Village | FE (R3F) | M14H | 🟦 |
+| 4 | M15 | Launch Readiness | all | M10–M14I | ⬜ |
 | — | | **Stage 4 playtest → public opening** | | | |
 
-Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M14E → M14F → M14G → M14H → M15 → (playtest, opening).
+Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 → M7A → M7B → M7C → (playtest) → M8 → M9 → (playtest) → M10 → M11 → M12 → M13 → M14 → M14A → M14B → M14C → M14D → M14E → M14F → M14G → M14H → M14I → M15 → (playtest, opening).
 
 ---
 
@@ -864,7 +865,45 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
 - Dev only: `window.__map.getState().flyTo(x, z, distance)` moves the camera for screen checks.
 - Not tested: a real phone, real-phone speed.
 
-### M15 — Launch Readiness 🟦
+### M14I — Living Village 🟦
+**Goal:** the fort's NPCs look like a society that really lives there, and their life changes with the era (requirement v2.48 §4a).
+
+**Principles:** households; work that connects; time together; traces of work; life changes with the era.
+
+**Scope** (the operator looks at the screen after each stage from B on)
+- **A. Research and design**
+  - [x] Daily life in the Fort and Railway eras checked against sources (`docs/npc-life.md` §1; items marked "Search" still need their page read before a line states them)
+  - [x] Life tables for **both** eras side by side: jobs (stay / change / retire), households, routines, work connections, meeting places, play (`docs/npc-life.md`)
+  - [x] Draft lines and reactions
+  - [x] Spots for the five NPC cabins, the evening fire, the water place and the woodlot, tested against every lot, lane, road and corridor (`map/npcPlaces.ts`)
+  - [ ] Spots for the school, stable, hen coop and table
+  - [ ] Operator has reviewed the drafts
+- **B. The day and the homes**
+  - [ ] Dawn to night from the server's instants; evening life until about 10 p.m.
+  - [ ] Routines as one table per era; a new era adds a table
+  - [ ] Households and their cabins; nobody lives in a resident's house
+  - [ ] Dev control to run a day quickly
+- **C. Work that connects**
+  - [ ] Wood, water, food and mail are carried and handed over; traces grow during the day
+  - [ ] New poses and held things, checked on the bench
+- **D. Scenes and people's reactions**
+  - [ ] Parents call children home, races and tag, shared meals, the evening fire, greetings on the way
+  - [ ] Reactions by activity, character and number of taps; first reaction always friendly
+  - [ ] Different from day to day; a small scene within a minute or two
+- **E. Animals, weather and the Railway Era**
+  - [ ] Animals' day and reactions
+  - [ ] Routines in rain, snow, chinook and storm
+  - [ ] Railway Era life table in use: the day follows the train; the change shows right after the transition
+  - [ ] Retired jobs can still be met, journal and badges kept
+- **F. Whole check**
+  - [ ] Every time of day × era × season on screen; devices in `docs/ui-device-checklist.md`; animated caps (about 30 phone, 60 desktop) and triangle budget kept
+  - [ ] Speed on a real phone
+
+**Done when:** the operator has watched the settlement in the morning, the afternoon and the evening in both eras on a phone, tapped people at work and at rest, and confirmed it.
+
+**Out of scope:** storing NPC life on the server, talking with residents, AI-written lines, Materials, life tables for eras 3+.
+
+### M15 — Launch Readiness ⬜
 **Goal:** open the finished v1.0 to the public.
 
 **Scope**

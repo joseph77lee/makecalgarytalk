@@ -11,6 +11,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.64
+**Changed:** New module M14I Living Village (requirement v2.48), 🟦 and current; M15 waits for it (⬜).
+
+**Why:** Operator decision (2026-12-31): the NPCs should look like a society that lives there and changes with the eras, before the public opening.
+
+**Previous (verbatim):**
+- `| Plan version | v3.63 |`, `| Based on | `requirement.md` v2.47 |`
+- `| Current module | M15 Launch Readiness (🟦 In progress: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |`
+- `| 4 | M15 | Launch Readiness | all | M10–M14H | 🟦 |`
+- Build order: `→ M14H → M15 →`
+- `### M15 — Launch Readiness 🟦`
+
 ### 2026-12-31 — v3.63
 **Changed:** M14H Hidden Places ✅; M15 is the current module again (🟦).
 
