@@ -33,4 +33,12 @@ export const COMMON_PLACES = {
   fire: [-5.6, 7.6] as Vec2,
   water: [2, -13] as Vec2,
   woodlot: [-20, -13] as Vec2,
+  /** Firewood stacked near the fire, the table with the day's food, the horses' trough. */
+  woodpile: [-8.6, 9] as Vec2,
+  table: [-7.4, 4.9] as Vec2,
+  trough: [-11.3, 0.5] as Vec2,
+  /** Where the water cart stands when nobody pulls it. */
+  cart: [4.2, -12.6] as Vec2,
 };
+/** Which way the parked cart's handles point. */
+export const CART_TURN = 0.7;

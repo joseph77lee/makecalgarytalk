@@ -11,6 +11,18 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.66
+**Changed:** M14I: stage C (work that connects) is built and its items are ticked. The poses that belong to scenes moved to stage D, the saddled horse at the smithy to stage E. The stage A item on spots now leaves only the school, stable and hen coop.
+
+**Why:** Operator decision (2026-12-31): start stage C. Those poses are only seen in the scenes that use them.
+
+**Previous (verbatim):**
+- `| Plan version | v3.65 |`
+- `stage B built, waiting for the operator's look`
+- `- [ ] Spots for the school, stable, hen coop and table`
+- `- [ ] Wood, water, food and mail are carried and handed over; traces grow during the day`
+- `- [ ] New poses and held things, checked on the bench`
+
 ### 2026-12-31 — v3.65
 **Changed:** M14I: the operator reviewed the stage A drafts; stage B (the day and the homes) is built and its items are ticked. Stages C–F are unchanged.
 

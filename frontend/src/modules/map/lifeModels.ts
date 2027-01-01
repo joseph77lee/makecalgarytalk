@@ -772,12 +772,35 @@ function turn(actor: Actor, name: string, axis: THREE.Vector3, angle: number): v
   bone.updateMatrixWorld(true);
 }
 
+const ARM_BONES = ['RightArm', 'LeftArm', 'RightForeArm', 'LeftForeArm'];
+const armRest = new WeakMap<LifeModel, Map<string, THREE.Quaternion>>();
+/** Takes the arms out of the walk's swing: they hang as at the start of the Idle clip (hands full). */
+function steadyArms(actor: Actor): void {
+  let rest = armRest.get(actor.model);
+  if (!rest) {
+    rest = new Map();
+    const idle = actor.model.clips.find((c) => c.name === 'Idle');
+    for (const name of ARM_BONES) {
+      const track = idle?.tracks.find((t) => t.name === `${name}.quaternion`);
+      if (track) rest.set(name, new THREE.Quaternion().fromArray(track.values as unknown as number[]));
+    }
+    armRest.set(actor.model, rest);
+  }
+  for (const [name, q] of rest) {
+    const bone = actor.bones.get(name);
+    if (!bone) continue;
+    if (!actor.posed.some((p) => p.bone === bone)) actor.posed.push({ bone, was: bone.quaternion.clone() });
+    bone.quaternion.copy(q);
+  }
+}
+
 /**
  * Lays a body pose (personPose.ts) over the clip just played: call after `actor.update(dt)`, every
  * frame (a frame without it leaves the clip's own pose, since `update` undoes the last one).
  * Angles are relative to the clip's pose; the arms' rest is the clip's own hang.
  */
 export function posePerson(actor: Actor, p: BodyPose): void {
+  if (p.steady) steadyArms(actor);
   actor.root.updateMatrixWorld(true);
   actor.root.getWorldQuaternion(_rootQ);
   turn(actor, 'Spine', AXIS_X, p.lean);

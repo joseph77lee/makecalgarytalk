@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.65 |
+| Plan version | v3.66 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.48 |
-| Current module | M14I Living Village (🟦 In progress, stage B built, waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
+| Current module | M14I Living Village (🟦 In progress, stages B and C built, waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -876,7 +876,7 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
   - [x] Life tables for **both** eras side by side: jobs (stay / change / retire), households, routines, work connections, meeting places, play (`docs/npc-life.md`)
   - [x] Draft lines and reactions
   - [x] Spots for the five NPC cabins, the evening fire, the water place and the woodlot, tested against every lot, lane, road and corridor (`map/npcPlaces.ts`)
-  - [ ] Spots for the school, stable, hen coop and table
+  - [ ] Spots for the school, stable and hen coop (the table, woodpile, trough and water cart are placed and tested)
   - [x] Operator has reviewed the drafts
 - **B. The day and the homes**
   - [x] Dawn to night from the server's instants; evening life until about 10 p.m.
@@ -884,8 +884,8 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
   - [x] Households and their cabins; nobody lives in a resident's house
   - [x] Dev control to run a day quickly (`?clock` or `?clock=18:30`: slider and Play, a day in about four minutes)
 - **C. Work that connects**
-  - [ ] Wood, water, food and mail are carried and handed over; traces grow during the day
-  - [ ] New poses and held things, checked on the bench
+  - [x] Wood, water, food and mail are carried and handed over; traces grow during the day (`map/npcWork.ts`)
+  - [x] New poses and held things for carrying, handing over, filling, washing, stacking and eating, checked on the bench (calling, storytelling, chess and two people on one log come with the scenes in D; the saddled horse at the smithy with the animals in E)
 - **D. Scenes and people's reactions**
   - [ ] Parents call children home, races and tag, shared meals, the evening fire, greetings on the way
   - [ ] Reactions by activity, character and number of taps; first reaction always friendly

@@ -16,9 +16,11 @@ import { lifeLink } from './lifeLink';
 import type { LifeEra, Work } from './npcLife';
 import { LifeActors, type Modelled } from './lifeActors';
 import { groundSpeed, hasWinterLook, loadLifeModel, makeActor, WAGON_HITCH, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, type Actor, type LifeModel, type PersonBody } from './lifeModels';
-import { chatPose, idlePose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
-import { dropProps, hideProps, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
+import { bendPose, chatPose, eatPose, handPose, idlePose, loadPose, nodPose, reactionPose, REST, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
+import { dropProps, hideProps, LOAD_PROPS, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
 import { EMOTES, npcLine } from './npcLines';
+import { NpcTraces } from './npcTraces';
+import { BEND, GIVE, newSettlement, stepHands, type Settlement } from './npcWork';
 import {
   dressFor,
   initialState,
@@ -142,6 +144,8 @@ export function Life(props: LifeProps) {
   // When the map opens everyone is already where the time of day and the weather put them.
   const settled = useRef(false);
   const pick = useRef(0);
+  /** What the day's work has left: woodpile, buckets, washing... (npcWork.ts). */
+  const settlement = useRef<Settlement | null>(null);
   useEffect(() => {
     // The people change when the map's houses arrive: settle the new ones and choose again.
     settled.current = false;
@@ -253,6 +257,7 @@ export function Life(props: LifeProps) {
     const c = ctx.current;
     if (!settled.current) {
       settled.current = true;
+      settlement.current = newSettlement({ part: c.part, weather: c.weather, era });
       for (let i = 0; i < specs.length; i++) settle(specs[i], states[i], c, npcWorld);
     }
     // Choose who is shown (once a second): the people nearest the view centre.
@@ -270,6 +275,7 @@ export function Life(props: LifeProps) {
     // Simulate everyone (cheap), draw only the shown ones.
     npcWorld.routeBudget?.refill();
     for (let i = 0; i < specs.length; i++) stepNpc(specs[i], states[i], c, npcWorld, dt);
+    stepHands(specs, states, settlement.current!, { part: c.part, weather: c.weather, era }, dt);
     // Children at the same play spot play tag together.
     const groups = new Map<string, { spec: NpcSpec; s: NpcState }[]>();
     for (let i = 0; i < specs.length; i++) {
@@ -285,7 +291,7 @@ export function Life(props: LifeProps) {
     const time = state.clock.elapsedTime;
     // Social idles (§4a): two people standing near each other turn to each other and chat.
     const talkTo = new Map<number, number>();
-    const idle = shown.current.filter((id) => states[id].mode === 'idle' && !states[id].goal?.face && states[id].goal?.act !== 'sit');
+    const idle = shown.current.filter((id) => states[id].mode === 'idle' && !states[id].goal?.face && states[id].goal?.act !== 'sit' && !states[id].load && !states[id].hand);
     for (const a of idle) {
       if (talkTo.has(a)) continue;
       let best = -1;
@@ -364,14 +370,14 @@ export function Life(props: LifeProps) {
   const three = useThree();
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    const w = window as unknown as { __lifePeople?: () => { job: string; mode: string; x: number; y: number }[] };
+    const w = window as unknown as { __lifePeople?: () => { job: string; mode: string; x: number; y: number; at: Vec2; load: string | null; hand: string | null }[] };
     w.__lifePeople = () =>
       shown.current.flatMap((id) => {
         const s = states[id];
         if (!s || s.mode === 'indoors') return [];
         const v = new THREE.Vector3(s.x, terrainHeight(s.x, s.z) + 0.45, s.z).project(three.camera);
         const r = three.gl.domElement.getBoundingClientRect();
-        return [{ job: specs[id].job, mode: s.mode, x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }];
+        return [{ job: specs[id].job, mode: s.mode, at: [s.x, s.z] as Vec2, load: s.load, hand: s.hand?.role ?? null, x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }];
       });
     // How many people and animals stand inside a footprint, and how many pairs overlap (screen checks).
     const o = window as unknown as { __lifeOverlap?: () => { inside: string[]; pairs: number; people: number; animals: number } };
@@ -498,6 +504,7 @@ export function Life(props: LifeProps) {
       <LifeActors herd={herd} riders={riders} fleet={fleet} catSpot={catSpot} cap={otherCap} modelledRef={modelled} />
       <Smoke chimneys={chimneys} puffsRef={puffs} weather={weather} />
       <JobProps specs={specs} />
+      <NpcTraces world={npcWorld} specs={specs} states={states} era={era} settlement={settlement} />
       {catSpot && <Cat at={catSpot} modelledRef={modelled} onTap={() => { say('Mrrp!', '♥', () => V.set(catSpot[0], terrainHeight(catSpot[0], catSpot[1]) + 0.5, catSpot[1]).clone(), 2); callbacks.current.onFindCat(); }} />}
       {festival && <Festival plaza={npcWorld.plaza} />}
       {weather === 'snow' && <SnowPlay plaza={npcWorld.plaza} />}
@@ -549,17 +556,24 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   const sc = spec.scale;
   const t = s.t;
   let body: BodyPose;
-  if (moving) body = REST;
-  else if (s.mode === 'react' && s.reaction) body = reactionPose(s.reaction, t);
+  const load = s.load;
+  // The mail bag hangs at the hip: the hands are free.
+  const full = load !== null && load !== 'mailbag';
+  if (s.mode === 'react' && s.reaction) body = full ? nodPose(load, t) : reactionPose(s.reaction, t);
+  else if (s.bend > 0) body = bendPose(Math.sin((Math.min(s.bend, BEND) / BEND) * Math.PI));
+  else if (s.hand) body = handBody(s);
+  else if (moving) body = load ? loadPose(load) : REST;
+  else if (full) body = loadPose(load);
   else if (s.mode === 'work') body = workPose(s.goal?.act as Work, t);
   else if (chatFace !== null) {
     heading = chatFace;
     body = chatPose(t, spec.seed);
   } else if (s.mode === 'idle' && s.goal?.act === 'sit') body = sitPose(t, spec.seed);
+  else if (s.mode === 'idle' && s.goal?.act === 'eat') body = eatPose(t, spec.seed, !!s.goal.seated);
   // Round the fire people talk now and then, each in their turn.
   else if (s.goal?.face && Math.sin(t * 0.35 + spec.seed * 40) > 0.55) body = chatPose(t, spec.seed);
   else body = idlePose(t, spec.seed);
-  const umbrella = usesUmbrella(spec, ctx.weather) && s.mode !== 'react';
+  const umbrella = usesUmbrella(spec, ctx.weather) && s.mode !== 'react' && !full && !s.hand;
   if (umbrella) body = withUmbrella(body);
   const dress = dressFor(spec, ctx.season, ctx.weather);
   if (modelled) {
@@ -576,8 +590,10 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
     const swing = spec.age === 'elder' ? 0.35 : 0.6;
     legL = Math.sin(stride) * swing;
     legR = -legL;
-    armL = -Math.sin(stride) * swing * 0.8;
-    armR = -armL;
+    if (!body.steady) {
+      armL = -Math.sin(stride) * swing * 0.8;
+      armR = -armL;
+    }
     twist = Math.sin(stride) * 0.05;
     lean = 0;
   }
@@ -628,6 +644,15 @@ function drawPerson(p: Record<string, THREE.InstancedMesh | null>, i: number, sp
   return { x, y, z, heading, body, moving, umbrella };
 }
 
+const BAG_AND_LETTER = [...LOAD_PROPS.mailbag, ...LOAD_PROPS.letter];
+/** Loads held in front, held out to the other person; the rest stay on the shoulder or in the fists. */
+const HELD_OUT = new Set<string>(['basket', 'crate', 'washing', 'fish', 'letter']);
+function handBody(s: NpcState): BodyPose {
+  const h = s.hand!;
+  if (h.role === 'give') return HELD_OUT.has(h.item) ? handPose(Math.min(1, h.t / GIVE)) : loadPose(h.item);
+  return s.load ? loadPose(s.load) : handPose(0.8);
+}
+
 /** A hat blown off by a chinook gust (`k` seconds ago): it tumbles away east and drops. */
 function flyingHat(p: Record<string, THREE.InstancedMesh | null>, i: number, k: number) {
   const hx = k * 1.6;
@@ -667,8 +692,10 @@ function dressModel(actor: Actor, person: PersonBody, spec: NpcSpec, s: NpcState
   const beanie = dress.hat === 'toque' && !wintered;
   const gust = s.hatOff !== null && person.hasHat;
   actor.dress(cold && !wintered ? dress.top : null, gust || (beanie && person.hasHat), 0);
-  const tool = s.mode === 'work' ? workTool(s.goal?.act as Work) : null;
-  placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie, cap: UNIFORM_CAP.has(spec.job) && !person.hasHat && !beanie }, props, world);
+  const busy = s.mode === 'work' || (s.mode === 'idle' && s.goal?.act === 'eat');
+  const tool = busy && !s.load && !s.hand && s.bend <= 0 ? workTool(s.goal?.act as Work) : null;
+  const load = s.load ? (s.hand?.role === 'give' && s.hand.item === 'letter' ? BAG_AND_LETTER : LOAD_PROPS[s.load]) : undefined;
+  placeProps(actor, { heading: pose.heading, scale: spec.scale, tool, load, umbrella: pose.umbrella, lantern: ctx.phase === 'night' && !!spec.lantern, beanie, hair: gust && !beanie, cap: UNIFORM_CAP.has(spec.job) && !person.hasHat && !beanie }, props, world);
 }
 
 const C = new THREE.Color();
@@ -1046,7 +1073,7 @@ function JobProps({ specs }: { specs: NpcSpec[] }) {
           case 'carpenter':
             return at([x + 0.35, z + 0.3], <><mesh position={[0, 0.1, 0]} castShadow><cylinderGeometry args={[0.16, 0.18, 0.2, 7]} /><meshStandardMaterial color="#8a6a44" /></mesh><mesh position={[0.5, 0.08, 0]} rotation={[0, 0.4, Math.PI / 2]} castShadow><cylinderGeometry args={[0.08, 0.08, 0.9, 6]} /><meshStandardMaterial color="#7f5a3a" /></mesh></>, s.job);
           case 'laundress':
-            return at([x + 0.2, z + 0.2], <><mesh position={[-0.6, 0.35, 0]}><cylinderGeometry args={[0.02, 0.02, 0.7, 4]} /><meshStandardMaterial color="#3b2c20" /></mesh><mesh position={[0.6, 0.35, 0]}><cylinderGeometry args={[0.02, 0.02, 0.7, 4]} /><meshStandardMaterial color="#3b2c20" /></mesh>{[-0.35, 0, 0.35].map((dx, k) => <mesh key={dx} position={[dx, 0.56, 0]}><boxGeometry args={[0.22, 0.2, 0.01]} /><meshStandardMaterial color={['#efe6d3', '#c9d8e8', '#e8d0c0'][k]} /></mesh>)}</>, s.job);
+            return at([x + 0.2, z + 0.2], <><mesh position={[-0.6, 0.35, 0]}><cylinderGeometry args={[0.02, 0.02, 0.7, 4]} /><meshStandardMaterial color="#3b2c20" /></mesh><mesh position={[0.6, 0.35, 0]}><cylinderGeometry args={[0.02, 0.02, 0.7, 4]} /><meshStandardMaterial color="#3b2c20" /></mesh><mesh position={[0, 0.69, 0]}><boxGeometry args={[1.2, 0.012, 0.012]} /><meshStandardMaterial color="#d8d0bc" /></mesh></>, s.job);
           case 'elder':
             return at([x, z], <><mesh position={[0, 0.16, 0]} castShadow><boxGeometry args={[0.7, 0.05, 0.22]} /><meshStandardMaterial color="#7f5a3a" /></mesh>{[-0.3, 0.3].map((dx) => <mesh key={dx} position={[dx, 0.07, 0]}><boxGeometry args={[0.05, 0.14, 0.2]} /><meshStandardMaterial color="#3b2c20" /></mesh>)}</>, s.job);
           case 'teacher':

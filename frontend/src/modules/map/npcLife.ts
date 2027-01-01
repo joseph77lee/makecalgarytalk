@@ -10,12 +10,23 @@ import type { HouseholdKey } from './npcPlaces';
 
 export type LifeEra = 'fort' | 'railway';
 /** Work animations (§4a): what the arms and body do at a spot. */
-export type Work = 'hammer' | 'chop' | 'sweep' | 'carry' | 'fish' | 'feed' | 'hang' | 'stand' | 'sit' | 'teach' | 'stir' | 'run' | 'tap';
+export type Work = 'hammer' | 'chop' | 'sweep' | 'carry' | 'fish' | 'feed' | 'hang' | 'stand' | 'sit' | 'teach' | 'stir' | 'run' | 'tap' | 'fill' | 'wash' | 'stack' | 'eat';
+/** What people carry from place to place (npcWork.ts). The mail bag and the water cart stay with them; the rest is handed over or put down. */
+export type Load = 'water' | 'wood' | 'basket' | 'fish' | 'washing' | 'crate' | 'boards' | 'sack' | 'mailbag' | 'letter' | 'cart';
 /** What someone does at a place: work, or idle about, sit down, play tag, be indoors or away. */
 export type Act = Exclude<Work, 'run'> | 'idle' | 'play' | 'indoors';
 export type PlaceKey =
   | 'home'
   | 'work'
+  /** Beside the cook, at the fire. */
+  | 'kitchen'
+  | 'woodpile'
+  /** The horses' trough by the paddock. */
+  | 'trough'
+  /** At the handles of the parked water cart. */
+  | 'cart'
+  /** Where the carpenter builds. */
+  | 'site'
   | 'hearth'
   | 'plaza'
   | 'market'
@@ -39,6 +50,17 @@ export interface Step {
   act: Act;
   /** How long they stay, in seconds of watching, before the next step. */
   secs: number;
+  /** Picked up here when the step is over. */
+  take?: Load;
+  /** Brought here: handed to `to` if they are about, else put down. */
+  give?: Load;
+  to?: Job;
+  /** Hands someone a letter out of the mail bag. */
+  letter?: boolean;
+  /** Fills the buckets here from the water cart. */
+  pour?: boolean;
+  /** Done one time, then left out of the plan. */
+  once?: boolean;
 }
 /** Steps taken in turn; or, by the day, one list or another. */
 export type PartPlan = Step[] | { chance: number; then: Step[]; else: Step[] };
@@ -46,11 +68,15 @@ export type Routine = Record<DayPart, PartPlan>;
 /** Usually the job; the second officer has a day of his own. */
 export type RoutineKey = Job | 'nwmp_b';
 
-const s = (at: PlaceKey, act: Act, secs = 60): Step => ({ at, act, secs });
+const s = (at: PlaceKey, act: Act, secs = 60, more: Omit<Step, 'at' | 'act' | 'secs'> = {}): Step => ({ at, act, secs, ...more });
 const HOME = [s('home', 'indoors')];
 const PORCH = [s('home', 'idle')];
-const DINNER = [s('hearth', 'idle')];
+const DINNER = [s('hearth', 'eat')];
+/** An evening on one's feet by the fire. */
+const BY_FIRE = [s('hearth', 'idle')];
 const FIRE = [s('hearth', 'sit')];
+/** Two full buckets from the river. */
+const WATER = s('water', 'fill', 9, { take: 'water' });
 const some = (chance: number, then: Step[], otherwise: Step[] = HOME): PartPlan => ({ chance, then, else: otherwise });
 
 /** The Fort Era: the day follows the sun, the river and the fire. */
@@ -66,47 +92,47 @@ const FORT: Partial<Record<RoutineKey, Routine>> = {
   },
   nwmp_b: {
     dawn: [s('paddock', 'feed', 80)],
-    morning: [s('woodlot', 'chop', 70), s('water', 'carry', 15), s('paddock', 'feed', 40)],
+    morning: [s('woodlot', 'chop', 60, { take: 'wood' }), s('woodpile', 'stack', 10, { give: 'wood' }), WATER, s('trough', 'stand', 8, { give: 'water' }), s('paddock', 'feed', 40)],
     midday: DINNER,
     afternoon: [s('paddock', 'feed', 60), s('plaza', 'stand', 30), s('smithy', 'idle', 30)],
     dusk: [s('gate', 'stand', 90)],
-    evening: DINNER,
+    evening: BY_FIRE,
     night: [s('gate', 'indoors')],
   },
   cook: {
-    dawn: [s('water', 'carry', 12), s('work', 'stir', 90)],
-    morning: [s('work', 'stir', 80), s('market', 'idle', 20), s('hens', 'feed', 20)],
+    dawn: [WATER, s('work', 'stir', 90, { give: 'water' })],
+    morning: [s('work', 'stir', 100), s('hens', 'feed', 20)],
     midday: [s('work', 'stir', 120)],
-    afternoon: [s('work', 'sweep', 45), s('market', 'idle', 25), s('water', 'carry', 12), s('work', 'stir', 60)],
+    afternoon: [s('work', 'sweep', 40), s('market', 'idle', 20, { take: 'basket' }), s('work', 'stir', 80, { give: 'basket' }), WATER, s('work', 'stir', 60, { give: 'water' })],
     dusk: [s('work', 'stir', 120)],
     evening: [s('work', 'idle', 120)],
     night: HOME,
   },
   carpenter: {
     dawn: PORCH,
-    morning: [s('woodlot', 'chop', 80), s('work', 'chop', 60)],
-    midday: FIRE,
+    morning: [s('woodlot', 'chop', 70, { take: 'wood' }), s('woodpile', 'stack', 12, { give: 'wood' }), s('work', 'chop', 45)],
+    midday: DINNER,
     afternoon: [s('work', 'hammer', 70), s('work', 'chop', 50), s('market', 'idle', 20)],
     dusk: PORCH,
     evening: some(0.45, FIRE),
     night: HOME,
   },
   laundress: {
-    dawn: [s('water', 'carry', 12), s('home', 'sweep', 50)],
-    morning: [s('work', 'stir', 80), s('water', 'carry', 12)],
+    dawn: [WATER, s('home', 'sweep', 50, { give: 'water' })],
+    morning: [s('work', 'wash', 80), WATER, s('home', 'sweep', 25, { give: 'water' })],
     midday: DINNER,
     afternoon: [s('work', 'hang', 70), s('home', 'sweep', 30), s('plaza', 'idle', 20)],
-    dusk: PORCH,
-    evening: some(0.4, DINNER),
+    dusk: [s('work', 'hang', 15, { take: 'washing' }), s('home', 'idle', 240, { give: 'washing' })],
+    evening: some(0.4, BY_FIRE),
     night: HOME,
   },
   farmer: {
     dawn: [s('hens', 'feed', 60)],
     morning: [s('work', 'feed', 120)],
     midday: DINNER,
-    afternoon: [s('work', 'feed', 80), s('hearth', 'carry', 15), s('market', 'idle', 20)],
+    afternoon: [s('work', 'feed', 60, { take: 'basket' }), s('kitchen', 'idle', 15, { give: 'basket', to: 'cook' }), s('market', 'idle', 20)],
     dusk: [s('hens', 'feed', 45), s('home', 'idle', 120)],
-    evening: some(0.3, DINNER),
+    evening: some(0.3, BY_FIRE),
     night: HOME,
   },
   teacher: {
@@ -115,12 +141,12 @@ const FORT: Partial<Record<RoutineKey, Routine>> = {
     midday: DINNER,
     afternoon: [s('visit', 'idle', 35), s('market', 'idle', 25), s('home', 'sweep', 40)],
     dusk: PORCH,
-    evening: some(0.3, DINNER),
+    evening: some(0.3, BY_FIRE),
     night: HOME,
   },
   kids: {
     dawn: [s('hens', 'feed', 60)],
-    morning: [s('lessons', 'idle', 90), s('green', 'play', 70)],
+    morning: [s('lessons', 'idle', 90), s('woodpile', 'stack', 30), s('green', 'play', 60)],
     midday: DINNER,
     afternoon: [s('green', 'play', 120)],
     dusk: HOME,
@@ -130,7 +156,7 @@ const FORT: Partial<Record<RoutineKey, Routine>> = {
   blacksmith: {
     dawn: [s('work', 'sweep', 60)],
     morning: [s('work', 'hammer', 120)],
-    midday: FIRE,
+    midday: DINNER,
     afternoon: [s('work', 'hammer', 80), s('paddock', 'feed', 35)],
     dusk: [s('work', 'sweep', 90)],
     evening: FIRE,
@@ -139,7 +165,7 @@ const FORT: Partial<Record<RoutineKey, Routine>> = {
   elder: {
     dawn: HOME,
     morning: [s('bench', 'sit', 120)],
-    midday: FIRE,
+    midday: DINNER,
     afternoon: [s('bench', 'sit', 100), s('plaza', 'idle', 25)],
     dusk: FIRE,
     evening: FIRE,
@@ -147,9 +173,9 @@ const FORT: Partial<Record<RoutineKey, Routine>> = {
   },
   trader: {
     dawn: [s('work', 'sweep', 60)],
-    morning: [s('work', 'carry', 60), s('market', 'idle', 40)],
-    midday: FIRE,
-    afternoon: [s('work', 'carry', 50), s('market', 'idle', 40), s('plaza', 'idle', 25)],
+    morning: [s('market', 'stack', 8, { take: 'crate' }), s('work', 'stack', 20, { give: 'crate' }), s('market', 'idle', 30)],
+    midday: DINNER,
+    afternoon: [s('market', 'stack', 8, { take: 'crate' }), s('work', 'stack', 20, { give: 'crate' }), s('market', 'idle', 30), s('plaza', 'idle', 25)],
     dusk: [s('work', 'sweep', 90)],
     evening: FIRE,
     night: HOME,
@@ -157,7 +183,7 @@ const FORT: Partial<Record<RoutineKey, Routine>> = {
   doctor: {
     dawn: HOME,
     morning: [s('gate', 'idle', 60), s('visit', 'stand', 40)],
-    midday: FIRE,
+    midday: DINNER,
     afternoon: [s('visit', 'stand', 40), s('home', 'idle', 40), s('visit', 'stand', 40)],
     dusk: PORCH,
     evening: some(0.6, FIRE),
@@ -168,15 +194,15 @@ const FORT: Partial<Record<RoutineKey, Routine>> = {
     // Away on the trail (a rider travels it): in with the horses and gone.
     morning: [s('paddock', 'indoors')],
     midday: [s('paddock', 'indoors')],
-    afternoon: [s('smithy', 'idle', 40), s('visit', 'stand', 20), s('gate', 'idle', 20), s('visit', 'stand', 20)],
+    afternoon: [s('paddock', 'stand', 5, { take: 'mailbag' }), s('smithy', 'idle', 35), s('gate', 'idle', 15, { letter: true }), s('kitchen', 'idle', 12, { letter: true }), s('visit', 'stand', 15, { letter: true })],
     dusk: [s('paddock', 'feed', 60)],
-    evening: some(0.5, DINNER),
+    evening: some(0.5, BY_FIRE),
     night: HOME,
   },
   fisher: {
     dawn: [s('work', 'fish')],
     morning: [s('work', 'fish')],
-    midday: FIRE,
+    midday: [s('work', 'fish', 8, { take: 'fish' }), s('kitchen', 'idle', 15, { give: 'fish', to: 'cook' }), s('hearth', 'eat', 300)],
     afternoon: [s('work', 'fish', 90), s('home', 'idle', 40)],
     dusk: PORCH,
     evening: FIRE,
@@ -188,19 +214,21 @@ const CHAT_AT_STORE = [s('store', 'idle', 80), s('plaza', 'idle', 30)];
 /** The Railway Era: what changes once the trains come (the rest lives on as before). */
 const RAILWAY: Partial<Record<RoutineKey, Routine>> = {
   ...FORT,
+  // Water comes by cart now: a round of the doors in the morning.
+  nwmp_b: { ...FORT.nwmp_b!, morning: [s('cart', 'fill', 15, { take: 'cart' }), ...[1, 2, 3].map(() => s('visit', 'stand', 10, { pour: true })), s('trough', 'stand', 8, { pour: true })] },
   carpenter: {
     ...FORT.carpenter!,
     // Boards come by train: no more felling.
-    morning: [s('work', 'hammer', 90), s('platform', 'carry', 15)],
+    morning: [s('work', 'hammer', 120)],
     evening: some(0.4, CHAT_AT_STORE),
   },
-  cook: { ...FORT.cook!, morning: [s('work', 'stir', 80), s('store', 'idle', 25), s('hens', 'feed', 20)] },
-  farmer: { ...FORT.farmer!, afternoon: [s('work', 'feed', 80), s('platform', 'carry', 15), s('store', 'idle', 25)], evening: some(0.3, CHAT_AT_STORE) },
+  cook: { ...FORT.cook!, morning: [s('store', 'idle', 20, { take: 'basket' }), s('work', 'stir', 90, { give: 'basket' }), s('hens', 'feed', 20)] },
+  farmer: { ...FORT.farmer!, afternoon: [s('work', 'feed', 60, { take: 'sack' }), s('platform', 'stand', 15, { give: 'sack', to: 'porter' }), s('store', 'idle', 25)], evening: some(0.3, CHAT_AT_STORE) },
   laundress: { ...FORT.laundress!, evening: some(0.4, CHAT_AT_STORE) },
   kids: { ...FORT.kids!, afternoon: [s('green', 'play', 90), s('platform', 'idle', 30)] },
   mail_rider: {
     dawn: [s('paddock', 'feed', 60)],
-    morning: [s('platform', 'idle', 35), s('office', 'carry', 30), s('visit', 'stand', 20)],
+    morning: [s('platform', 'idle', 30, { take: 'mailbag' }), s('office', 'stand', 20), s('store', 'idle', 12, { letter: true }), s('visit', 'stand', 15, { letter: true })],
     midday: DINNER,
     afternoon: [s('paddock', 'indoors')],
     dusk: [s('paddock', 'feed', 60)],
@@ -220,9 +248,9 @@ const RAILWAY: Partial<Record<RoutineKey, Routine>> = {
   },
   porter: {
     dawn: [s('work', 'sweep', 60)],
-    morning: [s('work', 'carry', 60), s('store', 'carry', 20)],
+    morning: [s('work', 'stack', 25, { take: 'crate' }), s('store', 'stand', 15, { give: 'crate', to: 'shopkeeper' }), s('work', 'stack', 25, { take: 'boards' }), s('site', 'stand', 15, { give: 'boards', to: 'carpenter' })],
     midday: DINNER,
-    afternoon: [s('work', 'carry', 60), s('store', 'carry', 20), s('plaza', 'idle', 20)],
+    afternoon: [s('work', 'stack', 30, { take: 'crate' }), s('store', 'stand', 15, { give: 'crate', to: 'shopkeeper' }), s('plaza', 'idle', 20)],
     dusk: [s('work', 'sweep', 90)],
     evening: some(0.6, CHAT_AT_STORE),
     night: HOME,
@@ -238,9 +266,9 @@ const RAILWAY: Partial<Record<RoutineKey, Routine>> = {
   },
   shopkeeper: {
     dawn: [s('work', 'sweep', 60)],
-    morning: [s('work', 'carry', 50), s('work', 'sweep', 40)],
+    morning: [s('work', 'stack', 50), s('work', 'sweep', 40)],
     midday: DINNER,
-    afternoon: [s('work', 'stand', 50), s('work', 'carry', 40), s('work', 'sweep', 30)],
+    afternoon: [s('work', 'stand', 50), s('work', 'stack', 40), s('work', 'sweep', 30)],
     dusk: [s('work', 'sweep', 90)],
     evening: CHAT_AT_STORE,
     night: HOME,
@@ -364,8 +392,9 @@ export function planFor(who: Liver, ctx: LifeContext): Step[] {
   const steps = Array.isArray(plan) ? plan : roll(`${ctx.day}|${who.id}|${ctx.part}`) < plan.chance ? plan.then : plan.else;
   if (ctx.weather !== 'rain') return steps;
   // Rain: nobody sits out, plays or eats in it; work goes on under umbrellas.
-  const dry = steps.filter((x) => x.act !== 'sit' && x.act !== 'play' && x.act !== 'hang' && !(x.at === 'hearth' && x.act === 'idle'));
-  return dry.length ? dry : HOME;
+  const dry = steps.filter((x) => x.act !== 'sit' && x.act !== 'play' && x.act !== 'hang' && x.act !== 'eat' && !(x.at === 'hearth' && x.act === 'idle'));
+  // What was left out cannot be brought along either (no washing off the line in the rain).
+  return dry.length ? dry.map((x, i) => (x.give && dry[(i + dry.length - 1) % dry.length].take !== x.give ? { ...x, give: undefined } : x)) : HOME;
 }
 
 /** Which step of the plan the day starts with (another one from day to day). */

@@ -8,6 +8,7 @@
  * convention as the code-built rig: a negative arm angle swings the arm forward and up, a positive
  * lean bends the upper body forward, a negative leg angle lifts the thigh forward.
  */
+import type { Load } from './npcLife';
 import type { Reaction, Work } from './npcSim';
 
 export interface BodyPose {
@@ -39,6 +40,8 @@ export interface BodyPose {
   tool: boolean;
   /** Sitting (on the elder's bench). */
   sit: boolean;
+  /** Arms keep this pose while walking (hands full) instead of swinging with the step. */
+  steady?: boolean;
 }
 
 export const REST: BodyPose = { armL: 0, armR: 0, armSideL: 0.08, armSideR: -0.08, foreL: 0, foreR: 0, lean: 0, twist: 0, legL: 0, legR: 0, knee: 0, legSpread: 0, lift: 0, hatLift: 0, nod: 0, tool: false, sit: false };
@@ -73,11 +76,68 @@ export function workPose(work: Work, t: number): BodyPose {
     case 'tap':
       // At the telegraph key: forearm forward, the hand tapping out the message.
       return pose({ armR: -0.7, foreR: -1.1 - Math.max(0, Math.sin(t * 14)) * 0.18, armL: -0.4, foreL: -1.0, lean: 0.12 });
+    case 'fill':
+      // Down at the water's edge, dipping the bucket.
+      return pose({ ...bendPose(0.75 + Math.sin(t * 1.6) * 0.12) });
+    case 'wash':
+      // Bent over the tub, scrubbing up and down.
+      return pose({ lean: 0.5, nod: 0.15, armR: -0.75 + Math.sin(t * 6) * 0.22, armL: -0.75 - Math.sin(t * 6) * 0.22, foreR: -0.55, foreL: -0.55, armSideR: 0.05, armSideL: -0.05 });
+    case 'stack':
+      // Bends for one, sets it on the pile, looks it over.
+      return bendPose(Math.max(0, Math.sin(t * 1.5)));
+    case 'eat':
+      return eatPose(t, 0, false);
     case 'sit':
       return sitPose(t, 0);
     default:
       return pose({ armL: Math.sin(t * 0.7) * 0.05, armR: -Math.sin(t * 0.7) * 0.05 });
   }
+}
+
+/** Bending down to pick something up or put it down (`k`: 0 upright, 1 all the way). */
+export function bendPose(k: number): BodyPose {
+  return pose({ lean: 0.95 * k, nod: 0.2 * k, armR: -0.35 - 0.75 * k, armL: -0.35 - 0.75 * k, foreR: -0.35, foreL: -0.35, legL: -0.35 * k, legR: -0.35 * k, knee: 0.4 * k });
+}
+
+/** Eating from a bowl, seated by the fire or standing. */
+export function eatPose(t: number, seed: number, seated: boolean): BodyPose {
+  const bite = Math.max(0, Math.sin(t * 1.7 + seed * 20));
+  return pose({ ...(seated ? { sit: true, legL: -1.45, legR: -1.45, knee: 1.45 } : {}), armL: -0.5, foreL: -1.35, armSideL: -0.12, armR: -0.45 - bite * 0.45, foreR: -1.3 - bite * 0.75, armSideR: 0.12, nod: 0.12 + bite * 0.1 });
+}
+
+/** Holding what they carry, standing or walking. */
+export function loadPose(load: Load): BodyPose {
+  switch (load) {
+    case 'water':
+      // A bucket in each hand, held clear of the legs.
+      return pose({ steady: true, armSideL: 0.24, armSideR: -0.24, lean: 0.04 });
+    case 'wood':
+    case 'boards':
+    case 'sack':
+      // On the right shoulder, the hand up to steady it.
+      return pose({ steady: true, armR: -1.15, foreR: -1.75, armSideR: -0.15, lean: 0.08 });
+    case 'fish':
+      return pose({ steady: true, armR: -0.35, foreR: -0.5 });
+    case 'letter':
+      return pose({ steady: true, armR: -0.7, foreR: -1.0 });
+    case 'cart':
+      // Both hands behind on the handles.
+      return pose({ steady: true, armL: 0.45, armR: 0.45, armSideL: 0.16, armSideR: -0.16, lean: 0.2 });
+    case 'mailbag':
+      return REST;
+    default:
+      return pose({ steady: true, armR: -0.75, armL: -0.75, foreR: -0.85, foreL: -0.85, lean: -0.03 });
+  }
+}
+
+/** Holding something out to someone (`k`: 0..1), or reaching for it. */
+export function handPose(k: number): BodyPose {
+  return pose({ steady: true, armR: -0.55 - 0.75 * k, armL: -0.55 - 0.75 * k, foreR: -0.75 + 0.45 * k, foreL: -0.75 + 0.45 * k, lean: 0.08 * k });
+}
+
+/** Hands full when tapped: a nod instead of a wave. */
+export function nodPose(load: Load, t: number): BodyPose {
+  return { ...loadPose(load), nod: Math.max(0, Math.sin(Math.min(t, 1.6) * 7.8)) * 0.3 };
 }
 
 /** Reacting to a tap, `t` seconds into it (REACT_SECONDS long). */

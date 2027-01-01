@@ -4,7 +4,7 @@
  * start, chimneys for smoke and where the cat hides today. Pure.
  */
 import type { AnimalWorld } from './lifeSim';
-import { CABIN_HALF, CABINS } from './npcPlaces';
+import { CABIN_HALF, CABINS, COMMON_PLACES } from './npcPlaces';
 import { HEN_YARD, nearestWalkable, type NpcWorld } from './npcSim';
 import { Obstacles, type Footprint } from './obstacles';
 import { bankDistance, FORT_HALF, MARKET_HALF, MARKET_LOT, NOTICE_BOARD, waterLevel, type Vec2 } from './scene';
@@ -101,7 +101,10 @@ export function buildObstacles(things: MapThings): Obstacles {
     { x: FORT_HALF, z: FORT_HALF, hx: 1, hz: 1, rotation: 0 },
   ];
   // The NPCs' own cabins.
-  for (const c of Object.values(CABINS)) fixed.push({ x: c.at[0], z: c.at[1], hx: CABIN_HALF * 0.85, hz: CABIN_HALF * 0.85, rotation: c.rotation });
+  for (const c of Object.values(CABINS)) fixed.push({ x: c.at[0], z: c.at[1], hx: CABIN_HALF, hz: CABIN_HALF, rotation: c.rotation });
+  // What they work at: the woodpile, the table and the horses' trough.
+  const [wood, table, trough] = [COMMON_PLACES.woodpile, COMMON_PLACES.table, COMMON_PLACES.trough];
+  fixed.push({ x: wood[0], z: wood[1], hx: 0.5, hz: 0.5, rotation: 0 }, { x: table[0], z: table[1], hx: 0.9, hz: 0.3, rotation: 0 }, { x: trough[0], z: trough[1], hx: 0.75, hz: 0.22, rotation: 0 });
   for (const f of [...fixed, ...(things.extra ?? [])]) o.addFootprint(f);
   for (const t of things.trees) o.addDisc({ x: t.x, z: t.z, r: 0.22 * t.scale }, 0.15);
   for (const [x, z] of things.signposts) o.addDisc({ x, z, r: 0.12 }, 0.1);

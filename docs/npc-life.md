@@ -1,8 +1,8 @@
 # NPC life tables (M14I Living Village)
 
-How the fort's people live, per era (requirement.md v2.48 §4a). **Status: draft, waiting for the
-operator's review.** Nothing here is in the game yet except the tested spots in
-`frontend/src/modules/map/npcPlaces.ts`.
+How the fort's people live, per era (requirement.md v2.48 §4a). **Status: reviewed by the operator
+(2026-12-31).** In the game: the day, homes and routines (§2, §3, §6: `npcLife.ts`) and the work chains (§5:
+`npcWork.ts`). Still to come: scenes and lines (§7, §8), animals and the train's day.
 
 Every new era needs its own version of the tables in §3–§8 before it counts as finished.
 
@@ -113,6 +113,9 @@ A retired person still counts for their old job in the journal. They come out on
 | Food | Farmer's basket and the fisher's catch → cook → everyone eats at noon | Sacks to the station; store goods → cook | Smoke from the cook fire, bowls on the table |
 | Mail | Rider comes up the trail → smith checks the horse → letters handed out | Train → mail rider → post office → doors | Saddled horse at the smithy |
 | News | The elder tells it at the fire | The telegraph operator runs out with a message | — |
+
+As built: the second officer pulls the water cart; the child stacks wood but does not carry water yet; the
+saddled horse at the smithy and the telegraph message come in later stages.
 
 An item is carried by one person and given to another: no item appears in a second pair of hands
 without the first letting go.

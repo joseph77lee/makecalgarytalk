@@ -6,8 +6,9 @@
  */
 import type { DayPart } from '../common';
 import type { Job } from '../discovery';
-import { firstStep, NEWCOMERS, PEOPLE, planFor, SEATS, type Act, type HomeKey, type LifeEra, type PlaceKey, type RoutineKey, type Step, type Work } from './npcLife';
-import { CABIN_HALF, CABINS, COMMON_PLACES, type Cabin } from './npcPlaces';
+import { firstStep, NEWCOMERS, PEOPLE, planFor, SEATS, type Act, type HomeKey, type LifeEra, type Load, type PlaceKey, type RoutineKey, type Step, type Work } from './npcLife';
+import { CABIN_HALF, CABINS, CART_TURN, COMMON_PLACES, type Cabin } from './npcPlaces';
+import { BEND, type Hand } from './npcWork';
 import { seeded, type MapSeason, type Vec2 } from './scene';
 import type { MapWeatherState } from './weatherLook';
 
@@ -270,6 +271,8 @@ export interface Goal {
   act: Act;
   /** Where they look while there (the fire, the teacher). */
   face?: Vec2;
+  /** On a seat by the fire. */
+  seated?: boolean;
 }
 
 /** The seats round the fire (drawn in npcHomes.tsx), and room behind them for everyone else. */
@@ -297,6 +300,18 @@ export function placeAt(world: NpcWorld, spec: NpcSpec, key: PlaceKey, pick = 0)
       return spec.work;
     case 'hearth':
       return near(firePlace(spec.id));
+    case 'kitchen':
+      return near([COMMON_PLACES.fire[0] + 0.9, COMMON_PLACES.fire[1] - 1.9]);
+    case 'woodpile':
+      return apart([COMMON_PLACES.woodpile[0] + 0.2, COMMON_PLACES.woodpile[1] - 0.9], 0.45);
+    case 'trough':
+      return near([COMMON_PLACES.trough[0], COMMON_PLACES.trough[1] - 0.8]);
+    case 'cart':
+      return near(COMMON_PLACES.cart);
+    case 'site': {
+      const [x, z] = workSpot(world, 'carpenter', 0);
+      return near([x - 1.3, z - 0.4]);
+    }
     case 'plaza':
       return apart(plaza, spec.square ? 1.6 : 2.6);
     case 'green':
@@ -336,14 +351,15 @@ export function placeAt(world: NpcWorld, spec: NpcSpec, key: PlaceKey, pick = 0)
 export const HEN_YARD: Vec2 = [10.4, -8];
 const lessonSpot = (world: NpcWorld): Vec2 => workSpot(world, 'teacher', 0);
 
-const modeOf = (act: Act): Mode => (act === 'indoors' || act === 'play' ? act : act === 'idle' || act === 'sit' ? 'idle' : 'work');
+const modeOf = (act: Act): Mode => (act === 'indoors' || act === 'play' ? act : act === 'idle' || act === 'sit' || act === 'eat' ? 'idle' : 'work');
 
 /** Where a step of the day takes someone, and what they do there. */
 export function goalFor(spec: NpcSpec, step: Step, world: NpcWorld, pick = 0): Goal {
-  const face = step.at === 'hearth' || (step.at === 'work' && spec.job === 'cook') ? COMMON_PLACES.fire : step.at === 'lessons' ? lessonSpot(world) : undefined;
+  const toward: Partial<Record<PlaceKey, Vec2>> = { woodpile: COMMON_PLACES.woodpile, trough: COMMON_PLACES.trough, kitchen: COMMON_PLACES.fire, cart: [COMMON_PLACES.cart[0] + Math.sin(CART_TURN), COMMON_PLACES.cart[1] + Math.cos(CART_TURN)] };
+  const face = toward[step.at] ?? (step.at === 'hearth' || (step.at === 'work' && spec.job === 'cook') ? COMMON_PLACES.fire : step.at === 'lessons' ? lessonSpot(world) : undefined);
   // Only those with a seat by the fire sit down there.
   const act: Act = step.act === 'sit' && step.at === 'hearth' && spec.id >= SEATS ? 'idle' : step.act;
-  return { at: placeAt(world, spec, step.at, pick), mode: modeOf(act), act, face };
+  return { at: placeAt(world, spec, step.at, pick), mode: modeOf(act), act, face, seated: act === 'sit' || (act === 'eat' && step.at === 'hearth' && spec.id < SEATS) };
 }
 
 /** How weather changes walking (§4a): rain → hurrying under umbrellas. */
@@ -375,6 +391,14 @@ export interface NpcState {
   /** Seconds spent on this step, and seconds until a change of plan is acted on (not all at once). */
   dwell: number;
   lag: number | null;
+  /** What they carry, seconds left of bending for it, and a hand-over under way (npcWork.ts). */
+  load: Load | null;
+  bend: number;
+  hand: Hand | null;
+  /** This step's load, letter or water has been handed over. */
+  gave: boolean;
+  /** Someone is on the way here with something for them: they stay until it comes. */
+  awaited: boolean;
   /** Seconds in the current mode (work cycles, reactions). */
   t: number;
   /** Walk-cycle phase (radians). */
@@ -392,10 +416,25 @@ export const REACTIONS: Reaction[] = ['wave', 'jump', 'bow', 'tip', 'laugh'];
 export const REACT_SECONDS = 2.6;
 
 export function initialState(spec: NpcSpec): NpcState {
-  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, plan: [], planKey: null, step: 0, want: null, dwell: 0, lag: null, t: 0, stride: spec.seed * 10, reaction: null, hatOff: null, play: { to: null, speed: 0, wait: spec.seed * 2, it: false, moving: false } };
+  return { x: spec.home[0], z: spec.home[1], heading: spec.seed * 6.28, mode: 'idle', path: [], goal: null, plan: [], planKey: null, step: 0, want: null, dwell: 0, lag: null, load: null, bend: 0, hand: null, gave: false, awaited: false, t: 0, stride: spec.seed * 10, reaction: null, hatOff: null, play: { to: null, speed: 0, wait: spec.seed * 2, it: false, moving: false } };
 }
 
 const planKey = (ctx: NpcContext) => `${ctx.day}|${ctx.part}|${ctx.festival}|${ctx.weather === 'storm' || ctx.weather === 'rain' || ctx.weather === 'snow' ? ctx.weather : ''}`;
+
+/** Does this plan still use what someone carries (a bag of letters, the cart, something to deliver)? */
+const uses = (plan: Step[], load: Load) => plan.some((x) => x.give === load || (load === 'mailbag' && x.letter) || (load === 'cart' && x.pour));
+/** On the way with something for someone: that comes before a new part of the day. */
+const delivering = (s: NpcState) => s.load !== null && s.plan[s.step]?.give === s.load;
+
+/** Someone reached the place of their step: what the plan has no use for is put down. */
+function arrive(s: NpcState): void {
+  s.mode = s.goal!.mode;
+  s.t = 0;
+  faceGoal(s);
+  if (!s.load || uses(s.plan, s.load)) return;
+  s.load = null;
+  if (s.mode !== 'indoors') s.bend = BEND;
+}
 
 /** Takes up the plan for this part of the day. */
 function adopt(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcWorld): void {
@@ -403,12 +442,28 @@ function adopt(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcWorld): vo
   s.lag = null;
   s.plan = planFor(spec, ctx);
   s.step = firstStep(spec, ctx, s.plan.length);
+  // Nothing comes from nowhere: a delivery starts where the load is picked up.
+  for (let k = 0; k < s.plan.length && s.load === null && needsLoad(s.plan[s.step]); k++) s.step = (s.step + s.plan.length - 1) % s.plan.length;
+  // A round (the mail, the water cart) starts where the bag or the cart is.
+  const round = s.plan.findIndex((x) => x.take === 'mailbag' || x.take === 'cart');
+  if (round >= 0 && s.load === null) s.step = round;
+  // The water cart goes back to its place by the river first.
+  if (s.load === 'cart' && !uses(s.plan, 'cart') && ctx.weather !== 'storm') {
+    s.plan = [{ at: 'cart', act: 'stand', secs: 3, once: true }, ...s.plan];
+    s.step = 0;
+  }
+  s.gave = false;
   s.dwell = 0;
   s.want = goalFor(spec, s.plan[s.step], world, spec.seed);
 }
 
+const needsLoad = (x: Step) => !!(x.give || x.letter || x.pour);
+
 /** Puts an NPC straight at its current goal (when the map opens, so people are already about). */
 export function settle(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcWorld): void {
+  s.load = null;
+  s.hand = null;
+  s.bend = 0;
   adopt(spec, s, ctx, world);
   const goal = s.want!;
   // Part of the way through their step, so they do not all move on together.
@@ -468,16 +523,30 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
     }
     return;
   }
+  if (s.bend > 0) {
+    s.bend -= dt;
+    return;
+  }
+  // Handing something over (npcWork.ts stepHands ends it).
+  if (s.hand) return;
   if (s.planKey === null) adopt(spec, s, ctx, world);
-  else if (s.planKey !== planKey(ctx)) {
+  else if (s.planKey !== planKey(ctx) && !(delivering(s) && ctx.weather !== 'storm')) {
     // People do not all drop their work at the same moment (but a storm hurries them).
     s.lag = (s.lag ?? spec.seed * (ctx.weather === 'storm' ? 2 : 10)) - dt;
     if (s.lag <= 0) adopt(spec, s, ctx, world);
   } else if (s.plan.length > 1 && s.mode !== 'walk' && s.goal !== null && same(s.goal, s.want!)) {
     s.dwell += dt;
-    if (s.dwell > s.plan[s.step].secs) {
+    if (s.dwell > s.plan[s.step].secs && !s.awaited) {
       s.dwell = 0;
-      s.step = (s.step + 1) % s.plan.length;
+      const { take, once } = s.plan[s.step];
+      if (take && s.load === null) {
+        s.load = take;
+        s.bend = BEND;
+      }
+      s.gave = false;
+      if (once) s.plan = s.plan.filter((_, i) => i !== s.step);
+      else s.step = s.step + 1;
+      s.step %= s.plan.length;
       s.want = goalFor(spec, s.plan[s.step], world, (spec.seed * 7 + s.step * 0.37) % 1);
     }
   }
@@ -496,22 +565,16 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
   if (s.mode === 'walk') {
     const target = s.path[0];
     if (!target) {
-      s.mode = goal.mode;
-      s.t = 0;
-      faceGoal(s);
+      arrive(s);
       return;
     }
     const dx = target[0] - s.x;
     const dz = target[1] - s.z;
     const d = Math.hypot(dx, dz);
-    const speed = spec.speed * walkFactor(ctx.weather);
+    const speed = spec.speed * walkFactor(ctx.weather) * (s.load ? LOADED : 1);
     if (d < 0.05) {
       s.path.shift();
-      if (!s.path.length) {
-        s.mode = goal.mode;
-        s.t = 0;
-        faceGoal(s);
-      }
+      if (!s.path.length) arrive(s);
       return;
     }
     const step = Math.min(d, speed * dt);
@@ -521,6 +584,9 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
     s.stride += step * (spec.age === 'kid' ? 5.5 : 4.2);
   }
 }
+
+/** People with their hands full walk a little slower. */
+const LOADED = 0.85;
 
 /** Starts a tap reaction (turns toward the camera's heading `face`). */
 export function react(s: NpcState, reaction: Reaction, face: number): void {
