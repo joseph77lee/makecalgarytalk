@@ -3,8 +3,9 @@
  * may walk, the river bank by the fort, woods for deer, far prairie for bison, where boats
  * start, chimneys for smoke and where the cat hides today. Pure.
  */
+import { PLAZA } from './cityData';
 import type { AnimalWorld } from './lifeSim';
-import { CABIN_HALF, CABINS, COMMON_PLACES, COOP, doorway, footprintOf, STABLE } from './npcPlaces';
+import { CABIN_HALF, CABINS, COMMON_PLACES, COOP, doorway, footprintOf, snowDaySnowman, STABLE } from './npcPlaces';
 import { cabinDoor, HEN_YARD, nearestWalkable, route, type NpcWorld } from './npcSim';
 import { Obstacles, type Footprint } from './obstacles';
 import { bankDistance, FORT_HALF, MARKET_HALF, MARKET_LOT, NOTICE_BOARD, waterLevel, type Vec2 } from './scene';
@@ -108,6 +109,8 @@ export function buildObstacles(things: MapThings): Obstacles {
   const [cx, cz] = COMMON_PLACES.chess;
   fixed.push({ x: cx, z: cz, hx: 0.2, hz: 0.2, rotation: 0 });
   fixed.push(footprintOf(STABLE), footprintOf(COOP));
+  const [sx, sz] = snowDaySnowman(PLAZA);
+  o.addDisc({ x: sx, z: sz, r: 0.22 }, 0.1);
   // Nobody steps into the cook's fire (the cook stands 0.75 from it, the seats are farther out).
   o.addDisc({ x: COMMON_PLACES.fire[0], z: COMMON_PLACES.fire[1], r: 0.42 }, 0.1);
   for (const f of [...fixed, ...(things.extra ?? [])]) o.addFootprint(f);

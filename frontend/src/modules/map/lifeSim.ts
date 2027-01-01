@@ -139,6 +139,8 @@ export function animalPlan(a: Pick<Animal, 'kind'>, k: number, base: Vec2, world
   }
 }
 
+/** Room between two deer or two bison when the map opens. */
+const HERD_GAP = 1.5;
 /** The fort's animals: horses in the paddock, chickens in the yard, dogs with their people, deer by the woods, bison far out, birds overhead. */
 export function animals(world: AnimalWorld, dogOwners: number[]): Animal[] {
   const rnd = seeded(77);
@@ -158,6 +160,16 @@ export function animals(world: AnimalWorld, dogOwners: number[]): Animal[] {
     for (let i = 0; i < 3; i++) add('bison', p, 8);
   });
   for (let i = 0; i < 5; i++) add('bird', world.plaza, 30, -1, 12 + rnd() * 4);
+  // Nobody starts on top of another: when the map opens at night the bison already lie, and lying ones are not pushed apart.
+  for (const [i, a] of out.entries()) {
+    if (a.kind !== 'bison' && a.kind !== 'deer') continue;
+    const before = out.slice(0, i).filter((b) => b.kind === a.kind);
+    for (let k = 1; k <= 24 && before.some((b) => Math.hypot(b.x - a.x, b.z - a.z) < HERD_GAP); k++) {
+      // The first free spot on a small spiral round where it was going to be.
+      const at: Vec2 = [a.x + Math.cos(k * 2.4) * 0.5 * Math.sqrt(k), a.z + Math.sin(k * 2.4) * 0.5 * Math.sqrt(k)];
+      if (world.walkable(...at) && before.every((b) => Math.hypot(b.x - at[0], b.z - at[1]) >= HERD_GAP)) [a.x, a.z] = at;
+    }
+  }
   const count = new Map<AnimalKind, number>();
   for (const a of out) {
     a.nth = count.get(a.kind) ?? 0;
@@ -192,7 +204,17 @@ function adoptPlan(a: Animal, world: AnimalWorld, ctx: AnimalContext, atOnce: bo
     a.inside = plan.act === 'in';
     a.lying = plan.act === 'lie' ? 1 : 0;
     if (plan.act !== 'roam' && !(plan.act === 'lie' && plan.radius)) [a.x, a.z] = plan.at;
-    else if (Math.hypot(a.x - plan.at[0], a.z - plan.at[1]) > plan.radius || !world.walkable(a.x, a.z)) [a.x, a.z] = plan.at;
+    else if (Math.hypot(a.x - plan.at[0], a.z - plan.at[1]) > plan.radius || !world.walkable(a.x, a.z)) {
+      // Each at its own spot round the middle, not all on one point.
+      const r = Math.min(HERD_GAP, plan.radius / 2) * Math.sqrt(a.nth);
+      [a.x, a.z] = plan.at;
+      for (let t = 0; t < 12 && r <= plan.radius; t++) {
+        const at: Vec2 = [plan.at[0] + Math.cos(a.nth * 2.4 + t * 0.5) * r, plan.at[1] + Math.sin(a.nth * 2.4 + t * 0.5) * r];
+        if (!world.walkable(...at)) continue;
+        [a.x, a.z] = at;
+        break;
+      }
+    }
     a.target = [a.x, a.z];
     if (plan.face) a.heading = Math.atan2(plan.face[0] - a.x, plan.face[1] - a.z);
     return;

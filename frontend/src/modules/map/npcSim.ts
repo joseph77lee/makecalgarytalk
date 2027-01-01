@@ -618,6 +618,23 @@ export function stepNpc(spec: NpcSpec, s: NpcState, ctx: NpcContext, world: NpcW
   }
 }
 
+/** How much room a person takes. */
+export const roomOf = (spec: NpcSpec): number => (spec.age === 'kid' ? 0.16 : 0.2);
+/**
+ * Whoever works keeps their spot and others step round them, unless someone was given (nearly) the
+ * same spot: then the later one gives way until there is room for both.
+ */
+export function holdsSpot(specs: NpcSpec[], states: NpcState[], i: number): boolean {
+  const s = states[i];
+  if (s.scene === 'on') return true;
+  if (s.mode !== 'work') return false;
+  for (let j = 0; j < i; j++) {
+    const o = states[j];
+    if (o.mode === 'work' && Math.hypot(o.x - s.x, o.z - s.z) < (roomOf(specs[i]) + roomOf(specs[j])) * 0.97) return false;
+  }
+  return true;
+}
+
 /** Seconds a hat is in the air, and how far it goes to their left and ahead (for a body of scale 1). */
 export const HAT_FLIGHT = 4.5;
 export const HAT_DRIFT: Vec2 = [1.1, 0.4];

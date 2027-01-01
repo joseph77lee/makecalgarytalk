@@ -64,6 +64,8 @@ export const snowmen = ([x, z]: Vec2): Vec2[] => [
   [x + 3.2, z + 2.4],
   [x - 3.4, z + 2],
 ];
+/** The children's snowman on a snowy day. People always walk round its spot, so that no one has to be moved when the snow starts. */
+export const snowDaySnowman = ([x, z]: Vec2): Vec2 => [x + 1.2, z - 2.6];
 /** In front of a building's door, `out` beyond the wall. */
 export const doorway = (b: Outbuilding, out = 0.6): Vec2 => [b.at[0] + Math.sin(b.rotation) * (b.hz + out), b.at[1] + Math.cos(b.rotation) * (b.hz + out)];
 export const footprintOf = (b: Outbuilding) => ({ x: b.at[0], z: b.at[1], hx: b.hx, hz: b.hz, rotation: b.rotation });

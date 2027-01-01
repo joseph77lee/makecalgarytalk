@@ -17,7 +17,7 @@ import type { LifeEra, Work } from './npcLife';
 import { LifeActors, type Modelled } from './lifeActors';
 import { groundSpeed, hasWinterLook, loadLifeModel, makeActor, WAGON_HITCH, PERSON_KEYS, personKey, RAILWAY_PERSON_KEYS, posePerson, sitDrop, wearsHat, type Actor, type LifeModel, type PersonBody } from './lifeModels';
 import { bendPose, chatPose, eatPose, greetPose, handPose, idlePose, loadPose, nodPose, reactionPose, REST, scenePose, seated, sitPose, withUmbrella, workPose, type BodyPose } from './personPose';
-import { snowmen } from './npcPlaces';
+import { snowDaySnowman, snowmen } from './npcPlaces';
 import { dropProps, hideProps, LOAD_PROPS, newPersonProps, PERSON_SCALE, placeProps, PROP_PARTS, workTool, type PersonProps } from './personProps';
 import { answer, doingOf, newTaps, type Taps } from './npcAnswers';
 import { npcLine } from './npcLines';
@@ -43,6 +43,8 @@ import {
   type NpcSpec,
   type NpcState,
   type NpcWorld,
+  holdsSpot,
+  roomOf,
 } from './npcSim';
 import { seeded, terrainHeight, waterLevel, type MapSeason, type Vec2 } from './scene';
 import { trainTimes } from './railwayLine';
@@ -439,7 +441,7 @@ export function Life(props: LifeProps) {
     o.__lifeOverlap = () => {
       const open = animalWorld.walkable;
       const out: { x: number; z: number; r: number; what: string }[] = [];
-      states.forEach((st, i) => st.mode !== 'indoors' && out.push({ x: st.x, z: st.z, r: specs[i].age === 'kid' ? 0.16 : 0.2, what: `${specs[i].job}:${st.mode}` }));
+      states.forEach((st, i) => st.mode !== 'indoors' && out.push({ x: st.x, z: st.z, r: roomOf(specs[i]), what: `${specs[i].job}:${st.mode}` }));
       herd.forEach((a) => a.kind !== 'bird' && !a.inside && a.held === null && out.push({ x: a.x, z: a.z, r: ANIMAL_ROOM[a.kind], what: a.kind }));
       let pairs = 0;
       for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) if (Math.hypot(out[i].x - out[j].x, out[i].z - out[j].z) < (out[i].r + out[j].r) * 0.9) pairs++;
@@ -569,7 +571,7 @@ export function Life(props: LifeProps) {
       <NpcTraces world={npcWorld} specs={specs} states={states} era={era} settlement={settlement} />
       {catSpot && <Cat at={catSpot} modelledRef={modelled} onTap={() => { say('Mrrp!', '♥', () => V.set(catSpot[0], terrainHeight(catSpot[0], catSpot[1]) + 0.5, catSpot[1]).clone(), 2); callbacks.current.onFindCat(); }} />}
       {festival && <Festival plaza={npcWorld.plaza} />}
-      {weather === 'snow' && <Snowman at={[npcWorld.plaza[0] + 1.2, npcWorld.plaza[1] - 2.6]} />}
+      {weather === 'snow' && <Snowman at={snowDaySnowman(npcWorld.plaza)} />}
       {season === 'winter' && (
         <instancedMesh ref={snowballs} args={[undefined, undefined, SNOWBALLS]} frustumCulled={false}>
           <icosahedronGeometry args={[1, 0]} />
@@ -1405,7 +1407,7 @@ function keepApart(specs: NpcSpec[], states: NpcState[], herd: Animal[], riders:
   }
   states.forEach((s, i) => {
     if (s.mode === 'indoors') return;
-    bodies.push({ x: s.x, z: s.z, r: specs[i].age === 'kid' ? 0.16 : 0.2, fixed: s.mode === 'work' || s.scene === 'on' });
+    bodies.push({ x: s.x, z: s.z, r: roomOf(specs[i]), fixed: holdsSpot(specs, states, i) });
     owners.push(s);
   });
   for (const a of herd) {

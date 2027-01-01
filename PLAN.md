@@ -2,11 +2,11 @@
 
 | Item | Value |
 |---|---|
-| Plan version | v3.68 |
+| Plan version | v3.69 |
 | First written | 2026-11-16 |
 | Last updated | 2026-12-31 |
 | Based on | `requirement.md` v2.48 |
-| Current module | M14I Living Village (🟦 In progress, stages B, C, D and E built, waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
+| Current module | M14I Living Village (🟦 In progress, stages A to E built, stage F checked except for speed on a real phone; waiting for the operator's look). Then M15 Launch Readiness again (waiting: the parts that need no outside account are built; next the Privacy Policy and Terms, then the operator's accounts, `docs/launch.md`). M12 stays 🟨: merged, the operator tests the unsubscribe email later |
 
 The v1 plan (M0–M35, voxel islands) is archived in [`changelog/plan-v2.33.md`](changelog/plan-v2.33.md) and the v1 code at git tag `v1-final`. Module numbers restart at M0 for v2.
 
@@ -897,12 +897,20 @@ Build order: M0 → M1 → M2 → M3 → M4 → (playtest) → M5 → M6 → M7 
   - [x] Railway Era life table in use: the day follows the train; the change shows right after the transition
   - [x] Retired jobs can still be met, journal and badges kept
 - **F. Whole check**
-  - [ ] Every time of day × era × season on screen; devices in `docs/ui-device-checklist.md`; animated caps (about 30 phone, 60 desktop) and triangle budget kept
+  - [x] Every time of day × era × season on screen, and rain, snow, chinook and storm; devices in `docs/ui-device-checklist.md`; animated caps (about 30 phone, 60 desktop) kept
   - [ ] Speed on a real phone
 
 **Done when:** the operator has watched the settlement in the morning, the afternoon and the evening in both eras on a phone, tapped people at work and at rest, and confirmed it.
 
 **Out of scope:** storing NPC life on the server, talking with residents, AI-written lines, Materials, life tables for eras 3+.
+
+**Handoff (in progress)**
+- **Where things are:** who lives where and does what `npcLife.ts` (one table per era; a new era adds a table), walking and reactions `npcSim.ts`, carrying and traces `npcWork.ts`, scenes `npcScenes.ts`, answers `npcAnswers.ts`, animals `lifeSim.ts`, places `npcPlaces.ts`, drawing `lifeView.tsx`. Anything solid that is placed on the map also goes into `buildObstacles` (`lifeWorld.ts`).
+- **To look at it:** `?clock=18:30` (slider and Play), `&era=fort|railway`, `&season=…`, `&weather=clear|rain|snow|storm|chinook` (development only).
+- **Whole check (2026-12-31):** 64 pictures on the desktop (8 times × 2 eras × 4 seasons), 56 at phone size (WebKit and Chromium, summer and winter), weather at both sizes. Nobody inside a building or a thing. Found and fixed: a child in the cook's fire, a hat flying off someone without one, two bison lying in each other, several deer on one spot, people at work on the same spot. At most 19 people were out at once (5 residents).
+- **Per frame:** up to about 790,000 triangles and 540 draw calls (shadow pass included) on the desktop view, about 740,000 at phone size; 60 fps on the development computer, which says nothing about a phone.
+- **Animated caps:** 30 people on a phone, 60 on a desktop; animals, riders and boats have their own share of half that on top (15 and 30).
+- **Not tested:** speed on a real phone; a settlement with many active residents (up to 12 more people) on screen.
 
 ### M15 — Launch Readiness ⬜
 **Goal:** open the finished v1.0 to the public.

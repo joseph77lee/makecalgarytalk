@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { corridorClearance, LINK_INDEX, PLAZA, segmentDistance } from './cityData';
 import { settlement, villagePlan } from './layout';
 import { buildObstacles } from './lifeWorld';
-import { CABIN_HALF, CABINS, COMMON_PLACES, COOP, doorway, footprintOf, SCHOOL, STABLE } from './npcPlaces';
+import { CABIN_HALF, CABINS, COMMON_PLACES, COOP, doorway, footprintOf, SCHOOL, snowDaySnowman, STABLE } from './npcPlaces';
 import { SEATS } from './npcLife';
 import { fireSeat } from './npcSim';
 import { railwayFootprints, railwaySpots, sampleTrack, STATION_HALF, stationSpot } from './railwayLine';
@@ -110,6 +110,8 @@ describe('where the NPCs live and work', () => {
     for (const [dx, dz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) expect(o.open(x + dx, z + dz), `${dx},${dz}`).toBe(false);
     expect(o.open(x, z - 0.75)).toBe(true);
     for (let i = 0; i < SEATS; i++) expect(o.open(...fireSeat(i)), `seat ${i}`).toBe(true);
+    // Nor does anyone stand in the snow day's snowman.
+    expect(o.open(...snowDaySnowman(PLAZA))).toBe(false);
     // The way across goes round it.
     const way = o.path([x - 2, z], [x + 2, z]);
     expect(way?.length).toBeGreaterThan(1);

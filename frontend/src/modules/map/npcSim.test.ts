@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FORT_JOB_KEYS } from '../discovery';
-import { dressFor, goalFor, initialState, PLAY_RADIUS, population, react, REACT_SECONDS, route, settle, settlementExtra, stepNpc, stepPlay, villagePeople, walkFactor, type NpcContext } from './npcSim';
+import { dressFor, goalFor, holdsSpot, initialState, PLAY_RADIUS, population, react, REACT_SECONDS, roomOf, route, settle, settlementExtra, stepNpc, stepPlay, villagePeople, walkFactor, type NpcContext } from './npcSim';
 import { planFor } from './npcLife';
 import { npcLine, seasonLine, TALK_HINTS } from './npcLines';
 import { animatedCap, animals, boats, nearest, stepAnimal, stepBoat, stepTraveller, travellerAt, travellers } from './lifeSim';
 import { buildAnimalWorld, buildNpcWorld, buildObstacles, catSpot, crossesWater, doorOf, nearbyTrails, walkable, type LifeHouse } from './lifeWorld';
+import { separate } from './obstacles';
 import { isFestival } from './festival';
 import { PLAZA } from './cityData';
 import { bankDistance, seeded } from './scene';
@@ -333,6 +334,25 @@ describe('walking around things (no overlaps)', () => {
     for (const a of herd) if (a.kind !== 'bird') expect(obstacles.covered(a.x, a.z)).toBe(false);
     // ...and they still wander (blocked steps make them choose again, not freeze).
     expect(herd.filter((a, i) => a.kind !== 'bird' && Math.hypot(a.x - start[i][0], a.z - start[i][1]) > 0.5).length).toBeGreaterThan(herd.length / 2);
+  });
+});
+
+describe('people sharing a place of work', () => {
+  it('makes room for both, and lets nobody else push a worker away', () => {
+    const specs = population(world(), 'fort').filter((s) => s.age !== 'kid').slice(0, 4);
+    const states = specs.map(initialState);
+    // Three at work on one spot, one walking past.
+    states.forEach((s, i) => Object.assign(s, { x: 0.05 * i, z: 0.02 * i * i, mode: i < 3 ? 'work' : 'walk' }));
+    expect(states.map((_, i) => holdsSpot(specs, states, i))).toEqual([true, false, false, false]);
+    for (let n = 0; n < 300; n++) {
+      const bodies = states.map((s, i) => ({ x: s.x, z: s.z, r: roomOf(specs[i]), fixed: holdsSpot(specs, states, i) }));
+      separate(bodies, () => true);
+      bodies.forEach((b, i) => Object.assign(states[i], { x: b.x, z: b.z }));
+    }
+    const workers = states.slice(0, 3);
+    workers.forEach((a, i) => workers.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.36)));
+    expect([states[0].x, states[0].z]).toEqual([0, 0]);
+    expect(Math.hypot(states[2].x, states[2].z)).toBeLessThan(1);
   });
 });
 

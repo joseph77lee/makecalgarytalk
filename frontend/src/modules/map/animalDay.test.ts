@@ -26,6 +26,16 @@ function days(...seq: [Partial<AnimalContext>, number][]) {
 }
 
 describe('the animals’ day', () => {
+  it('opens at night with no two of a kind lying on each other', () => {
+    for (const part of ['night', 'afternoon'] as const) {
+      const { of } = days([{ part }, 0.1]);
+      for (const kind of ['bison', 'deer'] as const) {
+        const list = of(kind);
+        expect(list.length).toBeGreaterThan(1);
+        list.forEach((a, i) => list.slice(i + 1).forEach((b) => expect(Math.hypot(a.x - b.x, a.z - b.z), `${kind} ${part}`).toBeGreaterThan(1.3)));
+      }
+    }
+  });
   it('waters the horses at dawn, lets them graze, and stables them at dusk', () => {
     const t = COMMON_PLACES.trough;
     for (const a of days([{ part: 'dawn' }, 2]).of('horse')) expect(Math.hypot(a.x - t[0], a.z - t[1])).toBeLessThan(1.6);

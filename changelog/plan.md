@@ -11,6 +11,16 @@ History of every change to [`PLAN.md`](../PLAN.md) (moved out of PLAN.md on 2026
 > ```
 > New sessions: read only the first few entries (the top of this file).
 
+### 2026-12-31 — v3.69
+**Changed:** M14I: the whole check of stage F is done and ticked, except speed on a real phone. A handoff note was added. The words "and triangle budget" left that item: the budget in the tests covers the ground mesh, not the whole picture, so the measured numbers are in the handoff instead.
+
+**Why:** Operator decision (2026-12-31): start stage F.
+
+**Previous (verbatim):**
+- `| Plan version | v3.68 |`
+- `stages B, C, D and E built, waiting for the operator's look`
+- - [ ] Every time of day × era × season on screen; devices in `docs/ui-device-checklist.md`; animated caps (about 30 phone, 60 desktop) and triangle budget kept
+
 ### 2026-12-31 — v3.68
 **Changed:** M14I: stage E (animals, weather and the Railway Era) is built and its items are ticked, with the last item of stage A (spots for the school, stable and hen coop). Two scenes that were not planned were added: a hat blown off in a chinook and a snowball fight. The merged Railway Era station (M10) moved back from the rails and its platform is now on the plaza's side.
 
